@@ -52,7 +52,6 @@ function ToneIcon({ tone }: { tone: AgentApplyTone }) {
 export default function AgentApplyStatus({
   row,
   jobUrl,
-  consentShown = false,
   notQueued = null,
   expired = false,
   sentVia = null,
@@ -62,7 +61,6 @@ export default function AgentApplyStatus({
   /** false = status agen belum terbaca (kueri antrean gagal): tanpa baris, kartu tidak boleh berkata "Agen belum dijalankan". */
   agentKnown?: boolean;
   jobUrl?: string | null;
-  consentShown?: boolean;
   /** Masa berlaku persetujuan habis dan agen tidak bekerja lagi: tanpa langkah lanjutan, hanya penjelasan dan tautan ajukan lagi. */
   expired?: boolean;
   /** Persetujuan ini sengaja tidak diantre (LinkedIn, email langsung). Tanpa percobaan agen, kartu ini diganti penjelasan jalurnya. */
@@ -80,10 +78,6 @@ export default function AgentApplyStatus({
   // Situs belum diizinkan kirim otomatis: panel "Kirim sendiri di situs lowongan" di bawah kartu ini sudah menjelaskannya,
   // jadi kalimat umum "berhenti sebelum kirim" tidak diulang.
   const showHint = !!view.hint && !nextSteps && (expired || manualSubmitState(row)?.kind !== "not_allowed");
-  const effectiveHint =
-    consentShown && row?.reason === "auth_required"
-      ? "Situs ini mewajibkan akun pelamar. Klik Izinkan pada kartu Ekstensi Browser di bawah untuk membuka tab masuk."
-      : view.hint;
   // Hanya log Ekstensi Browser yang mencatat berkas terpasang (details.documents_attached). Hanya jenisnya, tanpa nama atau jalur berkas.
   const documents = !sentOverride && row?.channel === "extension" ? describeDocumentsAttached(row.documents_attached) : null;
   const loginWaiting = !expired && awaitingLoginState(row).waiting;
@@ -104,10 +98,10 @@ export default function AgentApplyStatus({
           data-wait-reason={view.waitReason}
           className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
         >
-          {effectiveHint}
+          {view.hint}
         </p>
       )}
-      {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{effectiveHint}</p>}
+      {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{view.hint}</p>}
       {handoff && (
         <div data-testid="handoff-questions" data-handoff-reason={handoff.handoff_reason ?? ""} className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
           <p className="font-semibold">Agen berhenti sebelum kirim dan mengalihkannya ke Ekstensi Browser</p>

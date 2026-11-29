@@ -172,20 +172,17 @@ test.describe("Pengaturan Agen", () => {
     expect(body.current_ctc).toBeNull();
   });
 
-  test("sakelar ekstensi otomatis: bawaan mati, menyala lalu tersimpan sebagai extension_auto_use", async ({ app, backend }) => {
+  test("saklar ekstensi otomatis tidak ada lagi; penjelasan Setujui lalu Kirim Sekarang tampil", async ({ app, backend }) => {
     backend.state.settings = {};
     await app.goto("/automation-settings");
     await app.getByRole("tab", { name: "Perilaku Agen" }).click();
 
-    const toggle = app.getByRole("switch", { name: "Pakai ekstensi browser otomatis untuk situs yang perlu login" });
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await expect(app.getByText(/kamu yang menekan Kirim/)).toBeVisible();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await expect(app.getByRole("switch", { name: /ekstensi browser otomatis/ })).toHaveCount(0);
+    await expect(app.getByTestId("extension-auto-note")).toContainText("kamu yang menekan Kirim Sekarang");
     await app.getByRole("button", { name: "Simpan Pengaturan" }).click();
 
     await expect.poll(() => backend.callsTo("PUT", "/api/automation/settings").length).toBe(1);
-    expect(backend.callsTo("PUT", "/api/automation/settings")[0].body).toMatchObject({ extension_auto_use: true });
+    expect(backend.callsTo("PUT", "/api/automation/settings")[0].body).not.toHaveProperty("extension_auto_use");
   });
 
   test("kontrol yang tidak dibaca siapa pun tidak ditampilkan", async ({ app }) => {

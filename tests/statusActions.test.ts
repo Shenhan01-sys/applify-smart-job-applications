@@ -181,8 +181,6 @@ test("gagal (failed_retry): coba lagi, buka formulir, lanjutkan di ekstensi bila
   assert.deepEqual(onPortal, ["rerun", "continue_extension", "open_form", "close"]);
   const plain = panelActions({ stage: "failed_retry", approvalStatus: "approved", row, jobUrl: "https://contoh.co.id/karier/1", platform: "web" });
   assert.deepEqual(plain, ["rerun", "open_form", "close"]);
-  // blok izin ekstensi sudah tampil: tidak diulang
-  assert.ok(!panelActions({ stage: "failed_retry", approvalStatus: "approved", row, jobUrl: "https://dealls.com/jobs/1", platform: "dealls", consentShown: true }).includes("continue_extension"));
 });
 
 test("diblokir (login, CAPTCHA, alihkan, validasi, lowongan tutup, AI dilarang): selalu ada jalan, tidak ada coba lagi yang sia-sia", () => {
@@ -203,13 +201,10 @@ test("menunggu giliran, sedang diproses, status belum terbaca: muat ulang status
   }
 });
 
-test("pertanyaan, kode, dan izin ekstensi punya formulirnya sendiri: panel tidak menawarkan coba lagi di atasnya", () => {
+test("pertanyaan dan kode punya formulirnya sendiri: panel tidak menawarkan coba lagi di atasnya", () => {
   const code = agentRow("processing", { status: "awaiting_code", details: { awaiting_until: iso(NOW + 300_000), code_length: 8 } });
   const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row: code });
   assert.deepEqual(got, ["refresh"]);
-  const consent = panelActions({ stage: "needs_action", approvalStatus: "approved", consentShown: true, jobUrl: URL_OK });
-  assert.ok(!consent.includes("rerun") && !consent.includes("close"));
-  assert.ok(consent.length >= 1);
 });
 
 // ---- Riwayat: terkirim, diganti, ditutup ------------------------------------------------------------

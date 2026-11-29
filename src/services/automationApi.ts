@@ -27,7 +27,6 @@ import {
   type LlmTestResponse,
 } from '@/lib/llmKeys'
 import { mockDeleteKey, mockLlmKeysResponse, mockSaveKey, mockTestKey } from '@/mocks/llmKeysMock'
-import { consentRequestBody } from '@/lib/extensionConsent'
 import { EXTENSION_TOKEN_TTL_SECONDS } from '@/lib/extensionConnect'
 import type {
   OffPortalParseResponse,
@@ -123,8 +122,6 @@ export interface AutomationSettings {
   overwrite_previous_answers?: boolean
   ai_provider?: string
   ai_model?: string
-  /** Pakai Ekstensi Browser langsung (tanpa bertanya) untuk situs yang perlu login. Bawaan: mati. */
-  extension_auto_use?: boolean
 }
 
 export const automationApi = {
@@ -282,12 +279,12 @@ export const automationApi = {
   /**
    * Izinkan Ekstensi Browser mengisi formulir persetujuan ini (POST /api/approvals/:id/extension-consent).
    * 200 { queued: true, queue_job_id }. 409 bila tugas ekstensi sudah aktif; 404 dan 410 dilempar sebagai ApiError
-   * (lihat describeConsentError). Dengan `always` true, backend juga menyalakan pengaturan extension_auto_use.
+   * (lihat describeConsentError). Pengaturan extension_auto_use tidak lagi dipakai, jadi `always` tidak pernah dikirim.
    */
-  async grantExtensionConsent(id: string, always = false) {
+  async grantExtensionConsent(id: string) {
     return apiFetch<{ queued?: boolean; queue_job_id?: string }>(
       `${apiBase()}/api/approvals/${encodeURIComponent(id)}/extension-consent`,
-      { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(consentRequestBody(always)) },
+      { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify({}) },
       () => ({ queued: true, queue_job_id: `mock-extension-queue-${id}` }),
     )
   },

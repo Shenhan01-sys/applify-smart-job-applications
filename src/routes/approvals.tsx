@@ -10,12 +10,10 @@ import AgentQuestions from "@/components/AgentQuestions";
 import AgentSecurityCode from "@/components/AgentSecurityCode";
 import AgentManualSubmit from "@/components/AgentManualSubmit";
 import OutcomeActions, { type OutcomeChange } from "@/components/OutcomeActions";
-import ExtensionConsent from "@/components/ExtensionConsent";
 import LockedClaimBanner from "@/components/LockedClaimBanner";
 import { isAgentApplyActive } from "@/lib/agentApplyStatus";
 import { keepAgentRowsWhenUnreadable } from "@/lib/agentApplyRows";
 import { isEmailApplyActive } from "@/lib/emailApply";
-import { extensionConsentState } from "@/lib/extensionConsent";
 import { pendingEmptyState } from "@/lib/approvalsEmpty";
 import { AGENT_POLL_MS, CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
 import { emptyEmailApplyData, loadEmailApplyData, type EmailApplyData } from "@/services/emailApplyService";
@@ -205,8 +203,8 @@ function ApprovalsPage() {
     const approvedId = selectedRequest?.id;
     setModalOpen(false);
     setSelectedRequest(null);
-    // Situs yang perlu login: lamaran belum diantre. Persetujuannya tetap di tab Menunggu (belum terkirim),
-    // dan blok "Izinkan ekstensi" langsung terlihat di kartunya.
+    // Jawaban lama backend (extension_consent_required): lamaran belum diantre, jadi kartunya tetap di tab Menunggu dan
+    // menawarkan "Lanjutkan di ekstensi". Backend sekarang mengantre sendiri sesudah Setujui, jadi cabang ini jarang jalan.
     if (result?.consentRequired && approvedId) {
       setConsentIds((ids) => new Set(ids).add(approvedId));
     }
@@ -352,17 +350,6 @@ function ApprovalsPage() {
             const sentVia = isSent
               ? (emailData.manual.has(request.id) ? 'manual' as const : emailData.sentAction[request.id] === 'email_apply' ? 'email' as const : 'agent' as const)
               : null;
-            const consent = approved && !expired
-              ? extensionConsentState({
-                  approvalStatus: request.status,
-                  platform: request.platform,
-                  jobUrl: emailData.jobUrls[request.id],
-                  row: emailData.agent[request.id],
-                  agentKnown: emailData.agentKnown,
-                  submitted: emailData.used.has(request.id),
-                  consentRequired: consentIds.has(request.id),
-                })
-              : { show: false as const };
             return (
               <div
                 key={request.id}
@@ -407,10 +394,7 @@ function ApprovalsPage() {
                       </p>
                     )}
                     {approved && (
-                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} consentShown={consent.show && !!consent.reason} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} />
-                    )}
-                    {consent.show && consent.reason && (
-                      <ExtensionConsent approvalId={request.id} reason={consent.reason} onGranted={handleConsentGranted} />
+                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} />
                     )}
                     {approved && !expired && !isSent && (
                       <AgentSecurityCode approvalId={request.id} row={emailData.agent[request.id]} onRerun={handleAgentRerun} onCodeSent={handleCodeSent} />
@@ -437,7 +421,6 @@ function ApprovalsPage() {
                       row={emailData.agent[request.id]}
                       jobUrl={emailData.jobUrls[request.id]}
                       platform={request.platform}
-                      consentShown={consent.show}
                       onChanged={(change) => handleOutcomeChanged(request.id, change)}
                       onShowPending={() => handleTabChange("pending")}
                     />

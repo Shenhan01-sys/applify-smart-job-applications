@@ -36,8 +36,6 @@ interface Props {
   row?: AgentApplyRow | null;
   jobUrl?: string | null;
   platform?: string | null;
-  /** Blok "Izinkan ekstensi" sudah tampil di kartu: Lanjutkan di ekstensi tidak diulang. */
-  consentShown?: boolean;
   /** Backend menerima tindakan (atau tindakan itu sudah beres di tempat lain): halaman memuat ulang datanya. */
   onChanged: (change: OutcomeChange) => void | Promise<void>;
   /** "Lihat persetujuan baru": pindah ke tab Menunggu. */
@@ -73,12 +71,12 @@ const ICON: Record<StatusActionId, typeof Send> = {
  *   Tutup                     -> POST /api/approvals/:id/close
  * "Sudah terkirim" dan "Belum terkirim, ulangi" meminta satu konfirmasi karena keduanya pernyataan tentang dunia nyata.
  */
-export default function OutcomeActions({ approvalId, stage, approvalStatus, row, jobUrl, platform, consentShown, onChanged, onShowPending, className = "mt-3" }: Props) {
+export default function OutcomeActions({ approvalId, stage, approvalStatus, row, jobUrl, platform, onChanged, onShowPending, className = "mt-3" }: Props) {
   const [confirming, setConfirming] = useState<"confirm_sent" | "retry_fresh" | null>(null);
   const [busy, setBusy] = useState<StatusActionId | null>(null);
   const [error, setError] = useState("");
 
-  const actions = panelActions({ stage, approvalStatus, row, jobUrl, platform, consentShown });
+  const actions = panelActions({ stage, approvalStatus, row, jobUrl, platform });
   if (actions.length === 0) return null;
   const choice = offersOutcomeChoice({ stage, approvalStatus, row });
   const explanation = terminalExplanation(stage, approvalStatus);
@@ -130,7 +128,7 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
     setBusy("continue_extension");
     setError("");
     try {
-      await automationApi.grantExtensionConsent(approvalId, false);
+      await automationApi.grantExtensionConsent(approvalId);
       toast.success("Ekstensi akan membuka situs lowongan di tab baru. Lanjutkan pengisian di sana.");
       await onChanged("continue_extension");
     } catch (err) {

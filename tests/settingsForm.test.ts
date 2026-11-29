@@ -96,12 +96,16 @@ test("langkah Preferensi Profil menerima format gaji Rupiah dan mencegah simpan 
   assert.match(profilePage, /Contoh: 5\.000\.000 atau 6,5 jt/);
 });
 
-test("sakelar ekstensi otomatis ada di tab Perilaku Agen, bawaannya mati", () => {
-  assert.match(settingsPage, /label="Pakai ekstensi browser otomatis untuk situs yang perlu login"/);
-  assert.match(settingsPage, /checked=\{settings\.extension_auto_use \?\? false\}/);
-  assert.match(settingsPage, /updateField\('extension_auto_use', v\)/);
+test("saklar ekstensi otomatis dihapus: tidak ada kontrol, tipe, atau teks; yang tersisa penjelasan bahwa ekstensi mengisi otomatis sesudah Setujui", () => {
+  assert.doesNotMatch(settingsPage, /settings\.extension_auto_use|updateField\('extension_auto_use'/);
+  assert.doesNotMatch(settingsPage, /<ToggleField[^>]*ekstensi/);
+  assert.doesNotMatch(settingsPage, /Pakai ekstensi browser otomatis/);
+  assert.doesNotMatch(settingsPage, /tanpa bertanya lagi/);
+  assert.match(settingsPage, /data-testid="extension-auto-note"/);
+  assert.match(settingsPage, /Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis/);
+  assert.match(settingsPage, /kamu yang menekan Kirim Sekarang di panel ekstensi/);
   const api = read("../src/services/automationApi.ts");
-  assert.match(api, /extension_auto_use\?: boolean/);
+  assert.doesNotMatch(api, /extension_auto_use\?:/);
 });
 
 // ---- kontrol yang nilainya tidak dibaca siapa pun ----

@@ -327,12 +327,14 @@ function AutomationSettingsPage() {
                 checked={settings.pause_at_failed_question ?? true}
                 onChange={(v: boolean) => updateField('pause_at_failed_question', v)}
               />
-              <ToggleField
-                label="Pakai ekstensi browser otomatis untuk situs yang perlu login"
-                description="Bila aktif, ekstensi langsung mulai mengisi formulir setelah kamu menyetujui lamaran, tanpa bertanya lagi. Ekstensi tetap berhenti sebelum kirim: kamu yang menekan Kirim Sekarang di panel ekstensi."
-                checked={settings.extension_auto_use ?? false}
-                onChange={(v: boolean) => updateField('extension_auto_use', v)}
-              />
+              {/* Saklar "Pakai ekstensi otomatis" dihapus (29 Nov 2026): backend tidak lagi membaca extension_auto_use. Ekstensi
+                  selalu mengisi otomatis sesudah Setujui, jadi yang tersisa hanya penjelasan ini. */}
+              <div className="rounded-lg border border-black/[8%] bg-black/[2%] p-4" data-testid="extension-auto-note">
+                <p className="font-semibold text-sm">Situs yang perlu login memakai ekstensi browser</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis di tab browser kamu. Ekstensi berhenti sebelum kirim: kamu yang menekan Kirim Sekarang di panel ekstensi.
+                </p>
+              </div>
             </div>
           )}
 

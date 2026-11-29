@@ -105,8 +105,6 @@ export interface PanelInput {
   /** jobs.external_url; hanya http(s) yang dipakai. */
   jobUrl?: string | null;
   platform?: string | null;
-  /** Blok "Izinkan ekstensi" sudah tampil di kartu: tombol Lanjutkan di ekstensi tidak diulang. */
-  consentShown?: boolean;
 }
 
 /** Alasan berhenti yang tidak ada gunanya dijalankan ulang: situs menutup lowongan atau melarang AI. */
@@ -214,7 +212,7 @@ export function panelActions(input: PanelInput): StatusActionId[] {
     case "failed_retry": {
       const noRerun = NO_RERUN_REASONS.has(row?.reason ?? "");
       add("rerun", approved && !active && !noRerun);
-      add("continue_extension", approved && !active && !noRerun && !input.consentShown && extensionCanContinue(input.platform, url));
+      add("continue_extension", approved && !active && !noRerun && extensionCanContinue(input.platform, url));
       add("open_form", !!url);
       add("close", approved && !active);
       add("refresh", out.length === 0);
@@ -228,8 +226,8 @@ export function panelActions(input: PanelInput): StatusActionId[] {
         add("close");
         return out;
       }
-      // Kode keamanan, pertanyaan, dan izin ekstensi punya formulirnya sendiri; panel tidak menimpanya dengan tombol lain.
-      const hasOwnForm = awaitingCodeState(row).waiting || questionsToAnswer(row).length > 0 || input.consentShown === true;
+      // Kode keamanan dan pertanyaan punya formulirnya sendiri; panel tidak menimpanya dengan tombol lain.
+      const hasOwnForm = awaitingCodeState(row).waiting || questionsToAnswer(row).length > 0;
       const manual = manualSubmitState(row);
       const reason = row?.reason ?? "";
       const rerunnable = approved && !active && !hasOwnForm && !manual?.canRerun && !NO_RERUN_REASONS.has(reason);
