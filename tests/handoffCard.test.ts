@@ -134,9 +134,13 @@ test("pengalihan belum diantre: tindakan Sudah terkirim, Buka formulir, Lanjutka
   const active = buildAgentApplyRows([applyJob, extensionJob("pending")], [handoffLog("q-apply")], [])["apr-gf"];
   assert.deepEqual(panelActions({ stage: "processing", approvalStatus: "approved", row: active, jobUrl: FORM_URL, platform: "google_forms" }), ["refresh", "open_form"]);
   // Bukan pengalihan: Sudah terkirim tidak ikut menawar pada tahap Perlu tindakanmu biasa.
+  const login: AgentApplyRow = { status: "completed", job_type: "apply", ...agentLogFacts({ status: "incomplete", created_at: iso(NOW), details: { reason: "auth_required" } }) };
+  assert.equal(isExtensionHandoffRow(login), false);
+  assert.ok(!panelActions({ stage: "needs_action", approvalStatus: "approved", row: login, jobUrl: FORM_URL }).includes("confirm_sent"));
+  // CAPTCHA tanpa tugas ekstensi bukan pengalihan, tetapi hint-nya menyuruh kirim sendiri: tombol Sudah terkirim ada (handoffHints.test.ts).
   const captcha: AgentApplyRow = { status: "completed", job_type: "apply", ...agentLogFacts({ status: "incomplete", created_at: iso(NOW), details: { reason: "captcha_blocked" } }) };
   assert.equal(isExtensionHandoffRow(captcha), false);
-  assert.ok(!panelActions({ stage: "needs_action", approvalStatus: "approved", row: captcha, jobUrl: FORM_URL }).includes("confirm_sent"));
+  assert.ok(panelActions({ stage: "needs_action", approvalStatus: "approved", row: captcha, jobUrl: FORM_URL }).includes("confirm_sent"));
 });
 
 test("muat ulang yang gagal membaca antrean mempertahankan baris agen lama, bukan mengosongkannya", () => {

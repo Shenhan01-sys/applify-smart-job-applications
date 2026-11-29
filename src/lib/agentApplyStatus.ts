@@ -252,6 +252,14 @@ function continueInExtensionStep(facts: AgentLogFacts): string {
 }
 
 /**
+ * CAPTCHA menahan agen dan tugas ekstensi tidak diantre (worker hanya menandai `extension_handoff` bila tugasnya benar-benar
+ * masuk antrean). Tidak ada tab ekstensi yang menunggu, jadi kalimat ini menyebut dua jalan yang selalu bisa ditempuh. Kartu
+ * menyediakan Buka formulir lowongan, Lanjutkan di ekstensi (bila situsnya didukung), Sudah terkirim, dan Tutup (outcomeActions.ts).
+ */
+export const CAPTCHA_NOT_QUEUED_HINT =
+  "Agen berhenti karena halaman menampilkan tantangan anti-bot, dan lamaran belum terkirim. Buka lowongan di browser kamu dan lamar lewat Ekstensi Browser Applify, atau kirim sendiri di situsnya lalu tekan Sudah terkirim.";
+
+/**
  * Hasil percobaan agen menurut log, bila log menjelaskan sesuatu yang lebih spesifik daripada "formulir
  * diisi, berhenti sebelum kirim". null berarti log tidak punya hasil khusus (log lama, atau berhenti karena
  * pengiriman otomatis belum diizinkan). Dasarnya kolom terstruktur (status, reason, submit_blocked), bukan
@@ -297,9 +305,10 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
           suggestEmail: false,
         };
       }
+      // Tugas ekstensi TIDAK diantre (extension_handoff bukan true): tidak ada tab yang menunggu, jadi pengguna yang memulai.
       return {
         label: "Tertahan CAPTCHA / verifikasi manusia",
-        hint: "Agen berhenti karena halaman menampilkan tantangan anti-bot. Selesaikan langsung di tab Chrome/Edge lalu pakai Ekstensi Browser atau kirim manual.",
+        hint: CAPTCHA_NOT_QUEUED_HINT,
         tone: "manual",
         suggestEmail: false,
       };

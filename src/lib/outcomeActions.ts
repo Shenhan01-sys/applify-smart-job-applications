@@ -235,7 +235,9 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       // Agen mengalihkan pengisian ke ekstensi (Google Form dengan pertanyaan wajib, unggah berkas, login): "Lanjutkan di
       // ekstensi" dan jawaban ada di blok sendiri, tetapi pengguna yang memilih mengirim sendiri tetap perlu "Sudah
       // terkirim" dan "Tutup" (temuan production 27 November 2026: kartu tanpa jalan keluar selain Muat ulang).
-      const handoff = approved && !active && isExtensionHandoffRow(row);
+      // CAPTCHA tanpa tugas ekstensi (extension_handoff bukan true) sama: hint-nya menyuruh melamar lewat ekstensi atau
+      // kirim sendiri lalu tekan Sudah terkirim, jadi tombol itu wajib ada, dan tidak boleh berhenti di Coba lagi saja.
+      const handoff = approved && !active && (isExtensionHandoffRow(row) || reason === "captcha_blocked");
       add("rerun", rerunnable);
       add("continue_extension", approved && !active && !hasOwnForm && !alreadyApplied && extensionCanContinue(input.platform, url));
       add("open_form", !!url && !manual);

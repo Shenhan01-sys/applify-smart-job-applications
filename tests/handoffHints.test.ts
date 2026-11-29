@@ -1,12 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeAgentApply, describeLogOutcome, type AgentApplyRow } from "../src/lib/agentApplyStatus.ts";
+import { CAPTCHA_NOT_QUEUED_HINT, describeAgentApply, describeLogOutcome, type AgentApplyRow } from "../src/lib/agentApplyStatus.ts";
 import { agentLogFacts } from "../src/lib/agentEvidence.ts";
-import { panelActions } from "../src/lib/outcomeActions.ts";
+import { placeApproval } from "../src/lib/approvalTabs.ts";
+import { isExtensionHandoffRow } from "../src/lib/extensionConsent.ts";
+import { ACTION_LABEL, panelActions } from "../src/lib/outcomeActions.ts";
 
 /**
- * Petunjuk kartu tidak boleh menunjuk tombol yang tidak terlihat. "Klik Lanjutkan di ekstensi" disembunyikan selama kartu
- * menampilkan formulir pertanyaan (outcomeActions.ts, hasOwnForm).
+ * Petunjuk kartu tidak boleh menunjuk tombol yang tidak terlihat, dan setiap petunjuk harus punya tombol untuk dikerjakan.
+ * - "Klik Lanjutkan di ekstensi" disembunyikan selama kartu menampilkan formulir pertanyaan (outcomeActions.ts, hasOwnForm).
+ * - CAPTCHA tanpa tugas ekstensi (extension_handoff bukan true) menyuruh melamar lewat ekstensi atau kirim sendiri lalu
+ *   tekan Sudah terkirim: kedua jalan itu harus ada tombolnya.
  */
 
 const NOW = Date.parse("2026-11-29T04:30:00Z");
@@ -78,4 +82,62 @@ test("log yang sudah terkirim tidak lagi menghitung pertanyaan: petunjuk sukses 
   const view = describeLogOutcome(sent)!;
   assert.equal(view.tone, "sent");
   assert.doesNotMatch(view.hint, ANSWER_FIRST);
+});
+
+// ---- Item 7: CAPTCHA tanpa tugas ekstensi -----------------------------------------------------------------
+
+test("CAPTCHA dengan tugas ekstensi benar-benar diantre: label pengalihan dan petunjuk tab ekstensi", () => {
+  const view = describeLogOutcome(row({ reason: "captcha_blocked", extension_handoff: true }))!;
+  assert.equal(view.label, "Tertahan CAPTCHA, dialihkan ke Ekstensi");
+  assert.match(view.hint, /tab lowongan yang dibuka ekstensi/);
+});
+
+test("CAPTCHA tanpa tugas ekstensi (extension_handoff bukan true): label netral, petunjuk punya dua jalan yang jelas", () => {
+  for (const details of [{ reason: "captcha_blocked" }, { reason: "captcha_blocked", extension_handoff: false }]) {
+    const view = describeLogOutcome(row(details))!;
+    assert.equal(view.label, "Tertahan CAPTCHA / verifikasi manusia");
+    assert.notEqual(view.label, "Tertahan CAPTCHA, dialihkan ke Ekstensi");
+    assert.equal(view.hint, CAPTCHA_NOT_QUEUED_HINT);
+    assert.match(view.hint, /Buka lowongan di browser kamu/);
+    assert.match(view.hint, /Ekstensi Browser Applify/);
+    assert.match(view.hint, /kirim sendiri/);
+    assert.match(view.hint, /Sudah terkirim/);
+    assert.doesNotMatch(view.hint, /tab lowongan yang dibuka ekstensi/);
+  }
+});
+
+test("kartu CAPTCHA tanpa tugas ekstensi tidak buntu: Buka formulir, Lanjutkan di ekstensi, Sudah terkirim, dan Tutup", () => {
+  const r = row({ reason: "captcha_blocked" });
+  assert.equal(isExtensionHandoffRow(r), false);
+  const actions = actionsFor(r);
+  for (const id of ["open_form", "continue_extension", "confirm_sent", "close"] as const) assert.ok(actions.includes(id), `${id} ada: ${actions.join(",")}`);
+  // Petunjuk menyebut "Sudah terkirim": labelnya harus sama persis dengan tombolnya.
+  assert.match(CAPTCHA_NOT_QUEUED_HINT, new RegExp(ACTION_LABEL.confirm_sent));
+});
+
+test("CAPTCHA di situs yang tidak didukung ekstensi dan tanpa tautan: tetap ada Sudah terkirim dan Tutup", () => {
+  const r = row({ reason: "captcha_blocked" });
+  const noExt = actionsFor(r, "other", "https://karier.perusahaan.test/lowongan/1");
+  assert.ok(!noExt.includes("continue_extension"));
+  for (const id of ["open_form", "confirm_sent", "close"] as const) assert.ok(noExt.includes(id), `${id}: ${noExt.join(",")}`);
+  const noUrl = actionsFor(r, "other", null);
+  for (const id of ["confirm_sent", "close"] as const) assert.ok(noUrl.includes(id), `${id}: ${noUrl.join(",")}`);
+});
+
+test("CAPTCHA tidak menawarkan Sudah terkirim saat agen masih bekerja atau persetujuan belum disetujui", () => {
+  const r = row({ reason: "captcha_blocked" });
+  assert.ok(!panelActions({ stage: "needs_action", approvalStatus: "pending", row: r, jobUrl: URL_OK, platform: "greenhouse" }).includes("confirm_sent"));
+  const active = row({ reason: "captcha_blocked" }, { status: "processing" });
+  assert.ok(!actionsFor(active).includes("confirm_sent"));
+});
+
+test("alasan lain yang bukan pengalihan tetap tanpa Sudah terkirim di tahap Perlu tindakanmu (login)", () => {
+  const r = row({ reason: "auth_required" });
+  assert.ok(!actionsFor(r).includes("confirm_sent"));
+});
+
+test("kartu CAPTCHA tanpa tugas ekstensi ditempatkan di Perlu tindakanmu (tab Menunggu)", () => {
+  const placed = placeApproval({ status: "approved", expires_at: iso(NOW + 3_600_000) }, { agentKnown: true, agent: row({ reason: "captcha_blocked" }), now: NOW });
+  assert.equal(placed.tab, "pending");
+  assert.equal(placed.stage, "needs_action");
 });
