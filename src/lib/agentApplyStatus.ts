@@ -7,6 +7,7 @@ import {
 } from "./statusLabels.ts";
 import type { AgentLogFacts } from "./agentEvidence.ts";
 import { describeExtensionWait, type ExtensionWaitReason } from "./extensionWaitReason.ts";
+import { questionsToAnswer } from "./formQuestions.ts";
 import { safeJobUrl } from "./manualSubmit.ts";
 import { awaitingCodeState } from "./securityCode.ts";
 import { STATUS_TERM } from "./statusVocabulary.ts";
@@ -241,6 +242,16 @@ function partialHint(remaining: readonly string[] | undefined): string {
 }
 
 /**
+ * Langkah menuju ekstensi untuk hint pengalihan. Tombol "Lanjutkan di ekstensi" disembunyikan selama kartu menampilkan
+ * formulir pertanyaan (outcomeActions.ts, hasOwnForm), jadi bila masih ada pertanyaan yang harus dijawab, hint menyuruh
+ * menjawabnya dulu dan tidak menunjuk tombol yang tidak terlihat. Pertanyaan dibaca dari fakta percobaan itu sendiri
+ * (`questions` dan `log_status`), aturan yang sama dengan formulir pertanyaannya (questionsToAnswer).
+ */
+function continueInExtensionStep(facts: AgentLogFacts): string {
+  return questionsToAnswer(facts).length > 0 ? "Jawab pertanyaan di bawah, lalu lanjutkan di Ekstensi Browser" : "Klik Lanjutkan di ekstensi di bawah";
+}
+
+/**
  * Hasil percobaan agen menurut log, bila log menjelaskan sesuatu yang lebih spesifik daripada "formulir
  * diisi, berhenti sebelum kirim". null berarti log tidak punya hasil khusus (log lama, atau berhenti karena
  * pengiriman otomatis belum diizinkan). Dasarnya kolom terstruktur (status, reason, submit_blocked), bukan
@@ -345,7 +356,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
     if (reason === "file_upload_required") {
       return {
         label: "Formulir meminta unggah berkas (lanjutkan di ekstensi)",
-        hint: "Google Form meminta unggah berkas yang memerlukan login akun Google. Agen tidak mengirim lamaran. Klik Lanjutkan di ekstensi untuk menyelesaikannya di browser kamu.",
+        hint: `Google Form meminta unggah berkas yang memerlukan login akun Google. Agen tidak mengirim lamaran. ${continueInExtensionStep(facts)} untuk menyelesaikannya di browser kamu.`,
         tone: "manual",
         suggestEmail: false,
       };
@@ -361,7 +372,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
     if (facts.extension_handoff === true) {
       return {
         label: "Perlu dilanjutkan di Ekstensi Browser",
-        hint: "Agen berhenti sebelum mengirim dan mengalihkan formulir ke Ekstensi Browser. Klik Lanjutkan di ekstensi di bawah.",
+        hint: `Agen berhenti sebelum mengirim dan mengalihkan formulir ke Ekstensi Browser. ${continueInExtensionStep(facts)}.`,
         tone: "manual",
         suggestEmail: false,
       };
