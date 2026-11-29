@@ -185,6 +185,11 @@ export function describeApiError(err: unknown, fallback = "Terjadi kesalahan. Co
       return "Klaim ini sudah diselesaikan sebelumnya, jadi tidak ada yang diubah lagi.";
     case "already_sent":
       return "Lamaran ini sudah tercatat terkirim oleh agen atau email, jadi tidak perlu ditandai lagi. Muat ulang halaman untuk melihat statusnya.";
+    case "already_applied":
+      // Pesan backend memuat nama perusahaan dan tanggal kirim sebelumnya; teks itu tidak berisi data rahasia.
+      return e.serverMessage && /^Kamu sudah mengirim lamaran ke /.test(e.serverMessage)
+        ? `${e.serverMessage} Tolak persetujuan ini bila memang tidak perlu.`
+        : "Kamu sudah pernah mengirim lamaran ke perusahaan atau lowongan ini. Lamaran tidak dikirim lagi agar tidak dobel. Tolak persetujuan ini bila memang tidak perlu.";
     case "agent_working":
       return "Agen atau ekstensi masih mengerjakan lamaran ini. Tunggu sampai selesai, lalu muat ulang halaman dan pilih tindakannya lagi.";
     case "not_approved":
