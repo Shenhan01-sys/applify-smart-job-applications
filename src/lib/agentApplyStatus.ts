@@ -301,6 +301,14 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    if (reason === "already_applied") {
+      return {
+        label: "Sudah pernah dilamar, tidak dikirim lagi",
+        hint: "Kamu sudah mengirim lamaran ke perusahaan atau lowongan ini sebelumnya, jadi agen tidak mengirim lagi agar tidak dobel. Klik Tutup untuk menyelesaikan persetujuan ini, lalu cek lamaran sebelumnya di halaman Lamaran.",
+        tone: "manual",
+        suggestEmail: false,
+      };
+    }
     if (reason === "login_timeout") {
       return {
         label: AGENT_LOGIN_TIMEOUT_LABEL,

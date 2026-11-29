@@ -110,7 +110,7 @@ export interface PanelInput {
 }
 
 /** Alasan berhenti yang tidak ada gunanya dijalankan ulang: situs menutup lowongan atau melarang AI. */
-const NO_RERUN_REASONS: ReadonlySet<string> = new Set(["closed_posting", "ai_prohibited"]);
+const NO_RERUN_REASONS: ReadonlySet<string> = new Set(["closed_posting", "ai_prohibited", "already_applied"]);
 
 /** Ekstensi mendukung situs lowongan ini (portal berakun atau ATS yang dikenal), dan bukan hanya bisa dilamar sendiri. */
 export function extensionCanContinue(platform: string | null | undefined, jobUrl: string | null | undefined): boolean {
@@ -205,19 +205,21 @@ export function panelActions(input: PanelInput): StatusActionId[] {
     case "filled_not_sent": {
       // AgentManualSubmit sudah memberi buka formulir dan coba lagi bila ia tampil; panel hanya menambah yang kurang.
       const manual = manualSubmitState(row);
-      add("rerun", approved && !active && !manual?.canRerun);
+      add("rerun", approved && !active && !manual?.canRerun && !NO_RERUN_REASONS.has(row?.reason ?? ""));
       add("open_form", !!url && !manual);
       add("close", approved && !active);
       add("refresh", out.length === 0);
       return out;
     }
-    case "failed_retry":
-      add("rerun", approved && !active);
-      add("continue_extension", approved && !active && !input.consentShown && extensionCanContinue(input.platform, url));
+    case "failed_retry": {
+      const noRerun = NO_RERUN_REASONS.has(row?.reason ?? "");
+      add("rerun", approved && !active && !noRerun);
+      add("continue_extension", approved && !active && !noRerun && !input.consentShown && extensionCanContinue(input.platform, url));
       add("open_form", !!url);
       add("close", approved && !active);
       add("refresh", out.length === 0);
       return out;
+    }
     case "needs_action": {
       if (offersOutcomeChoice(input)) {
         add("confirm_sent");
@@ -231,12 +233,13 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       const manual = manualSubmitState(row);
       const reason = row?.reason ?? "";
       const rerunnable = approved && !active && !hasOwnForm && !manual?.canRerun && !NO_RERUN_REASONS.has(reason);
+      const alreadyApplied = reason === "already_applied";
       // Agen mengalihkan pengisian ke ekstensi (Google Form dengan pertanyaan wajib, unggah berkas, login): "Lanjutkan di
       // ekstensi" dan jawaban ada di blok sendiri, tetapi pengguna yang memilih mengirim sendiri tetap perlu "Sudah
       // terkirim" dan "Tutup" (temuan production 27 November 2026: kartu tanpa jalan keluar selain Muat ulang).
       const handoff = approved && !active && isExtensionHandoffRow(row);
       add("rerun", rerunnable);
-      add("continue_extension", approved && !active && !hasOwnForm && extensionCanContinue(input.platform, url));
+      add("continue_extension", approved && !active && !hasOwnForm && !alreadyApplied && extensionCanContinue(input.platform, url));
       add("open_form", !!url && !manual);
       add("confirm_sent", handoff);
       add("close", approved && !active && (!hasOwnForm || handoff));

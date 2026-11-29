@@ -186,14 +186,14 @@ test("gagal (failed_retry): coba lagi, buka formulir, lanjutkan di ekstensi bila
 });
 
 test("diblokir (login, CAPTCHA, alihkan, validasi, lowongan tutup, AI dilarang): selalu ada jalan, tidak ada coba lagi yang sia-sia", () => {
-  const reasons = ["auth_required", "captcha_blocked", "login_timeout", "external_redirect", "validation_failed", "closed_posting", "ai_prohibited", "no_fields_filled", "file_upload_required", "google_forms_missing_required"];
+  const reasons = ["auth_required", "captcha_blocked", "login_timeout", "external_redirect", "validation_failed", "closed_posting", "ai_prohibited", "no_fields_filled", "file_upload_required", "google_forms_missing_required", "already_applied"];
   for (const reason of reasons) {
     const row = agentRow("completed", { status: "incomplete", details: { reason } });
     const placed = place(approved(), { agent: row });
     assert.equal(placed.tab, "pending", reason);
     const got = panelActions({ stage: placed.stage, approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse" });
     assert.ok(got.length >= 1, `${reason} (${placed.stage}) buntu`);
-    if (reason === "closed_posting" || reason === "ai_prohibited") assert.ok(!got.includes("rerun"), `${reason}: coba lagi tidak ada gunanya`);
+    if (reason === "closed_posting" || reason === "ai_prohibited" || reason === "already_applied") assert.ok(!got.includes("rerun"), `${reason}: coba lagi tidak ada gunanya`);
   }
 });
 
