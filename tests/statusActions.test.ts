@@ -26,6 +26,7 @@ import {
   type PlacementSourceData,
 } from "../src/lib/approvalTabs.ts";
 import { agentLogFacts } from "../src/lib/agentEvidence.ts";
+import { answeredButStillAsked, consentAnswerKey, questionKey, questionsToAnswer } from "../src/lib/formQuestions.ts";
 import { ApiError } from "../src/lib/apiErrors.ts";
 import { AGENT_CLOSED_LABEL, AGENT_USER_CONFIRMED_LABEL, describeAgentApply, describeLogOutcome, describeSentApproval, SENT_VIA_EMAIL_LABEL, type AgentApplyRow } from "../src/lib/agentApplyStatus.ts";
 import { manualSentRow } from "../src/lib/manualSubmit.ts";
@@ -205,6 +206,92 @@ test("pertanyaan dan kode punya formulirnya sendiri: panel tidak menawarkan coba
   const code = agentRow("processing", { status: "awaiting_code", details: { awaiting_until: iso(NOW + 300_000), code_length: 8 } });
   const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row: code });
   assert.deepEqual(got, ["refresh"]);
+});
+
+// ---- kartu ekstensi lama (sebelum 0.1.8): pertanyaan sudah dijawab tetapi tidak bisa diisi, tidak boleh buntu ------
+
+const PRIVACY_LABEL = "I confirm that I have read and acknowledged Recruitment Privacy Notice (https://contoh.co/privacy)";
+
+/** Log ekstensi `ready` (terisi, berhenti sebelum kirim) dengan satu radio persetujuan yang tidak bisa diisi ekstensi. */
+function staleExtensionReadyRow(over: { channel?: "extension" | null; jobType?: string } = {}): AgentApplyRow {
+  const channel = over.channel === null ? {} : { channel: "extension" };
+  return agentRow(
+    "completed",
+    {
+      status: "ready",
+      details: {
+        ...channel,
+        submit_clicked: false,
+        questions: [{ key: "i confirm that i have read", label: PRIVACY_LABEL, kind: "radio", options: ["I confirm"], required: true }],
+      },
+    },
+    { job_type: over.jobType ?? "extension_apply" },
+  );
+}
+
+test("kartu ekstensi lama (ready, satu radio sudah dijawab tetapi tidak terisi): Lanjutkan di ekstensi dan Tutup, tidak buntu", () => {
+  const row = staleExtensionReadyRow();
+  const placed = place(approved(), { agent: row });
+  assert.equal(placed.tab, "pending");
+  assert.equal(placed.stage, "needs_action", "pertanyaan tertunda mengalahkan label 'ready' (waitingForUser)");
+  const key = row.questions![0].key;
+  const input = { stage: placed.stage, approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse" } as const;
+
+  // Sebelum jawaban tersimpan diketahui: kolom jawaban miliknya sendiri, panel tidak menimpanya.
+  const unknown = panelActions(input);
+  assert.ok(!unknown.includes("continue_extension") && !unknown.includes("close"), `tanpa data jawaban: ${JSON.stringify(unknown)}`);
+
+  // Jawaban sudah tersimpan sebelum percobaan itu: tidak ada kolom lagi, jadi ada jalan keluar.
+  const got = panelActions({ ...input, answeredKeys: new Set([key]) });
+  assert.ok(got.includes("continue_extension"), `Lanjutkan di ekstensi hilang: ${JSON.stringify(got)}`);
+  assert.ok(got.includes("close"), `Tutup hilang: ${JSON.stringify(got)}`);
+  assert.ok(got.includes("open_form"));
+  for (const id of got) assert.ok(STAGE_ACTIONS.needs_action.includes(id), `${id} tidak terdaftar`);
+});
+
+test("kartu ekstensi lama: syarat Lanjutkan di ekstensi tetap berlaku (situs didukung, disetujui, tidak aktif, belum dijawab sebagian)", () => {
+  const row = staleExtensionReadyRow();
+  const key = row.questions![0].key;
+  const base = { stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: new Set([key]) } as const;
+  // situs yang tidak didukung ekstensi: tidak ada Lanjutkan, Tutup tetap ada
+  const plain = panelActions({ ...base, jobUrl: "https://contoh.co.id/karier/1", platform: "web" });
+  assert.ok(!plain.includes("continue_extension"));
+  assert.ok(plain.includes("close"));
+  // tugas masih berjalan: tidak ada Lanjutkan dan Tutup
+  const running = { ...row, status: "processing" };
+  const busy = panelActions({ ...base, row: running });
+  assert.ok(!busy.includes("continue_extension") && !busy.includes("close"));
+  // belum disetujui: tidak ada tindakan persetujuan
+  const unapproved = panelActions({ ...base, approvalStatus: "pending" });
+  assert.ok(!unapproved.includes("continue_extension") && !unapproved.includes("close"));
+  // satu pertanyaan lain belum dijawab: kolomnya tampil, panel tidak menimpanya
+  const two: AgentApplyRow = {
+    ...row,
+    questions: [...row.questions!, { key: "kota domisili", label: "Kota domisili", kind: "text", required: true }],
+  };
+  const stillOpen = panelActions({ ...base, row: two });
+  assert.ok(!stillOpen.includes("continue_extension") && !stillOpen.includes("close"));
+});
+
+test("kartu ekstensi lama: jawaban persetujuan tersimpan (kunci terikat persetujuan) -> answeredButStillAsked -> ada jalan keluar", () => {
+  const row = staleExtensionReadyRow();
+  const approvalId = "ap-1";
+  const saved = [{ question_key: consentAnswerKey(approvalId, questionKey(PRIVACY_LABEL)), answer: "I confirm", updated_at: iso(NOW - 3_600_000) }];
+  const answeredKeys = answeredButStillAsked(questionsToAnswer(row), saved, { approvalId, ranAt: row.logged_at });
+  assert.deepEqual([...answeredKeys], [row.questions![0].key]);
+  const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys });
+  assert.ok(got.includes("continue_extension") && got.includes("close"), JSON.stringify(got));
+  // jawaban belum tersimpan: kolom jawaban masih ada, jadi tidak ada jalan pintas
+  const none = answeredButStillAsked(questionsToAnswer(row), [], { approvalId, ranAt: row.logged_at });
+  const stuck = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: none });
+  assert.ok(!stuck.includes("continue_extension") && !stuck.includes("close"), JSON.stringify(stuck));
+});
+
+test("kartu worker dengan jawaban tersimpan: aturan lama tidak berubah", () => {
+  const row = staleExtensionReadyRow({ channel: null, jobType: "apply" });
+  const key = row.questions![0].key;
+  const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: new Set([key]) });
+  assert.ok(!got.includes("continue_extension") && !got.includes("close") && !got.includes("rerun"), JSON.stringify(got));
 });
 
 // ---- Riwayat: terkirim, diganti, ditutup ------------------------------------------------------------

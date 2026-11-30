@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useSavedAnswers, type SavedAnswersState } from "@/hooks/useSavedAnswers";
 import { AlertCircle, CheckCircle2, HelpCircle, Loader2 } from "lucide-react";
 import { isAgentApplyActive, type AgentApplyRow } from "@/lib/agentApplyStatus";
 import {
@@ -25,10 +26,8 @@ import {
   answersByKey,
   describeAnswerError,
   describeRerunError,
-  listAnswers,
   rerunApproval,
   saveAnswers,
-  type SavedAnswer,
 } from "@/services/formAnswerService";
 
 const INTRO =
@@ -50,40 +49,6 @@ interface Props {
   row: AgentApplyRow | null | undefined;
   /** Dipanggil sesudah backend menerima tugas ulang, supaya halaman memperbarui status agen dan memulai polling. */
   onRerun: (approvalId: string) => void;
-}
-
-interface SavedAnswersState {
-  /** Jawaban tersimpan milik pengguna; null selama belum dimuat atau bila muatannya milik percobaan sebelumnya. */
-  rows: SavedAnswer[] | null;
-  tableMissing: boolean;
-}
-
-/**
- * Jawaban tersimpan dimuat satu kali per percobaan (`reloadKey`), dipakai untuk mengisi isian lebih dulu dan untuk
- * mengenali pertanyaan yang sudah dijawab tetapi tetap dilaporkan belum terjawab (penjaga pengulangan).
- */
-function useSavedAnswers(enabled: boolean, reloadKey: string): SavedAnswersState {
-  const [state, setState] = useState<SavedAnswersState & { key: string }>({ rows: null, tableMissing: false, key: "" });
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    listAnswers()
-      .then((rows) => {
-        if (alive) setState({ rows, tableMissing: false, key: reloadKey });
-      })
-      .catch((err) => {
-        if (!alive) return;
-        if (err instanceof AnswersTableMissingError) setState({ rows: [], tableMissing: true, key: reloadKey });
-        else {
-          console.warn("[agentQuestions] jawaban tersimpan belum bisa dimuat:", err);
-          setState({ rows: [], tableMissing: false, key: reloadKey });
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [enabled, reloadKey]);
-  return state.key === reloadKey ? { rows: state.rows, tableMissing: state.tableMissing } : { rows: null, tableMissing: false };
 }
 
 /**

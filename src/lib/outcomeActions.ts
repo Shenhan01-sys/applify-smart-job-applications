@@ -105,6 +105,23 @@ export interface PanelInput {
   /** jobs.external_url; hanya http(s) yang dipakai. */
   jobUrl?: string | null;
   platform?: string | null;
+  /**
+   * Kunci pertanyaan yang jawabannya sudah tersimpan sebelum percobaan terbaru tetapi tetap dilaporkan belum terjawab
+   * (`answeredButStillAsked`). Hanya dibaca untuk log Ekstensi Browser; null atau kosong berarti belum diketahui.
+   */
+  answeredKeys?: ReadonlySet<string> | null;
+}
+
+/**
+ * Pertanyaan yang masih punya kolom jawaban di kartu. Pada log Ekstensi Browser, pertanyaan yang jawabannya sudah
+ * tersimpan tetapi tetap tidak terisi (AgentQuestions menampilkannya sebagai "Isi sendiri di halaman lowongan", tanpa
+ * kolom) tidak dihitung: kartu tidak lagi menunggu jawaban, jadi panel wajib memberi jalan keluar. Log worker tetap
+ * memakai semua pertanyaan.
+ */
+export function questionsWithOwnForm(row: AgentApplyRow | null | undefined, answeredKeys?: ReadonlySet<string> | null) {
+  const all = questionsToAnswer(row);
+  if (row?.channel !== "extension" || !answeredKeys || answeredKeys.size === 0) return all;
+  return all.filter((q) => !answeredKeys.has(q.key));
 }
 
 /** Alasan berhenti yang tidak ada gunanya dijalankan ulang: situs menutup lowongan atau melarang AI. */
@@ -227,7 +244,9 @@ export function panelActions(input: PanelInput): StatusActionId[] {
         return out;
       }
       // Kode keamanan dan pertanyaan punya formulirnya sendiri; panel tidak menimpanya dengan tombol lain.
-      const hasOwnForm = awaitingCodeState(row).waiting || questionsToAnswer(row).length > 0;
+      // Log ekstensi lama yang pertanyaannya sudah dijawab tetapi tidak bisa diisi tidak punya formulir lagi: "Lanjutkan di
+      // ekstensi" dan "Tutup" muncul (sebelum itu kartunya hanya punya "Buka formulir lowongan").
+      const hasOwnForm = awaitingCodeState(row).waiting || questionsWithOwnForm(row, input.answeredKeys).length > 0;
       const manual = manualSubmitState(row);
       const reason = row?.reason ?? "";
       const rerunnable = approved && !active && !hasOwnForm && !manual?.canRerun && !NO_RERUN_REASONS.has(reason);

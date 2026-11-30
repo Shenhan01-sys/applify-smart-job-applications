@@ -7,8 +7,10 @@ import {
 import { automationApi } from "@/services/automationApi";
 import { describeRerunError, rerunApproval } from "@/services/formAnswerService";
 import { describeConsentError } from "@/lib/extensionConsent";
+import { useSavedAnswers } from "@/hooks/useSavedAnswers";
+import { answeredButStillAsked, questionsToAnswer } from "@/lib/formQuestions";
 import { safeJobUrl } from "@/lib/manualSubmit";
-import type { AgentApplyRow } from "@/lib/agentApplyStatus";
+import { isAgentApplyActive, type AgentApplyRow } from "@/lib/agentApplyStatus";
 import type { ApprovalStage } from "@/lib/approvalTabs";
 import {
   ACTION_LABEL,
@@ -76,7 +78,13 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   const [busy, setBusy] = useState<StatusActionId | null>(null);
   const [error, setError] = useState("");
 
-  const actions = panelActions({ stage, approvalStatus, row, jobUrl, platform });
+  // Log Ekstensi Browser lama (sebelum kirim otomatis) yang pertanyaannya sudah dijawab tetapi tidak bisa diisi:
+  // AgentQuestions tidak lagi menampilkan kolom jawaban, jadi panel memberi "Lanjutkan di ekstensi" dan "Tutup".
+  const checkAnswered = stage === "needs_action" && approvalStatus === "approved" && row?.channel === "extension" && !isAgentApplyActive(row) && questionsToAnswer(row).length > 0;
+  const saved = useSavedAnswers(checkAnswered, `${approvalId}|${row?.logged_at ?? ""}`);
+  const answeredKeys = checkAnswered ? answeredButStillAsked(questionsToAnswer(row), saved.rows, { approvalId, ranAt: row?.logged_at }) : null;
+
+  const actions = panelActions({ stage, approvalStatus, row, jobUrl, platform, answeredKeys });
   if (actions.length === 0) return null;
   const choice = offersOutcomeChoice({ stage, approvalStatus, row });
   const explanation = terminalExplanation(stage, approvalStatus);
