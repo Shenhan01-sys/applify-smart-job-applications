@@ -4,11 +4,13 @@ import { isAgentApplyActive, type AgentApplyRow } from "@/lib/agentApplyStatus";
 import {
   ANSWERS_TABLE_MISSING_TEXT,
   ANSWER_NO,
+  ANSWER_SAVED_NOT_FILLED_TEXT,
   ANSWER_YES,
   ERROR_NO_ANSWERS,
   MAX_ANSWER_LENGTH,
   RERUN_STARTED_TEXT,
   SELF_FILL_LABEL,
+  answeredButStillAsked,
   answersToRows,
   fileUploadInstruction,
   initialAnswers,
@@ -26,6 +28,7 @@ import {
   listAnswers,
   rerunApproval,
   saveAnswers,
+  type SavedAnswer,
 } from "@/services/formAnswerService";
 
 const INTRO =
@@ -49,6 +52,40 @@ interface Props {
   onRerun: (approvalId: string) => void;
 }
 
+interface SavedAnswersState {
+  /** Jawaban tersimpan milik pengguna; null selama belum dimuat atau bila muatannya milik percobaan sebelumnya. */
+  rows: SavedAnswer[] | null;
+  tableMissing: boolean;
+}
+
+/**
+ * Jawaban tersimpan dimuat satu kali per percobaan (`reloadKey`), dipakai untuk mengisi isian lebih dulu dan untuk
+ * mengenali pertanyaan yang sudah dijawab tetapi tetap dilaporkan belum terjawab (penjaga pengulangan).
+ */
+function useSavedAnswers(enabled: boolean, reloadKey: string): SavedAnswersState {
+  const [state, setState] = useState<SavedAnswersState & { key: string }>({ rows: null, tableMissing: false, key: "" });
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    listAnswers()
+      .then((rows) => {
+        if (alive) setState({ rows, tableMissing: false, key: reloadKey });
+      })
+      .catch((err) => {
+        if (!alive) return;
+        if (err instanceof AnswersTableMissingError) setState({ rows: [], tableMissing: true, key: reloadKey });
+        else {
+          console.warn("[agentQuestions] jawaban tersimpan belum bisa dimuat:", err);
+          setState({ rows: [], tableMissing: false, key: reloadKey });
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [enabled, reloadKey]);
+  return state.key === reloadKey ? { rows: state.rows, tableMissing: state.tableMissing } : { rows: null, tableMissing: false };
+}
+
 /**
  * "Agen butuh jawabanmu": pertanyaan yang tidak bisa dijawab agen dari profil (log percobaan terbaru,
  * details.questions). Muncul hanya bila percobaan terbaru belum terkirim dan tidak ada tugas agen yang sedang
@@ -57,6 +94,10 @@ interface Props {
  * Log worker: lalu tugas apply yang sama diantrekan ulang (POST /api/approvals/:id/rerun).
  * Log Ekstensi Browser (`row.channel === "extension"`): tidak ada tugas worker yang dijalankan ulang. Pengguna
  * kembali ke tab lowongan dan mengisi ulang dari panel ekstensi.
+ * Penjaga pengulangan: pertanyaan yang jawabannya sudah tersimpan sebelum percobaan terbaru tetapi tetap dilaporkan belum
+ * terjawab (ekstensi tidak bisa mengisinya) tidak ditanyakan lagi. Kartu menjelaskan "Jawabanmu sudah tersimpan, tetapi
+ * kolom ini belum bisa diisi otomatis. Isi langsung di halaman lalu kirim.", tanpa isian dan tanpa tombol jalankan ulang.
+ * Jawaban persetujuan ditulis dengan kunci terikat persetujuan ini (sama dengan panel ekstensi), supaya perencana menemukannya.
  * Kolom rahasia (`kind: "secret_skip"`) tidak punya isian: hanya ditampilkan sebagai "Isi sendiri di halaman lowongan".
  * Berkas yang tidak terpasang (`kind: "file"`, mis. "Unggah CV secara manual") juga tanpa isian: ditampilkan sebagai
  * petunjuk untuk mengunggahnya sendiri di tab lowongan.
@@ -68,6 +109,7 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   const extension = row?.channel === "extension";
   const active = isAgentApplyActive(row);
   const [started, setStarted] = useState(false);
+  const saved = useSavedAnswers(!active && questions.length > 0, `${approvalId}|${row?.logged_at ?? ""}`);
 
   // Catatan "Agen berjalan lagi" hanya selama tugas ulang itu berjalan; sesudah selesai, formulir (bila masih
   // ada pertanyaan) atau tidak ada apa-apa yang tampil.
@@ -83,13 +125,20 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   if (active) return started ? <StartedNote /> : null;
   if (questions.length === 0 && selfFill.length === 0 && uploads.length === 0) return null;
   // Hanya kolom rahasia dan berkas: tidak ada yang bisa dijawab di sini, jadi tidak ada formulir dan tombol simpan.
-  if (questions.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} />;
+  if (questions.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={[]} />;
+  // Sudah dijawab sebelum percobaan ini, tetapi tetap belum terisi: tidak ditanyakan lagi (penjaga pengulangan).
+  const answeredKeys = answeredButStillAsked(questions, saved.rows, { approvalId, ranAt: row?.logged_at });
+  const open = questions.filter((q) => !answeredKeys.has(q.key));
+  const answered = questions.filter((q) => answeredKeys.has(q.key));
+  if (open.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={answered} />;
   const formKey = `${[...questions, ...selfFill, ...uploads].map((q) => q.key).join("\u0001")}|${row?.logged_at ?? ""}`;
   return (
     <QuestionForm
       key={formKey}
       approvalId={approvalId}
-      questions={questions}
+      questions={open}
+      answered={answered}
+      saved={saved}
       selfFill={selfFill}
       uploads={uploads}
       extension={extension}
@@ -101,16 +150,40 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   );
 }
 
-function SelfFillCard({ questions, uploads }: { questions: PendingQuestion[]; uploads: PendingQuestion[] }) {
+function SelfFillCard({ questions, uploads, answered }: { questions: PendingQuestion[]; uploads: PendingQuestion[]; answered: PendingQuestion[] }) {
   const headingId = `${useId()}-heading`;
   return (
     <section aria-labelledby={headingId} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
       <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
         <HelpCircle className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {SELF_FILL_LABEL}
       </h4>
+      <AnsweredList questions={answered} />
       <SelfFillList questions={questions} />
       <UploadList questions={uploads} />
     </section>
+  );
+}
+
+/**
+ * Pertanyaan yang jawabannya sudah tersimpan tetapi tetap tidak terisi otomatis: hanya label dan penjelasan, tanpa
+ * kolom isian, supaya pengguna tidak menjawab dan menjalankan ulang tanpa akhir.
+ */
+function AnsweredList({ questions }: { questions: PendingQuestion[] }) {
+  if (questions.length === 0) return null;
+  return (
+    <div data-testid="agent-answered-not-filled" className="mt-3">
+      <ul className="space-y-2">
+        {questions.map((q) => (
+          <li key={q.key} className="rounded-lg border-2 border-black/[8%] px-3 py-2">
+            <span className="block text-xs font-semibold leading-snug break-words">
+              {q.label}
+              {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
+            </span>
+            <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{ANSWER_SAVED_NOT_FILLED_TEXT}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -165,6 +238,8 @@ function StartedNote() {
 function QuestionForm({
   approvalId,
   questions,
+  answered,
+  saved,
   selfFill,
   uploads,
   extension,
@@ -172,6 +247,8 @@ function QuestionForm({
 }: {
   approvalId: string;
   questions: PendingQuestion[];
+  answered: PendingQuestion[];
+  saved: SavedAnswersState;
   selfFill: PendingQuestion[];
   uploads: PendingQuestion[];
   extension: boolean;
@@ -182,32 +259,21 @@ function QuestionForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [tableMissing, setTableMissing] = useState(false);
+  const [tableMissingOnSave, setTableMissingOnSave] = useState(false);
+  const tableMissing = saved.tableMissing || tableMissingOnSave;
 
   // Isi lebih dulu dari jawaban tersimpan (kunci pertanyaan sama), tanpa menimpa yang sudah diketik pengguna.
   useEffect(() => {
-    let alive = true;
-    listAnswers()
-      .then((rows) => {
-        if (!alive) return;
-        const prefill = initialAnswers(questions, answersByKey(rows));
-        setAnswers((prev) => {
-          const next = { ...prev };
-          for (const q of questions) if (!prev[q.key] && prefill[q.key]) next[q.key] = prefill[q.key];
-          return next;
-        });
-      })
-      .catch((err) => {
-        if (!alive) return;
-        if (err instanceof AnswersTableMissingError) setTableMissing(true);
-        else console.warn("[agentQuestions] jawaban tersimpan belum bisa dimuat:", err);
-      });
-    return () => {
-      alive = false;
-    };
-    // questions tidak berubah selama formulir ini hidup (kuncinya mengikuti pertanyaan)
+    if (!saved.rows) return;
+    const prefill = initialAnswers(questions, answersByKey(saved.rows));
+    setAnswers((prev) => {
+      const next = { ...prev };
+      for (const q of questions) if (!prev[q.key] && prefill[q.key]) next[q.key] = prefill[q.key];
+      return next;
+    });
+    // `questions` hanya menyusut (pertanyaan yang sudah dijawab dikeluarkan) selama formulir ini hidup
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [saved.rows]);
 
   const setAnswer = (key: string, value: string) => {
     setAnswers((a) => ({ ...a, [key]: value }));
@@ -233,7 +299,7 @@ function QuestionForm({
       if (first >= 0) document.getElementById(fieldId(first))?.focus();
       return;
     }
-    const rows = answersToRows(questions, answers);
+    const rows = answersToRows(questions, answers, approvalId);
     if (rows.length === 0) {
       setFormError(ERROR_NO_ANSWERS);
       return;
@@ -242,7 +308,7 @@ function QuestionForm({
     try {
       await saveAnswers(rows);
     } catch (err) {
-      if (err instanceof AnswersTableMissingError) setTableMissing(true);
+      if (err instanceof AnswersTableMissingError) setTableMissingOnSave(true);
       setFormError(describeAnswerError(err, "Jawabanmu belum bisa disimpan. Coba lagi."));
       setBusy(false);
       return;
@@ -415,6 +481,7 @@ function QuestionForm({
         </div>
       </form>
 
+      <AnsweredList questions={answered} />
       <SelfFillList questions={selfFill} />
       <UploadList questions={uploads} />
     </section>

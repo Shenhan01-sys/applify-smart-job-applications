@@ -190,7 +190,9 @@ test.describe("Persetujuan: kartu pertanyaan agen", () => {
     expect(rows).toEqual([
       { user_id: TEST_USER_ID, question_key: QUESTIONS[0].key, question_label: QUESTIONS[0].label, answer: "Karena produknya membantu pencari kerja." },
       { user_id: TEST_USER_ID, question_key: QUESTIONS[1].key, question_label: QUESTIONS[1].label, answer: "Yes" },
-      { user_id: TEST_USER_ID, question_key: QUESTIONS[2].key, question_label: QUESTIONS[2].label, answer: "Yes" },
+      // Pertanyaan persetujuan ditulis dengan kunci terikat persetujuan ini, sama dengan panel ekstensi (UAT P01, 30 November 2026):
+      // perencana ekstensi hanya membaca kunci itu untuk persetujuan, jadi jawaban di bank umum tidak pernah ditemukan.
+      { user_id: TEST_USER_ID, question_key: `consent:apr-q:${QUESTIONS[2].key}`, question_label: QUESTIONS[2].label, answer: "Yes" },
     ]);
 
     const reruns = backend.callsTo("POST", "/api/approvals/apr-q/rerun");
@@ -208,6 +210,60 @@ test.describe("Persetujuan: kartu pertanyaan agen", () => {
     ];
     await app.goto("/approvals");
     await expect(app.getByLabel(QUESTIONS[0].label)).toHaveValue("Jawaban dari lowongan lain.");
+  });
+
+  const SAVED_NOT_FILLED = "Jawabanmu sudah tersimpan, tetapi kolom ini belum bisa diisi otomatis. Isi langsung di halaman lalu kirim.";
+
+  test("pertanyaan yang jawabannya tersimpan sebelum percobaan terakhir tetapi tetap dilaporkan: dijelaskan, tidak ditanyakan lagi", async ({ app, backend }) => {
+    seedQuestions(backend);
+    // Persetujuan dijawab (kunci terikat) sebelum log terakhir (1 menit lalu), tetapi log tetap menanyakannya: lingkaran UAT P01.
+    backend.state.answers = [
+      { id: "ans-c", question_key: `consent:apr-q:${QUESTIONS[2].key}`, question_label: QUESTIONS[2].label, answer: "Yes", updated_at: isoAgo(2 * 60_000) },
+    ];
+    await app.goto("/approvals");
+
+    await expect(app.getByRole("heading", { name: "Agen butuh jawabanmu" })).toBeVisible();
+    await expect(app.getByText("2 pertanyaan")).toBeVisible();
+    const note = app.getByTestId("agent-answered-not-filled");
+    await expect(note).toContainText(QUESTIONS[2].label);
+    await expect(note).toContainText(SAVED_NOT_FILLED);
+    await expect(app.getByRole("group", { name: QUESTIONS[2].label })).toHaveCount(0);
+    // Dua pertanyaan lain tetap bisa dijawab.
+    await expect(app.getByLabel(QUESTIONS[0].label)).toBeVisible();
+    await expect(app.getByLabel(QUESTIONS[1].label)).toBeVisible();
+  });
+
+  test("semua pertanyaan sudah dijawab dan tetap dilaporkan: hanya penjelasan, tanpa isian dan tanpa tombol jalankan ulang", async ({ app, backend }) => {
+    seedQuestions(backend);
+    const before = isoAgo(2 * 60_000);
+    backend.state.answers = [
+      { id: "ans-0", question_key: QUESTIONS[0].key, question_label: QUESTIONS[0].label, answer: "Karena produknya membantu.", updated_at: before },
+      { id: "ans-1", question_key: QUESTIONS[1].key, question_label: QUESTIONS[1].label, answer: "Yes", updated_at: before },
+      { id: "ans-2", question_key: `consent:apr-q:${QUESTIONS[2].key}`, question_label: QUESTIONS[2].label, answer: "Yes", updated_at: before },
+    ];
+    await app.goto("/approvals");
+
+    await expect(app.getByRole("heading", { name: "Isi sendiri di halaman lowongan" })).toBeVisible();
+    const note = app.getByTestId("agent-answered-not-filled");
+    for (const q of QUESTIONS) await expect(note).toContainText(q.label);
+    await expect(note.getByText(SAVED_NOT_FILLED)).toHaveCount(QUESTIONS.length);
+    await expect(app.getByRole("button", { name: "Simpan jawaban dan jalankan agen lagi" })).toHaveCount(0);
+    await expect(app.getByRole("heading", { name: "Agen butuh jawabanmu" })).toHaveCount(0);
+    expect(backend.restWrites).toHaveLength(0);
+    expect(backend.callsTo("POST", "/api/approvals/apr-q/rerun")).toHaveLength(0);
+  });
+
+  test("jawaban bank umum untuk persetujuan lain tidak membuktikan jawaban persetujuan ini: pertanyaan persetujuan tetap ditanyakan", async ({ app, backend }) => {
+    seedQuestions(backend);
+    backend.state.answers = [
+      { id: "ans-g", question_key: QUESTIONS[2].key, question_label: QUESTIONS[2].label, answer: "Yes", updated_at: isoAgo(2 * 60_000) },
+      { id: "ans-o", question_key: `consent:apr-lain:${QUESTIONS[2].key}`, question_label: QUESTIONS[2].label, answer: "Yes", updated_at: isoAgo(2 * 60_000) },
+    ];
+    await app.goto("/approvals");
+
+    await expect(app.getByText("3 pertanyaan")).toBeVisible();
+    await expect(app.getByRole("group", { name: QUESTIONS[2].label })).toBeVisible();
+    await expect(app.getByTestId("agent-answered-not-filled")).toHaveCount(0);
   });
 });
 

@@ -75,6 +75,44 @@ export function questionKey(label: unknown): string {
     .trim();
 }
 
+/**
+ * Jawaban persetujuan (syarat, privasi, "I acknowledge and consent ...") hanya berlaku untuk SATU persetujuan lamaran,
+ * jadi disimpan dengan kunci terikat `consent:<approvalId>:<questionKey>`, bukan di bank jawaban umum yang dipakai ulang
+ * di lowongan lain dan oleh worker. Panel ekstensi menulis kunci yang sama lewat backend (POST /api/extension/answers),
+ * dan perencana ekstensi membacanya untuk persetujuan yang sama. Aturan di bawah HARUS sama persis dengan
+ * `CONSENT_RE`, `MARKETING_OPT_IN_RE`, `isConsentAnswerLabel`, `consentAnswerKey`, dan `legacyConsentAnswerKey` di
+ * `backend/services/extension-planner.ts`; uji `consentAnswerKey` membandingkannya dengan nilai dari backend.
+ */
+export const CONSENT_ANSWER_PREFIX = "consent:";
+const CONSENT_KEY_MAX = 200;
+const CONSENT_RE =
+  /syarat|ketentuan|kebijakan privasi|terms|privacy|consent|setuju|agree|personal data|data pribadi|data processing|data controller|pemrosesan data|pengolahan data|gdpr/i;
+const MARKETING_OPT_IN_RE = /newsletter|promo|marketing|info lowongan/i;
+
+/** Label pertanyaan yang jawabannya disimpan sebagai persetujuan terikat: persetujuan, bukan opt-in pemasaran. */
+export const isConsentAnswerLabel = (label: string): boolean => CONSENT_RE.test(label) && !MARKETING_OPT_IN_RE.test(label);
+
+/** FNV-1a 32 bit atas teks ASCII (kunci pertanyaan hanya a-z, 0-9, spasi), delapan angka heksadesimal. */
+export function fnv1a32Hex(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+/** Kunci terikat paling lama 200 karakter. Yang terpotong diberi sidik `~<fnv1a>` dari kunci pertanyaan utuh. */
+export function consentAnswerKey(approvalId: string, qKey: string): string {
+  const full = `${CONSENT_ANSWER_PREFIX}${approvalId}:${qKey}`;
+  return full.length <= CONSENT_KEY_MAX ? full : `${full.slice(0, CONSENT_KEY_MAX - 9)}~${fnv1a32Hex(qKey)}`;
+}
+
+/** Bentuk lama (dipotong begitu saja ke 200 karakter) yang masih ada di database; hanya dibaca. */
+export function legacyConsentAnswerKey(approvalId: string, qKey: string): string {
+  return `${CONSENT_ANSWER_PREFIX}${approvalId}:${qKey}`.slice(0, CONSENT_KEY_MAX);
+}
+
 function cleanOptions(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const seen = new Set<string>();
@@ -275,16 +313,77 @@ export interface AnswerRow {
   answer: string;
 }
 
-/** Baris untuk tabel user_form_answers. Pertanyaan tanpa jawaban tidak ikut; teks dipangkas ke batas kolom. */
-export function answersToRows(questions: readonly PendingQuestion[], answers: Record<string, string> | null | undefined): AnswerRow[] {
+/**
+ * Baris untuk tabel user_form_answers. Pertanyaan tanpa jawaban tidak ikut; teks dipangkas ke batas kolom.
+ * Dengan `approvalId`, jawaban pertanyaan persetujuan (`isConsentAnswerLabel`) ditulis dengan kunci terikat pada
+ * persetujuan itu, sama dengan jalur panel ekstensi, sehingga perencana menemukannya pada isi ulang berikutnya dan
+ * jawaban itu tidak pernah dipakai ulang di lowongan lain. Tanpa `approvalId`, semua baris masuk bank umum.
+ */
+export function answersToRows(
+  questions: readonly PendingQuestion[],
+  answers: Record<string, string> | null | undefined,
+  approvalId?: string | null
+): AnswerRow[] {
   const rows: AnswerRow[] = [];
   for (const q of questions ?? []) {
     if (q.kind === "secret_skip" || q.kind === "file") continue;
     const text = answerOf(answers, q.key).slice(0, MAX_ANSWER_LENGTH);
     if (!text) continue;
-    rows.push({ question_key: q.key.slice(0, MAX_KEY_LENGTH), question_label: q.label.slice(0, MAX_LABEL_LENGTH), answer: text });
+    const key = approvalId && isConsentAnswerLabel(q.label) ? consentAnswerKey(approvalId, questionKey(q.label)) : q.key.slice(0, MAX_KEY_LENGTH);
+    rows.push({ question_key: key, question_label: q.label.slice(0, MAX_LABEL_LENGTH), answer: text });
   }
   return rows;
+}
+
+/** Baris jawaban tersimpan yang dibutuhkan penjaga pengulangan (bentuk `SavedAnswer` di formAnswerService). */
+export interface SavedAnswerFacts {
+  question_key: string;
+  answer: string;
+  updated_at?: string | null;
+}
+
+/**
+ * Pertanyaan yang jawabannya SUDAH tersimpan sebelum percobaan terbaru (`ranAt`), tetapi percobaan itu tetap
+ * melaporkannya belum terjawab. Menjawab dan menjalankan lagi tidak akan mengubah apa pun untuk pertanyaan ini
+ * (ekstensi tidak bisa mengisinya, atau pilihannya tidak ada di halaman), jadi kartu tidak boleh menanyakannya lagi.
+ * Hasilnya himpunan `question.key`.
+ *
+ * Pertanyaan persetujuan hanya dihitung dari baris terikat persetujuan ini (kunci baru atau lama): baris bank umum
+ * tidak membuktikan jawaban untuk persetujuan ini. Pertanyaan lain dihitung dari bank umum menurut kuncinya, dan
+ * jawaban pilihan harus salah satu pilihan di formulir (jawaban yang tak cocok perlu dikoreksi pengguna, bukan macet).
+ * Baris tanpa waktu, atau yang ditulis sesudah `ranAt`, tidak dihitung: jawaban itu belum dicoba oleh percobaan mana pun.
+ */
+export function answeredButStillAsked(
+  questions: readonly PendingQuestion[],
+  saved: readonly SavedAnswerFacts[] | null | undefined,
+  ctx: { approvalId: string; ranAt: string | null | undefined }
+): Set<string> {
+  const out = new Set<string>();
+  const ran = typeof ctx.ranAt === "string" ? Date.parse(ctx.ranAt) : NaN;
+  if (!Number.isFinite(ran) || !Array.isArray(saved) || saved.length === 0) return out;
+  const byKey = new Map<string, SavedAnswerFacts>();
+  for (const row of saved) if (row && typeof row.question_key === "string") byKey.set(row.question_key, row);
+  const before = (row: SavedAnswerFacts | undefined): boolean => {
+    if (!row || typeof row.answer !== "string" || !row.answer.trim() || typeof row.updated_at !== "string") return false;
+    const at = Date.parse(row.updated_at);
+    return Number.isFinite(at) && at < ran;
+  };
+  for (const q of questions ?? []) {
+    if (q.kind === "secret_skip" || q.kind === "file") continue;
+    if (isConsentAnswerLabel(q.label)) {
+      const qKey = questionKey(q.label);
+      const keys = [consentAnswerKey(ctx.approvalId, qKey), legacyConsentAnswerKey(ctx.approvalId, qKey)];
+      if (keys.some((k) => before(byKey.get(k)))) out.add(q.key);
+      continue;
+    }
+    const row = byKey.get(q.key);
+    if (!before(row)) continue;
+    const text = (row as SavedAnswerFacts).answer.trim();
+    if ((q.kind === "select" || q.kind === "radio") && q.options && !q.options.includes(text)) continue;
+    if (q.kind === "check" && text !== ANSWER_YES && text !== ANSWER_NO) continue;
+    out.add(q.key);
+  }
+  return out;
 }
 
 // ---- Pesan untuk pengguna ----
@@ -295,6 +394,12 @@ export const RERUN_STARTED_TEXT = "Agen berjalan lagi dengan jawabanmu.";
 export const EXTENSION_ANSWERS_SAVED_TEXT =
   "Jawaban tersimpan. Kembali ke tab lowongan lalu klik Simpan jawaban dan isi ulang di panel Applify.";
 export const SELF_FILL_LABEL = "Isi sendiri di halaman lowongan";
+/**
+ * Jawaban sudah tersimpan dan dipakai oleh percobaan terbaru, tetapi kolomnya tetap tidak terisi. Menjawab lagi dan
+ * menjalankan ulang hanya mengulang hasil yang sama, jadi pengguna diminta mengisinya langsung di halaman.
+ */
+export const ANSWER_SAVED_NOT_FILLED_TEXT =
+  "Jawabanmu sudah tersimpan, tetapi kolom ini belum bisa diisi otomatis. Isi langsung di halaman lalu kirim.";
 export const ERROR_NO_ANSWERS = "Isi minimal satu jawaban dulu.";
 
 /**
