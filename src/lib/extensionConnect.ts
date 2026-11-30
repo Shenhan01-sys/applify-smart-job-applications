@@ -13,8 +13,8 @@ export const EXTENSION_GUIDE_LINK_LABEL = "Baca panduan pasang ekstensi";
  */
 export const EXTENSION_DOWNLOAD_HREF = "/downloads/applify-extension-uat.zip";
 export const EXTENSION_DOWNLOAD_FILENAME = "applify-extension-uat.zip";
-export const EXTENSION_DOWNLOAD_VERSION = "0.1.8";
-export const EXTENSION_DOWNLOAD_SHA256 = "22c422e5c444159365197c58ea6e02af2aee43f02e4ef1a8ed237578d5ae3b7b";
+export const EXTENSION_DOWNLOAD_VERSION = "0.1.9";
+export const EXTENSION_DOWNLOAD_SHA256 = "c2562db953a6770f75725b5bb6e047730ae67894da8cb6c050effdea078bf1b4";
 export const EXTENSION_DOWNLOAD_LABEL = "Unduh ekstensi (zip)";
 /** ID tetap dari `key` di manifest paket UAT, sama di semua laptop. */
 export const EXTENSION_UAT_ID = "ikojbhmbbaignmlkcdailnbnekneplkj";
