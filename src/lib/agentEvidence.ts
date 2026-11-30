@@ -119,7 +119,17 @@ export interface AgentLogFacts {
   extension_handoff?: boolean;
   /** details.handoff_reason: google_login | file_upload | captcha | missing_required. */
   handoff_reason?: string | null;
+  /**
+   * details.auto_submit_code pada log ekstensi dengan reason auto_submit_stopped: kode alasan Ekstensi Browser tidak mengeklik kirim
+   * sendiri sesudah mengisi formulir (mis. missing_required_fields, origin_mismatch, switch_off). Kunci ini hanya ada pada log itu.
+   */
+  auto_submit_code?: string;
+  /** details.auto_submit_message: kalimat singkat berbahasa Indonesia dari ekstensi yang menjelaskan alasannya. Hanya pada log itu. */
+  auto_submit_message?: string;
 }
+
+/** details.reason pada log `ready` yang ditulis backend saat ekstensi memberi tahu kirim otomatisnya berhenti. */
+export const AUTO_SUBMIT_STOPPED_REASON = "auto_submit_stopped";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -286,6 +296,13 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     ...(nextSteps.length > 0 ? { next_steps: nextSteps } : {}),
     ...(details.extension_handoff === true ? { extension_handoff: true } : {}),
     ...(cleanText(details.handoff_reason, 40) ? { handoff_reason: cleanText(details.handoff_reason, 40) } : {}),
+    // Hanya dari log ekstensi yang berhenti sebelum klik kirim: teks bebas dari ekstensi, dipotong dan hanya dibaca bila reason cocok.
+    ...(fromExtension && details.reason === AUTO_SUBMIT_STOPPED_REASON && cleanText(details.auto_submit_message, 300)
+      ? {
+          auto_submit_message: cleanText(details.auto_submit_message, 300) as string,
+          ...(cleanText(details.auto_submit_code, 60) ? { auto_submit_code: cleanText(details.auto_submit_code, 60) as string } : {}),
+        }
+      : {}),
   };
 }
 

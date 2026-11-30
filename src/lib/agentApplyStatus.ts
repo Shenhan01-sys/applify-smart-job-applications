@@ -5,7 +5,7 @@ import {
   isQueueSkipped,
   queueStatusHint,
 } from "./statusLabels.ts";
-import type { AgentLogFacts } from "./agentEvidence.ts";
+import { AUTO_SUBMIT_STOPPED_REASON, type AgentLogFacts } from "./agentEvidence.ts";
 import { describeExtensionWait, type ExtensionWaitReason } from "./extensionWaitReason.ts";
 import { questionsToAnswer } from "./formQuestions.ts";
 import { safeJobUrl } from "./manualSubmit.ts";
@@ -210,6 +210,18 @@ export const AGENT_CODE_REJECTED_HINT =
  */
 export const GOOGLE_FORMS_MISSING_LABEL = "Formulir punya pertanyaan wajib yang belum terjawab";
 
+/**
+ * Ekstensi mengisi formulir sampai siap tetapi kirim otomatisnya berhenti sebelum klik, dan ia menyebut alasannya
+ * (log ready dengan reason auto_submit_stopped). Teks dari ekstensi dipakai apa adanya; tanpa teks, kalimat umum.
+ */
+export const AGENT_AUTO_SUBMIT_STOPPED_LABEL = "Terisi, kirim otomatis berhenti";
+export const AGENT_AUTO_SUBMIT_STOPPED_FALLBACK = "Ekstensi Browser tidak mengeklik kirim sendiri.";
+export function autoSubmitStoppedHint(message: string | null | undefined): string {
+  const text = typeof message === "string" && message.trim() ? message.trim() : AGENT_AUTO_SUBMIT_STOPPED_FALLBACK;
+  const reason = /[.!?]$/.test(text) ? text : `${text}.`;
+  return `Formulir sudah terisi, tetapi lamaran belum terkirim. ${reason} Periksa formulirnya di tab lowongan lalu klik Kirim Sekarang di panel ekstensi, atau tekan Coba lagi.`;
+}
+
 const MAX_HINT_LABELS = 3;
 const MAX_HINT_LABEL_LENGTH = 70;
 
@@ -394,6 +406,11 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+  }
+  // Ekstensi mengisi formulir sampai `ready` tetapi tidak mengeklik kirim sendiri dan menyebut alasannya (auto_submit_stopped).
+  // Nadanya tetap "ready" (Terisi, belum terkirim) supaya tahap dan tombolnya (Coba lagi, Tutup) sama dengan kartu umum.
+  if (status === "ready" && reason === AUTO_SUBMIT_STOPPED_REASON && facts.channel === "extension") {
+    return { label: AGENT_AUTO_SUBMIT_STOPPED_LABEL, hint: autoSubmitStoppedHint(facts.auto_submit_message), tone: "ready", suggestEmail: false };
   }
   if (status === "ready" && reason === "code_timeout") {
     return { label: AGENT_CODE_TIMEOUT_LABEL, hint: AGENT_CODE_TIMEOUT_HINT, tone: "manual", suggestEmail: false };
