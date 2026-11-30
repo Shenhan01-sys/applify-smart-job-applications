@@ -2,12 +2,13 @@
  * Apa yang terjadi sesudah pengguna menekan Setujui, menurut jalur kirim lowongan (ON-02, catatan 41).
  *
  * Audit onboarding menemukan teks yang tampak bertentangan: modal Persetujuan berkata lamaran "benar-benar dikirim",
- * sedangkan teks ekstensi berkata "berhenti sebelum kirim". Keduanya benar untuk jalurnya masing-masing, tetapi
- * pengguna tidak tahu jalur mana yang dipakai lowongannya. Fungsi ini memilih satu penjelasan dari `platform`
- * persetujuan, sama seperti pembagian di lib/applyChannel.ts:
+ * sedangkan teks ekstensi saat itu berkata "berhenti sebelum kirim". Sejak keputusan produk 30 Nov 2026 kedua jalur sama-sama
+ * mengirim sendiri, tetapi pengguna tetap tidak tahu jalur mana yang dipakai lowongannya. Fungsi ini memilih satu
+ * penjelasan dari `platform` persetujuan, sama seperti pembagian di lib/applyChannel.ts:
  *   1. ATS publik (Greenhouse, Lever, Ashby, dan sejenisnya): agen server mengisi dan menekan kirim sendiri.
- *   2. Portal berakun yang didukung ekstensi (JobStreet, Glints, Kalibrr, Dealls): ekstensi di laptop mengisi,
- *      pengguna yang menekan Kirim Sekarang di panel ekstensi.
+ *   2. Portal berakun yang didukung ekstensi (JobStreet, Glints, Kalibrr, Dealls): ekstensi di laptop mengisi lalu
+ *      menekan kirim sendiri sesudah Setujui. Ekstensi baru berhenti bila situs menampilkan CAPTCHA, ada kolom wajib
+ *      yang belum terjawab, perlu login, atau cek kirim gagal; pengguna lalu menekan Kirim Sekarang di panel ekstensi.
  *   3. Lainnya: penjelasan umum yang tetap benar (lamaran bisa terkirim sungguhan, tidak bisa ditarik).
  */
 
@@ -30,7 +31,7 @@ export const AFTER_APPROVE_TEXT: Record<ApproveRoute, string> = {
   server_agent:
     "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini.",
   extension:
-    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini, menunggu kamu masuk ke akun pelamar, lalu mengisi formulir. Ekstensi berhenti sebelum kirim: kamu yang menekan Kirim Sekarang di panel ekstensi.",
+    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini, menunggu kamu masuk ke akun pelamar, lalu mengisi formulir dan mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
   other:
     "Setujui berarti lamaran ini boleh dikirim ke perusahaan atas namamu, dan lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin melamar.",
 };

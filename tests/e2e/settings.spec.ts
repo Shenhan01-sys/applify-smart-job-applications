@@ -178,7 +178,7 @@ test.describe("Pengaturan Agen", () => {
     await app.getByRole("tab", { name: "Perilaku Agen" }).click();
 
     await expect(app.getByRole("switch", { name: /ekstensi browser otomatis/ })).toHaveCount(0);
-    await expect(app.getByTestId("extension-auto-note")).toContainText("kamu yang menekan Kirim Sekarang");
+    await expect(app.getByTestId("extension-auto-note")).toContainText("kamu menyelesaikannya lalu menekan Kirim Sekarang");
     await app.getByRole("button", { name: "Simpan Pengaturan" }).click();
 
     await expect.poll(() => backend.callsTo("PUT", "/api/automation/settings").length).toBe(1);

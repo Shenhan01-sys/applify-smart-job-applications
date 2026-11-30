@@ -23,10 +23,13 @@ test("jalur kirim dari platform persetujuan (nilai nyata di approval_requests.pl
   for (const p of ["web", "linkedin", "LinkedIn", "e2e-mock", "", null, undefined, 3]) assert.equal(approveRouteFor(p), "other", String(p));
 });
 
-test("teks sesudah Setujui: agen server mengirim sendiri, ekstensi berhenti sebelum kirim, lainnya tetap jujur", () => {
+test("teks sesudah Setujui: agen server mengirim sendiri, ekstensi mengirim sendiri dan berhenti hanya bila perlu, lainnya tetap jujur", () => {
   assert.match(afterApproveText("greenhouse"), /menekan kirim/);
   assert.match(afterApproveText("greenhouse"), /tidak bisa ditarik/);
-  assert.match(afterApproveText("jobstreet"), /berhenti sebelum kirim/);
+  assert.match(afterApproveText("jobstreet"), /mengisi formulir dan mengirimnya/);
+  assert.match(afterApproveText("jobstreet"), /CAPTCHA/);
+  assert.match(afterApproveText("jobstreet"), /menekan Kirim Sekarang di panel ekstensi/);
+  assert.doesNotMatch(afterApproveText("jobstreet"), /berhenti sebelum kirim/);
   assert.match(afterApproveText("jobstreet"), /laptop/);
   assert.match(afterApproveText("web"), /tidak bisa ditarik/);
   for (const t of Object.values(AFTER_APPROVE_TEXT)) assert.doesNotMatch(t, /—|!/);

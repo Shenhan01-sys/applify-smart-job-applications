@@ -332,7 +332,7 @@ function AutomationSettingsPage() {
               <div className="rounded-lg border border-black/[8%] bg-black/[2%] p-4" data-testid="extension-auto-note">
                 <p className="font-semibold text-sm">Situs yang perlu login memakai ekstensi browser</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis di tab browser kamu. Ekstensi berhenti sebelum kirim: kamu yang menekan Kirim Sekarang di panel ekstensi.
+                  Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis di tab browser kamu lalu mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
                 </p>
               </div>
             </div>

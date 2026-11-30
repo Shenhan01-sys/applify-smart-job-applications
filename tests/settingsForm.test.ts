@@ -103,7 +103,8 @@ test("saklar ekstensi otomatis dihapus: tidak ada kontrol, tipe, atau teks; yang
   assert.doesNotMatch(settingsPage, /tanpa bertanya lagi/);
   assert.match(settingsPage, /data-testid="extension-auto-note"/);
   assert.match(settingsPage, /Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis/);
-  assert.match(settingsPage, /kamu yang menekan Kirim Sekarang di panel ekstensi/);
+  assert.match(settingsPage, /lalu mengirimnya\. Bila situs menampilkan CAPTCHA/);
+  assert.match(settingsPage, /kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi/);
   const api = read("../src/services/automationApi.ts");
   assert.doesNotMatch(api, /extension_auto_use\?:/);
 });

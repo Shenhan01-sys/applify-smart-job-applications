@@ -135,7 +135,7 @@ export const NO_FIELDS_FILLED_TEXT =
  * apa pun (0) dari yang mengisi sebagian atau seluruhnya; null atau kosong berarti belum diketahui.
  */
 export const EXTENSION_STOPPED_BEFORE_SUBMIT_TEXT =
-  "Ekstensi Browser sudah mengisi formulir di tab perambanmu dan berhenti sebelum tombol kirim. Buka tab atau panel Ekstensi untuk memeriksa isian lalu klik Kirim Sekarang.";
+  "Ekstensi Browser sudah mengisi formulir tetapi berhenti sebelum mengirim karena ada yang perlu kamu tangani, yaitu CAPTCHA, pertanyaan wajib, atau cek kirim yang gagal. Buka tab Ekstensi, selesaikan, lalu klik Kirim Sekarang.";
 
 export function queueStatusHint(
   status: string | null | undefined,

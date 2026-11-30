@@ -62,8 +62,9 @@ function itemFor(step: AgentNextStep, index: number): NextStepItem | null {
 
 /**
  * Daftar bernomor langkah berikutnya, atau null bila tidak ada yang perlu ditampilkan (log tanpa `next_steps`, atau
- * hanya langkah login yang sudah punya panduan sendiri). Butir pertama selalu membuka tab lowongan, butir terakhir
- * selalu menekan Kirim Sekarang di panel ekstensi.
+ * hanya langkah login yang sudah punya panduan sendiri). Daftar ini hanya muncul saat ekstensi menyerahkan lamaran ke
+ * pengguna (CAPTCHA, kolom wajib belum terjawab, atau cek kirim gagal). Butir pertama selalu membuka tab lowongan,
+ * butir terakhir selalu menekan Kirim Sekarang di panel ekstensi.
  */
 export function buildNextStepGuide(steps: readonly AgentNextStep[] | null | undefined): NextStepItem[] | null {
   const usable = (Array.isArray(steps) ? steps : []).filter((s) => s && s.kind !== "login");

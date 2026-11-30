@@ -2,8 +2,9 @@
  * Pengalihan ke Ekstensi Browser untuk mengisi formulir lowongan yang perlu login.
  *
  * Sesudah pengguna menekan Setujui, backend langsung mengantre tugas ekstensi (tidak ada lagi kartu "Izinkan" atau saklar
- * "Pakai ekstensi otomatis"; `extension_auto_use` tidak dibaca lagi). Ekstensi mengisi formulir lalu berhenti sebelum tombol
- * kirim: pengguna menekan Kirim Sekarang di panel ekstensi. "Lanjutkan di ekstensi" di kartu persetujuan memakai
+ * "Pakai ekstensi otomatis"; `extension_auto_use` tidak dibaca lagi). Ekstensi mengisi formulir lalu menekan tombol kirim situs
+ * sendiri dan memeriksa hasilnya. Ekstensi hanya berhenti bila ada CAPTCHA, kolom wajib belum terjawab, perlu login, atau
+ * cek kirim gagal; pengguna lalu menekan Kirim Sekarang di panel ekstensi. "Lanjutkan di ekstensi" di kartu persetujuan memakai
  * POST /api/approvals/:id/extension-consent (tugas extension_apply masuk antrean; 409 bila sudah aktif).
  *
  * Fungsi murni tanpa React atau Supabase, supaya bisa dites dengan `node --test`.

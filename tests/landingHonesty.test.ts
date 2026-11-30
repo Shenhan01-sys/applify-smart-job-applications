@@ -30,8 +30,8 @@ test("beranda tidak memuat angka statistik atau fitur kampus yang tidak didukung
 test("hero dan cara kerja menjelaskan persetujuan dan ketiga jalur pengiriman", () => {
   assert.match(landing, /Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui di halaman Persetujuan/);
   assert.ok(landing.includes("Untuk situs yang didukung seperti Greenhouse, Lever, Ashby, dan Workable, agen server mengisi dan mengirim lamaran setelah kamu menekan Setujui."));
-  assert.match(landing, /JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu berhenti/);
-  assert.match(landing, /Kamu yang menekan Kirim Sekarang di panel ekstensi/);
+  assert.match(landing, /JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui/);
+  assert.match(landing, /kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi/);
   // Jalur email butuh langkah lanjutan setelah Setujui (alamat rekruter + konfirmasi), jadi Setujui saja tidak mengirim email.
   assert.match(landing, /Setelah Setujui, pilih Kirim lewat Email di halaman Persetujuan, isi alamat rekruter, lalu konfirmasi/);
   assert.match(landing, /Email baru terkirim dari akun Gmail yang sudah kamu hubungkan sesudah konfirmasi itu/);

@@ -24,7 +24,8 @@ test("classifyJobChannel frontend: situs karier perusahaan, LinkedIn manual-only
   assert.equal(needsBrowserExtension(ks), true);
   assert.match(ks.reason, /khusus laptop \(Chrome atau Edge\)/);
   assert.match(ks.reason, /tidak bisa dipasang di HP/i);
-  assert.match(ks.reason, /berhenti sebelum kirim/);
+  assert.match(ks.reason, /mengirimnya sesudah kamu menyetujui/);
+  assert.match(ks.reason, /CAPTCHA/);
   assert.match(ks.reason, /situs karier perusahaan/);
   assert.doesNotMatch(ks.reason, /\[UJI\]|ATS publik/);
   assert.equal(needsBrowserExtension(gh), false);

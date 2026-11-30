@@ -32,7 +32,7 @@ export const HELP_EXTENSION = {
   title: "Ekstensi Browser",
   intro: "Ekstensi Browser hanya dipakai di Chrome atau Edge di laptop. Ekstensi tidak bisa dipasang di HP.",
   use: "Ekstensi membantu mengisi formulir pada portal yang mewajibkan masuk dengan akunmu sendiri, seperti JobStreet, Glints, Kalibrr, dan Dealls.",
-  stop: "Ekstensi berhenti sebelum kirim. Kamu yang memeriksa isian, lalu menekan Kirim Sekarang di panel ekstensi.",
+  stop: "Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti. Kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
   installTitle: "Cara memasang ekstensi uji",
   installIntro:
     "Ekstensi belum ada di toko Chrome. Selama masa uji, pasang dari berkas zip dengan enam langkah berikut. Langkahnya sama di Chrome dan Edge.",
@@ -133,7 +133,7 @@ export const HELP_FAQ: readonly { question: string; answer: string }[] = [
   },
   {
     question: "Lowongan portal menunggu Ekstensi Browser",
-    answer: "Portal seperti JobStreet, Glints, Kalibrr, dan Dealls diisi ekstensi di laptop. Setelah itu ekstensi berhenti dan kamu yang menekan Kirim Sekarang di panel ekstensi.",
+    answer: "Portal seperti JobStreet, Glints, Kalibrr, dan Dealls diisi ekstensi di laptop, lalu dikirim sesudah kamu menyetujui. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti. Kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
   },
   {
     question: "Kirim lewat email belum siap",

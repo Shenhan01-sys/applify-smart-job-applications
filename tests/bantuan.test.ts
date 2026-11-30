@@ -37,7 +37,7 @@ test("ON-07: lima langkah dan janji tidak mengirim sebelum Setujui", () => {
 });
 
 test("ON-07: panduan ekstensi jujur dan anchor #ekstensi dipakai halaman lain", () => {
-  for (const kata of ["Chrome", "Edge", "laptop", "HP", "JobStreet", "Glints", "Kalibrr", "Dealls", "token", "Pengaturan", "berhenti sebelum kirim"]) {
+  for (const kata of ["Chrome", "Edge", "laptop", "HP", "JobStreet", "Glints", "Kalibrr", "Dealls", "token", "Pengaturan", "CAPTCHA", "mengirimnya sesudah kamu menyetujui"]) {
     assert.ok(uiText.includes(kata), `kata tidak ada: ${kata}`);
   }
   const page = read("../src/routes/bantuan.tsx");

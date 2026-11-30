@@ -1028,7 +1028,7 @@ function HowItWorks() {
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-5">
             <h3 className="font-display font-bold text-neutral-900">Portal akun pelamar</h3>
-            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu berhenti. Kamu yang menekan Kirim Sekarang di panel ekstensi.</p>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.</p>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-5">
             <h3 className="font-display font-bold text-neutral-900">Lamaran lewat email</h3>
@@ -1262,7 +1262,7 @@ function SubmissionPaths() {
     },
     {
       title: "Portal akun pelamar",
-      body: "Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu berhenti. Kamu yang menekan Kirim Sekarang di panel ekstensi.",
+      body: "Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
     },
     {
       title: "Lamaran lewat email",
