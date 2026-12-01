@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import {
   NO_EXTENSION_SEEN_AFTER_MS,
   NO_EXTENSION_SEEN_HINT,
+  EXTENSION_TOKEN_EXPIRY_KEY,
+  TOKEN_EXPIRED_HINT,
   describeExtensionWait,
+  readStoredExtensionTokenExpiry,
+  reconnectFixesWait,
+  rememberExtensionTokenExpiry,
   extensionWaitHint,
   parsePermissionRequired,
   permissionRequiredHint,
@@ -140,4 +145,56 @@ test("komponen kartu menyorot petunjuk alasan tanpa innerHTML", () => {
   assert.match(card, /data-testid="extension-wait-hint"/);
   assert.match(card, /view\.waitReason/);
   assert.doesNotMatch(card, /dangerouslySetInnerHTML/);
+});
+
+// OTO-12 (1 Desember 2026): token ekstensi habis (401) membuat tugas extension_apply diam di pending tanpa penjelasan.
+test("OTO-12: token tersimpan yang sudah habis memberi alasan token_expired, menang atas izin dan lima menit", () => {
+  const fresh = { job_type: "extension_apply", status: "pending", error_message: PERMISSION_ERROR, scheduled_at: iso(NOW - 10 * 60_000) };
+  assert.deepEqual(describeExtensionWait(fresh, NOW, NOW - 1), { extension_wait_reason: "token_expired", extension_wait_host: null });
+  assert.equal(describeExtensionWait(fresh, NOW, NOW + 60_000).extension_wait_reason, "no_extension_seen");
+  assert.equal(describeExtensionWait(fresh, NOW, null).extension_wait_reason, "no_extension_seen");
+  assert.equal(describeExtensionWait({ ...fresh, status: "processing" }, NOW, NOW - 1).extension_wait_reason, null);
+  assert.equal(describeExtensionWait({ ...fresh, job_type: "auto_apply" }, NOW, NOW - 1).extension_wait_reason, null);
+  assert.equal(extensionWaitHint({ extension_wait_reason: "token_expired", extension_wait_host: null }), TOKEN_EXPIRED_HINT);
+  assert.equal(reconnectFixesWait("token_expired"), true);
+  assert.equal(reconnectFixesWait("no_extension_seen"), true);
+  assert.equal(reconnectFixesWait("permission_required"), false);
+  for (const text of [TOKEN_EXPIRED_HINT, NO_EXTENSION_SEEN_HINT]) {
+    assert.doesNotMatch(text, /permission|chrome\.|host permission|origin|manifest|service worker|token|401|—/i);
+    assert.match(text, /Pengaturan/);
+  }
+});
+
+test("OTO-12: simpan dan baca waktu habis token di penyimpanan browser, aman saat penyimpanan tidak ada atau rusak", () => {
+  const g = globalThis as { localStorage?: unknown };
+  const prev = g.localStorage;
+  const data = new Map<string, string>();
+  g.localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+  try {
+    rememberExtensionTokenExpiry("2026-12-01T08:00:00Z");
+    assert.equal(data.get(EXTENSION_TOKEN_EXPIRY_KEY), "2026-12-01T08:00:00.000Z");
+    assert.equal(readStoredExtensionTokenExpiry(), Date.parse("2026-12-01T08:00:00Z"));
+    const row = { job_type: "extension_apply", status: "pending", scheduled_at: iso(NOW) };
+    assert.equal(describeExtensionWait(row, Date.parse("2026-12-01T09:00:00Z")).extension_wait_reason, "token_expired");
+    rememberExtensionTokenExpiry("bukan tanggal");
+    assert.equal(data.has(EXTENSION_TOKEN_EXPIRY_KEY), false);
+    data.set(EXTENSION_TOKEN_EXPIRY_KEY, "rusak");
+    assert.equal(readStoredExtensionTokenExpiry(), null);
+    g.localStorage = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => undefined };
+    assert.equal(readStoredExtensionTokenExpiry(), null);
+    assert.doesNotThrow(() => rememberExtensionTokenExpiry("2026-12-01T08:00:00Z"));
+  } finally {
+    if (prev === undefined) delete g.localStorage;
+    else g.localStorage = prev;
+  }
+});
+
+test("OTO-12: kartu menawarkan tautan sambung ulang ke Pengaturan, dan kartu Pengaturan menyimpan waktu habis token", () => {
+  const card = read("../src/components/AgentApplyStatus.tsx");
+  assert.match(card, /data-testid="extension-reconnect-link"/);
+  assert.match(card, /reconnectFixesWait\(view\.waitReason\)/);
+  assert.match(card, /to="\/settings"/);
+  const settings = read("../src/components/ExtensionConnectCard.tsx");
+  assert.match(settings, /rememberExtensionTokenExpiry\(res\.expiresAt\)/);
+  assert.match(settings, /rememberExtensionTokenExpiry\(new Date\(\)\.toISOString\(\)\)/);
 });

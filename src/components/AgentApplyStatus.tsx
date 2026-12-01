@@ -19,6 +19,7 @@ import {
 } from "@/lib/agentApplyStatus";
 import { describeDocumentsAttached, hasAgentEvidence } from "@/lib/agentEvidence";
 import { manualSubmitState } from "@/lib/manualSubmit";
+import { reconnectFixesWait } from "@/lib/extensionWaitReason";
 import AgentEvidence from "@/components/AgentEvidence";
 import AgentNextSteps from "@/components/AgentNextSteps";
 import { nextStepGuideFor } from "@/lib/nextStepsGuide";
@@ -93,13 +94,20 @@ export default function AgentApplyStatus({
         </span>
       </div>
       {showHint && view.waitReason && (
-        <p
-          data-testid="extension-wait-hint"
-          data-wait-reason={view.waitReason}
-          className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
-        >
-          {view.hint}
-        </p>
+        <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+          <p data-testid="extension-wait-hint" data-wait-reason={view.waitReason}>
+            {view.hint}
+          </p>
+          {reconnectFixesWait(view.waitReason) && (
+            <Link
+              to="/settings"
+              data-testid="extension-reconnect-link"
+              className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Hubungkan ulang ekstensi
+            </Link>
+          )}
+        </div>
       )}
       {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{view.hint}</p>}
       {handoff && (

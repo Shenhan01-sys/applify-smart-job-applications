@@ -10,7 +10,11 @@
  * Baris lama (sebelum awalan ada) memakai pesan lama persis dan tetap terbaca sebagai `permission_required` tanpa host.
  */
 
-export type ExtensionWaitReason = "permission_required" | "no_extension_seen";
+/**
+ * `token_expired` hanya ada di frontend (OTO-12): backend tidak mencatat 401 ekstensi, jadi frontend memakai waktu habis
+ * token yang ia simpan sendiri saat token dibuat di Pengaturan. Backend tetap mengenal dua alasan lainnya.
+ */
+export type ExtensionWaitReason = "permission_required" | "no_extension_seen" | "token_expired";
 
 export interface ExtensionWait {
   extension_wait_reason: ExtensionWaitReason | null;
@@ -29,6 +33,33 @@ const PERMISSION_REQUIRED_CODE = "permission_required";
 const LEGACY_PERMISSION_TEXT = "Izin situs ATS belum diberikan di ekstensi.";
 const PREFIX = `${PERMISSION_REQUIRED_CODE}:`;
 const HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+
+/** Kunci penyimpanan browser untuk waktu habis token ekstensi terakhir yang dibuat di browser ini (ISO). */
+export const EXTENSION_TOKEN_EXPIRY_KEY = "applify_ext_token_expires_at";
+
+/** Simpan waktu habis token terbaru. Gagal menyimpan (mode privat, penyimpanan diblokir) diabaikan. */
+export function rememberExtensionTokenExpiry(expiresAt: string | null | undefined): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const at = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+    if (Number.isFinite(at)) localStorage.setItem(EXTENSION_TOKEN_EXPIRY_KEY, new Date(at).toISOString());
+    else localStorage.removeItem(EXTENSION_TOKEN_EXPIRY_KEY);
+  } catch {
+    // Penyimpanan tidak tersedia: alasan token habis tidak muncul, petunjuk lima menit tetap jalan.
+  }
+}
+
+/** Waktu habis token tersimpan (ms), atau null bila tidak ada, rusak, atau penyimpanan tidak tersedia. */
+export function readStoredExtensionTokenExpiry(): number | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(EXTENSION_TOKEN_EXPIRY_KEY);
+    const at = raw ? Date.parse(raw) : NaN;
+    return Number.isFinite(at) ? at : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Tugas pending yang jatuh temponya terlewat sejauh ini belum disentuh ekstensi mana pun (ekstensi poll tiap menit). */
 export const NO_EXTENSION_SEEN_AFTER_MS = 5 * 60 * 1000;
@@ -50,14 +81,23 @@ export function parsePermissionRequired(errorMessage: unknown): { host: string |
 
 /**
  * Alasan satu baris antrean menunggu.
+ *  - `token_expired`: pending dan token ekstensi terakhir yang dibuat di browser ini sudah habis. Ekstensi dengan token
+ *    habis berhenti mengambil tugas tanpa memberi tahu server, jadi alasan ini menang atas yang lain.
  *  - `no_extension_seen`: pending dan jatuh temponya terlewat >= 5 menit, jadi tidak ada ekstensi aktif yang
  *    mengambilnya. Menang atas pesan izin yang sudah basi.
  *  - `permission_required`: pending dan pelepasan terakhir membawa kode izin.
  * Selain itu kosong: teks menunggu biasa tetap dipakai.
  */
-export function describeExtensionWait(row: ExtensionWaitRow | null | undefined, now: number = Date.now()): ExtensionWait {
+export function describeExtensionWait(
+  row: ExtensionWaitRow | null | undefined,
+  now: number = Date.now(),
+  tokenExpiresAtMs: number | null = readStoredExtensionTokenExpiry(),
+): ExtensionWait {
   const none: ExtensionWait = { extension_wait_reason: null, extension_wait_host: null };
   if (!row || row.job_type !== "extension_apply" || row.status !== "pending") return none;
+  if (tokenExpiresAtMs !== null && Number.isFinite(tokenExpiresAtMs) && tokenExpiresAtMs <= now) {
+    return { extension_wait_reason: "token_expired", extension_wait_host: null };
+  }
   const scheduled = typeof row.scheduled_at === "string" ? Date.parse(row.scheduled_at) : NaN;
   if (Number.isFinite(scheduled) && now - scheduled >= NO_EXTENSION_SEEN_AFTER_MS) {
     return { extension_wait_reason: "no_extension_seen", extension_wait_host: null };
@@ -75,11 +115,19 @@ export function permissionRequiredHint(host: string | null): string {
 }
 
 export const NO_EXTENSION_SEEN_HINT =
-  "Belum ada ekstensi Applify yang aktif mengambil tugas ini. Pastikan ekstensinya terpasang dan terhubung, lalu cek bahwa saklar Isi otomatis di latar di panel ekstensi menyala.";
+  "Belum ada ekstensi Applify yang aktif mengambil tugas ini. Pastikan ekstensinya terpasang dan terhubung, lalu cek bahwa saklar Isi otomatis di latar di panel ekstensi menyala. Sambungan ekstensi berlaku 8 jam; bila sudah lewat, sambungkan ulang dari Pengaturan.";
+
+export const TOKEN_EXPIRED_HINT =
+  "Sambungan ekstensi Applify sudah habis masa berlakunya, jadi ekstensi berhenti mengambil tugas. Buka Pengaturan lalu tekan Hubungkan Ekstensi untuk menyambungkannya lagi. Tugas ini tetap di antrean dan dikerjakan sesudah tersambung.";
+
+/** Alasan menunggu yang diselesaikan dengan menyambungkan ulang ekstensi dari Pengaturan. */
+export const reconnectFixesWait = (reason: ExtensionWaitReason | null | undefined): boolean =>
+  reason === "token_expired" || reason === "no_extension_seen";
 
 /** Petunjuk untuk satu alasan, atau null bila tidak ada alasan khusus. */
 export function extensionWaitHint(wait: ExtensionWait): string | null {
   if (wait.extension_wait_reason === "permission_required") return permissionRequiredHint(wait.extension_wait_host);
   if (wait.extension_wait_reason === "no_extension_seen") return NO_EXTENSION_SEEN_HINT;
+  if (wait.extension_wait_reason === "token_expired") return TOKEN_EXPIRED_HINT;
   return null;
 }

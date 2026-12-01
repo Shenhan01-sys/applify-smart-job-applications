@@ -15,6 +15,7 @@ import {
   copyToClipboard,
   describeTokenExpiry,
 } from "@/lib/extensionConnect";
+import { rememberExtensionTokenExpiry } from "@/lib/extensionWaitReason";
 import { Check, Copy, Download, KeyRound, Loader2, ShieldAlert } from "lucide-react";
 
 interface ExtensionTokenState {
@@ -49,6 +50,8 @@ export function ExtensionConnectCard() {
     try {
       const res = await automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
       setIssued({ token: res.token, expiresAt: res.expiresAt, scope: res.scope });
+      // Kartu persetujuan memakai waktu ini untuk memberi tahu saat sambungan ekstensi habis (OTO-12).
+      rememberExtensionTokenExpiry(res.expiresAt);
     } catch (err) {
       setError(
         describeApiError(
@@ -68,6 +71,8 @@ export function ExtensionConnectCard() {
     try {
       await automationApi.revokeAllExtensionTokens();
       setIssued(null);
+      // Token lama tidak berlaku lagi sejak sekarang.
+      rememberExtensionTokenExpiry(new Date().toISOString());
       setNotice("Semua token ekstensi lama telah dicabut. Perangkat lama harus terhubung ulang dengan token baru.");
     } catch (err) {
       setError(

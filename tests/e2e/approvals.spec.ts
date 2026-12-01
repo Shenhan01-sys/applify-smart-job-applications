@@ -734,6 +734,25 @@ test.describe("Persetujuan: ekstensi menunggu", () => {
     await expect(hint).toContainText("Isi otomatis di latar");
   });
 
+  test("OTO-12: sambungan ekstensi habis memberi alasan khusus dan tautan sambung ulang ke Pengaturan", async ({ app, backend }) => {
+    seedDealls(backend, { error_message: null, scheduled_at: isoAgo(30_000) });
+    await app.addInitScript(() => window.localStorage.setItem("applify_ext_token_expires_at", new Date(Date.now() - 60_000).toISOString()));
+    await app.goto("/approvals");
+
+    const hint = app.getByTestId("extension-wait-hint");
+    await expect(hint).toHaveAttribute("data-wait-reason", "token_expired");
+    await expect(hint).toContainText("Sambungan ekstensi Applify sudah habis masa berlakunya");
+    await expect(app.getByTestId("extension-reconnect-link")).toHaveAttribute("href", "/settings");
+  });
+
+  test("izin situs tidak menawarkan sambung ulang", async ({ app, backend }) => {
+    seedDealls(backend, { error_message: "permission_required:dealls.com", scheduled_at: new Date(Date.now() + 30_000).toISOString() });
+    await app.goto("/approvals");
+
+    await expect(app.getByTestId("extension-wait-hint")).toHaveAttribute("data-wait-reason", "permission_required");
+    await expect(app.getByTestId("extension-reconnect-link")).toHaveCount(0);
+  });
+
   test("menunggu biasa (baru masuk antrean): teks lama dipertahankan tanpa sorotan", async ({ app, backend }) => {
     seedDealls(backend, { error_message: null, scheduled_at: isoAgo(30_000) });
     await app.goto("/approvals");
