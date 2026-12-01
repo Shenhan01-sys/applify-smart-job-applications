@@ -62,7 +62,7 @@ export const HELP_EXTENSION_STEPS: readonly HelpExtensionStep[] = [
   {
     title: "Muat ekstensi",
     detail:
-      "Klik Muat yang belum dikemas (Load unpacked). Pilih folder hasil ekstrak yang langsung berisi berkas manifest.json. Kartu Applify Form Copilot akan muncul dengan ID ikojbhmbbaignmlkcdailnbnekneplkj. Bila ID berbeda, jangan lanjut dan hubungi peneliti.",
+      "Klik Muat yang belum dikemas (Load unpacked). Pilih folder hasil ekstrak yang langsung berisi berkas manifest.json (jangan pilih berkas zip, folder Downloads, atau folder yang masih membungkus folder lain). Kartu Applify Form Copilot akan muncul dengan ID ikojbhmbbaignmlkcdailnbnekneplkj. Bila ID berbeda, jangan lanjut dan hubungi peneliti.",
   },
   {
     title: "Sematkan ikon Applify",
@@ -82,6 +82,7 @@ export const HELP_EXTENSION_STEPS: readonly HelpExtensionStep[] = [
 export const HELP_EXTENSION_NOTES: readonly string[] = [
   "Jangan hapus atau pindahkan folder hasil ekstrak. Chrome membaca ekstensi langsung dari folder itu, jadi ekstensi berhenti bekerja bila folder hilang.",
   "Chrome atau Edge mungkin menampilkan peringatan tentang mode pengembang. Itu wajar untuk versi uji.",
+  "Bila Chrome menulis \"Manifest file is missing or unreadable\" atau \"Could not load manifest\", folder yang dipilih salah. Buka folder hasil ekstrak, pastikan manifest.json terlihat langsung di dalamnya, lalu pilih folder itu. Bila masih gagal, kirim tangkapan layar galatnya ke peneliti.",
   "Ekstensi hanya untuk laptop. Chrome dan Edge di HP tidak bisa memasangnya.",
   "Untuk versi baru, hapus ekstensi lama di halaman ekstensi, ekstrak zip baru ke folder baru, lalu ulangi langkah 3.",
 ];

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { inflateRawSync } from "node:zlib";
 import {
   EXTENSION_COPY_FAILED_TEXT,
   EXTENSION_DOWNLOAD_FILENAME,
@@ -11,6 +12,8 @@ import {
   EXTENSION_DOWNLOAD_VERSION,
   EXTENSION_GUIDE_HREF,
   EXTENSION_INSTALL_STEPS,
+  EXTENSION_ZIP_STEPS,
+  EXTENSION_ZIP_TROUBLE,
   EXTENSION_TOKEN_TTL_LABEL,
   EXTENSION_TOKEN_TTL_SECONDS,
   copyToClipboard,
@@ -132,4 +135,68 @@ test("unduhan zip ekstensi: tombol di kartu, berkas ada di public/downloads, dan
   const dlHeaders = vercel.headers.find((h) => h.source === EXTENSION_DOWNLOAD_HREF)?.headers ?? [];
   assert.equal(dlHeaders.find((h) => h.key === "Content-Type")?.value, "application/zip");
   assert.match(dlHeaders.find((h) => h.key === "Content-Disposition")?.value ?? "", /^attachment; filename="applify-extension-uat\.zip"$/);
+});
+
+/** Baca daftar entri dan isi zip dari direktori pusat (tanpa dependensi). */
+function readZipEntries(buf: Buffer): Record<string, Buffer> {
+  let eocd = buf.length - 22;
+  while (eocd >= 0 && buf.readUInt32LE(eocd) !== 0x06054b50) eocd--;
+  assert.ok(eocd >= 0, "EOCD zip tidak ditemukan");
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out: Record<string, Buffer> = {};
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
+    const dataStart = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const raw = buf.subarray(dataStart, dataStart + size);
+    out[name] = method === 8 ? inflateRawSync(raw) : Buffer.from(raw);
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+
+test("zip unduhan: manifest.json di akar (bukan folder bertingkat) dan semua path manifest ada di zip", () => {
+  const files = readZipEntries(readFileSync(new URL(`../public/downloads/${EXTENSION_DOWNLOAD_FILENAME}`, import.meta.url)));
+  const names = Object.keys(files);
+  assert.ok("manifest.json" in files, "manifest.json harus di akar zip, bukan di dalam folder");
+  for (const n of names) {
+    assert.ok(!/(^|\/)(__MACOSX|\.DS_Store)/.test(n), `sampah macOS di zip: ${n}`);
+    assert.ok(!/(^|\/)_(?!locales\/)/.test(n), `nama berawalan _ ditolak Chrome: ${n}`);
+  }
+  const m = JSON.parse(files["manifest.json"].toString("utf8"));
+  assert.equal(m.manifest_version, 3);
+  assert.equal(m.version, EXTENSION_DOWNLOAD_VERSION, "versi manifest di zip harus sama dengan EXTENSION_DOWNLOAD_VERSION");
+  const paths = [
+    m.background?.service_worker,
+    m.side_panel?.default_path,
+    m.action?.default_popup,
+    ...Object.values(m.icons ?? {}),
+    ...Object.values(m.action?.default_icon ?? {}),
+    ...(m.content_scripts ?? []).flatMap((c: { js?: string[]; css?: string[] }) => [...(c.js ?? []), ...(c.css ?? [])]),
+  ].filter((x): x is string => typeof x === "string");
+  assert.ok(paths.length >= 6, "path manifest tidak terbaca");
+  for (const p of paths) assert.ok(p in files, `manifest menyebut ${p} tetapi tidak ada di zip`);
+});
+
+test("kartu Pengaturan memuat langkah pasang dari zip lengkap dan penjelasan galat manifest", () => {
+  const steps = EXTENSION_ZIP_STEPS.join("\n");
+  assert.match(steps, /ekstrak dulu/i);
+  assert.match(steps, /Jangan memuat berkas zip/);
+  assert.match(steps, /manifest\.json/);
+  assert.match(steps, /chrome:\/\/extensions/);
+  assert.match(steps, /edge:\/\/extensions/);
+  assert.match(steps, /Mode pengembang/);
+  assert.match(steps, /Load unpacked/);
+  assert.match(EXTENSION_ZIP_TROUBLE, /Manifest file is missing or unreadable/);
+  assert.match(EXTENSION_ZIP_TROUBLE, /Could not load manifest|folder yang kamu pilih salah/);
+  const card = read("../src/components/ExtensionConnectCard.tsx");
+  assert.match(card, /data-testid="extension-zip-steps"/);
+  assert.match(card, /EXTENSION_ZIP_STEPS\.map/);
+  assert.match(card, /\{EXTENSION_ZIP_TROUBLE\}/);
 });

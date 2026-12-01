@@ -10,6 +10,8 @@ import {
   EXTENSION_GUIDE_HREF,
   EXTENSION_GUIDE_LINK_LABEL,
   EXTENSION_INSTALL_STEPS,
+  EXTENSION_ZIP_STEPS,
+  EXTENSION_ZIP_TROUBLE,
   EXTENSION_TOKEN_PASTE_WARNING,
   EXTENSION_TOKEN_TTL_SECONDS,
   copyToClipboard,
@@ -131,6 +133,15 @@ export function ExtensionConnectCard() {
             </li>
           ))}
         </ol>
+        <div data-testid="extension-zip-steps" className="space-y-1 pt-1">
+          <p className="font-medium text-[#16150F]">Cara pasang dari zip:</p>
+          <ol className="list-decimal space-y-0.5 pl-4">
+            {EXTENSION_ZIP_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <p data-testid="extension-zip-trouble">{EXTENSION_ZIP_TROUBLE}</p>
+        </div>
       </div>
 
       {notice && (

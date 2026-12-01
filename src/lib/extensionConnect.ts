@@ -36,6 +36,21 @@ export const EXTENSION_INSTALL_STEPS: readonly string[] = [
   "Buka panel samping ekstensi Applify dan tempel tokennya di sana.",
 ];
 
+/**
+ * Cara pasang dari zip, tampil langsung di kartu Pengaturan di bawah tombol unduh. Dulu kartu hanya berkata
+ * "Pasang ekstensi" tanpa langkah, jadi responden memuat berkas zip atau folder induknya ke Chrome dan gagal.
+ */
+export const EXTENSION_ZIP_STEPS: readonly string[] = [
+  "Unduh zip, lalu ekstrak dulu. Windows: klik kanan zip, pilih Extract All, lalu Extract. Mac: klik dua kali zip. Jangan memuat berkas zip-nya langsung.",
+  "Buka folder hasil ekstrak. Folder yang benar langsung menampilkan berkas manifest.json, background.js, dan folder icons. Bila yang tampil hanya satu folder lagi, masuk ke folder itu.",
+  "Di Chrome ketik chrome://extensions (di Edge: edge://extensions), lalu nyalakan Mode pengembang di kanan atas.",
+  "Klik Muat yang belum dikemas (Load unpacked), lalu pilih folder dari langkah 2 dan klik Pilih Folder (Select Folder).",
+];
+
+/** Galat paling umum saat memuat, dan penyebabnya. */
+export const EXTENSION_ZIP_TROUBLE =
+  "Bila muncul \"Manifest file is missing or unreadable\", folder yang kamu pilih salah: bisa berkas zip, folder Downloads, atau folder yang masih membungkus folder lain. Pilih folder yang di dalamnya langsung ada manifest.json. Bila tombol Muat yang belum dikemas tidak muncul, nyalakan Mode pengembang dulu. Bila tetap gagal, kirim tangkapan layar pesan galatnya ke peneliti.";
+
 export const EXTENSION_COPY_FAILED_TEXT =
   "Token belum bisa disalin otomatis. Pilih tokennya di kotak di bawah, lalu salin sendiri (Ctrl+C, atau Cmd+C di Mac).";
 
