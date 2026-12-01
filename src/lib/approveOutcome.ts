@@ -9,6 +9,7 @@
  *   2. Portal berakun yang didukung ekstensi (JobStreet, Glints, Kalibrr, Dealls): ekstensi di laptop mengisi lalu
  *      menekan kirim sendiri sesudah Setujui. Ekstensi baru berhenti bila situs menampilkan CAPTCHA, ada kolom wajib
  *      yang belum terjawab, perlu login, atau cek kirim gagal; pengguna lalu menekan Kirim Sekarang di panel ekstensi.
+ *      Login hanya disebut bersyarat: Dealls dan sesi yang sudah masuk tidak perlu menunggu (OTO-11).
  *   3. Lainnya: penjelasan umum yang tetap benar (lamaran bisa terkirim sungguhan, tidak bisa ditarik).
  */
 
@@ -29,9 +30,9 @@ export function approveRouteFor(platform: unknown): ApproveRoute {
 
 export const AFTER_APPROVE_TEXT: Record<ApproveRoute, string> = {
   server_agent:
-    "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini.",
+    "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini. Bila situsnya pernah menahan agen dengan CAPTCHA, persetujuan berikutnya dikerjakan Ekstensi Browser Applify di laptopmu.",
   extension:
-    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini, menunggu kamu masuk ke akun pelamar, lalu mengisi formulir dan mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
+    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini lalu mengisi formulir dan mengirimnya. Bila situs meminta kamu masuk ke akun pelamar dan kamu belum masuk, ekstensi menunggu sampai kamu masuk. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
   other:
     "Setujui berarti lamaran ini boleh dikirim ke perusahaan atas namamu, dan lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin melamar.",
 };

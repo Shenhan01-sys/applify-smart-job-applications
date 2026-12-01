@@ -159,7 +159,7 @@ export const AGENT_AWAITING_CODE_HINT =
 
 export const AGENT_AWAITING_LOGIN_LABEL = "Menunggu login di tab browser";
 export const AGENT_AWAITING_LOGIN_HINT =
-  "Ekstensi Browser membuka situs lowongan dan menunggu kamu masuk ke akun pelamar (maks. 15 menit). Selesai login, ekstensi otomatis lanjut mengisi formulir tanpa mengirim otomatis.";
+  "Ekstensi Browser membuka situs lowongan dan menunggu kamu masuk ke akun pelamar (maks. 15 menit). Selesai login, ekstensi lanjut mengisi formulir lalu mengirimnya sesuai persetujuanmu.";
 
 /** Petunjuk saat ekstensi menunggu login: tab-nya dibuka ekstensi di latar belakang, bukan tab baru dari Applify. */
 export const LOGIN_TAB_INSTRUCTION =

@@ -35,6 +35,21 @@ test("teks sesudah Setujui: agen server mengirim sendiri, ekstensi mengirim send
   for (const t of Object.values(AFTER_APPROVE_TEXT)) assert.doesNotMatch(t, /—|!/);
 });
 
+// OTO-11 (1 Desember 2026): teks lama "menunggu kamu masuk ke akun pelamar" salah untuk Dealls dan sesi yang sudah masuk,
+// dan teks agen server tidak menyebut pengalihan ke ekstensi sesudah CAPTCHA (backend cfab778).
+test("OTO-11: login disebut bersyarat untuk jalur ekstensi, dan jalur agen server menyebut pengalihan sesudah CAPTCHA", () => {
+  for (const p of ["dealls", "jobstreet", "glints", "kalibrr"]) {
+    const t = afterApproveText(p);
+    assert.doesNotMatch(t, /menunggu kamu masuk ke akun pelamar, lalu/, p);
+    assert.match(t, /Bila situs meminta kamu masuk ke akun pelamar dan kamu belum masuk/, p);
+  }
+  assert.match(afterApproveText("workable"), /pernah menahan agen dengan CAPTCHA, persetujuan berikutnya dikerjakan Ekstensi Browser/);
+  const awaitingLogin = readFileSync(new URL("../src/lib/agentApplyStatus.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(awaitingLogin, /tanpa mengirim otomatis/);
+  assert.match(awaitingLogin, /lanjut mengisi formulir lalu mengirimnya sesuai persetujuanmu/);
+  for (const t of Object.values(AFTER_APPROVE_TEXT)) assert.doesNotMatch(t, /—|!/);
+});
+
 test("modal Persetujuan memakai teks per jalur dan tanpa em dash", () => {
   const src = readFileSync(new URL("../src/components/ApprovalReviewModal.tsx", import.meta.url), "utf8");
   assert.match(src, /data-testid="real-submit-warning">\s*\{afterApproveText\(request\.platform\)\}/);
