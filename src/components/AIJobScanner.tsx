@@ -21,13 +21,11 @@ interface Platform {
   id: string
 }
 
-// id harus sama dengan nama sumber di backend/services/mcp-registry.ts
+// id harus sama dengan nama sumber di backend/services/mcp-registry.ts.
+// Enam portal yang lowongannya bisa dilamar tanpa login (keputusan Hans, 1 Desember 2026; sama dengan panduan UAT).
+// JobStreet, Glints, Kalibrr, dan LinkedIn tidak ditawarkan lagi.
 const PLATFORMS: Platform[] = [
-  { name: 'JobStreet', icon: '📋', id: 'jobstreet' },
-  { name: 'Glints', icon: '✨', id: 'glints' },
-  { name: 'Kalibrr', icon: '🇮🇩', id: 'kalibrr' },
   { name: 'Dealls', icon: '🤝', id: 'dealls' },
-  { name: 'LinkedIn', icon: '💼', id: 'linkedin' },
   { name: 'Greenhouse', icon: '🌱', id: 'greenhouse' },
   { name: 'Lever', icon: '🔄', id: 'lever' },
   { name: 'Ashby', icon: '⚡', id: 'ashby' },
@@ -35,14 +33,11 @@ const PLATFORMS: Platform[] = [
   { name: 'Workable', icon: '🔧', id: 'workable' },
 ]
 
-const PORTAL_IDS = new Set(['jobstreet', 'glints', 'kalibrr', 'dealls', 'linkedin'])
-const PLATFORM_HINTS: Record<string, string> = {
-  linkedin: 'Sering butuh login; lamar manual',
-}
+const PORTAL_IDS = new Set(['dealls'])
+const PLATFORM_HINTS: Record<string, string> = {}
 
-// Default: sumber yang bisa diakses tanpa login dan punya papan default di backend (config/job-boards.json).
-// LinkedIn butuh sesi browser dan dilamar manual.
-const DEFAULT_PLATFORMS = ['jobstreet', 'glints', 'kalibrr', 'dealls', 'greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters']
+// Default: semua portal yang didukung (punya papan default di backend, config/job-boards.json).
+const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable']
 
 
 export function AIJobScanner({ onComplete }: { onComplete: () => void }) {
@@ -191,7 +186,7 @@ export function AIJobScanner({ onComplete }: { onComplete: () => void }) {
             <h2 className="text-lg font-bold">Pencarian Lowongan</h2>
           </div>
           <p className="text-sm text-muted-foreground">
-            Cari lowongan dari JobStreet, Glints, Kalibrr, Dealls, dan papan karier perusahaan sekaligus. Hasil diurutkan menurut kecocokan dengan skill di Profil Saya, jadi isi skill dulu supaya urutannya tepat.
+            Cari lowongan dari Dealls dan papan karier perusahaan (Greenhouse, Lever, Ashby, SmartRecruiters, Workable) sekaligus. Hasil diurutkan menurut kecocokan dengan skill di Profil Saya, jadi isi skill dulu supaya urutannya tepat.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isRealJobUrl, isTestSource, isVisibleJob, visibleJobs, jobSearchFilters, matchesJobSearch, searchTerms, JOBS_PAGE_LIMIT, TEST_LISTING_QUERY, isTestListingQuery, JOB_MAX_AGE_DAYS, freshSinceDate, freshJobsFilter, savedFilterEmpty, SAVED_EMPTY_TITLE, SAVED_EMPTY_TEXT, workplaceKind, matchesWorkplaceFilter, workplaceQueryFilter, jobsEmptyState, jobsEmptySubtitle, SCANNER_BUTTON_LABEL, GENERIC_EMPTY_TITLE, GENERIC_EMPTY_TEXT, type JobsEmptyInput } from "../src/lib/jobFilters.ts";
+import { isRealJobUrl, isSupportedJobSource, SUPPORTED_PORTAL_SOURCES, isTestSource, isVisibleJob, visibleJobs, jobSearchFilters, matchesJobSearch, searchTerms, JOBS_PAGE_LIMIT, TEST_LISTING_QUERY, isTestListingQuery, JOB_MAX_AGE_DAYS, freshSinceDate, freshJobsFilter, savedFilterEmpty, SAVED_EMPTY_TITLE, SAVED_EMPTY_TEXT, workplaceKind, matchesWorkplaceFilter, workplaceQueryFilter, jobsEmptyState, jobsEmptySubtitle, SCANNER_BUTTON_LABEL, GENERIC_EMPTY_TITLE, GENERIC_EMPTY_TEXT, type JobsEmptyInput } from "../src/lib/jobFilters.ts";
 
 test("freshSinceDate/freshJobsFilter: 30 hari ke belakang (UTC), baris tanpa posted_at tetap dimuat", () => {
   assert.equal(JOB_MAX_AGE_DAYS, 30);
@@ -65,7 +65,7 @@ test("sumber uji dibuang: e2e-mock dan httpbin, tanpa membedakan huruf", () => {
 });
 
 test("lowongan terlihat hanya bila aktif, beralamat asli, dan bukan dari sumber uji", () => {
-  const ok = { id: "ok", status: "active", external_url: "https://www.glints.com/id/opportunities/jobs/1", platform_source: "glints" };
+  const ok = { id: "ok", status: "active", external_url: "https://jobs.lever.co/acme/1", platform_source: "lever" };
   const rows = [
     ok,
     { ...ok, id: "tak-aktif", status: "closed" },
@@ -382,8 +382,8 @@ test("pencarian UJI dan [UJI] menemukan lowongan uji, baik di saringan server ma
   }
   assert.deepEqual(searchTerms("[UJI]"), ["[UJI]"]);
   assert.match(jobSearchFilters(TEST_LISTING_QUERY)[0], /^title\.ilike\.\*\[UJI\]\*,company\.ilike/);
-  // Baris uji lolos saringan tampil: host Applify nyata, sumber bukan e2e.
-  assert.equal(isVisibleJob({ status: "active", external_url: "https://applify-smart-job-applications.vercel.app/uji-portal", platform_source: "uji" }), true);
+  // Keputusan Hans 1 Des 2026: lowongan uji [UJI] (Portal Uji Applify) tidak lagi tampil di halaman Lowongan.
+  assert.equal(isVisibleJob({ status: "active", external_url: "https://applify-smart-job-applications.vercel.app/uji-portal", platform_source: "applify-uji" }), false);
   assert.equal(isTestListingQuery("UJI"), true);
   assert.equal(isTestListingQuery("[UJI]"), true);
   assert.equal(isTestListingQuery("frontend"), false);
@@ -408,4 +408,18 @@ test("empty state belum ada lowongan menyebut nama tombol pemindai, bukan tombol
   const none = jobsEmptyState({ ...emptyBase, loadedCount: 0, scoredCount: 0, topScore: null });
   assert.doesNotMatch(none.text, /tombol biru/i);
   assert.match(none.text, new RegExp(SCANNER_BUTTON_LABEL));
+});
+
+
+test("halaman Lowongan hanya menampilkan enam portal tanpa login dan lowongan off-portal milik pengguna", () => {
+  const url = "https://boards.greenhouse.io/acme/jobs/1";
+  for (const src of ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls"]) {
+    assert.equal(isVisibleJob({ status: "active", external_url: url, platform_source: src }), true, src);
+  }
+  for (const src of ["jobstreet", "glints", "kalibrr", "linkedin", "indeed", "applify-uji", null]) {
+    assert.equal(isVisibleJob({ status: "active", external_url: url, platform_source: src }), false, String(src));
+  }
+  assert.equal(isVisibleJob({ status: "active", external_url: null, platform_source: "off_portal_caption", description: "Kirim CV ke hr@contoh.co.id" }), true);
+  assert.equal(isSupportedJobSource(" Lever "), true);
+  assert.deepEqual([...SUPPORTED_PORTAL_SOURCES].sort(), ["ashby", "dealls", "greenhouse", "lever", "smartrecruiters", "workable"]);
 });

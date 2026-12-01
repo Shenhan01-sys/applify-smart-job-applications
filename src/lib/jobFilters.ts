@@ -51,6 +51,22 @@ export function isOffPortalSource(source: unknown): boolean {
   return s === "off_portal_link" || s === "off_portal_poster" || s === "off_portal_caption";
 }
 
+/**
+ * Enam portal yang didukung halaman Lowongan (keputusan Hans, 1 Desember 2026), sama dengan panduan peserta UAT:
+ * lowongannya bisa dilamar tanpa login di situs asal. JobStreet, Glints, Kalibrr, LinkedIn, dan lowongan uji [UJI]
+ * tidak ditampilkan lagi; datanya di database tidak diubah. Lowongan pribadi off-portal (impor poster, tautan, caption)
+ * tetap tampil karena milik pengguna sendiri.
+ */
+export const SUPPORTED_PORTAL_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls"] as const;
+export const OFF_PORTAL_SOURCES = ["off_portal_link", "off_portal_poster", "off_portal_caption"] as const;
+
+/** Sumber yang boleh tampil di halaman Lowongan: enam portal yang didukung atau lowongan off-portal milik pengguna. */
+export function isSupportedJobSource(source: unknown): boolean {
+  if (typeof source !== "string") return false;
+  const s = source.trim().toLowerCase();
+  return (SUPPORTED_PORTAL_SOURCES as readonly string[]).includes(s) || isOffPortalSource(s);
+}
+
 export interface JobFilterFields {
   status?: unknown;
   external_url?: unknown;
@@ -63,6 +79,7 @@ const OFF_PORTAL_EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+
 /** An active job with a real posting address (or private off-portal job with HR email) that no test wrote. */
 export function isVisibleJob(job: JobFilterFields): boolean {
   if (job.status !== "active" || isTestSource(job.platform_source)) return false;
+  if (!isSupportedJobSource(job.platform_source)) return false;
   if (isRealJobUrl(job.external_url)) return true;
   if (isOffPortalSource(job.platform_source) && typeof job.description === "string" && OFF_PORTAL_EMAIL_RE.test(job.description)) {
     return true;

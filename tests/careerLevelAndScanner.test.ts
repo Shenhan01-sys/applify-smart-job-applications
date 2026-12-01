@@ -45,5 +45,7 @@ test("P2-06 & P2-01 wiring: /jobs menyediakan chip Magang/Fresh Grad/SMA-SMK dan
   const scanner = readFileSync(new URL("../src/components/AIJobScanner.tsx", import.meta.url), "utf8");
   assert.match(scanner, /DEFAULT_PLATFORMS = \[[^\]]*'workable'/);
   assert.doesNotMatch(scanner, /workable:\s*'Perlu papan perusahaan'/);
-  assert.match(scanner, /linkedin:\s*'Sering butuh login; lamar manual'/);
+  // Keputusan Hans 1 Des 2026: hanya enam portal tanpa login; portal lain tidak ditawarkan.
+  for (const id of ['jobstreet', 'glints', 'kalibrr', 'linkedin']) assert.doesNotMatch(scanner, new RegExp(`id: '${id}'`));
+  assert.match(scanner, /DEFAULT_PLATFORMS = \['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable'\]/);
 });

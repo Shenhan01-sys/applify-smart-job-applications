@@ -17,6 +17,8 @@ import { isHighRiskJob } from "@/lib/jobSafety";
 import { EXTENSION_GUIDE_HREF } from "@/lib/extensionConnect";
 import {
   visibleJobs,
+  SUPPORTED_PORTAL_SOURCES,
+  OFF_PORTAL_SOURCES,
   jobSearchFilters,
   matchesJobSearch,
   matchesWorkplaceFilter,
@@ -170,6 +172,8 @@ function JobsPage() {
         .from("jobs")
         .select("*")
         .eq("status", "active")
+        // Hanya enam portal yang didukung dan lowongan off-portal milik pengguna (lib/jobFilters.ts).
+        .in("platform_source", [...SUPPORTED_PORTAL_SOURCES, ...OFF_PORTAL_SOURCES])
         // Lowongan portal butuh alamat; lowongan pribadi off-portal boleh khusus email HR (external_url null).
         .or("external_url.not.is.null,platform_source.in.(off_portal_link,off_portal_poster,off_portal_caption)")
         // Lowongan yang tayang lebih dari JOB_MAX_AGE_DAYS hari lalu kemungkinan besar sudah ditutup di situs asal.
@@ -445,7 +449,7 @@ function JobsPage() {
           >
             <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
               <p>
-                Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (JobStreet, Glints, Kalibrr, Dealls) diisi lewat Ekstensi Browser{" "}
+                Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (Dealls) diisi lewat Ekstensi Browser{" "}
                 <strong>khusus laptop (Chrome atau Edge)</strong> dan tidak bisa dipasang di HP. Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
               </p>
               <p className="text-muted-foreground">
