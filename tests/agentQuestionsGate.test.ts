@@ -110,7 +110,7 @@ test("heartbeat_at dan updated_at kosong atau rusak tidak masuk baris; kueri ant
   assert.equal(isMissingQueueTimingColumn(null), false);
 
   const service = read("../src/services/emailApplyService.ts");
-  assert.match(service, /const QUEUE_TIMING_COLUMNS = "updated_at, heartbeat_at";/);
+  assert.match(service, /const QUEUE_TIMING_COLUMNS = "heartbeat_at";/);
   assert.match(service, /isMissingQueueTimingColumn\(queueFirst\.error\) \? await queueQuery\(QUEUE_COLUMNS\)/);
 });
 

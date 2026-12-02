@@ -59,7 +59,7 @@ export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEm
  * log only leaves the outcome unknown. Read only: nothing here writes to automation_queue or application_logs.
  */
 const QUEUE_COLUMNS = "id, job_type, status, error_message, scheduled_at, created_at, payload";
-const QUEUE_TIMING_COLUMNS = "updated_at, heartbeat_at";
+const QUEUE_TIMING_COLUMNS = "heartbeat_at"; // automation_queue production tidak punya updated_at (dicek 2 Des 2026)
 
 async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string, AgentApplyRow>; complete: boolean }> {
   const queueQuery = (columns: string) =>
