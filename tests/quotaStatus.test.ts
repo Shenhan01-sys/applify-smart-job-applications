@@ -60,7 +60,7 @@ test("AIApplyModal: kolom subscriptions yang dipilih ada di schema.sql dan memak
 
   assert.doesNotMatch(modal, /monthly_quota|used_quota/);
   assert.match(modal, /rpc\("get_quota_status", \{ p_user_id: user\.id \}\)/);
-  assert.match(rpc, /function public\.get_quota_status\(p_user_id uuid\)/);
+  assert.match(rpc, /function public\.get_quota_status\(p_user_id uuid\)/i);
 });
 
 test("Edge Function generate-application membaca hasil RPC lewat parseQuotaStatus, bukan properti array", () => {

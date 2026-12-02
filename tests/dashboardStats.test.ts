@@ -120,7 +120,7 @@ test("Dashboard: data contoh hanya di mode demo; tanpa cadangan contoh untuk aku
   assert.match(page, /Data lamaran belum bisa dimuat/);
 });
 
-test("Dashboard: kuota dari get_quota_status (bukan kolom monthly_quota/used_quota yang tidak ada); tanpa lencana paket, tanpa LIVE palsu", () => {
+test("Dashboard: kuota dari get_quota_status (tidak membaca kolom monthly_quota/used_quota langsung); tanpa lencana paket, tanpa LIVE palsu", () => {
   const page = read("../src/routes/dashboard.tsx");
   assert.match(page, /supabase\.rpc\("get_quota_status", \{ p_user_id: user\.id \}\)/);
   assert.match(page, /parseQuotaStatus\(q\.data\)/);
@@ -133,8 +133,10 @@ test("Dashboard: kuota dari get_quota_status (bukan kolom monthly_quota/used_quo
   assert.match(page, /<Link to=\{step\.to\}/);
   assert.match(page, /prefers-reduced-motion/);
   assert.doesNotMatch(page, /text-\[(8|9|10)px\]/);
-  const sql = read("../../database/schema.sql");
-  assert.doesNotMatch(sql, /monthly_quota|used_quota/);
+  // Sejak schema.sql disetarakan dengan production (2 Des 2026), kolom kuota ada di subscriptions.
+  // Yang dijaga: halaman tidak membaca tabel subscriptions (lihat doesNotMatch di atas), angka kuota
+  // hanya lewat RPC. monthly_quota/used_quota di halaman hanya berasal dari data mock.
+  assert.doesNotMatch(page, /from\("subscriptions"\)/);
 });
 
 test("alur normal menulis ai_applications (Edge Function) dan tidak ada kode yang menulis tabel applications", () => {
