@@ -482,3 +482,12 @@ test("skill berangka yang sah (standar dan sertifikasi) tidak dibuang; angka sya
   for (const t of ["ISO 27001", "ISO 9001:2015", "SOC 2", "PCI DSS", "NIST 800-53", "ITIL 4"]) assert.equal(cleanSkillTerm(t), t, t);
   for (const t of ["3 tahun", "S1", "IPK 3.0", "Min. 2 tahun", "2 years", "IT SYSTEM DEVELOPMENT"]) assert.equal(cleanSkillTerm(t), null, t);
 });
+
+test("UAT 2 Desember 2026: skill profil berhias hasil impor CV tetap dicocokkan (bukan 0%)", () => {
+  const job = { title: "Data Analyst", description: "Kualifikasi: menguasai SQL, Microsoft Excel, Python, Tableau, dan Power BI." };
+  const profile = ["SQL Dasar", "Python (Dasar)", "Microsoft Excel (Chart", "Pivot Table)", "Komunikasi &amp; Negosiasi"];
+  const m = computeMatch(job as never, profile);
+  assert.equal(m.status, "ok");
+  assert.ok((m.score ?? 0) > 0, `skor ${m.score}`);
+  for (const s of ["SQL", "Python", "Excel"]) assert.ok(m.matched.some((x) => x.includes(s)), `${s} tidak cocok: ${m.matched}`);
+});

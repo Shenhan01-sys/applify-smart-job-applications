@@ -300,7 +300,12 @@ function profileEntries(skills: readonly string[]): ProfileEntry[] {
   const push = (raw: string) => {
     const n = normalize(raw);
     if (n.length < 2) return;
-    out.push({ raw: raw.trim(), n, canon: ALIAS_TO_NAME.get(n) ?? PROFILE_ONLY_ALIASES[n] });
+    const canon = ALIAS_TO_NAME.get(n) ?? PROFILE_ONLY_ALIASES[n];
+    out.push({ raw: raw.trim(), n, canon });
+    // UAT 2 Desember 2026: skill profil hasil impor CV sering berhias ("SQL Dasar", "Python (Dasar)",
+    // "Microsoft Excel (Chart"). Teks utuhnya tidak sama dengan alias kamus, jadi kecocokan jadi 0%.
+    // Skill kamus yang disebut di dalam teks itu ikut dihitung.
+    if (!canon) for (const name of dictionarySkills(n)) out.push({ raw: name, n: normalize(name), canon: name });
   };
   for (const raw of skills) {
     const whole = normalize(raw);
