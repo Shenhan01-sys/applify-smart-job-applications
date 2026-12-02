@@ -696,3 +696,58 @@ test("tahap dipecah ke tab: closed ada di Riwayat, dan yang lain tidak ikut ke s
   assert.deepEqual(tabs.history.map((p) => p.item.id), ["b"]);
   assert.deepEqual(tabs.pending.map((p) => p.item.id), ["a"]);
 });
+
+// ---- UAT 2 Desember 2026: Workable lewat Ekstensi Browser ---------------------------------------------------
+
+test("terisi, belum terkirim: Sudah terkirim terdaftar dan digambar, supaya pengguna yang mengirim sendiri bisa mengonfirmasi", () => {
+  assert.ok(STAGE_ACTIONS.filled_not_sent.includes("confirm_sent"));
+  assert.equal(allStagesHaveAction(), true);
+  const ready = agentRow("completed", { status: "ready" });
+  const got = panelActions({ stage: "filled_not_sent", approvalStatus: "approved", row: ready, jobUrl: URL_OK });
+  for (const id of ["rerun", "confirm_sent", "close"] as StatusActionId[]) assert.ok(got.includes(id), `${id}: ${got.join(",")}`);
+  // Pola sama dengan stage lain yang punya Sudah terkirim: tidak saat agen bekerja atau persetujuan belum disetujui.
+  assert.ok(!panelActions({ stage: "filled_not_sent", approvalStatus: "approved", row: agentRow("processing"), jobUrl: URL_OK }).includes("confirm_sent"));
+  assert.ok(!panelActions({ stage: "filled_not_sent", approvalStatus: "pending", row: ready, jobUrl: URL_OK }).includes("confirm_sent"));
+  // Tanpa data apa pun tetap ada Sudah terkirim.
+  assert.ok(panelActions({ stage: "filled_not_sent", approvalStatus: "approved" }).includes("confirm_sent"));
+});
+
+test("CAPTCHA pada log ekstensi: kartu Perlu tindakanmu menawarkan Sudah terkirim dan Tutup", () => {
+  const row: AgentApplyRow = {
+    status: "completed",
+    job_type: "extension_apply",
+    ...agentLogFacts({ status: "incomplete", created_at: iso(NOW - 60_000), details: { channel: "extension", approval_request_id: "a1", reason: "captcha_blocked" } }),
+  };
+  const placement = place(approved(), { agent: row });
+  assert.equal(placement.stage, "needs_action");
+  const got = panelActions({ stage: placement.stage, approvalStatus: "approved", row, jobUrl: "https://apply.workable.com/acme/j/1/", platform: "workable" });
+  for (const id of ["rerun", "confirm_sent", "close", "open_form"] as StatusActionId[]) assert.ok(got.includes(id), `${id}: ${got.join(",")}`);
+});
+
+const staleExtensionRow = (over: Partial<AgentApplyRow> = {}) =>
+  agentRow("processing", undefined, { job_type: "extension_apply", queue_created_at: iso(NOW - 30 * 60_000), heartbeat_at: iso(NOW - 10 * 60_000), ...over });
+
+test("tugas ekstensi tidak merespons: Perlu tindakanmu dengan Coba lagi, Sudah terkirim, dan Tutup (tidak buntu di biru)", () => {
+  const row = staleExtensionRow();
+  const placement = place(approved(), { agent: row });
+  assert.equal(placement.stage, "needs_action");
+  assert.equal(describeAgentApply(row, NOW).label, "Ekstensi tidak merespons");
+  const got = panelActions({ stage: placement.stage, approvalStatus: "approved", row, jobUrl: URL_OK, platform: "workable", now: NOW });
+  for (const id of ["rerun", "confirm_sent", "close"] as StatusActionId[]) assert.ok(got.includes(id), `${id}: ${got.join(",")}`);
+
+  // Denyut segar: tetap Sedang diproses dan tanpa tombol yang memotong kerja ekstensi.
+  const fresh = staleExtensionRow({ heartbeat_at: iso(NOW - 30_000) });
+  const freshPlacement = place(approved(), { agent: fresh });
+  assert.equal(freshPlacement.stage, "processing");
+  const freshActions = panelActions({ stage: freshPlacement.stage, approvalStatus: "approved", row: fresh, jobUrl: URL_OK, now: NOW });
+  assert.ok(!freshActions.includes("confirm_sent") && !freshActions.includes("close"));
+  assert.equal(urgentFieldForStage("needs_action", row, NOW), "otherActionCount");
+});
+
+test("tugas ekstensi tidak merespons dengan persetujuan kedaluwarsa: pindah ke Riwayat dengan tiga tindakan", () => {
+  const row = staleExtensionRow();
+  const placement = place(approved({ expires_at: iso(NOW - 60_000) }), { agent: row });
+  assert.equal(placement.stage, "expired");
+  const got = panelActions({ stage: placement.stage, approvalStatus: "approved", row, jobUrl: URL_OK, now: NOW });
+  for (const id of ["confirm_sent", "retry_fresh", "close"] as StatusActionId[]) assert.ok(got.includes(id), `${id}: ${got.join(",")}`);
+});

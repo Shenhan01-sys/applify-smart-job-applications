@@ -137,7 +137,7 @@ test("buildAgentApplyRows meneruskan scheduled_at tugas antrean, dan layanan mem
   );
   assert.equal(rows.a1.scheduled_at, "2026-11-24T12:00:30Z");
   assert.equal("scheduled_at" in rows.a2, false);
-  assert.match(read("../src/services/emailApplyService.ts"), /\.select\("id, job_type, status, error_message, scheduled_at, created_at, payload"\)/);
+  assert.match(read("../src/services/emailApplyService.ts"), /const QUEUE_COLUMNS = "id, job_type, status, error_message, scheduled_at, created_at, payload"/);
 });
 
 test("komponen kartu menyorot petunjuk alasan tanpa innerHTML", () => {

@@ -41,6 +41,12 @@ export interface AgentApplyRow extends AgentLogFacts {
   queue_job_id?: string | null;
   /** automation_queue.scheduled_at: jatuh tempo yang terlewat jauh pada tugas ekstensi berarti tidak ada ekstensi aktif. */
   scheduled_at?: string | null;
+  /** automation_queue.created_at: awal tugas ini. Log yang lebih baru daripada ini milik percobaan ini, bukan sisa percobaan lama. */
+  queue_created_at?: string | null;
+  /** automation_queue.heartbeat_at: denyut terakhir Ekstensi Browser pada tugas processing. Kolomnya baru ada setelah migrasi lease; sebelum itu null. */
+  heartbeat_at?: string | null;
+  /** automation_queue.updated_at: cadangan penanda aktivitas terakhir bila heartbeat_at kosong. */
+  queue_updated_at?: string | null;
   /** Status penguncian atomik `approval_submit_claims` bila worker/ekstensi berhenti sesudah klaim. */
   claim_state?: "none" | "in_progress" | "submitted" | "abandoned" | "closed" | "locked_stuck";
   claim_channel?: "worker" | "extension" | null;
@@ -272,6 +278,14 @@ export const CAPTCHA_NOT_QUEUED_HINT =
   "Agen berhenti karena halaman menampilkan tantangan anti-bot, dan lamaran belum terkirim. Buka lowongan di browser kamu dan lamar lewat Ekstensi Browser Applify, atau kirim sendiri di situsnya lalu tekan Sudah terkirim.";
 
 /**
+ * CAPTCHA atau verifikasi Cloudflare menahan Ekstensi Browser (log ekstensi, reason captcha_blocked). Tab lowongan dibuka
+ * ekstensi sendiri, jadi pengguna tidak perlu melamar lewat ekstensi lagi: cukup menyelesaikan verifikasinya di tab itu
+ * (UAT 2 Desember 2026, Workable). Kartu menyediakan Sudah terkirim bila pengguna mengirim sendiri (outcomeActions.ts).
+ */
+export const CAPTCHA_EXTENSION_HINT =
+  "Portal memasang verifikasi manusia (misalnya Cloudflare) dan lamaran belum terkirim. Selesaikan verifikasinya di tab lowongan yang terbuka, lalu klik Kirim Sekarang di panel ekstensi. Bila kamu mengirim sendiri, tekan Sudah terkirim.";
+
+/**
  * Hasil percobaan agen menurut log, bila log menjelaskan sesuatu yang lebih spesifik daripada "formulir
  * diisi, berhenti sebelum kirim". null berarti log tidak punya hasil khusus (log lama, atau berhenti karena
  * pengiriman otomatis belum diizinkan). Dasarnya kolom terstruktur (status, reason, submit_blocked), bukan
@@ -309,6 +323,15 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
       };
     }
     if (reason === "captcha_blocked") {
+      // Log Ekstensi Browser: tab lowongan sudah dibuka ekstensi, jadi "lamar lewat ekstensi" menyesatkan.
+      if (facts.channel === "extension") {
+        return {
+          label: "Tertahan CAPTCHA / verifikasi manusia",
+          hint: CAPTCHA_EXTENSION_HINT,
+          tone: "manual",
+          suggestEmail: false,
+        };
+      }
       if (facts.extension_handoff === true) {
         return {
           label: "Tertahan CAPTCHA, dialihkan ke Ekstensi",
@@ -523,6 +546,11 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
       if (awaitingCodeState(row, now).waiting) {
         return { label: AGENT_AWAITING_CODE_LABEL, hint: AGENT_AWAITING_CODE_HINT, tone: "waiting", suggestEmail: false };
       }
+      // Tugas ekstensi processing tanpa denyut lebih dari 5 menit: ekstensi mati atau tabnya tertutup. Tanpa cabang ini
+      // kartu biru "sedang mengisi" selamanya dan pengguna tidak punya tindakan (UAT 2 Desember 2026).
+      if (isExtensionJobStale(row, now)) {
+        return { label: AGENT_EXTENSION_STALE_LABEL, hint: AGENT_EXTENSION_STALE_HINT, tone: "manual", suggestEmail: false };
+      }
       return {
         label: jobType === "extension_apply" ? "Ekstensi Browser sedang mengisi formulir" : "Agen sedang mengisi formulir",
         hint: queueStatusHint(status, jobType, err, filled),
@@ -564,3 +592,44 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
  */
 export const isAgentApplyActive = (row: AgentApplyRow | null | undefined) =>
   row?.status === "pending" || row?.status === "processing" || awaitingCodeState(row).waiting || awaitingLoginState(row).waiting;
+
+/** Tugas ekstensi `processing` tanpa denyut lebih lama daripada ini dianggap tidak merespons (sama dengan sapuan backend: heartbeat basi > 5 menit). */
+export const EXTENSION_STALE_AFTER_MS = 5 * 60 * 1000;
+
+export const AGENT_EXTENSION_STALE_LABEL = "Ekstensi tidak merespons";
+export const AGENT_EXTENSION_STALE_HINT =
+  "Ekstensi Browser tidak melapor lebih dari 5 menit, jadi pengisian mungkin sudah berhenti. Buka ekstensi atau buka ulang tab lowongan yang dibuka ekstensi. Bila tidak berjalan, tekan Coba lagi. Bila kamu sudah mengirim sendiri, tekan Sudah terkirim. Untuk menyelesaikan persetujuan ini tanpa mengirim, tekan Tutup.";
+
+/**
+ * Tugas Ekstensi Browser berstatus `processing` yang penanda aktivitas terakhirnya (heartbeat_at, atau updated_at bila
+ * heartbeat kosong; yang terbaru dipakai) lebih tua dari 5 menit. Tanpa penanda terbaca: false, jadi tidak ada tuduhan
+ * tanpa bukti. Tugas worker tidak dihitung (tidak mengirim heartbeat), begitu pula agen yang menunggu login atau kode
+ * keamanan, yang memang boleh diam.
+ */
+export function isExtensionJobStale(row: AgentApplyRow | null | undefined, now: number = Date.now()): boolean {
+  if (!row || row.status !== "processing" || row.job_type !== "extension_apply") return false;
+  if (awaitingLoginState(row, now).waiting || awaitingCodeState(row, now).waiting) return false;
+  const times = [row.heartbeat_at, row.queue_updated_at].map((v) => (typeof v === "string" ? Date.parse(v) : NaN)).filter((t) => Number.isFinite(t));
+  if (times.length === 0) return false;
+  return now - Math.max(...times) > EXTENSION_STALE_AFTER_MS;
+}
+
+/** Agen atau ekstensi benar-benar sedang bekerja: tugas aktif dan tidak basi. Tugas basi tetap diperiksa polling, tetapi pengguna boleh bertindak. */
+export const isAgentApplyBusy = (row: AgentApplyRow | null | undefined, now: number = Date.now()) =>
+  isAgentApplyActive(row) && !isExtensionJobStale(row, now);
+
+/** Log percobaan lebih baru daripada awal tugas antrean aktif: log itu hasil tugas yang sedang berjalan, bukan sisa percobaan lama. */
+export function logIsNewerThanActiveJob(row: AgentApplyRow | null | undefined): boolean {
+  const log = Date.parse(row?.logged_at ?? "");
+  const start = Date.parse(row?.queue_created_at ?? "");
+  return Number.isFinite(log) && Number.isFinite(start) && log > start;
+}
+
+/**
+ * Formulir pertanyaan boleh tampil. Selama tugas bekerja, pertanyaan dari percobaan lama disembunyikan karena tugas
+ * ulang sedang menjawabnya. Pertanyaan tetap tampil bila tidak ada tugas bekerja, bila tugasnya basi (ekstensi tidak
+ * merespons), atau bila log yang membawa pertanyaan lebih baru daripada awal tugas aktif.
+ */
+export function canShowQuestions(row: AgentApplyRow | null | undefined, now: number = Date.now()): boolean {
+  return !isAgentApplyBusy(row, now) || logIsNewerThanActiveJob(row);
+}

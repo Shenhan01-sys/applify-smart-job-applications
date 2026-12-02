@@ -11,6 +11,7 @@ import {
 import { buildAgentApplyRows } from "../src/lib/agentApplyRows.ts";
 import { placeApproval } from "../src/lib/approvalTabs.ts";
 import { ACTION_LABEL, panelActions } from "../src/lib/outcomeActions.ts";
+import { questionsToAnswer } from "../src/lib/formQuestions.ts";
 
 // -------------------------------------------------------------------------------------------------------------
 // Ekstensi Browser melapor kirim otomatisnya berhenti sesudah pengisian `ready` (log ready, details.reason =
@@ -99,7 +100,23 @@ test("kartu: log berhenti yang lebih baru menggantikan log ready lama; label dan
   const actions = panelActions({ stage: placement.stage, approvalStatus: "approved", row, jobUrl: "https://apply.workable.com/acme/j/1/" });
   assert.ok(actions.includes("rerun"), `Coba lagi: ${actions.join(",")}`);
   assert.ok(actions.includes("close"), `Tutup: ${actions.join(",")}`);
+  // Pengguna yang mengirim sendiri sesudah ekstensi berhenti perlu menandainya terkirim (UAT 2 Desember 2026, Workable).
+  assert.ok(actions.includes("confirm_sent"), `Sudah terkirim: ${actions.join(",")}`);
   assert.equal(ACTION_LABEL.rerun, "Coba lagi");
+  assert.equal(ACTION_LABEL.confirm_sent, "Sudah terkirim");
+});
+
+test("kartu: log berhenti yang membawa pertanyaan tetap tampil sebagai formulir pertanyaan (Perlu tindakanmu), bukan Terisi belum terkirim", () => {
+  const question = { key: "why us", label: "Why do you want to work here?", kind: "textarea", required: true };
+  const queue = [{ id: "q-ext", job_type: "extension_apply", status: "completed", error_message: null, created_at: iso(NOW - 120_000), payload: { approval_request_id: APPROVAL } }];
+  const rows = buildAgentApplyRows(queue, [], [stoppedLog(NOW, { questions: [question] }), readyLog(NOW - 60_000, { queue_job_id: "q-ext" })]);
+  const row = rows[APPROVAL];
+  assert.equal(row.reason, AUTO_SUBMIT_STOPPED_REASON);
+  assert.equal(row.log_status, "ready");
+  assert.equal(questionsToAnswer(row).length, 1, "formulir pertanyaan terbaca dari log berhenti terbaru");
+  assert.equal(describeAgentApply(row, NOW).label, AGENT_AUTO_SUBMIT_STOPPED_LABEL);
+  const placement = placeApproval({ status: "approved", expires_at: iso(NOW + 3_600_000) }, { agentKnown: true, agent: row, now: NOW });
+  assert.equal(placement.stage, "needs_action");
 });
 
 test("kartu: tanpa log berhenti, log ready ekstensi tetap memakai teks umum seperti sebelumnya", () => {

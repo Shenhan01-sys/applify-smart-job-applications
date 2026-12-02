@@ -11,7 +11,7 @@
  * tidak dipercaya: bentuk yang rusak tidak pernah melempar galat.
  */
 
-import { awaitingLoginState, describeAgentApply, isAgentApplyActive, type AgentApplyRow } from "./agentApplyStatus.ts";
+import { awaitingLoginState, describeAgentApply, isAgentApplyActive, isAgentApplyBusy, isExtensionJobStale, type AgentApplyRow } from "./agentApplyStatus.ts";
 import type { EmailQueueRow } from "./emailApply.ts";
 import { EMAIL_TEST_MODE_LABEL } from "./emailTestMode.ts";
 import { questionsToAnswer } from "./formQuestions.ts";
@@ -236,7 +236,7 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
     (row || idleNotQueued || noTaskAtAll) &&
     isExpiredByTime(approval?.expires_at, now) &&
     view.tone !== "unverified" &&
-    !isAgentApplyActive(row) &&
+    !isAgentApplyBusy(row, now) &&
     !isEmailJobActive(ctx.emailJob)
   ) {
     return view.tone === "failed" || ctx.emailJob?.status === "failed" ? place("expired", FAILED_CLOSED_LABEL) : place("expired", EXPIRED_NOT_SENT_LABEL);
@@ -247,6 +247,8 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
     awaitingCodeState(row, now).waiting ||
     awaitingLoginState(row, now).waiting ||
     questionsToAnswer(row).length > 0 ||
+    // Tugas ekstensi tanpa denyut lebih dari 5 menit: bukan "Sedang diproses", pengguna perlu bertindak (isExtensionJobStale).
+    isExtensionJobStale(row, now) ||
     !!view.waitReason;
   if (waitingForUser) return place("needs_action");
   if (isAgentApplyActive(row) || isEmailJobActive(ctx.emailJob)) return place("processing");

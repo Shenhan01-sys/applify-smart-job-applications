@@ -1,4 +1,4 @@
-import { isAgentApplyActive } from "./agentApplyStatus.ts";
+import { canShowQuestions } from "./agentApplyStatus.ts";
 import {
   emptyPlacementData,
   placementContextFromData,
@@ -96,7 +96,7 @@ function needsActionField(row: AgentRow, now: number): UrgentCountField {
   if (
     row.log_status !== "success" &&
     row.log_status !== "submit_unverified" &&
-    !isAgentApplyActive(row) &&
+    canShowQuestions(row, now) &&
     (questionsToAnswer(row).length > 0 || (row.questions_pending ?? 0) > 0)
   ) {
     return "pendingQuestionsCount";

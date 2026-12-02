@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useSavedAnswers, type SavedAnswersState } from "@/hooks/useSavedAnswers";
 import { AlertCircle, CheckCircle2, HelpCircle, Loader2 } from "lucide-react";
-import { isAgentApplyActive, type AgentApplyRow } from "@/lib/agentApplyStatus";
+import { canShowQuestions, type AgentApplyRow } from "@/lib/agentApplyStatus";
 import {
   ANSWERS_TABLE_MISSING_TEXT,
   ANSWER_NO,
@@ -72,7 +72,9 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   const selfFill = questionsToSelfFill(row);
   const uploads = questionsToUpload(row);
   const extension = row?.channel === "extension";
-  const active = isAgentApplyActive(row);
+  // Tugas yang sedang bekerja menyembunyikan pertanyaan lama, kecuali tugasnya basi (ekstensi tidak merespons) atau log
+  // pertanyaannya lebih baru daripada awal tugas itu (canShowQuestions).
+  const active = !canShowQuestions(row);
   const [started, setStarted] = useState(false);
   const saved = useSavedAnswers(!active && questions.length > 0, `${approvalId}|${row?.logged_at ?? ""}`);
 

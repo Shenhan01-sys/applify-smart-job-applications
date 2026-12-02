@@ -1,4 +1,4 @@
-import { isAgentApplyActive, type AgentApplyRow } from "./agentApplyStatus.ts";
+import { isAgentApplyBusy, isExtensionJobStale, type AgentApplyRow } from "./agentApplyStatus.ts";
 import { classifyJobChannel } from "./applyChannel.ts";
 import { describeApiError, parseApiError } from "./apiErrors.ts";
 import { APPROVAL_VALID_TEXT } from "./approvalExpiry.ts";
@@ -63,7 +63,7 @@ export const STAGE_ACTIONS: Record<ApprovalStage, readonly StatusActionId[]> = {
   send_by_email: ["email_panel", "confirm_sent", "open_form", "close"],
   processing: ["refresh", "open_form"],
   needs_action: ["rerun", "continue_extension", "confirm_sent", "retry_fresh", "open_form", "close", "refresh"],
-  filled_not_sent: ["rerun", "open_form", "close"],
+  filled_not_sent: ["rerun", "confirm_sent", "open_form", "close"],
   unverified: ["confirm_sent", "retry_fresh", "open_form", "close"],
   test_mode: ["email_panel", "open_form", "close"],
   failed_retry: ["rerun", "continue_extension", "open_form", "close"],
@@ -102,6 +102,8 @@ export interface PanelInput {
   /** approval_requests.status. Hanya persetujuan yang disetujui bisa dikonfirmasi, diulang, atau ditutup. */
   approvalStatus?: string | null;
   row?: AgentApplyRow | null;
+  /** Waktu pembanding untuk tugas ekstensi yang macet (isExtensionJobStale); bawaannya Date.now(). */
+  now?: number;
   /** jobs.external_url; hanya http(s) yang dipakai. */
   jobUrl?: string | null;
   platform?: string | null;
@@ -138,9 +140,9 @@ export function extensionCanContinue(platform: string | null | undefined, jobUrl
  * kirim belum terkonfirmasi, kode keamanan tidak masuk atau ditolak, kedaluwarsa tanpa kejelasan, atau lowongan yang
  * hanya bisa dilamar di luar Applify (LinkedIn, email langsung).
  */
-export function offersOutcomeChoice(input: Pick<PanelInput, "stage" | "approvalStatus" | "row">): boolean {
+export function offersOutcomeChoice(input: Pick<PanelInput, "stage" | "approvalStatus" | "row" | "now">): boolean {
   if (input.approvalStatus !== "approved") return false;
-  if (isAgentApplyActive(input.row)) return false;
+  if (isAgentApplyBusy(input.row, input.now)) return false;
   switch (input.stage) {
     case "unverified":
     case "fill_yourself":
@@ -158,7 +160,9 @@ export function offersOutcomeChoice(input: Pick<PanelInput, "stage" | "approvalS
 export function panelActions(input: PanelInput): StatusActionId[] {
   const { stage, row } = input;
   const approved = input.approvalStatus === "approved";
-  const active = isAgentApplyActive(row);
+  // Tugas ekstensi yang tidak merespons lebih dari 5 menit tidak dihitung bekerja: pengguna harus punya tindakan.
+  const stale = isExtensionJobStale(row, input.now);
+  const active = isAgentApplyBusy(row, input.now);
   const url = safeJobUrl(input.jobUrl);
   const out: StatusActionId[] = [];
   const add = (id: StatusActionId, when = true) => {
@@ -222,6 +226,8 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       const manual = manualSubmitState(row);
       add("rerun", approved && !active && !manual?.canRerun && !NO_RERUN_REASONS.has(row?.reason ?? ""));
       add("open_form", !!url && !manual);
+      // Pengguna yang mengirim sendiri di situs lowongan perlu menandainya terkirim (UAT 2 Desember 2026, Workable).
+      add("confirm_sent", approved && !active);
       add("close", approved && !active);
       add("refresh", out.length === 0);
       return out;
@@ -256,7 +262,8 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       // terkirim" dan "Tutup" (temuan production 27 November 2026: kartu tanpa jalan keluar selain Muat ulang).
       // CAPTCHA tanpa tugas ekstensi (extension_handoff bukan true) sama: hint-nya menyuruh melamar lewat ekstensi atau
       // kirim sendiri lalu tekan Sudah terkirim, jadi tombol itu wajib ada, dan tidak boleh berhenti di Coba lagi saja.
-      const handoff = approved && !active && (isExtensionHandoffRow(row) || reason === "captcha_blocked");
+      // Ekstensi tidak merespons (tugas processing tanpa denyut): hint-nya menyebut Sudah terkirim dan Tutup juga.
+      const handoff = approved && !active && (isExtensionHandoffRow(row) || reason === "captcha_blocked" || stale);
       add("rerun", rerunnable);
       add("continue_extension", approved && !active && !hasOwnForm && !alreadyApplied && extensionCanContinue(input.platform, url));
       add("open_form", !!url && !manual);

@@ -92,6 +92,17 @@ function newestBy(rows: unknown, keyOf: (details: RawRow) => string | null): Map
 
 const stringOrNull = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
+/**
+ * Galat PostgREST/Postgres karena kolom penanda aktivitas antrean (`heartbeat_at`, `updated_at`) belum ada di database
+ * (migrasi lease belum dijalankan): kueri antrean diulang tanpa kolom itu, bukan dianggap gagal.
+ */
+export function isMissingQueueTimingColumn(error: unknown): boolean {
+  if (error === null || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown }).code ?? "");
+  if (code === "42703" || code === "PGRST204") return true;
+  return /\b(?:heartbeat_at|updated_at)\b/.test(String((error as { message?: unknown }).message ?? ""));
+}
+
 /** Alasan pengalihan dari log percobaan worker; null bila percobaan itu bukan pengalihan ke ekstensi. */
 function handoffContextOf(facts: ReturnType<typeof agentLogFacts>): AgentHandoffContext | null {
   if (!isExtensionHandoffRow(facts)) return null;
@@ -142,6 +153,10 @@ export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, ext
       queue_job_id: String(row.id),
       ...(jobType ? { job_type: jobType } : {}),
       ...(stringOrNull(row.scheduled_at) ? { scheduled_at: stringOrNull(row.scheduled_at) } : {}),
+      // Awal tugas dan penanda aktivitas terakhirnya: bahan membedakan tugas ekstensi yang macet (agentApplyStatus.ts, isExtensionJobStale).
+      ...(stringOrNull(row.created_at) ? { queue_created_at: stringOrNull(row.created_at) } : {}),
+      ...(stringOrNull(row.heartbeat_at) ? { heartbeat_at: stringOrNull(row.heartbeat_at) } : {}),
+      ...(stringOrNull(row.updated_at) ? { queue_updated_at: stringOrNull(row.updated_at) } : {}),
     };
     queueIdToApproval.set(String(row.id), approvalId);
   }

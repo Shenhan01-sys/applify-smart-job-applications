@@ -70,7 +70,7 @@ test("hanya log worker: perilaku lama (status tugas, id tugas, fakta log)", () =
 
 test("tugas tanpa log tetap punya baris dengan fields_filled null", () => {
   const rows = buildAgentApplyRows([queue("q1", "a1", "pending")], [], []);
-  assert.deepEqual(rows.a1, { status: "pending", error_message: null, fields_filled: null, queue_job_id: "q1" });
+  assert.deepEqual(rows.a1, { status: "pending", error_message: null, fields_filled: null, queue_job_id: "q1", queue_created_at: T(0) });
 });
 
 test("log ekstensi lebih baru daripada log worker: fakta dari ekstensi, tanpa id tugas, status completed", () => {

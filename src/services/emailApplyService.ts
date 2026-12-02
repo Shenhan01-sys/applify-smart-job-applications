@@ -7,7 +7,7 @@ import {
   type EmailQueueRow,
 } from "@/lib/emailApply";
 import type { AgentApplyRow } from "@/lib/agentApplyStatus";
-import { buildAgentApplyRows, latestQueueJobIds } from "@/lib/agentApplyRows";
+import { buildAgentApplyRows, isMissingQueueTimingColumn, latestQueueJobIds } from "@/lib/agentApplyRows";
 import { manualSentRow, safeJobUrl } from "@/lib/manualSubmit";
 import { notQueuedRouteForJob, type NotQueuedRoute } from "@/lib/approveOutcome";
 import { isRealSubmitOffLog } from "@/lib/emailTestMode";
@@ -58,14 +58,20 @@ export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEm
  * (buildAgentApplyRows). Read with the user's own session (RLS owner policies). Best effort: an unreadable
  * log only leaves the outcome unknown. Read only: nothing here writes to automation_queue or application_logs.
  */
+const QUEUE_COLUMNS = "id, job_type, status, error_message, scheduled_at, created_at, payload";
+const QUEUE_TIMING_COLUMNS = "updated_at, heartbeat_at";
+
 async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string, AgentApplyRow>; complete: boolean }> {
-  const [queue, extension] = await Promise.all([
+  const queueQuery = (columns: string) =>
     supabase
       .from("automation_queue")
-      .select("id, job_type, status, error_message, scheduled_at, created_at, payload")
+      .select(columns)
       .in("job_type", ["apply", "extension_apply"])
       .in("payload->>approval_request_id", ids)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false });
+  const [queueFirst, extension] = await Promise.all([
+    // heartbeat_at dan updated_at menandai tugas ekstensi yang macet (agentApplyStatus.ts, isExtensionJobStale).
+    queueQuery(`${QUEUE_COLUMNS}, ${QUEUE_TIMING_COLUMNS}`),
     supabase
       .from("application_logs")
       .select("status, details, created_at")
@@ -75,6 +81,8 @@ async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string,
       .order("created_at", { ascending: false })
       .limit(500),
   ]);
+  // Kolom heartbeat_at baru ada setelah migrasi lease: bila belum ada, baca ulang tanpa kolom penanda supaya status agen tetap terbaca.
+  const queue = queueFirst.error && isMissingQueueTimingColumn(queueFirst.error) ? await queueQuery(QUEUE_COLUMNS) : queueFirst;
   if (queue.error) console.warn("[agentApply] queue lookup skipped:", queue.error.message);
   if (extension.error) console.warn("[agentApply] extension log lookup skipped:", extension.error.message);
   const queueRows = queue.error ? [] : (queue.data ?? []);

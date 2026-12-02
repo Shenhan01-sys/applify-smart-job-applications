@@ -17,6 +17,18 @@ import {
   isAgentApplyActive,
 } from "../src/lib/agentApplyStatus.ts";
 import { AGENT_STOPPED_BEFORE_SUBMIT_TEXT, NO_FIELDS_FILLED_TEXT, QUEUE_NEEDS_MANUAL_LABEL } from "../src/lib/statusLabels.ts";
+import {
+  AGENT_AWAITING_LOGIN_LABEL,
+  AGENT_EXTENSION_STALE_HINT,
+  AGENT_EXTENSION_STALE_LABEL,
+  CAPTCHA_EXTENSION_HINT,
+  CAPTCHA_NOT_QUEUED_HINT,
+  EXTENSION_STALE_AFTER_MS,
+  isAgentApplyBusy,
+  isExtensionJobStale,
+} from "../src/lib/agentApplyStatus.ts";
+import { agentLogFacts } from "../src/lib/agentEvidence.ts";
+import { ACTION_LABEL } from "../src/lib/outcomeActions.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -274,4 +286,82 @@ test("page_mismatch: kartu menjelaskan halaman berpindah, bukan pengiriman belum
 
 test("teks berhenti sebelum kirim tidak lagi menyebut uji coba", () => {
   assert.doesNotMatch(AGENT_STOPPED_BEFORE_SUBMIT_TEXT, /uji coba|dimatikan/);
+});
+
+// ---- UAT 2 Desember 2026: Workable lewat Ekstensi Browser ------------------------------------------------------
+
+const UAT_NOW = Date.parse("2026-12-02T10:00:00Z");
+const uatIso = (ms: number) => new Date(ms).toISOString();
+
+test("CAPTCHA pada log Ekstensi Browser: selesaikan verifikasi di tab terbuka lalu Kirim Sekarang, bukan melamar lewat ekstensi lagi", () => {
+  const facts = agentLogFacts({
+    status: "incomplete",
+    created_at: uatIso(UAT_NOW - 60_000),
+    details: { channel: "extension", approval_request_id: "a1", reason: "captcha_blocked" },
+  });
+  const view = describeAgentApply({ status: "completed", job_type: "extension_apply", ...facts }, UAT_NOW);
+  assert.equal(view.hint, CAPTCHA_EXTENSION_HINT);
+  assert.notEqual(view.hint, CAPTCHA_NOT_QUEUED_HINT);
+  assert.match(view.hint, /Cloudflare/);
+  assert.match(view.hint, /Kirim Sekarang di panel ekstensi/);
+  assert.match(view.hint, new RegExp(ACTION_LABEL.confirm_sent));
+  assert.doesNotMatch(view.hint, /lamar lewat Ekstensi/i, "sudah lewat ekstensi: tidak disuruh melamar lewat ekstensi lagi");
+  assert.equal(view.tone, "manual");
+  assert.equal(view.suggestEmail, false);
+  assert.doesNotMatch(CAPTCHA_EXTENSION_HINT, /\u2014/);
+
+  // Log worker (tanpa channel extension) tetap memakai petunjuk lama.
+  const worker = describeLogOutcome(agentLogFacts({ status: "incomplete", created_at: uatIso(UAT_NOW), details: { reason: "captcha_blocked" } }));
+  assert.equal(worker?.hint, CAPTCHA_NOT_QUEUED_HINT);
+});
+
+test("tugas ekstensi processing: denyut segar tetap biru, denyut lebih dari 5 menit menjadi Ekstensi tidak merespons (amber)", () => {
+  const base = { status: "processing", job_type: "extension_apply", queue_job_id: "q1" };
+  const fresh = describeAgentApply({ ...base, heartbeat_at: uatIso(UAT_NOW - 60_000) }, UAT_NOW);
+  assert.equal(fresh.label, "Ekstensi Browser sedang mengisi formulir");
+  assert.equal(fresh.tone, "working");
+
+  const stale = describeAgentApply({ ...base, heartbeat_at: uatIso(UAT_NOW - EXTENSION_STALE_AFTER_MS - 1_000) }, UAT_NOW);
+  assert.equal(stale.label, AGENT_EXTENSION_STALE_LABEL);
+  assert.equal(stale.label, "Ekstensi tidak merespons");
+  assert.equal(stale.hint, AGENT_EXTENSION_STALE_HINT);
+  assert.equal(stale.tone, "manual", "tone manual = amber, bukan working (biru)");
+  assert.match(stale.hint, /buka ulang tab/i);
+  assert.match(stale.hint, new RegExp(ACTION_LABEL.rerun));
+  assert.match(stale.hint, new RegExp(ACTION_LABEL.confirm_sent));
+  assert.match(stale.hint, new RegExp(ACTION_LABEL.close));
+
+  // Tepat 5 menit belum basi; lewat sedikit basi.
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: uatIso(UAT_NOW - EXTENSION_STALE_AFTER_MS) }, UAT_NOW), false);
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: uatIso(UAT_NOW - EXTENSION_STALE_AFTER_MS - 1) }, UAT_NOW), true);
+});
+
+test("tugas ekstensi basi: cadangan updated_at bila heartbeat kosong, yang terbaru dipakai, tanpa penanda tidak dituduh", () => {
+  const base = { status: "processing", job_type: "extension_apply" };
+  const old = uatIso(UAT_NOW - 20 * 60_000);
+  const recent = uatIso(UAT_NOW - 30_000);
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: null, queue_updated_at: old }, UAT_NOW), true);
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: old, queue_updated_at: recent }, UAT_NOW), false, "aktivitas terbaru menang");
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: recent, queue_updated_at: old }, UAT_NOW), false);
+  assert.equal(isExtensionJobStale({ ...base }, UAT_NOW), false, "tanpa penanda: tidak ada bukti");
+  assert.equal(isExtensionJobStale({ ...base, heartbeat_at: "bukan tanggal" }, UAT_NOW), false);
+});
+
+test("tugas basi hanya untuk ekstensi yang processing dan tidak sedang menunggu login atau kode", () => {
+  const old = uatIso(UAT_NOW - 20 * 60_000);
+  assert.equal(isExtensionJobStale({ status: "pending", job_type: "extension_apply", heartbeat_at: old }, UAT_NOW), false);
+  assert.equal(isExtensionJobStale({ status: "completed", job_type: "extension_apply", heartbeat_at: old }, UAT_NOW), false);
+  assert.equal(isExtensionJobStale({ status: "processing", job_type: "apply", heartbeat_at: old }, UAT_NOW), false, "tugas worker tidak mengirim heartbeat");
+  const waitingLogin = { status: "processing", job_type: "extension_apply", heartbeat_at: old, log_status: "awaiting_login", awaiting_until: uatIso(UAT_NOW + 600_000) };
+  assert.equal(isExtensionJobStale(waitingLogin, UAT_NOW), false);
+  assert.equal(describeAgentApply(waitingLogin, UAT_NOW).label, AGENT_AWAITING_LOGIN_LABEL);
+});
+
+test("tugas basi tetap aktif untuk polling halaman Persetujuan, tetapi tidak lagi sibuk", () => {
+  const stale = { status: "processing", job_type: "extension_apply", heartbeat_at: uatIso(UAT_NOW - 10 * 60_000) };
+  assert.equal(isAgentApplyActive(stale), true, "polling approvals.tsx terus jalan: ekstensi yang hidup lagi langsung terbaca");
+  assert.equal(isAgentApplyBusy(stale, UAT_NOW), false);
+  assert.equal(isAgentApplyBusy({ ...stale, heartbeat_at: uatIso(UAT_NOW - 1_000) }, UAT_NOW), true);
+  const page = read("../src/routes/approvals.tsx");
+  assert.match(page, /const agentActive = agentRows\.some\(\(r\) => isAgentApplyActive\(r\)\);/);
 });
