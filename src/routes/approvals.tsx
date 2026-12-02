@@ -13,6 +13,7 @@ import OutcomeActions, { type OutcomeChange } from "@/components/OutcomeActions"
 import LockedClaimBanner from "@/components/LockedClaimBanner";
 import { isAgentApplyActive } from "@/lib/agentApplyStatus";
 import { keepAgentRowsWhenUnreadable } from "@/lib/agentApplyRows";
+import { applyOutcomeLocally } from "@/lib/outcomeLocal";
 import { isEmailApplyActive } from "@/lib/emailApply";
 import { pendingEmptyState } from "@/lib/approvalsEmpty";
 import { AGENT_POLL_MS, CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
@@ -222,6 +223,9 @@ function ApprovalsPage() {
     if (change === "continue_extension") handleConsentGranted(approvalId);
     // "Belum terkirim, ulangi" membuat persetujuan baru di tab Menunggu: tunjukkan langsung.
     if (change === "retry_fresh") handleTabChange("pending");
+    // STATUS UAT-012: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/outcomeLocal.test.ts) | E2E BELUM
+    // Sudah terkirim / Tutup: kartu langsung pindah ke Riwayat tanpa menunggu data log yang lambat (UAT-012).
+    setEmailData((d) => applyOutcomeLocally(d, approvalId, change));
     await loadData({ quiet: true });
   };
 
