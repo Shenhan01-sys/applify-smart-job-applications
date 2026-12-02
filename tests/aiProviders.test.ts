@@ -15,6 +15,9 @@ import {
   parseModelList,
   anthropicLast,
   platformChain,
+  proPlatformChain,
+  anthropicFirst,
+  PRO_CLAUDE_MODELS,
   postChat,
   resolveChain,
   resolveModel,
@@ -100,24 +103,24 @@ test("penyedia: rantai bawaan Free diawali Numes (GLM, DeepSeek), lalu Gemini, O
   assert.deepEqual(parseModelList(" a , b ,, ", "x"), ["a", "b"]);
 });
 
-test("penyedia: rantai bawaan Pro diawali Numes, lalu Gemini 4, OpenRouter gratis, dan Claude Sonnet lalu Haiku paling akhir", () => {
+test("penyedia: rantai bawaan Pro diawali Claude Sonnet lalu Haiku, lalu Numes, Gemini 4, dan OpenRouter gratis (2 Des 2026)", () => {
   const pro = parseModelList(undefined, DEFAULT_PRO_MODELS);
   assert.deepEqual(pro, [
+    "anthropic:claude-sonnet-5-5",
+    "anthropic:claude-haiku-5-5",
     "numes:z-ai/glm-5.3-flash:free",
     "numes:deepseek/deepseek-v4.1-flash:free",
     "gemini:gemini-4-hydrogen",
     "gemini:gemini-4-argon",
     "google/gemma-4-31b-it:free",
     "openrouter/free",
-    "anthropic:claude-sonnet-5-5",
-    "anthropic:claude-haiku-5-5",
   ]);
   assert.ok(!pro.some((e) => /deepseek-v4-pro/.test(e)));
-  assert.deepEqual(resolveChain(pro, ALL).map((c) => c.provider), ["numes", "numes", "gemini", "gemini", "openrouter", "openrouter", "anthropic", "anthropic"]);
+  assert.deepEqual(resolveChain(pro, ALL).map((c) => c.provider), ["anthropic", "anthropic", "numes", "numes", "gemini", "gemini", "openrouter", "openrouter"]);
 });
 
-test("penyedia: Anthropic hanya di ujung kedua rantai bawaan, dan platformChain memindahkannya ke ujung walau env menaruhnya di depan", () => {
-  for (const list of [DEFAULT_FREE_MODELS, DEFAULT_PRO_MODELS].map((l) => parseModelList(undefined, l))) {
+test("penyedia: Anthropic hanya di ujung rantai bawaan Free, dan platformChain memindahkannya ke ujung walau env menaruhnya di depan", () => {
+  for (const list of [DEFAULT_FREE_MODELS].map((l) => parseModelList(undefined, l))) {
     const first = list.findIndex((e) => e.startsWith("anthropic:"));
     assert.ok(first > 0);
     assert.ok(list.slice(first).every((e) => e.startsWith("anthropic:")));
@@ -398,10 +401,11 @@ test("Edge Function memakai rantai penyedia dan batas waktu per panggilan yang d
   const providersSrc = readFileSync(new URL("../supabase/functions/_shared/providers.ts", import.meta.url), "utf8");
   assert.match(providersSrc, /signal: AbortSignal\.timeout\(Math\.max\(1, timeoutMs \?\? opts\.timeoutMs\(\)\)\)/);
   assert.doesNotMatch(src, /fetch\("https:\/\/openrouter\.ai/);
-  // kunci Numes (NUMES_API_KEY, _2, _3, NUMES_API_KEYS) dibaca dari secret, dan rantai Applify menaruh Anthropic paling akhir
+  // kunci Numes (NUMES_API_KEY, _2, _3, NUMES_API_KEYS) dibaca dari secret; rantai Free menaruh Anthropic paling akhir,
+  // rantai Pro menaruh Claude Sonnet lalu Haiku paling depan (2 Des 2026)
   assert.match(src, /numes: numesKeysFromEnv\(\(name\) => Deno\.env\.get\(name\)\)/);
   assert.match(src, /const FREE_MODELS = platformChain\(/);
-  assert.match(src, /const PRO_MODELS = platformChain\(/);
+  assert.match(src, /const PRO_MODELS = proPlatformChain\(/);
 });
 
 test("generate-application mencatat hasil tiap kandidat model tanpa isi surat", () => {
@@ -515,4 +519,29 @@ test("prompt surat: lama pengalaman dihitung di kode dari tanggal peran, bukan e
   assert.match(src, /\$\{experiencePromptBlock\(experience\)\}/);
   const facts = readFileSync(new URL("../supabase/functions/_shared/experience-facts.ts", import.meta.url), "utf8");
   assert.match(facts, /these figures are the only durations you may state/);
+});
+
+test("penyedia: proPlatformChain selalu mendahulukan Sonnet lalu Haiku, walau secret PRO_MODELS tidak menyebut Claude", () => {
+  const keys = { openrouter: "or", gemini: "g", anthropic: "a", numes: ["n"] };
+  assert.deepEqual([...PRO_CLAUDE_MODELS], ["anthropic:claude-sonnet-5-5", "anthropic:claude-haiku-5-5"]);
+  // Secret lama tanpa Claude: Sonnet dan Haiku tetap di depan, sisanya cadangan.
+  assert.deepEqual(proPlatformChain(["gemini:g1", "vendor/m:free"], keys).map((c) => c.entry), [
+    "anthropic:claude-sonnet-5-5",
+    "anthropic:claude-haiku-5-5",
+    "gemini:g1",
+    "vendor/m:free",
+  ]);
+  // Secret lama dengan Claude di belakang: dipindah ke depan, tanpa entri ganda.
+  assert.deepEqual(proPlatformChain(["numes:x/y:free", "anthropic:claude-sonnet-5-5", "anthropic:claude-haiku-5-5"], keys).map((c) => c.entry), [
+    "anthropic:claude-sonnet-5-5",
+    "anthropic:claude-haiku-5-5",
+    "numes:x/y:free",
+  ]);
+  // Tanpa ANTHROPIC_API_KEY entri Claude dilewati dan model gratis tetap jalan.
+  assert.deepEqual(proPlatformChain(["gemini:g1"], { gemini: "g" }).map((c) => c.provider), ["gemini"]);
+  assert.deepEqual(anthropicFirst(["a/b", "anthropic:x", "c/d"]), ["anthropic:x", "a/b", "c/d"]);
+  // Edge Function memakai rantai Pro ini; Free tetap platformChain (Claude paling akhir).
+  const src = readFileSync(new URL("../supabase/functions/generate-application/index.ts", import.meta.url), "utf8");
+  assert.match(src, /const PRO_MODELS = proPlatformChain\(/);
+  assert.match(src, /const FREE_MODELS = platformChain\(/);
 });

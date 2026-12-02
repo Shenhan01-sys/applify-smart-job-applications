@@ -25,6 +25,7 @@ import {
   positiveMs,
   postChat,
   platformChain,
+  proPlatformChain,
 } from "../_shared/providers.ts";
 import {
   byokChain,
@@ -83,7 +84,7 @@ const FREE_MODELS = platformChain(
   parseModelList(Deno.env.get("FREE_MODELS") ?? Deno.env.get("FREE_MODEL"), DEFAULT_FREE_MODELS),
   PROVIDER_KEYS,
 );
-const PRO_MODELS = platformChain(
+const PRO_MODELS = proPlatformChain(
   parseModelList(Deno.env.get("PRO_MODELS") ?? Deno.env.get("PRO_MODEL"), DEFAULT_PRO_MODELS),
   PROVIDER_KEYS,
 );

@@ -81,20 +81,22 @@ test("teks fitur AI paket Free menyebut model gratis Numes, Gemini, dan OpenRout
   assert.match(providers, /anthropic:claude-haiku-5-5`;?\s*(\/\/|\n)/);
 });
 
-test("model draf paket Pro ada di kode: Numes, Gemini 4 Hydrogen dan Argon, lalu Claude (cadangan terakhir)", () => {
-  assert.match(providers, /DEFAULT_PRO_MODELS =\s*`\$\{NUMES_MODELS\},gemini:gemini-4-hydrogen,gemini:gemini-4-argon,google\/gemma-4-31b-it:free,openrouter\/free,anthropic:claude-sonnet-5-5,anthropic:claude-haiku-5-5`/);
+test("model draf paket Pro ada di kode: Claude Sonnet lalu Haiku lebih dulu, lalu Numes dan Gemini 4 (2 Des 2026)", () => {
+  assert.match(providers, /PRO_CLAUDE_MODELS = \["anthropic:claude-sonnet-5-5", "anthropic:claude-haiku-5-5"\]/);
+  assert.match(providers, /DEFAULT_PRO_MODELS =\s*`\$\{PRO_CLAUDE_MODELS\.join\(","\)\},\$\{NUMES_MODELS\},gemini:gemini-4-hydrogen,gemini:gemini-4-argon,google\/gemma-4-31b-it:free,openrouter\/free`/);
   assert.doesNotMatch(providers, /DEFAULT_PRO_MODELS =\s*`[^`]*deepseek-v4-pro/);
 
   const names = PLAN_MODELS.pro.models.map((m) => m.name);
-  assert.match(names[0], /GLM 5\.3 Flash/);
+  assert.match(names[0], /Claude Sonnet/);
   assert.equal(PLAN_MODELS.pro.models[0].role, "Utama");
-  assert.match(names[1], /DeepSeek V4\.1 Flash/);
-  assert.match(names[2], /Gemini 4 Hydrogen/);
-  assert.match(names[3], /Gemini 4 Argon/);
-  assert.match(names[4], /Claude Sonnet/);
-  assert.match(names[5], /Claude Haiku/);
+  assert.match(names[1], /Claude Haiku/);
+  assert.match(names[2], /GLM 5\.3 Flash/);
+  assert.match(names[3], /DeepSeek V4\.1 Flash/);
+  assert.match(names[4], /Gemini 4 Hydrogen/);
+  assert.match(names[5], /Gemini 4 Argon/);
   assert.match(PRO_FEATURES.join(" "), /Gemini 4/);
-  assert.match(PRO_FEATURES.join(" "), /Claude hanya cadangan terakhir/);
+  assert.match(PRO_FEATURES.join(" "), /Claude Sonnet 5\.5 lebih dulu/);
+  assert.doesNotMatch(PRO_FEATURES.join(" "), /Claude hanya cadangan terakhir/);
   assert.doesNotMatch(PRO_FEATURES.join(" "), /DeepSeek/);
 });
 

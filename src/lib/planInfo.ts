@@ -29,7 +29,7 @@ export const FREE_FEATURES = [
 export const PRO_FEATURES = [
   `${PRO_MONTHLY_QUOTA} draf AI per bulan (kuota bulanan)`,
   "Hingga 20 lamaran terkirim per hari (batas harian, direset pukul 07.00 WIB)",
-  "AI Premium (model Numes dan Gemini 4; Claude hanya cadangan terakhir)",
+  "AI Premium (draf surat memakai Claude Sonnet 5.5 lebih dulu; Numes dan Gemini 4 menjadi cadangan)",
 ];
 
 /** Rencana fitur yang belum ada di kode. Ditampilkan terpisah dari daftar paket berbayar, bukan sebagai isi paket. */
@@ -58,12 +58,12 @@ export const PLAN_MODELS: Record<"free" | "pro", { models: PlanModel[]; note: st
   },
   pro: {
     models: [
-      { name: "GLM 5.3 Flash (Numes)", role: "Utama", desc: "Model dari Numes, dicoba lebih dulu untuk draf surat lamaran" },
+      { name: "Claude Sonnet 5.5", role: "Utama", desc: "Model Anthropic, dicoba lebih dulu untuk draf surat lamaran" },
+      { name: "Claude Haiku 5.5", role: "Cadangan", desc: "Model Anthropic, dicoba untuk draf bila Claude Sonnet 5.5 tidak menjawab" },
+      { name: "GLM 5.3 Flash (Numes)", role: "Cadangan", desc: "Model dari Numes, dicoba bila kedua model Claude tidak menjawab" },
       { name: "DeepSeek V4.1 Flash (Numes)", role: "Cadangan", desc: "Model dari Numes, dicoba untuk draf bila GLM 5.3 Flash tidak menjawab" },
-      { name: "Gemini 4 Hydrogen", role: "Cadangan", desc: "Model Google AI Studio, dicoba bila kedua model Numes tidak menjawab" },
-      { name: "Gemini 4 Argon", role: "Cadangan", desc: "Dipakai untuk draf bila Gemini 4 Hydrogen tidak menjawab" },
-      { name: "Claude Sonnet 5.5", role: "Cadangan", desc: "Cadangan draf dari Anthropic bila model Numes dan Gemini 4 tidak tersedia" },
-      { name: "Claude Haiku 5.5", role: "Cadangan", desc: "Cadangan terakhir untuk draf" },
+      { name: "Gemini 4 Hydrogen", role: "Cadangan", desc: "Model Google AI Studio, dicoba bila model Numes tidak menjawab" },
+      { name: "Gemini 4 Argon", role: "Cadangan", desc: "Cadangan terakhir untuk draf bila Gemini 4 Hydrogen tidak menjawab" },
     ],
     note: "Model dipilih menurut paketmu; bila satu model sedang tidak tersedia, sistem beralih ke model cadangan. Fitur regenerate surat di layar persetujuan saat ini memakai rangkaian model gratis untuk semua paket.",
   },

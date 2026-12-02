@@ -13,8 +13,9 @@
 // Hanya awalan pertama yang menjadi penyedia: nama model Numes sendiri memuat "/" dan ":" (author/model:free).
 // Entri yang kuncinya tidak ada dilewati, sehingga rantai tetap jalan walau hanya sebagian kunci terpasang.
 //
-// Urutan: entri "anthropic:" selalu dijalankan paling akhir, apa pun urutan di FREE_MODELS / PRO_MODELS (platformChain).
-// Pemilik ingin menghemat kredit Anthropic, jadi Claude hanya cadangan terakhir (keputusan 24 Nov 2026). Key Anthropic
+// Urutan paket Free: entri "anthropic:" selalu dijalankan paling akhir, apa pun urutan di FREE_MODELS (platformChain),
+// untuk menghemat kredit Anthropic (keputusan 24 Nov 2026). Paket Pro sejak 2 Des 2026: Claude Sonnet 5.5 lalu Haiku 5.5
+// selalu paling depan, model gratis menjadi cadangan (proPlatformChain; keputusan Hans agar responden UAT memakai Sonnet). Key Anthropic
 // milik pengguna sendiri (BYOK) tidak terpengaruh: rantai BYOK dibuat terpisah di byok.ts dan tetap berjalan lebih dulu.
 import { numesErrorType, numesPoolFor, parseNumesKeys, runWithNumesKeys, type NumesBudget, type NumesKeyPool } from "./numes-keys.ts";
 
@@ -71,11 +72,12 @@ const NUMES_MODELS = "numes:z-ai/glm-5.3-flash:free,numes:deepseek/deepseek-v4.1
 // Anthropic. Entri yang kuncinya tidak ada dilewati (NUMES_API_KEY..., GEMINI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY).
 export const DEFAULT_FREE_MODELS =
   `${NUMES_MODELS},gemini:gemini-3.5-flash-lite,google/gemma-4-31b-it:free,openrouter/free,anthropic:claude-haiku-5-5`;
-// Pro: Numes dulu, lalu Gemini 4 (Gemini 4 menggantikan DeepSeek V4 atas keputusan Hans 19 Nov 2026), lalu model gratis
-// OpenRouter, dan Claude Sonnet 5.5 lalu Haiku 5.5 paling akhir. Uji coba 19 Nov: gemini-4-argon menolak dengan 429
-// (kuota free tier 0, butuh billing), gemini-4-hydrogen 503 karena permintaan tinggi.
+// Pro: Claude Sonnet 5.5 lalu Haiku 5.5 dulu (keputusan Hans 2 Des 2026), lalu cadangan gratis: Numes, Gemini 4
+// (menggantikan DeepSeek V4, keputusan 19 Nov 2026), dan model gratis OpenRouter. Uji coba 19 Nov: gemini-4-argon menolak
+// dengan 429 (kuota free tier 0, butuh billing), gemini-4-hydrogen 503 karena permintaan tinggi.
+export const PRO_CLAUDE_MODELS = ["anthropic:claude-sonnet-5-5", "anthropic:claude-haiku-5-5"] as const;
 export const DEFAULT_PRO_MODELS =
-  `${NUMES_MODELS},gemini:gemini-4-hydrogen,gemini:gemini-4-argon,google/gemma-4-31b-it:free,openrouter/free,anthropic:claude-sonnet-5-5,anthropic:claude-haiku-5-5`;
+  `${PRO_CLAUDE_MODELS.join(",")},${NUMES_MODELS},gemini:gemini-4-hydrogen,gemini:gemini-4-argon,google/gemma-4-31b-it:free,openrouter/free`;
 
 export function parseModelList(raw: string | undefined, fallback: string): string[] {
   return (raw && raw.trim() ? raw : fallback).split(",").map((m) => m.trim()).filter(Boolean);
@@ -122,6 +124,19 @@ export function anthropicLast(entries: string[]): string[] {
  */
 export function platformChain(entries: string[], keys: ProviderKeys): ResolvedModel[] {
   return resolveChain(anthropicLast(entries), keys);
+}
+
+/** Entri "anthropic:" dipindah ke depan, urutan lainnya dipertahankan. */
+export function anthropicFirst(entries: string[]): string[] {
+  return [...entries.filter((e) => e.startsWith("anthropic:")), ...entries.filter((e) => !e.startsWith("anthropic:"))];
+}
+
+/**
+ * Rantai Applify untuk paket Pro: Claude Sonnet lalu Haiku selalu ada dan paling depan, walau secret PRO_MODELS tidak
+ * menyebutnya, lalu entri lain dari PRO_MODELS sebagai cadangan. Tanpa ANTHROPIC_API_KEY entri Claude dilewati.
+ */
+export function proPlatformChain(entries: string[], keys: ProviderKeys): ResolvedModel[] {
+  return resolveChain(anthropicFirst([...new Set([...PRO_CLAUDE_MODELS, ...entries])]), keys);
 }
 
 // ---- satu panggilan chat, dengan kolam kunci untuk Numes ------------------------------------------------------
