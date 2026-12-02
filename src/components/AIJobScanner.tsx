@@ -14,6 +14,13 @@ import {
   SEARCH_INPUT_HINT_TITLE,
 } from '@/lib/searchReadiness'
 import { loadSearchInputMissing } from '@/services/searchReadinessService'
+import { scanResultUrls } from '@/lib/jobFilters'
+
+/** Hasil pencarian untuk halaman Lowongan: URL lowongan yang disimpan backend dan jumlah lowongan yang ditemukan. */
+export interface ScanFound {
+  urls: string[]
+  total: number
+}
 
 interface Platform {
   name: string
@@ -40,7 +47,7 @@ const PLATFORM_HINTS: Record<string, string> = {}
 const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable']
 
 
-export function AIJobScanner({ onComplete }: { onComplete: () => void }) {
+export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) => void }) {
   const [isScanning, setIsScanning] = useState(false)
   const [progress, setProgress] = useState(0)
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(DEFAULT_PLATFORMS)
@@ -165,9 +172,9 @@ export function AIJobScanner({ onComplete }: { onComplete: () => void }) {
       addStage(`Menyaring lokasi dan menghapus duplikat dari ${searchResults.length} sumber...`, 'analysis')
       addStage('Mengurutkan berdasarkan kecocokan dengan kata kunci dan skill di profilmu...', 'analysis')
       setProgress(100)
-      settleStage(`Selesai. ${total} lowongan ditemukan dan diurutkan. Daftar di bawah sudah diperbarui.`, 'success')
+      settleStage(`Selesai. ${total} lowongan ditemukan dan diurutkan. Daftar di bawah kini hanya memuat hasil pencarian ini.`, 'success')
       // Panel tidak ditutup otomatis: dulu tertutup satu detik sesudah selesai, sehingga hasilnya hampir tak terbaca.
-      onComplete()
+      onComplete({ urls: scanResultUrls(searchResults), total })
     } catch (error) {
       addStage('Terjadi kesalahan saat mencari lowongan.', 'error')
       toast.error(describeApiError(error, 'Pencarian lowongan gagal. Coba lagi.'))

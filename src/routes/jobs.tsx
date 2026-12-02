@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import AppShell from "@/components/app/AppShell";
-import { AIJobScanner } from "@/components/AIJobScanner";
+import { AIJobScanner, type ScanFound } from "@/components/AIJobScanner";
 import { AIApplyModal } from "@/components/AIApplyModal";
 import { OffPortalImportModal } from "@/components/OffPortalImportModal";
 import { JobCard, type JobData } from "@/components/JobCard";
@@ -27,6 +27,9 @@ import {
   jobsEmptyState,
   jobsEmptySubtitle,
   freshJobsFilter,
+  chunkList,
+  scanResultSubtitle,
+  SCAN_URL_CHUNK,
   isExtensionBannerDismissed,
   dismissExtensionBanner,
   JOBS_PAGE_LIMIT,
@@ -90,6 +93,8 @@ function JobsPage() {
     if (cari !== undefined) setSearchQuery(cari);
   }, [cari]);
   const [showScanner, setShowScanner] = useState(false);
+  // Hasil "Cari Sekarang" terakhir. Selama terisi, daftar hanya memuat lowongan dengan external_url dari hasil itu.
+  const [scanResult, setScanResult] = useState<ScanFound | null>(null);
   const [showOffPortalModal, setShowOffPortalModal] = useState(false);
   const [extensionBannerDismissed, setExtensionBannerDismissed] = useState<boolean>(() => isExtensionBannerDismissed());
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -130,7 +135,7 @@ function JobsPage() {
     fetchSeq.current += 1;
     const t = setTimeout(() => fetchJobs(searchQuery), searchQuery ? 350 : 0);
     return () => clearTimeout(t);
-  }, [searchQuery, activeFilter]);
+  }, [searchQuery, activeFilter, scanResult]);
 
   // Skill dari user_skills dan skills_used di pengalaman. Gagal memuat bukan berarti "tanpa skill": galatnya
   // ditampilkan dan skor tidak dihitung.
@@ -168,22 +173,42 @@ function JobsPage() {
     setFetching(true);
     try {
       setLoadError("");
-      let query = supabase
-        .from("jobs")
-        .select("*")
-        .eq("status", "active")
-        // Hanya enam portal yang didukung dan lowongan off-portal milik pengguna (lib/jobFilters.ts).
-        .in("platform_source", [...SUPPORTED_PORTAL_SOURCES, ...OFF_PORTAL_SOURCES])
-        // Lowongan portal butuh alamat; lowongan pribadi off-portal boleh khusus email HR (external_url null).
-        .or("external_url.not.is.null,platform_source.in.(off_portal_link,off_portal_poster,off_portal_caption)")
+      const scanUrls = scanResult?.urls ?? null;
+      const buildQuery = () => {
+        let query = supabase
+          .from("jobs")
+          .select("*")
+          .eq("status", "active")
+          // Hanya enam portal yang didukung dan lowongan off-portal milik pengguna (lib/jobFilters.ts).
+          .in("platform_source", [...SUPPORTED_PORTAL_SOURCES, ...OFF_PORTAL_SOURCES])
+          // Lowongan portal butuh alamat; lowongan pribadi off-portal boleh khusus email HR (external_url null).
+          .or("external_url.not.is.null,platform_source.in.(off_portal_link,off_portal_poster,off_portal_caption)");
+        for (const filter of jobSearchFilters(search)) query = query.or(filter);
+        // Penyaring tempat kerja: saringan `or` tambahan, DAN dengan saringan lain (lib/jobFilters.ts).
+        const workplaceFilter = workplaceQueryFilter(activeFilter);
+        if (workplaceFilter) query = query.or(workplaceFilter);
+        return query;
+      };
+      let data: JobData[] | null;
+      let error: unknown = null;
+      if (scanUrls) {
+        // Hanya hasil "Cari Sekarang" terakhir, dicocokkan lewat external_url. Saringan umur tayang tidak dipakai:
+        // lowongan itu baru saja ditemukan aktif di situs asal.
+        const parts = await Promise.all(
+          chunkList(scanUrls, SCAN_URL_CHUNK).map((urls) => buildQuery().in("external_url", urls).limit(JOBS_PAGE_LIMIT)),
+        );
+        error = parts.find((p) => p.error)?.error ?? null;
+        const seen = new Set<string>();
+        data = parts
+          .flatMap((p) => (p.data ?? []) as JobData[])
+          .filter((job) => (seen.has(job.id) ? false : (seen.add(job.id), true)));
+      } else {
         // Lowongan yang tayang lebih dari JOB_MAX_AGE_DAYS hari lalu kemungkinan besar sudah ditutup di situs asal.
-        .or(freshJobsFilter());
-      for (const filter of jobSearchFilters(search)) query = query.or(filter);
-      // Penyaring tempat kerja: saringan `or` tambahan, DAN dengan saringan lain (lib/jobFilters.ts).
-      const workplaceFilter = workplaceQueryFilter(activeFilter);
-      if (workplaceFilter) query = query.or(workplaceFilter);
-      // Urutan akhir ditentukan skor per pengguna di klien (jobs.match_score hanya satu angka global untuk semua orang).
-      const { data, error } = await query.order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);
+        // Urutan akhir ditentukan skor per pengguna di klien (jobs.match_score hanya satu angka global untuk semua orang).
+        const res = await buildQuery().or(freshJobsFilter()).order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);
+        data = res.data as JobData[] | null;
+        error = res.error;
+      }
 
       // Kueri yang lebih baru sudah berjalan (pencarian atau penyaring berubah): jawaban ini sudah usang.
       if (seq !== fetchSeq.current) return;
@@ -343,12 +368,24 @@ function JobsPage() {
             <p className="text-muted-foreground text-sm mt-1">
               {loading
                 ? "Memuat lowongan..."
-                : jobs.length >= JOBS_PAGE_LIMIT
+                : scanResult
+                  ? scanResultSubtitle(jobs.length, scanResult.total)
+                  : jobs.length >= JOBS_PAGE_LIMIT
                   ? `Menampilkan ${JOBS_PAGE_LIMIT} lowongan terbaru. Pakai kotak cari untuk menemukan yang lain.`
                   : jobs.length > 0
                     ? `${jobs.length} lowongan ditemukan dari sumber yang didukung`
                     : jobsEmptySubtitle(searchQuery)}
             </p>
+            {scanResult && (
+              <button
+                type="button"
+                data-testid="show-all-jobs"
+                onClick={() => setScanResult(null)}
+                className="mt-2 min-h-11 text-sm font-semibold text-[#0A5BE0] underline underline-offset-2 hover:text-[#16150F]"
+              >
+                Tampilkan semua lowongan
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {draftQuota && (
@@ -392,7 +429,16 @@ function JobsPage() {
 
         {showScanner && (
           <div id="panel-pemindai" className="mt-4">
-            <AIJobScanner onComplete={() => fetchJobs(searchQuery)} />
+            <AIJobScanner
+              onComplete={(found) => {
+                // Tanpa URL (semua hasil ditolak saat disimpan): muat ulang daftar biasa.
+                if (found.urls.length > 0) setScanResult(found);
+                else {
+                  setScanResult(null);
+                  fetchJobs(searchQuery);
+                }
+              }}
+            />
           </div>
         )}
 

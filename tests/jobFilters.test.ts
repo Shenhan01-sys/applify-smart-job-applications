@@ -332,7 +332,7 @@ test("temuan 7: halaman memasang penyaring tempat kerja di kueri server, memuat 
   assert.match(fn, /for \(const filter of jobSearchFilters\(search\)\) query = query\.or\(filter\);\s*\n[^\n]*\n\s*const workplaceFilter = workplaceQueryFilter\(activeFilter\);\s*\n\s*if \(workplaceFilter\) query = query\.or\(workplaceFilter\);/);
   assert.match(fn, /\.limit\(JOBS_PAGE_LIMIT\)/);
   // muat ulang saat kata kunci atau penyaring berubah
-  assert.match(src, /\}, \[searchQuery, activeFilter\]\);/);
+  assert.match(src, /\}, \[searchQuery, activeFilter, scanResult\]\);/);
   // jawaban kueri lama tidak menimpa yang baru
   assert.match(fn, /const seq = \+\+fetchSeq\.current;/);
   assert.match(fn, /if \(seq !== fetchSeq\.current\) return;\s*\n\s*if \(error\) throw error;/);

@@ -105,6 +105,45 @@ export function freshSinceDate(now: Date = new Date()): string {
   return new Date(now.getTime() - JOB_MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
 }
 
+/**
+ * Hasil "Cari Sekarang" disimpan backend ke `jobs.external_url` dengan nilai `apply_url || url` apa adanya
+ * (job-ingest.service.ts). Halaman Lowongan memakai URL ini untuk menampilkan hanya lowongan dari pencarian
+ * terakhir: dulu daftar dimuat ulang dengan 200 lowongan terbaru semua pengguna, sehingga 6 hasil pencarian
+ * tercampur dengan lowongan lain (laporan Hans, 2 Desember 2026).
+ */
+export const SCAN_URL_MAX = 200;
+/** URL per kueri `.in()` supaya panjang URL permintaan PostgREST tetap aman. */
+export const SCAN_URL_CHUNK = 40;
+
+export interface ScanResultJob {
+  apply_url?: unknown;
+  url?: unknown;
+}
+
+export function scanResultUrls(groups: ReadonlyArray<{ jobs?: ReadonlyArray<ScanResultJob> | null }>): string[] {
+  const out = new Set<string>();
+  for (const group of groups) {
+    for (const job of group.jobs ?? []) {
+      for (const u of [job.apply_url, job.url]) {
+        if (typeof u === "string" && /^https?:\/\//i.test(u)) out.add(u);
+      }
+    }
+  }
+  return [...out].slice(0, SCAN_URL_MAX);
+}
+
+export function chunkList<T>(list: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += Math.max(1, size)) out.push(list.slice(i, i + Math.max(1, size)));
+  return out;
+}
+
+/** Subjudul halaman Lowongan saat daftar hanya memuat hasil pencarian terakhir. */
+export function scanResultSubtitle(shown: number, total: number): string {
+  if (shown >= total) return `Menampilkan ${shown} lowongan dari pencarian terakhir.`;
+  return `Menampilkan ${shown} dari ${total} lowongan pencarian terakhir. Sisanya tersaring oleh penyaring aktif, sudah tidak aktif, atau gagal disimpan.`;
+}
+
 /** Saringan `or` PostgREST: tayang sejak freshSinceDate, atau tanpa tanggal tayang (tidak dibuang hanya karena itu). */
 export function freshJobsFilter(now: Date = new Date()): string {
   return `posted_at.gte.${freshSinceDate(now)},posted_at.is.null`;

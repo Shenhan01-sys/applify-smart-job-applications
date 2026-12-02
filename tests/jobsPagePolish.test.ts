@@ -58,7 +58,7 @@ test("kabel: pemindai memakai settleStage di semua jalur akhir, dan halaman Lowo
   const effect = jobs.slice(jobs.indexOf("// Pencarian dan penyaring tempat kerja"), jobs.indexOf("// Skill dari user_skills"));
   assert.match(effect, /setFetching\(true\);/);
   assert.match(effect, /fetchSeq\.current \+= 1;/);
-  assert.match(effect, /\[searchQuery, activeFilter\]/);
+  assert.match(effect, /\[searchQuery, activeFilter, scanResult\]/);
   // "Semua" hanya menyetel penyaring ke all, tanpa sisa penyaring lain yang menempel.
   assert.match(jobs, /onClick=\{\(\) => setActiveFilter\(filter\.key\)\}/);
   assert.match(jobs, /\{ key: "all", label: "Semua" \}/);

@@ -36,7 +36,10 @@ test("Pemindai lowongan: Dealls bisa dipilih dan aktif bawaan, id sama dengan re
 
 test("Lowongan: panel pencarian tidak menutup sendiri dan pesannya tetap terbaca sesudah selesai", () => {
   const jobs = read("../src/routes/jobs.tsx");
-  assert.match(jobs, /<AIJobScanner onComplete=\{\(\) => fetchJobs\(searchQuery\)\} \/>/);
+  // Sejak 2 Desember 2026 hasil pencarian menyaring daftar lewat setScanResult; tanpa URL, daftar dimuat ulang.
+  assert.match(jobs, /<AIJobScanner\s+onComplete=\{\(found\) => \{/);
+  assert.match(jobs, /setScanResult\(found\)/);
+  assert.match(jobs, /fetchJobs\(searchQuery\);/);
   assert.doesNotMatch(jobs, /onComplete=\{[^}]*setShowScanner\(false\)/);
   const scanner = read("../src/components/AIJobScanner.tsx");
   assert.match(scanner, /\(isScanning \|\| loading \|\| stages\.length > 0\)/);
