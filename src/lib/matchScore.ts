@@ -302,6 +302,8 @@ function profileEntries(skills: readonly string[]): ProfileEntry[] {
     if (n.length < 2) return;
     const canon = ALIAS_TO_NAME.get(n) ?? PROFILE_ONLY_ALIASES[n];
     out.push({ raw: raw.trim(), n, canon });
+    // BEKU sejak 2026-12-02 (UAT-002): terbukti dengan data production responden (lama 0%, baru 33-80%,
+    // Skripsi/Data-Uji/2026-12-02-uji-skor-kecocokan-UAT-002.txt). Tes penjaga: tests/matchScore.test.ts "UAT 2 Desember 2026".
     // UAT 2 Desember 2026: skill profil hasil impor CV sering berhias ("SQL Dasar", "Python (Dasar)",
     // "Microsoft Excel (Chart"). Teks utuhnya tidak sama dengan alias kamus, jadi kecocokan jadi 0%.
     // Skill kamus yang disebut di dalam teks itu ikut dihitung.

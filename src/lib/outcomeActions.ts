@@ -264,6 +264,8 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       // kirim sendiri lalu tekan Sudah terkirim, jadi tombol itu wajib ada, dan tidak boleh berhenti di Coba lagi saja.
       // Ekstensi tidak merespons (tugas processing tanpa denyut): hint-nya menyebut Sudah terkirim dan Tutup juga.
       const handoff = approved && !active && (isExtensionHandoffRow(row) || reason === "captcha_blocked" || stale);
+      // BEKU sejak 2026-12-02 (UAT-009): terbukti di production (kartu ESB menampilkan Sudah terkirim dan Tutup).
+      // Tes penjaga: tests/statusActions.test.ts, tests/autoSubmitStopped.test.ts.
       // UAT 2 Des 2026 (Dealls ESB): kartu dengan formulir pertanyaan hanya punya "Simpan jawaban dan jalankan ekstensi
       // lagi". Pengguna yang menjawab dan mengirim langsung di situs lowongan tidak bisa menandai Sudah terkirim atau Tutup,
       // jadi status tidak pernah menjadi terkirim. Pertanyaan terbuka kini tetap memberi kedua tombol itu.
