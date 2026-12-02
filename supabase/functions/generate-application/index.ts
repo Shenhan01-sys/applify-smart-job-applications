@@ -2,7 +2,8 @@
 // Server-side AI: enforce monthly quota -> pick model by tier -> call OpenRouter -> persist draft.
 // Secrets: at least one of OPENROUTER_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY, NUMES_API_KEY (also NUMES_API_KEY_2,
 // NUMES_API_KEY_3 or NUMES_API_KEYS: a pool of up to three Numes keys, see ../_shared/numes-keys.ts). Default order:
-// Numes, Gemini, OpenRouter free models, and Anthropic last (the owner wants to save Anthropic credits). Optional: FREE_MODELS /
+// Free: Numes, Gemini, OpenRouter free models, and Anthropic last (the owner wants to save Anthropic credits). Pro (since
+// 2 Dec 2026): Claude Sonnet then Haiku first, free models as backup (proPlatformChain). Optional: FREE_MODELS /
 // PRO_MODELS (comma-separated, tried in order; "gemini:<model>", "anthropic:<model>" and "numes:<model>" go to those
 // providers, anything else to OpenRouter) or the older single-model FREE_MODEL / PRO_MODEL. See ../_shared/providers.ts.
 // Free OpenRouter slugs are retired regularly (deepseek-v4-flash:free became paid-only in 2026), so a
