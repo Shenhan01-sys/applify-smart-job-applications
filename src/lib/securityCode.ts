@@ -1,3 +1,5 @@
+// BEKU sejak 2026-12-02 (fitur security-code): sudah lolos uji. Jangan ubah kecuali tugas menyebut file ini.
+// Tes penjaga: tests/securityCode.test.ts, tests/e2e/approvals.spec.ts. Daftar beku: project/tests-registry.json bagian "frozen"; buka sementara lewat project/frozen-unlock.txt.
 /**
  * Kode keamanan dari email ("Masukkan kode keamanan").
  *

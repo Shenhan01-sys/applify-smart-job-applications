@@ -1,3 +1,5 @@
+// BEKU sejak 2026-12-02 (fitur numes-first-chain): sudah lolos uji. Jangan ubah kecuali tugas menyebut file ini.
+// Tes penjaga: tests/numesKeys.test.ts, tests/aiProviders.test.ts. Daftar beku: project/tests-registry.json bagian "frozen"; buka sementara lewat project/frozen-unlock.txt.
 // Penyedia model AI untuk Edge Function generate-application. TypeScript murni tanpa API Deno atau browser,
 // supaya bisa dites dengan node:test.
 //
