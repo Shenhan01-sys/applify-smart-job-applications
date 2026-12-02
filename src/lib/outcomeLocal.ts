@@ -1,4 +1,4 @@
-// STATUS UAT-012: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/outcomeLocal.test.ts) | E2E BELUM
+// STATUS UAT-012: SELESAI | unit+integrasi LOLOS (tests/outcomeLocal.test.ts) | E2E LOLOS 2026-12-03 oleh Claude (kartu Supabase pindah ke Riwayat begitu server menjawab, bukti vault 51) | BEKU: jangan ubah
 // UAT-012 (laporan Hans, 3 Des 2026): sesudah "Sudah terkirim" berhasil, toast berkata "Kartu ada di Riwayat" tetapi kartu
 // tetap di tab Menunggu. Penempatan kartu dibaca dari data log/antrean (`EmailApplyData`) yang dimuat terpisah dan lambat;
 // sampai muatan itu selesai, data lama tetap dipakai. Backend sudah menulis keputusan pengguna, jadi halaman boleh langsung

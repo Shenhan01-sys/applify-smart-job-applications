@@ -223,7 +223,7 @@ function ApprovalsPage() {
     if (change === "continue_extension") handleConsentGranted(approvalId);
     // "Belum terkirim, ulangi" membuat persetujuan baru di tab Menunggu: tunjukkan langsung.
     if (change === "retry_fresh") handleTabChange("pending");
-    // STATUS UAT-012: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/outcomeLocal.test.ts) | E2E BELUM
+    // STATUS UAT-012: SELESAI | unit+integrasi LOLOS (tests/outcomeLocal.test.ts) | E2E LOLOS 2026-12-03 oleh Claude (kartu Supabase pindah ke Riwayat begitu server menjawab, bukti vault 51) | BEKU: jangan ubah
     // Sudah terkirim / Tutup: kartu langsung pindah ke Riwayat tanpa menunggu data log yang lambat (UAT-012).
     setEmailData((d) => applyOutcomeLocally(d, approvalId, change));
     await loadData({ quiet: true });
