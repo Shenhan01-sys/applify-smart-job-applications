@@ -239,7 +239,9 @@ test("kartu ekstensi lama (ready, satu radio sudah dijawab tetapi tidak terisi):
 
   // Sebelum jawaban tersimpan diketahui: kolom jawaban miliknya sendiri, panel tidak menimpanya.
   const unknown = panelActions(input);
-  assert.ok(!unknown.includes("continue_extension") && !unknown.includes("close"), `tanpa data jawaban: ${JSON.stringify(unknown)}`);
+  // UAT 2 Des 2026: pertanyaan terbuka tetap memberi Sudah terkirim dan Tutup (pengguna bisa mengirim sendiri di situs).
+  assert.ok(!unknown.includes("continue_extension"), `tanpa data jawaban: ${JSON.stringify(unknown)}`);
+  assert.ok(unknown.includes("confirm_sent") && unknown.includes("close"), `jalan keluar hilang: ${JSON.stringify(unknown)}`);
 
   // Jawaban sudah tersimpan sebelum percobaan itu: tidak ada kolom lagi, jadi ada jalan keluar.
   const got = panelActions({ ...input, answeredKeys: new Set([key]) });
@@ -270,7 +272,8 @@ test("kartu ekstensi lama: syarat Lanjutkan di ekstensi tetap berlaku (situs did
     questions: [...row.questions!, { key: "kota domisili", label: "Kota domisili", kind: "text", required: true }],
   };
   const stillOpen = panelActions({ ...base, row: two });
-  assert.ok(!stillOpen.includes("continue_extension") && !stillOpen.includes("close"));
+  assert.ok(!stillOpen.includes("continue_extension"));
+  assert.ok(stillOpen.includes("confirm_sent") && stillOpen.includes("close"), "UAT 2 Des 2026: tetap ada jalan keluar");
 });
 
 test("kartu ekstensi lama: jawaban persetujuan tersimpan (kunci terikat persetujuan) -> answeredButStillAsked -> ada jalan keluar", () => {
@@ -284,14 +287,16 @@ test("kartu ekstensi lama: jawaban persetujuan tersimpan (kunci terikat persetuj
   // jawaban belum tersimpan: kolom jawaban masih ada, jadi tidak ada jalan pintas
   const none = answeredButStillAsked(questionsToAnswer(row), [], { approvalId, ranAt: row.logged_at });
   const stuck = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: none });
-  assert.ok(!stuck.includes("continue_extension") && !stuck.includes("close"), JSON.stringify(stuck));
+  assert.ok(!stuck.includes("continue_extension"), JSON.stringify(stuck));
+  assert.ok(stuck.includes("confirm_sent") && stuck.includes("close"), `UAT 2 Des 2026: ${JSON.stringify(stuck)}`);
 });
 
 test("kartu worker dengan jawaban tersimpan: aturan lama tidak berubah", () => {
   const row = staleExtensionReadyRow({ channel: null, jobType: "apply" });
   const key = row.questions![0].key;
   const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: new Set([key]) });
-  assert.ok(!got.includes("continue_extension") && !got.includes("close") && !got.includes("rerun"), JSON.stringify(got));
+  assert.ok(!got.includes("continue_extension") && !got.includes("rerun"), JSON.stringify(got));
+  assert.ok(got.includes("confirm_sent") && got.includes("close"), `UAT 2 Des 2026: ${JSON.stringify(got)}`);
 });
 
 // ---- Riwayat: terkirim, diganti, ditutup ------------------------------------------------------------

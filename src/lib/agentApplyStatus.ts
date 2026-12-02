@@ -225,7 +225,9 @@ export const AGENT_AUTO_SUBMIT_STOPPED_FALLBACK = "Ekstensi Browser tidak mengek
 export function autoSubmitStoppedHint(message: string | null | undefined): string {
   const text = typeof message === "string" && message.trim() ? message.trim() : AGENT_AUTO_SUBMIT_STOPPED_FALLBACK;
   const reason = /[.!?]$/.test(text) ? text : `${text}.`;
-  return `Formulir sudah terisi, tetapi lamaran belum terkirim. ${reason} Periksa formulirnya di tab lowongan lalu klik Kirim Sekarang di panel ekstensi, atau tekan Coba lagi.`;
+  // UAT 2 Des 2026: "atau tekan Coba lagi" menunjuk tombol yang tidak ada saat kartu menampilkan pertanyaan. Pengguna yang
+  // mengirim sendiri di situs lowongan perlu diarahkan ke Sudah terkirim.
+  return `Formulir sudah terisi, tetapi lamaran belum terkirim. ${reason} Periksa formulirnya di tab lowongan lalu klik Kirim Sekarang di panel ekstensi. Bila kamu mengirimnya sendiri di situs lowongan, tekan Sudah terkirim.`;
 }
 
 const MAX_HINT_LABELS = 3;

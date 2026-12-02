@@ -62,7 +62,8 @@ test("describeLogOutcome: log ready auto_submit_stopped menampilkan pesan eksten
   assert.equal(view.tone, "ready");
   assert.equal(view.suggestEmail, false);
   assert.ok(view.hint.includes(MESSAGE), view.hint);
-  assert.match(view.hint, /Coba lagi/);
+  assert.match(view.hint, /Sudah terkirim/, "UAT 2 Des 2026: arahkan pengguna yang mengirim sendiri ke Sudah terkirim");
+  assert.doesNotMatch(view.hint, /tekan Coba lagi/, "tombol Coba lagi tidak ada saat kartu menampilkan pertanyaan");
   assert.doesNotMatch(view.hint, /berhenti sebelum kirim/i, "tidak lagi kalimat umum");
 
   // Tanpa pesan: kalimat cadangan, tetap bukan null.
