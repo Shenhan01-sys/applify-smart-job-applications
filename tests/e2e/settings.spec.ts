@@ -55,21 +55,22 @@ test.describe("Pengaturan: kartu paket saat pembayaran mati", () => {
 });
 
 test.describe("Pengaturan: kartu yang fiturnya mati", () => {
-  test("Kunci API Sendiri dan Notifikasi WhatsApp menampilkan Belum tersedia, bukan galat atau istilah teknis", async ({ app, backend }) => {
+  test("Notifikasi WhatsApp menampilkan Belum tersedia, bukan galat atau istilah teknis; Kunci API Sendiri disembunyikan", async ({ app, backend }) => {
     backend.state.notificationStatus = { telegram: false, notificationsEnabled: false, whatsappKapso: false, email: false };
     await app.goto("/settings");
 
-    await expect(app.getByRole("heading", { name: "Kunci API Sendiri" })).toBeVisible();
-    await expect(app.getByTestId("llm-keys-unavailable")).toContainText("Belum tersedia");
+    // REQ-049 (3 Des 2026): kunci API sendiri (BYOK) disembunyikan dari antarmuka kecuali VITE_ENABLE_BYOK_UI=true.
     await expect(app.getByRole("heading", { name: "Notifikasi WhatsApp" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Kunci API Sendiri" })).toHaveCount(0);
+    await expect(app.getByTestId("llm-keys-unavailable")).toHaveCount(0);
+    expect(backend.callsTo("GET", "/api/llm-keys"), "kartu yang disembunyikan tidak memuat daftar kunci").toEqual([]);
     await expect(app.getByTestId("notifications-unavailable")).toContainText("Belum tersedia");
 
     const text = (await app.locator("main, body").first().innerText()).toLowerCase();
-    for (const word of ["kapso", "administrator", "production", "byok", "migrasi", "skema notifikasi"]) {
+    for (const word of ["kapso", "administrator", "production", "byok", "migrasi", "skema notifikasi", "api key", "kunci api"]) {
       expect(text, `teks teknis di halaman: ${word}`).not.toContain(word);
     }
-    // Keadaan Belum tersedia bukan galat: tidak ada peringatan merah di kedua kartu.
-    await expect(app.getByTestId("llm-keys-unavailable")).not.toHaveAttribute("role", "alert");
+    // Keadaan Belum tersedia bukan galat: tidak ada peringatan merah.
     await expect(app.getByRole("alert")).toHaveCount(0);
   });
 
@@ -268,5 +269,77 @@ test.describe("Pusat Notifikasi In-App (AppShell)", () => {
     await app.getByTestId("in-app-notifications-mark-all").click();
     await expect.poll(() => backend.callsTo("POST", "/api/notifications/in-app/read").length).toBe(1);
     await expect(bell.getByTestId("in-app-notifications-badge")).toHaveCount(0);
+  });
+});
+
+// REQ-049 (3 Des 2026): Jawaban formulir tersimpan tidak lagi memanjang; daftar ringkas yang dibuka per item.
+test.describe("Pengaturan: jawaban formulir tersimpan", () => {
+  const LABELS = [
+    "What are your salary expectations?",
+    "Berapa ekspektasi gaji bulanan Anda?",
+    "Apakah Anda bersedia bekerja di kantor (WFO)?",
+    "Kapan Anda bisa mulai bekerja?",
+    "Apakah Anda memiliki SIM A?",
+    "Mengapa Anda tertarik bergabung dengan perusahaan kami?",
+  ];
+  const seed = (backend: { state: { answers: Record<string, unknown>[] } }, n: number) => {
+    backend.state.answers = Array.from({ length: n }, (_, i) => ({
+      id: `ans-${i}`,
+      question_key: `q-${i}`,
+      question_label: i < LABELS.length ? LABELS[i] : `Pertanyaan formulir ${i}`,
+      answer: i === 1 ? "Rp8 juta per bulan" : `Jawaban ${i}`,
+      updated_at: new Date(Date.now() - i * 60_000).toISOString(),
+    }));
+  };
+
+  test("banyak jawaban: tertutup per item, 8 pertama tampil, pencarian menyaring, item bisa dibuka untuk diubah", async ({ app, backend }) => {
+    seed(backend, 12);
+    await app.goto("/settings");
+    const section = app.getByRole("region", { name: "Jawaban formulir tersimpan" });
+    await expect(section.getByText("12 jawaban tersimpan")).toBeVisible();
+    await expect(section.getByRole("button", { expanded: false })).toHaveCount(8);
+    // Tombol Ubah baru muncul sesudah item dibuka.
+    await expect(section.getByRole("button", { name: /^Ubah jawaban:/ })).toHaveCount(0);
+
+    await section.getByRole("button", { name: "Tampilkan semua (12)" }).click();
+    await expect(section.getByRole("button", { expanded: false })).toHaveCount(12);
+
+    await section.getByRole("searchbox", { name: "Cari jawaban tersimpan" }).fill("gaji");
+    await expect(section.getByText("1 dari 12 jawaban cocok")).toBeVisible();
+    // Tombol pembuka item (punya aria-expanded); tombol Ubah dan Hapus juga menyebut pertanyaannya.
+    const item = section.locator("button[aria-expanded]").filter({ hasText: "Berapa ekspektasi gaji bulanan Anda?" });
+    await item.click();
+    await expect(item).toHaveAttribute("aria-expanded", "true");
+    await expect(section.getByText("Rp8 juta per bulan", { exact: true })).toBeVisible();
+    await expect(section.getByRole("button", { name: "Ubah jawaban: Berapa ekspektasi gaji bulanan Anda?" })).toBeVisible();
+
+    await section.getByRole("searchbox", { name: "Cari jawaban tersimpan" }).fill("tidak ada yang cocok");
+    await expect(section.getByText("Tidak ada jawaban yang cocok.")).toBeVisible();
+  });
+
+  // REQ-053: fokus tidak jatuh ke body sesudah tombol yang ditekan hilang.
+  test("fokus sesudah Simpan sunting kembali ke baris itu, dan sesudah Hapus pindah ke baris berikutnya", async ({ app, backend }) => {
+    seed(backend, 3);
+    await app.goto("/settings");
+    const section = app.getByRole("region", { name: "Jawaban formulir tersimpan" });
+    const toggle = (text: string) => section.locator("button[aria-expanded]").filter({ hasText: text });
+    await toggle("What are your salary expectations?").click();
+    await section.getByRole("button", { name: "Ubah jawaban: What are your salary expectations?" }).click();
+    await section.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(toggle("What are your salary expectations?")).toBeFocused();
+
+    await section.getByRole("button", { name: "Hapus jawaban: What are your salary expectations?" }).click();
+    await section.getByRole("button", { name: "Ya, hapus" }).click();
+    await expect(toggle("What are your salary expectations?")).toHaveCount(0);
+    await expect(toggle("Berapa ekspektasi gaji bulanan Anda?")).toBeFocused();
+  });
+
+  test("sedikit jawaban: tanpa kolom cari dan tanpa Tampilkan semua", async ({ app, backend }) => {
+    seed(backend, 3);
+    await app.goto("/settings");
+    const section = app.getByRole("region", { name: "Jawaban formulir tersimpan" });
+    await expect(section.getByText("3 jawaban tersimpan")).toBeVisible();
+    await expect(section.getByRole("searchbox")).toHaveCount(0);
+    await expect(section.getByRole("button", { name: /Tampilkan semua/ })).toHaveCount(0);
   });
 });

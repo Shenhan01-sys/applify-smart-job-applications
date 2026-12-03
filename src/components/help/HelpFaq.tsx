@@ -1,15 +1,9 @@
 import { HELP_EXTRA_FAQ, HELP_FAQ } from "./helpContent";
+import { HelpDisclosure } from "./HelpDisclosure";
 
+// STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/helpDisclosure.test.ts) | E2E BELUM
+// Pertanyaan tampil sebagai daftar ringkas; jawaban dibuka per butir (REQ-049). Teks jawaban tidak berubah.
 export function HelpFaq() {
   const items = [...HELP_FAQ, ...HELP_EXTRA_FAQ];
-  return (
-    <div className="mt-3 space-y-4">
-      {items.map((item) => (
-        <div key={item.question}>
-          <h3 className="text-sm font-semibold">{item.question}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-foreground/90">{item.answer}</p>
-        </div>
-      ))}
-    </div>
-  );
+  return <HelpDisclosure items={items.map((item) => ({ title: item.question, body: item.answer }))} />;
 }

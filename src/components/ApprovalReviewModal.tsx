@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { automationApi } from '@/services/automationApi'
 import { describeApiError } from '@/lib/apiErrors'
@@ -7,6 +7,15 @@ import { HitlTrack } from '@/components/HitlTrack'
 import { platformLabel } from '@/lib/platforms'
 import { afterApproveText, approvedToast, notQueuedRouteFrom, type NotQueuedRoute } from '@/lib/approveOutcome'
 import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from '@/lib/personalData'
+import {
+  PERSONAL_FORM_TEXT,
+  buildPersonalPatch,
+  missingPersonalFields,
+  personalFieldCovered,
+  personalFieldKeys,
+  validatePersonalValues,
+  type PersonalFieldKey,
+} from '@/lib/personalDataFields'
 import {
   LEVEL_LABEL,
   SOURCE_LABEL,
@@ -44,6 +53,10 @@ interface ApprovalReviewModalProps {
   onApproved: (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => void
   onRejected: () => void
 }
+
+/** Pengaturan agen apa adanya dari GET /api/automation/settings (kunci dikenali lewat lib/personalDataFields). */
+type PersonalSettingsRow = Record<string, unknown>
+type PersonalLoad = 'idle' | 'loading' | 'ready' | 'error'
 
 const REJECT_PRESETS = [
   "Posisi kurang cocok",
@@ -126,6 +139,32 @@ export default function ApprovalReviewModal({
   const needAttention = countNeedingAttention(answers)
   // Jawaban kosong untuk isian Data Pribadi (telepon, negara, kota, ...): tab itu di Pengaturan Agen belum diisi.
   const personalHint = personalDataHint(answers.filter((a) => a.answer.trim() === '').map((a) => a.question))
+  // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM
+  // Formulir Data Pribadi di dalam modal: pengaturan dimuat sekali saat modal terbuka dan hanya bila ada isian kosong
+  // yang dipetakan ke satu kolom (telepon, kota, negara, ...). Menyimpan tidak menyetujui apa pun.
+  const emptyQuestions = answers.filter((a) => a.answer.trim() === '').map((a) => a.question)
+  const personalNeedKey = personalFieldKeys(emptyQuestions).join(',')
+  const [personalSettings, setPersonalSettings] = useState<PersonalSettingsRow | null>(null)
+  const [personalLoad, setPersonalLoad] = useState<PersonalLoad>('idle')
+  useEffect(() => {
+    if (!open || !personalNeedKey) return
+    let cancelled = false
+    setPersonalLoad('loading')
+    automationApi
+      .getSettings()
+      .then((row) => {
+        if (cancelled) return
+        setPersonalSettings(row && typeof row === 'object' ? (row as PersonalSettingsRow) : {})
+        setPersonalLoad('ready')
+      })
+      .catch(() => {
+        if (!cancelled) setPersonalLoad('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, request.id, personalNeedKey])
+  const personalCovered = (label: string) => personalLoad === 'ready' && personalFieldCovered(label, personalSettings)
   const rejectHint = rejectReasonHint(showRejectForm, rejectReason)
 
   // Kolom alasan ada di dasar isi yang panjang: setelah "Tolak", gulir ke sana dan beri fokus supaya terlihat dan bisa langsung diketik.
@@ -323,20 +362,31 @@ export default function ApprovalReviewModal({
                 )}{' '}
                 Isian pada formulir lowongan yang sebenarnya dibaca agen setelah persetujuan.
               </p>
+              {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM */}
               {personalHint && (
-                <div
-                  data-testid="approval-personal-data-hint"
-                  className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
-                >
-                  <span className="min-w-0 flex-1 basis-56">{personalHint}</span>
-                  <Link
-                    to="/automation-settings"
-                    onClick={onClose}
-                    className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-[#16150F]/15 bg-white px-3 font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
-                  >
-                    {PERSONAL_DATA_LINK_LABEL}
-                  </Link>
-                </div>
+                <PersonalDataInline
+                  emptyLabels={emptyQuestions}
+                  settings={personalSettings}
+                  loadState={personalLoad}
+                  onSaved={(patch) => setPersonalSettings((prev) => ({ ...(prev ?? {}), ...patch }))}
+                  onClose={onClose}
+                  fallback={
+                    <div
+                      data-testid="approval-personal-data-hint"
+                      className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
+                    >
+                      <span className="min-w-0 flex-1 basis-56">{personalHint}</span>
+                      <Link
+                        to="/automation-settings"
+                        search={{ dari: 'persetujuan' }}
+                        onClick={onClose}
+                        className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-[#16150F]/15 bg-white px-3 font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
+                      >
+                        {PERSONAL_DATA_LINK_LABEL}
+                      </Link>
+                    </div>
+                  }
+                />
               )}
               <div className="space-y-2">
                 {answers.map((answer, index) => {
@@ -360,7 +410,13 @@ export default function ApprovalReviewModal({
                         )}
                       </div>
                       <p className="text-sm text-[#16150F]/80">
-                        {answer.answer.trim() ? answer.answer : <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>}
+                        {answer.answer.trim() ? (
+                          answer.answer
+                        ) : personalCovered(answer.question) ? (
+                          <em className="text-[#16150F]/50" data-testid="approval-answer-personal-covered">{PERSONAL_FORM_TEXT.covered}</em>
+                        ) : (
+                          <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>
+                        )}
                       </p>
                       {answer.note && (
                         <p data-testid="answer-note" className="mt-1 text-xs font-medium text-[#D9741A]">
@@ -500,5 +556,180 @@ export default function ApprovalReviewModal({
       </AlertDialogContent>
     </AlertDialog>
     </>
+  )
+}
+
+// STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM
+/**
+ * Formulir mini untuk isian Data Pribadi yang kosong di jawaban formulir. Menyimpan lewat PUT /api/automation/settings
+ * (hanya kolom yang diisi; backend memperbarui kolom itu saja), tempat yang sama dengan tab Data Pribadi di Pengaturan
+ * Agen. Menyimpan tidak menyetujui lamaran: tombol Setujui tetap terpisah di dasar modal.
+ * `fallback` (petunjuk lama dengan tautan) dipakai bila tidak ada isian yang jelas dipetakan atau pengaturan gagal dimuat.
+ */
+function PersonalDataInline({
+  emptyLabels,
+  settings,
+  loadState,
+  onSaved,
+  onClose,
+  fallback,
+}: {
+  emptyLabels: string[]
+  settings: PersonalSettingsRow | null
+  loadState: PersonalLoad
+  onSaved: (patch: Partial<Record<PersonalFieldKey, string>>) => void
+  onClose: () => void
+  fallback: ReactNode
+}) {
+  const idBase = useId()
+  const [values, setValues] = useState<Partial<Record<PersonalFieldKey, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<PersonalFieldKey, string>>>({})
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  // STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewPolish.test.ts, e2e approvals.spec) | E2E BELUM
+  // Sesudah tersimpan, isian dan tombol Simpan hilang (kolomnya tidak kosong lagi): fokus dipindah ke kabar tersimpan,
+  // bukan jatuh ke body (review REQ-053).
+  const savedRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (saved) savedRef.current?.focus()
+  }, [saved])
+
+  if (personalFieldKeys(emptyLabels).length === 0 || loadState === 'error') return <>{fallback}</>
+  if (loadState !== 'ready') {
+    return (
+      <div
+        data-testid="approval-personal-data-loading"
+        role="status"
+        aria-live="polite"
+        className="mb-2 flex items-center gap-2 rounded-xl border-2 border-[#16150F]/10 bg-[#F4F1E8] p-3 text-xs text-[#16150F]/70"
+      >
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+        {PERSONAL_FORM_TEXT.loading}
+      </div>
+    )
+  }
+
+  const fields = missingPersonalFields(emptyLabels, settings)
+  if (fields.length === 0 && !saved) return null
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (saving) return
+    setSaved(false)
+    setSaveError('')
+    const found = validatePersonalValues(fields, values)
+    setErrors(found)
+    const firstInvalid = fields.find((f) => found[f.key])
+    if (firstInvalid) {
+      document.getElementById(`${idBase}-${firstInvalid.key}`)?.focus()
+      return
+    }
+    const patch = buildPersonalPatch(fields, values)
+    if (Object.keys(patch).length === 0) {
+      setSaveError(PERSONAL_FORM_TEXT.nothingToSave)
+      return
+    }
+    setSaving(true)
+    try {
+      await automationApi.updateSettings(patch)
+      onSaved(patch)
+      setSaved(true)
+    } catch (error) {
+      setSaveError(describeApiError(error, PERSONAL_FORM_TEXT.saveFailed))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form
+      data-testid="approval-personal-data-form"
+      aria-labelledby={`${idBase}-title`}
+      noValidate
+      onSubmit={submit}
+      className="mb-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
+    >
+      <h5 id={`${idBase}-title`} className="mb-1 text-sm font-semibold">
+        {PERSONAL_FORM_TEXT.title}
+      </h5>
+      {fields.length > 0 && <p className="mb-3">{PERSONAL_FORM_TEXT.intro}</p>}
+      {fields.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {fields.map((field) => {
+            const id = `${idBase}-${field.key}`
+            const error = errors[field.key]
+            return (
+              <div key={field.key} className="min-w-0">
+                <label htmlFor={id} className="mb-1 block font-semibold">
+                  {field.label}
+                </label>
+                <input
+                  id={id}
+                  name={field.key}
+                  data-testid={`personal-field-${field.key}`}
+                  type={field.type}
+                  inputMode={field.inputMode}
+                  autoComplete={field.autoComplete}
+                  maxLength={field.maxLength}
+                  placeholder={field.placeholder}
+                  value={values[field.key] ?? ''}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setValues((prev) => ({ ...prev, [field.key]: next }))
+                    if (errors[field.key]) setErrors((prev) => ({ ...prev, [field.key]: undefined }))
+                  }}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? `${id}-error` : `${id}-for`}
+                  className={`min-h-11 w-full rounded-lg border-2 bg-white px-3 text-sm focus:border-[#0A5BE0] focus:outline-none ${
+                    error ? 'border-red-400' : 'border-[#16150F]/15'
+                  }`}
+                />
+                <p id={`${id}-for`} className="mt-1 break-words text-[#16150F]/60">
+                  {PERSONAL_FORM_TEXT.formLabelsPrefix} {field.formLabels.join(', ')}
+                </p>
+                {error && (
+                  <p id={`${id}-error`} role="alert" className="mt-1 font-semibold text-red-700">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {fields.length > 0 && (
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:opacity-60 sm:w-auto"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {saving ? PERSONAL_FORM_TEXT.saving : PERSONAL_FORM_TEXT.save}
+          </button>
+        )}
+        <Link
+          to="/automation-settings"
+          search={{ dari: 'persetujuan' }}
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline"
+        >
+          {PERSONAL_FORM_TEXT.openSettings}
+        </Link>
+      </div>
+      {saveError && (
+        <p role="alert" data-testid="approval-personal-data-error" className="mt-2 font-semibold text-red-700">
+          {saveError}
+        </p>
+      )}
+      <div role="status" aria-live="polite">
+        {saved && (
+          <p ref={savedRef} tabIndex={-1} data-testid="approval-personal-data-saved" className="mt-2 font-semibold text-emerald-800 focus:outline-none">
+            {PERSONAL_FORM_TEXT.saved}
+          </p>
+        )}
+      </div>
+    </form>
   )
 }

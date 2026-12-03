@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import AppShell from "@/components/app/AppShell";
 import { ErrorState } from "@/components/ErrorState";
 import { useSubscription } from "@/hooks/useSubscription";
-import { isBillingEnabled } from "@/lib/appConfig";
+import { isBillingEnabled, isByokUiEnabled } from "@/lib/appConfig";
 import { PLAN_PRICE } from "@/lib/subscriptionStore";
 import { describePlanSummary } from "@/lib/planSummary";
 import SavedAnswers from "@/components/SavedAnswers";
@@ -13,6 +13,8 @@ import { NotificationSettingsCard } from "@/components/NotificationSettingsCard"
 import LlmKeysCard from "@/components/LlmKeysCard";
 import { gmailBanner, parseGmailCallback, validateGmailSearch, type GmailBanner } from "@/lib/gmailCallback";
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
+import { validateReturnSearch } from "@/lib/returnTo";
+import { ReturnLink } from "@/components/ReturnLink";
 import { Chrome, Bell, CreditCard, Lock, Sparkles, Gauge, ChevronRight, Loader2, ClipboardList, KeyRound } from "lucide-react";
 
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
@@ -25,7 +27,8 @@ export const Route = createFileRoute("/settings")({
   },
   head: () => ({ meta: [{ title: "Pengaturan — Applify" }] }),
   // Backend mengarahkan balik ke /settings?gmail=connected atau ?gmail=error&reason=... sesudah sambungan Gmail.
-  validateSearch: validateGmailSearch,
+  // REQ-051: ?dari=persetujuan menampilkan tautan kembali ke Persetujuan (lib/returnTo.ts).
+  validateSearch: (search: Record<string, unknown>) => ({ ...validateGmailSearch(search), ...validateReturnSearch(search) }),
   component: SettingsPage,
 });
 
@@ -51,6 +54,7 @@ function SoonButton({ icon: Icon, children }: { icon?: typeof Lock; children: Re
 function SettingsPage() {
   const plan = useSubscription();
   const billing = isBillingEnabled();
+  const byok = isByokUiEnabled();
   const planSummary = describePlanSummary(plan.tier, plan.quota?.quota);
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -68,6 +72,7 @@ function SettingsPage() {
   return (
     <AppShell>
       <header className="mb-6 max-w-5xl sm:mb-8">
+        <ReturnLink search={search} className="mb-2 -ml-0.5" />
         <h1 className="text-2xl font-bold sm:text-3xl">Pengaturan</h1>
         <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">Kelola kuota, notifikasi, dan privasi akunmu</p>
       </header>
@@ -113,13 +118,17 @@ function SettingsPage() {
         </Card>
 
         {/* Kunci LLM milik pengguna: dikirim hanya lewat badan permintaan, tidak disimpan di browser */}
-        <Card icon={KeyRound} title="Kunci API Sendiri"
-          desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
-          <LlmKeysCard />
-        </Card>
+        {/* STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/byokHidden.test.ts) | E2E BELUM */}
+        {/* Disembunyikan kecuali flag kunci API sendiri hidup (REQ-049, lib/appConfig.ts); komponen dan backend tetap ada. */}
+        {byok && (
+          <Card icon={KeyRound} title="Kunci API Sendiri"
+            desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
+            <LlmKeysCard />
+          </Card>
+        )}
 
         <Card icon={ClipboardList} title="Jawaban formulir tersimpan"
-          desc="Jawaban yang kamu berikan untuk pertanyaan agen. Agen memakainya lagi saat menemui pertanyaan yang sama di lowongan lain.">
+          desc="Dipakai lagi oleh agen bila pertanyaan yang sama muncul di lowongan lain.">
           <SavedAnswers />
         </Card>
 

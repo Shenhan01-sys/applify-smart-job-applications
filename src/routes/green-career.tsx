@@ -382,15 +382,14 @@ function NeuralEcoHeader() {
   return (
     <div className="w-full bg-[#0A0A0A] rounded-[2rem] p-8 lg:p-12 border-4 border-neutral-800 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between min-h-[300px] mb-12">
       <div className="relative z-10 md:w-1/2 flex flex-col items-start gap-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/50 border-2 border-emerald-500/30 text-emerald-400 font-mono text-xs font-bold uppercase tracking-widest"><Leaf className="w-3.5 h-3.5" aria-hidden="true" /> Karier Hijau</div>
-        <h1 className="font-display text-3xl md:text-5xl font-extrabold text-white leading-tight">Lowongan <span className="text-brand-emerald">karier hijau.</span></h1>
-        <p className="font-sans text-neutral-300 text-sm md:text-base leading-relaxed">Daftar lowongan dari perusahaan yang ditandai AI bergerak di bidang lingkungan atau berdampak sosial positif. Penandaan ini perkiraan AI dari nama perusahaan dan peran, bukan sertifikasi. Kamu bisa mengikuti asesmen singkat untuk melihat kesiapanmu sebelum melamar.</p>
-        <div className="mt-4 flex flex-col gap-2">
-          <div className="flex items-center gap-2 bg-neutral-900/80 px-3 py-2 rounded-lg border-2 border-neutral-800 w-fit">
-            <Shield className="w-4 h-4 text-brand-emerald" aria-hidden="true" />
-            <span className="text-xs text-neutral-300 font-sans">AI menilai isi jawaban tertulismu, bukan latar belakang pribadi.</span>
-          </div>
-          <p className="text-xs text-neutral-400 ml-1">Asesmen opsional dan tanpa biaya. Jawabanmu disimpan di akunmu.</p>
+        {/* STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/greenCareerHero.test.ts) | E2E BELUM */}
+        {/* REQ-049: label kapital di atas judul dan warna aksen pada sebagian judul dihapus; teks dipadatkan tanpa membuang
+            keterangan bahwa penandaan hijau hanya perkiraan AI dan bahwa asesmen menilai isi jawaban, bukan latar belakang. */}
+        <h1 className="font-display text-3xl md:text-5xl font-extrabold text-white leading-tight">Lowongan karier hijau</h1>
+        <p className="font-sans text-neutral-300 text-sm md:text-base leading-relaxed max-w-md">Lowongan di bidang lingkungan dan dampak sosial. Penandaannya perkiraan AI dari nama perusahaan dan peran, bukan sertifikasi.</p>
+        <div className="mt-2 flex items-start gap-2 text-xs text-neutral-400 max-w-md">
+          <Shield className="w-4 h-4 shrink-0 text-brand-emerald" aria-hidden="true" />
+          <span>Asesmen kesiapan opsional dan gratis. AI menilai isi jawabanmu, bukan latar belakang pribadi.</span>
         </div>
       </div>
 

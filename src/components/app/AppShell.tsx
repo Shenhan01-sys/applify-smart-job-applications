@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { HELP_NAV_ITEM, MOBILE_TAB_ITEMS, NAV_GROUPS, NAV_ITEMS, isActivePath, type NavItem } from "@/lib/navItems";
 import { InAppNotificationsBell } from "@/components/app/InAppNotificationsBell";
 import { ExtensionKeeper } from "@/components/app/ExtensionKeeper";
+import { NextStepBar } from "@/components/app/NextStepBar";
 
 const ICONS: Record<NavItem["to"], typeof Bot> = {
   "/dashboard": LayoutDashboard,
@@ -97,6 +98,8 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
               </button>
             </div>
           </div>
+          {/* REQ-051: langkah checklist berikutnya di atas setiap halaman (kecuali Beranda). */}
+          <NextStepBar path={path} />
           {children ?? <Outlet />}
         </div>
         {rightPanel && (
@@ -131,7 +134,8 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
     <nav aria-label="Menu utama" className="mt-6 flex-1 flex flex-col gap-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-1">
-          <p className="px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/75">{group.title}</p>
+          {/* REQ-049: judul grup huruf biasa, bukan kapital berjarak (ciri tampilan templat). */}
+          <p className="px-3 text-xs font-medium text-muted-foreground/80">{group.title}</p>
           {group.items.map((to) => {
             const it = NAV_ITEMS.find((item) => item.to === to);
             if (!it) return null;

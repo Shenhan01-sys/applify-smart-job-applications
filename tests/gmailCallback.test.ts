@@ -72,7 +72,8 @@ test("kontrak backend: callback mengarahkan ke /settings dengan gmail=connected 
 
 test("wiring: halaman Pengaturan membaca parameter, menampilkan kabar, lalu membersihkan alamat", () => {
   const page = read("../src/routes/settings.tsx");
-  assert.match(page, /validateSearch: validateGmailSearch/);
+  // REQ-051: validateSearch menggabungkan Gmail dan ?dari (lib/returnTo.ts); bagian Gmail tetap validateGmailSearch.
+  assert.match(page, /validateSearch: \(search: Record<string, unknown>\) => \(\{ \.\.\.validateGmailSearch\(search\)/);
   assert.match(page, /parseGmailCallback\(search\)/);
   assert.match(page, /navigate\(\{ to: "\/settings", search: \{\}/);
   assert.match(page, /data-testid="gmail-banner"/);

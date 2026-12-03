@@ -23,10 +23,13 @@ test("UX-P7-04 & UX-P7-06: preset hasil akhir (Wawancara/Tawaran/Ditolak) dan fi
   assert.equal(filterApplications(sample, { query: "PT Tiga" }).length, 1);
 });
 
-test("FE-15 & FE-16: kartu Kanban memasang touch-none dan tidak membungkus tombol Lihat detail di dalam role=button", () => {
+// REQ-053 (3 Des 2026): touch-none diganti touch-manipulation supaya kolom yang digulir sendiri tetap bisa digulir
+// dengan jari di atas kartu; seretan sentuh tetap butuh tahan 250 ms (BOARD_TOUCH_CONSTRAINT).
+test("FE-15 & FE-16: kartu Kanban memasang touch-manipulation dan tidak membungkus tombol Lihat detail di dalam role=button", () => {
   const src = readFileSync(new URL("../src/routes/applications.tsx", import.meta.url), "utf8");
   const card = src.slice(src.indexOf("function DraggableKanbanCard"), src.indexOf("function DroppableColumn"));
-  assert.match(card, /touch-none/);
+  assert.match(card, /touch-manipulation/);
+  assert.doesNotMatch(card, /className="[^"]*touch-none/);
   const btnIdx = card.indexOf("<button");
   const listenersIdx = card.indexOf("{...listeners}");
   assert.ok(listenersIdx > 0 && btnIdx > listenersIdx);

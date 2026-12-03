@@ -1,6 +1,7 @@
 /** Nilai bersama antara playwright.config.ts dan helper. Semuanya palsu dan hanya hidup di 127.0.0.1. */
 
-export const APP_PORT = 5199;
+// E2E_PORT: beberapa worktree bisa menjalankan e2e bersamaan tanpa berebut port (REQ-049, 3 Des 2026).
+export const APP_PORT = Number(process.env.E2E_PORT ?? 5199);
 export const APP_URL = `http://127.0.0.1:${APP_PORT}`;
 
 /** Awalan jalur yang dicegat page.route. Tidak ada server di belakangnya. */

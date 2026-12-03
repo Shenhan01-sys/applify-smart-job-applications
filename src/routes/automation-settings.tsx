@@ -18,6 +18,8 @@ import { listToText, numberToText, parseCommaList, parseIndonesianSalary, parseO
 import { mergeIdentityFromProfile } from "@/lib/settingsProfileFallback";
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 import { SETTINGS_LOCATION_HINT, SETTINGS_LOCATION_PLACEHOLDER } from "@/lib/searchLocation";
+import { validateReturnSearch } from "@/lib/returnTo";
+import { ReturnLink } from "@/components/ReturnLink";
 
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
@@ -28,6 +30,8 @@ export const Route = createFileRoute("/automation-settings")({
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
   head: () => ({ meta: [{ title: "Pengaturan Agen — Applify" }] }),
+  // REQ-051: ?dari=persetujuan menampilkan tautan kembali ke Persetujuan (lib/returnTo.ts).
+  validateSearch: validateReturnSearch,
   component: AutomationSettingsPage,
 });
 
@@ -40,6 +44,9 @@ const tabs = [
 ];
 
 function AutomationSettingsPage() {
+  const returnSearch = Route.useSearch();
+  // REQ-051: sesudah tersimpan, tautan kembali juga muncul di samping tombol Simpan.
+  const [savedOnce, setSavedOnce] = useState(false);
   const [settings, setSettings] = useState<AutomationSettings>({});
   const [salaryText, setSalaryText] = useState({ desired_salary: "", current_ctc: "" });
   const [salaryErrors, setSalaryErrors] = useState<Record<string, string>>({});
@@ -121,6 +128,7 @@ function AutomationSettingsPage() {
       }
       setSettings(nextSettings);
       setShowSaved(true);
+      setSavedOnce(true);
       setTimeout(() => setShowSaved(false), 2000);
     } catch (error) {
       toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'));
@@ -166,6 +174,7 @@ function AutomationSettingsPage() {
       )}
 
       <header className="mb-6">
+        <ReturnLink search={returnSearch} className="mb-2 -ml-0.5" />
         <h1 className="text-2xl md:text-3xl font-bold">Pengaturan Agen</h1>
         <p className="text-muted-foreground text-sm mt-1">
           Atur data dan preferensi yang dipakai agen saat mencari lowongan dan mengisi formulir lamaran
@@ -346,7 +355,8 @@ function AutomationSettingsPage() {
           )}
 
           {/* Save Button */}
-          <div className="mt-6 pt-6 border-t border-black/[6%] flex justify-end">
+          <div className="mt-6 pt-6 border-t border-black/[6%] flex flex-wrap items-center justify-end gap-3">
+            {savedOnce && activeTab !== 'ai' && <ReturnLink search={returnSearch} />}
             {activeTab === 'ai' ? (
               <p className="text-xs text-muted-foreground">
                 Model AI dipilih otomatis sesuai paketmu dan tidak perlu disimpan terpisah.
