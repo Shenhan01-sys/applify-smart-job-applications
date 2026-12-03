@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { describeApiError } from "@/lib/apiErrors";
 import { ErrorState } from "@/components/ErrorState";
 import { VISA_OPTIONS, visaSelectValue, visaValueToStore } from "@/lib/visaChoice";
-import { listToText, numberToText, parseCommaList, parseIndonesianSalary, parseOptionalNumber, sameList } from "@/lib/settingsForm";
+import { listToText, noticePeriodToText, numberToText, parseCommaList, parseIndonesianSalary, parseNoticePeriod, sameList } from "@/lib/settingsForm";
 import { mergeIdentityFromProfile } from "@/lib/settingsProfileFallback";
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 import { SETTINGS_LOCATION_HINT, SETTINGS_LOCATION_PLACEHOLDER } from "@/lib/searchLocation";
@@ -259,7 +259,8 @@ function AutomationSettingsPage() {
                   <InputField label="Gaji yang diharapkan (Rp, sesuai isian formulir)" type="text" inputMode="decimal" value={salaryText.desired_salary} onChange={(v: string) => { setSalaryText((p) => ({ ...p, desired_salary: v })); setSalaryErrors((p) => ({ ...p, desired_salary: "" })); }} error={salaryErrors.desired_salary} placeholder="Contoh: 5.000.000 atau 6,5 jt" icon={DollarSign} />
                   <InputField label="Gaji saat ini (Rp)" type="text" inputMode="decimal" value={salaryText.current_ctc} onChange={(v: string) => { setSalaryText((p) => ({ ...p, current_ctc: v })); setSalaryErrors((p) => ({ ...p, current_ctc: "" })); }} error={salaryErrors.current_ctc} placeholder="Contoh: 5.000.000 atau 6,5 jt" icon={DollarSign} />
                 </div>
-                <InputField label="Masa pemberitahuan (hari)" type="number" value={numberToText(settings.notice_period)} onChange={(v: string) => updateField('notice_period', parseOptionalNumber(v))} placeholder="Misalnya 30" icon={Clock} />
+                {/* STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/settingsForm.test.ts) | E2E BELUM */}
+                <InputField label="Masa pemberitahuan (hari)" type="number" value={noticePeriodToText(settings.notice_period)} onChange={(v: string) => updateField('notice_period', parseNoticePeriod(v))} placeholder="Misalnya 30. Isi 0 bila bisa langsung" icon={Clock} />
                 <InputField label="Alamat profil LinkedIn" value={settings.linkedin_url || ''} onChange={(v: string) => updateField('linkedin_url', v)} />
                 <InputField label="Situs web atau portofolio" value={settings.website || ''} onChange={(v: string) => updateField('website', v)} />
                 <div>

@@ -92,6 +92,26 @@ test("preferensi: nilai kolom dibaca dan ditulis, nilai asing dibuang, angka tid
   assert.deepEqual(preferencesFromSettings(null), EMPTY_PREFERENCES);
 });
 
+// STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts) | E2E BELUM
+test("preferensi: masa pemberitahuan 0 (bisa langsung) tersimpan 0, kolom kosong tersimpan null, gaji 0 tetap null", () => {
+  assert.equal(preferencesFromSettings({ notice_period: 0 }).notice_period, 0);
+  assert.equal(preferencesFromSettings({ notice_period: "0" }).notice_period, 0);
+  for (const v of [null, undefined, "", "  ", -1, "abc"]) assert.equal(preferencesFromSettings({ notice_period: v }).notice_period, null, String(v));
+  assert.equal(EMPTY_PREFERENCES.notice_period, null);
+
+  assert.equal(preferencesToSettings({ ...EMPTY_PREFERENCES, notice_period: 0 }).notice_period, 0);
+  assert.equal(preferencesToSettings({ ...EMPTY_PREFERENCES, notice_period: null }).notice_period, null);
+  assert.equal(preferencesToSettings({ ...EMPTY_PREFERENCES, notice_period: 30 }).notice_period, 30);
+  const zeros = preferencesToSettings({ ...EMPTY_PREFERENCES, desired_salary: 0, current_ctc: 0, notice_period: 0 });
+  assert.equal(zeros.desired_salary, null);
+  assert.equal(zeros.current_ctc, null);
+  assert.equal(zeros.notice_period, 0);
+
+  // 0 bukan galat validasi; di atas batas tetap galat.
+  assert.deepEqual(validatePreferences({ ...EMPTY_PREFERENCES, notice_period: 0 }), {});
+  assert.ok(validatePreferences({ ...EMPTY_PREFERENCES, notice_period: 400 }).notice_period);
+});
+
 test("preferensi: validasi batas dan toggle daftar", () => {
   assert.deepEqual(validatePreferences(EMPTY_PREFERENCES), {});
   const errs = validatePreferences({ ...EMPTY_PREFERENCES, notice_period: 400, desired_salary: 2e10 });

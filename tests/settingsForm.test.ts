@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { listToText, numberToText, parseCommaList, parseIndonesianSalary, parseOptionalNumber, sameList } from "../src/lib/settingsForm.ts";
+import { listToText, noticePeriodToText, numberToText, parseCommaList, parseIndonesianSalary, parseNoticePeriod, parseOptionalNumber, sameList } from "../src/lib/settingsForm.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 /** Komentar JSX dibuang: yang dicek adalah yang tampil atau dikirim, bukan catatan pengembang. */
@@ -67,7 +67,29 @@ test("masa pemberitahuan tanpa nilai tersimpan tampil kosong, tidak 30", () => {
   assert.equal(numberToText(0), "");
   assert.equal(numberToText(30), "30");
   assert.doesNotMatch(settingsPage, /notice_period\?\.toString\(\) \|\| '30'/);
-  assert.match(settingsPage, /value=\{numberToText\(settings\.notice_period\)\}/);
+  // UAT-051: masa pemberitahuan memakai pembaca sendiri karena 0 sah (bisa langsung), tidak seperti gaji.
+  assert.match(settingsPage, /value=\{noticePeriodToText\(settings\.notice_period\)\}/);
+});
+
+// STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/settingsForm.test.ts) | E2E BELUM
+test("masa pemberitahuan: 0 tersimpan dan tampil sebagai 0 (bisa langsung), kosong tetap null", () => {
+  assert.equal(parseNoticePeriod("0"), 0);
+  assert.equal(parseNoticePeriod(" 0 "), 0);
+  assert.equal(parseNoticePeriod("30"), 30);
+  assert.equal(parseNoticePeriod("14.4"), 14);
+  for (const raw of ["", "   ", "abc", "-1", "Infinity"]) assert.equal(parseNoticePeriod(raw), null, JSON.stringify(raw));
+  assert.equal(noticePeriodToText(0), "0");
+  assert.equal(noticePeriodToText(30), "30");
+  assert.equal(noticePeriodToText(null), "");
+  assert.equal(noticePeriodToText(undefined), "");
+  assert.equal(noticePeriodToText(-3), "");
+  // Gaji tidak berubah: 0 tetap kosong.
+  assert.equal(numberToText(0), "");
+  assert.equal(parseOptionalNumber("0"), null);
+  // Kolom di langkah Preferensi Profil: kosong = null, "0" = 0, dan 0 tampil "0" (bukan kolom kosong).
+  assert.match(profilePage, /value=\{preferences\.notice_period \?\? ''\}/);
+  assert.match(profilePage, /notice_period: raw === '' \? null : Math\.max\(0, parseInt\(raw, 10\) \|\| 0\)/);
+  assert.doesNotMatch(profilePage, /value=\{preferences\[field\.key\] \|\| ''\}/);
 });
 
 test("halaman Pengaturan Agen memakai kolom daftar dengan teks mentah dan angka null", () => {
@@ -81,7 +103,7 @@ test("halaman Pengaturan Agen memakai kolom daftar dengan teks mentah dan angka 
   assert.match(settingsPage, /parseIndonesianSalary\(salaryText\.current_ctc\)/);
   assert.match(settingsPage, /label="Gaji yang diharapkan \(Rp, sesuai isian formulir\)" type="text" inputMode="decimal"/);
   assert.match(settingsPage, /Contoh: 5\.000\.000 atau 6,5 jt/);
-  assert.match(settingsPage, /updateField\('notice_period', parseOptionalNumber\(v\)\)/);
+  assert.match(settingsPage, /updateField\('notice_period', parseNoticePeriod\(v\)\)/);
   // teks mentah dirapikan saat kolom ditinggalkan
   assert.match(settingsPage, /onBlur=\{\(\) => setText\(listToText\(parseCommaList\(text\)\)\)\}/);
 });
