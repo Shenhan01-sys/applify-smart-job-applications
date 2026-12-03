@@ -10,6 +10,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   ashby: "Ashby",
   workable: "Workable",
   smartrecruiters: "SmartRecruiters",
+  breezy: "Breezy HR",
   dealls: "Dealls",
   kitalulus: "KitaLulus",
   indeed: "Indeed",

@@ -30,8 +30,9 @@ interface Platform {
 }
 
 // id harus sama dengan nama sumber di backend/services/mcp-registry.ts.
-// Enam portal yang lowongannya bisa dilamar tanpa login (keputusan Hans, 1 Desember 2026; sama dengan panduan UAT).
-// JobStreet, Glints, Kalibrr, dan LinkedIn tidak ditawarkan lagi.
+// Portal yang lowongannya bisa dilamar tanpa login: enam keputusan Hans 1 Desember 2026 (sama dengan panduan UAT)
+// ditambah Breezy (REQ-059). JobStreet, Glints, Kalibrr, dan LinkedIn tidak ditawarkan lagi.
+// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit LOLOS (tests/careerLevelAndScanner.test.ts) | E2E BELUM
 const PLATFORMS: Platform[] = [
   { name: 'Dealls', icon: '🤝', id: 'dealls' },
   { name: 'Greenhouse', icon: '🌱', id: 'greenhouse' },
@@ -39,13 +40,14 @@ const PLATFORMS: Platform[] = [
   { name: 'Ashby', icon: '⚡', id: 'ashby' },
   { name: 'SmartRecruiters', icon: '🧩', id: 'smartrecruiters' },
   { name: 'Workable', icon: '🔧', id: 'workable' },
+  { name: 'Breezy HR', icon: '🌬️', id: 'breezy' },
 ]
 
 const PORTAL_IDS = new Set(['dealls'])
 const PLATFORM_HINTS: Record<string, string> = {}
 
 // Default: semua portal yang didukung (punya papan default di backend, config/job-boards.json).
-const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable']
+const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'breezy']
 
 
 export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) => void }) {
@@ -204,7 +206,7 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
             <h2 className="text-lg font-bold">Pencarian Lowongan</h2>
           </div>
           <p className="text-sm text-muted-foreground">
-            Cari lowongan dari Dealls dan papan karier perusahaan (Greenhouse, Lever, Ashby, SmartRecruiters, Workable) sekaligus. Hasil diurutkan menurut kecocokan dengan skill di Profil Saya, jadi isi skill dulu supaya urutannya tepat.
+            Cari lowongan dari Dealls dan papan karier perusahaan (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Breezy HR) sekaligus. Hasil diurutkan menurut kecocokan dengan skill di Profil Saya, jadi isi skill dulu supaya urutannya tepat.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
