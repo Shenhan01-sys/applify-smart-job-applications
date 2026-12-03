@@ -32,6 +32,11 @@ export interface ChannelClassification {
   manualOnly: boolean;
   /** E2E-07: True untuk ATS korporasi kompleks (Workday/iCIMS/Taleo/SuccessFactors) yang bersifat eksperimental di ekstensi. */
   experimentalExtension?: boolean;
+  /**
+   * REQ-061: ATS publik rawan CAPTCHA (Ashby, Lever, SmartRecruiters) yang langsung dikerjakan Ekstensi Browser tanpa
+   * percobaan agen server lebih dulu. `autoWorkerSupported` ikut false, jadi `approvalDispatchTarget` memilih "extension".
+   */
+  extensionFirst?: true;
   badgeLabel: string;
   badgeTone: "ats" | "email" | "extension" | "manual";
   reason: string;
@@ -121,6 +126,45 @@ const IGNORED_EMAIL_DOMAINS = [
 
 const SIMPLE_EMAIL_RE =
   /^(?=.{1,254}$)(?=[^@]{1,64}@)[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+
+// STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
+/**
+ * REQ-061 (keputusan Hans, 3 Des 2026): lamaran ke ATS yang hampir selalu menampilkan CAPTCHA ke browser headless server
+ * langsung dikerjakan Ekstensi Browser (browser asli pengguna). Salinan persis dari `EXTENSION_FIRST_ATS` di
+ * backend/services/apply-channel.ts; backend/tests/extension-first-ats.test.ts membandingkan keduanya. Pencocokan memakai
+ * nama host persis, bukan label `platform` (baris berlabel `off_portal_caption` juga berhost Ashby, Lever, SmartRecruiters).
+ */
+export const EXTENSION_FIRST_ATS: ReadonlyArray<{ platform: string; label: string; hosts: readonly string[] }> = [
+  { platform: "ashby", label: "Ashby", hosts: ["jobs.ashbyhq.com", "jobs.board.ashbyhq.com"] },
+  { platform: "lever", label: "Lever", hosts: ["jobs.lever.co", "jobs.eu.lever.co"] },
+  { platform: "smartrecruiters", label: "SmartRecruiters", hosts: ["jobs.smartrecruiters.com", "careers.smartrecruiters.com"] },
+];
+
+/** Semua host di `EXTENSION_FIRST_ATS` (huruf kecil). */
+export const EXTENSION_FIRST_HOSTS: readonly string[] = EXTENSION_FIRST_ATS.flatMap((ats) => ats.hosts);
+
+/** Nama platform ATS rawan CAPTCHA untuk URL lamaran ini ("ashby" | "lever" | "smartrecruiters"), atau null. */
+export function extensionFirstPlatform(rawUrl: unknown): string | null {
+  const safe = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (!safe) return null;
+  let host = "";
+  try {
+    const u = new URL(safe);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    host = u.hostname.toLowerCase().replace(/\.+$/, "");
+  } catch {
+    return null;
+  }
+  return EXTENSION_FIRST_ATS.find((ats) => ats.hosts.includes(host))?.platform ?? null;
+}
+
+export function isExtensionFirstUrl(rawUrl: unknown): boolean {
+  return extensionFirstPlatform(rawUrl) !== null;
+}
+
+export const EXTENSION_FIRST_BADGE_LABEL = "Formulir ATS · Ekstensi";
+export const EXTENSION_FIRST_REASON =
+  "Situs lowongan ini (Ashby, Lever, atau SmartRecruiters) sering menampilkan CAPTCHA ke agen server, jadi lamarannya langsung dikerjakan Ekstensi Browser Applify di laptopmu (Chrome atau Edge; tidak bisa dipasang di HP). Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila CAPTCHA atau kolom wajib yang belum terjawab muncul, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Tanpa ekstensi, buka lowongannya dan lamar sendiri di situs perusahaan.";
 
 function hostMatchesDomain(hostname: string, domains: readonly string[]): boolean {
   const host = hostname.toLowerCase().replace(/^www\./, "");
@@ -217,6 +261,11 @@ export function needsBrowserExtension(c: Pick<ChannelClassification, "channel" |
   return c.channel === "auth_portal" && c.extensionSupported && !c.manualOnly;
 }
 
+/** True bila lowongan ATS rawan CAPTCHA ini langsung dikerjakan Ekstensi Browser (REQ-061), bukan portal login. */
+export function runsExtensionFirst(c: Pick<ChannelClassification, "extensionFirst" | "extensionSupported" | "manualOnly">): boolean {
+  return c.extensionFirst === true && c.extensionSupported && !c.manualOnly;
+}
+
 export type ApprovalDispatchTarget = "worker" | "extension" | "email_direct" | "manual";
 
 // STATUS BL-018: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
@@ -288,6 +337,26 @@ export function classifyJobChannel(job: JobChannelInput): ChannelClassification 
 
   if (resolvedAtsUrl || (platform && PUBLIC_ATS_PLATFORMS.has(platform) && primaryUrl && !primaryOnLoginPortal)) {
     const targetUrl = resolvedAtsUrl ?? primaryUrl;
+    const extensionSupported = isExtensionUrl(targetUrl);
+    // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
+    // Ashby, Lever, SmartRecruiters: ekstensi lebih dulu (EXTENSION_FIRST_ATS), sama dengan backend classifyJobChannel.
+    if (extensionSupported && isExtensionFirstUrl(targetUrl)) {
+      return {
+        channel: "public_ats",
+        platform: platform || extensionFirstPlatform(targetUrl) || "ats",
+        applyUrl: targetUrl,
+        resolvedApplyUrl: resolvedAtsUrl,
+        applyEmail,
+        autoWorkerSupported: false,
+        emailApplySupported: Boolean(applyEmail),
+        extensionSupported: true,
+        manualOnly: false,
+        extensionFirst: true,
+        badgeLabel: EXTENSION_FIRST_BADGE_LABEL,
+        badgeTone: "extension",
+        reason: EXTENSION_FIRST_REASON,
+      };
+    }
     return {
       channel: "public_ats",
       platform: platform || "ats",
@@ -296,7 +365,7 @@ export function classifyJobChannel(job: JobChannelInput): ChannelClassification 
       applyEmail,
       autoWorkerSupported: Boolean(targetUrl),
       emailApplySupported: Boolean(applyEmail),
-      extensionSupported: isExtensionUrl(targetUrl),
+      extensionSupported,
       manualOnly: false,
       badgeLabel: "Formulir ATS · Agen",
       badgeTone: "ats",

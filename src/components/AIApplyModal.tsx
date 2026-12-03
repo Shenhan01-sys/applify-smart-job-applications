@@ -17,7 +17,8 @@ import { describeError } from "@/lib/authErrors";
 import { ACTIVE_APPLICATION_HINT, REUSED_DRAFT_NOTICE, canStartNewDraft } from "@/lib/activeApplication";
 import { applyBlockers } from "@/lib/onboarding";
 import { displaySkillGaps, highlightedSkills, matchCaption, type JobMatch } from "@/lib/matchScore";
-import { classifyJobChannel, needsBrowserExtension } from "@/lib/applyChannel";
+import { classifyJobChannel, needsBrowserExtension, runsExtensionFirst } from "@/lib/applyChannel";
+import { safeExternalHref } from "@/lib/jobCardData";
 import { canRequestApproval, draftToGenerated } from "@/lib/draftApproval";
 import { applicationStatusLabel } from "@/lib/statusLabels";
 import { draftProgressText, draftWaitHint } from "@/lib/draftProgress";
@@ -93,7 +94,11 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // Penjaga sinkron: state `generating` baru berlaku sesudah render, jadi klik ganda yang cepat bisa lolos dan memicu
   // dua permintaan sekaligus. Ref berubah seketika.
   const inFlight = useRef({ generate: false, request: false, enqueue: false });
-  const needsExtension = needsBrowserExtension(channelInfo);
+  // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
+  // `needsExtension` = lowongan dikerjakan Ekstensi Browser: portal login (needsLoginExtension) atau ATS rawan CAPTCHA (Ashby, Lever,
+  // SmartRecruiters: extensionFirst). Keduanya menyembunyikan "Isi Formulir Saja" (percobaan agen server) dan menawarkan sambungkan ekstensi.
+  const needsLoginExtension = needsBrowserExtension(channelInfo);
+  const needsExtension = needsLoginExtension || runsExtensionFirst(channelInfo);
   const [generating, setGenerating] = useState(false);
   // Detik sejak "Buat draf" ditekan, untuk teks kemajuan selama menunggu Edge Function. 0 saat tidak menunggu.
   const [generatingElapsed, setGeneratingElapsed] = useState(0);
@@ -660,7 +665,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 {needsExtension && (
                   <>
                     <p className="mt-1.5 font-semibold text-[#0A5BE0]">
-                      Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan.
+                      {needsLoginExtension
+                        ? "Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan."
+                        : "Belum memasang atau menyambungkan ekstensi? Lakukan dulu di bawah ini."}
                     </p>
                     {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFromApply.test.ts) | E2E BELUM */}
                     {/* Jalan langsung ke pemasangan ekstensi dari alur Lamar (dulu hanya lewat banner /jobs yang bisa ditutup). */}
@@ -674,6 +681,18 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     >
                       Sambungkan ekstensi <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
+                    {/* REQ-061: jalan keluar tanpa ekstensi untuk ATS rawan CAPTCHA: buka lowongan dan lamar sendiri di situsnya. */}
+                    {!needsLoginExtension && safeExternalHref(jobData?.external_url) && (
+                      <a
+                        href={safeExternalHref(jobData?.external_url) ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="apply-open-job-site"
+                        className="mt-2 ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#0A5BE0] underline underline-offset-2"
+                      >
+                        Buka lowongan di situsnya
+                      </a>
+                    )}
                   </>
                 )}
               </div>
