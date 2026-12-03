@@ -658,9 +658,23 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 <span className="font-semibold">Jalur lamaran ({channelInfo.badgeLabel}): </span>
                 <span>{channelInfo.reason}</span>
                 {needsExtension && (
-                  <p className="mt-1.5 font-semibold text-[#0A5BE0]">
-                    Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan.
-                  </p>
+                  <>
+                    <p className="mt-1.5 font-semibold text-[#0A5BE0]">
+                      Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan.
+                    </p>
+                    {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFromApply.test.ts) | E2E BELUM */}
+                    {/* Jalan langsung ke pemasangan ekstensi dari alur Lamar (dulu hanya lewat banner /jobs yang bisa ditutup). */}
+                    <Link
+                      to="/settings"
+                      hash="ekstensi"
+                      search={approvalId ? { dari: "persetujuan" } : {}}
+                      onClick={onClose}
+                      data-testid="apply-connect-extension"
+                      className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0]/30 bg-white px-3 text-sm font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
+                    >
+                      Sambungkan ekstensi <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </>
                 )}
               </div>
 
