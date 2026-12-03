@@ -8,9 +8,17 @@
 // menggabungkan peran yang bertumpuk supaya tidak dihitung dua kali, lalu menyerahkan angkanya ke prompt sebagai fakta.
 // Angka yang sama dipakai penguji surat (letter-claims.ts) sebagai batas klaim.
 //
-// Fungsi murni, tanpa impor dan tanpa API Deno, Node, atau browser, supaya jalan di Edge Function dan di `node --test`.
+// 3 Desember 2026 (BL-017, persetujuan Dealls PT Artra Intra Teknologi): hitungan teknis itu membuat surat menulis "16 months
+// (1 year 4 months)" sementara jawaban formulir dan kolom aturan menulis 3 tahun dari profil, dan Hans memastikan angka yang
+// benar adalah 3 tahun. Sekarang angka yang diisi pengguna (Pengaturan Otomasi, lalu profiles.experience_years) adalah satu-satunya
+// angka untuk surat dan jawaban (experience-figure.ts, dipakai juga backend). Hitungan dari tanggal peran hanya dipakai bila
+// pengguna tidak mengisi angka apa pun.
+//
+// Fungsi murni, tanpa API Deno, Node, atau browser, supaya jalan di Edge Function dan di `node --test`.
 // Heuristik klasifikasi sengaja condong ke "bukan teknis": salah menghitung peran non-teknis sebagai teknis membuat
 // surat membesar-besarkan, sedangkan salah dalam arah sebaliknya hanya membuat surat lebih hemat.
+
+import { resolveDeclaredYears, yearsLabelEn } from './experience-figure.ts'
 
 export interface WorkRowLike {
   role_title?: unknown
@@ -33,7 +41,7 @@ export interface ExperienceFacts {
   skippedRoles: number
   /** Lowongan ini lowongan teknis (dari judul dan awal deskripsi). */
   jobIsTechnical: boolean
-  /** profiles.experience_years yang diisi pengguna. Tidak terverifikasi, hanya dipakai bila tidak ada peran bertanggal. */
+  /** Angka yang diisi pengguna (Pengaturan Otomasi positif, lalu profiles.experience_years). Bila ada, ia menjadi satu-satunya angka. */
   declaredYears: number | null
   /** Paling banyak berapa bulan pengalaman yang boleh diklaim surat ini. */
   claimMonths: number
@@ -144,20 +152,16 @@ function unionDays(intervals: { start: number; end: number }[]): number {
 
 const monthsOf = (days: number): number => Math.max(0, Math.floor(days / DAYS_PER_MONTH))
 
-function declared(value: unknown): number | null {
-  const n = typeof value === 'string' ? Number(value.replace(',', '.')) : Number(value)
-  return Number.isFinite(n) && n > 0 && n <= 60 ? n : null
-}
-
 /**
- * Lama pengalaman dari baris work_experiences. `jobText` adalah judul dan awal deskripsi lowongan; `declaredYears`
- * adalah profiles.experience_years. Batas klaim (`claimMonths`): untuk lowongan teknis hanya pengalaman teknis, untuk
- * lowongan lain semua peran bertanggal. Tanpa satu pun peran bertanggal, angka yang diisi pengguna dipakai apa adanya
- * (ditandai `basis: 'declared'`), karena tidak ada data lain untuk membantahnya.
+ * Lama pengalaman dari baris work_experiences. `jobText` adalah judul dan awal deskripsi lowongan; `settingsYears` adalah
+ * user_automation_settings.years_of_experience dan `declaredYears` adalah profiles.experience_years. Bila pengguna mengisi salah
+ * satunya (pengaturan positif menang), angka itu adalah satu-satunya angka klaim (`basis: 'declared'`), sama dengan jawaban
+ * formulir. Tanpa angka isian, batas klaim (`claimMonths`) dihitung dari tanggal peran: untuk lowongan teknis hanya pengalaman
+ * teknis, untuk lowongan lain semua peran bertanggal.
  */
 export function computeExperienceFacts(
   rows: unknown,
-  opts: { now?: Date; jobTitle?: unknown; jobDescription?: unknown; declaredYears?: unknown } = {},
+  opts: { now?: Date; jobTitle?: unknown; jobDescription?: unknown; declaredYears?: unknown; settingsYears?: unknown } = {},
 ): ExperienceFacts {
   const now = opts.now ?? new Date()
   const today = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / DAY_MS)
@@ -165,19 +169,21 @@ export function computeExperienceFacts(
   const technical = items.filter((i) => i.technical)
   const other = items.filter((i) => !i.technical)
   const jobIsTechnical = isTechnicalJob(opts.jobTitle, opts.jobDescription)
-  const declaredYears = declared(opts.declaredYears)
+  const declaredFigure = resolveDeclaredYears(opts.settingsYears, opts.declaredYears)
+  const declaredYears = declaredFigure?.years ?? null
   const totalMonths = monthsOf(unionDays(items))
   const technicalMonths = monthsOf(unionDays(technical))
   const nonTechnicalMonths = monthsOf(unionDays(other))
 
   let claimMonths = 0
   let basis: ExperienceFacts['basis'] = 'none'
-  if (items.length > 0) {
+  // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
+  if (declaredYears !== null) {
+    claimMonths = Math.round(declaredYears * 12)
+    basis = 'declared'
+  } else if (items.length > 0) {
     claimMonths = jobIsTechnical ? technicalMonths : totalMonths
     basis = jobIsTechnical ? 'technical' : 'total'
-  } else if (declaredYears !== null) {
-    claimMonths = Math.floor(declaredYears * 12)
-    basis = 'declared'
   }
   return {
     totalMonths,
@@ -226,16 +232,24 @@ export const EXPERIENCE_CLAIM_RULES = [
 /** Blok fakta pengalaman untuk prompt. Selalu ada, termasuk saat angkanya 0, supaya model tidak mengisi sendiri. */
 export function experiencePromptBlock(f: ExperienceFacts): string {
   const roles = (list: string[]) => (list.length ? list.join('; ') : 'none')
+  // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
+  // Angka isian pengguna ada: hanya angka itu yang boleh muncul. Lama per jabatan sengaja tidak dicantumkan, supaya model tidak
+  // punya angka lain untuk dikutip (surat Artra menulis "16 months (1 year 4 months)" dari hitungan peran teknis).
+  if (f.basis === 'declared') {
+    const all = [...f.technicalRoles, ...f.nonTechnicalRoles]
+    return [
+      "VERIFIED EXPERIENCE (the candidate's own profile states the total; this figure is the only duration you may state):",
+      `- Total work experience: ${yearsLabelEn(f.declaredYears ?? f.claimMonths / 12)}. If you mention how long the candidate has worked, write exactly "${yearsLabelEn(f.declaredYears ?? f.claimMonths / 12)}": never in months, never as "technical" or "non-technical" experience only, never as any other subset.`,
+      `- Roles on file (for titles and employers only; do not work out or state any duration from them): ${roles(all)}`,
+      '- Do not write any other number of years or months of experience.',
+    ].join('\n')
+  }
   const lines = [
     'VERIFIED EXPERIENCE (computed by the system from the dated roles in the candidate data; these figures are the only durations you may state):',
     `- Technical roles: ${monthsLabelEn(f.technicalMonths)} - ${roles(f.technicalRoles)}`,
     `- Non-technical roles: ${monthsLabelEn(f.nonTechnicalMonths)} - ${roles(f.nonTechnicalRoles)}`,
   ]
-  if (f.basis === 'declared') {
-    lines.push(
-      `- No dated roles are on file. The candidate declared ${f.declaredYears} year(s) of experience in the profile; this is unverified, so state it only as "${monthsLabelEn(f.claimMonths)}" at most.`,
-    )
-  } else if (f.claimMonths <= 0) {
+  if (f.claimMonths <= 0) {
     lines.push('- The most you may claim for this job is 0 months. Do not state any duration of experience.')
   } else if (f.basis === 'technical') {
     lines.push(

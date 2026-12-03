@@ -510,9 +510,11 @@ test("budgetForCandidate: kandidat sebelum Anthropic menyisakan cadangan; Anthro
   assert.equal(nextCallTimeoutMs({ perCallMs: 20_000, totalBudgetMs: total, elapsedMs: 14_500 }), 19_500);
 });
 
-test("prompt surat: lama pengalaman dihitung di kode dari tanggal peran, bukan experience_years yang diisi sendiri (uji draf 25 dan 27 Nov 2026)", () => {
-  // 25 November: experience_years dibaca model sebagai lama satu jabatan, jadi prompt menyebutnya total. 27 November:
-  // angka isian itu (3) salah untuk kandidat yang baru 13 bulan di peran teknis, jadi tidak lagi dikirim ke model.
+test("prompt surat: lama pengalaman lewat blok VERIFIED EXPERIENCE, bukan baris mentah experience_years (uji draf 25 dan 27 Nov, BL-017 3 Des 2026)", () => {
+  // 25 November: experience_years dibaca model sebagai lama satu jabatan, jadi prompt menyebutnya total. 27 November: angka
+  // isian dianggap salah dan diganti hitungan peran teknis. 3 Desember: Hans memastikan angka isian (3) benar dan hitungan
+  // peran membuat surat berbeda dari jawaban formulir (16 bulan), jadi angka isian kini satu-satunya angka, tetap lewat blok
+  // fakta (tests/experienceFigure.test.ts), bukan lewat baris mentah di prompt.
   const src = readFileSync(new URL("../supabase/functions/generate-application/index.ts", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Total work experience across all roles/);
   assert.doesNotMatch(src, /\$\{profile\?\.experience_years/);

@@ -362,6 +362,11 @@ export default function ApprovalReviewModal({
                       <p className="text-sm text-[#16150F]/80">
                         {answer.answer.trim() ? answer.answer : <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>}
                       </p>
+                      {answer.note && (
+                        <p data-testid="answer-note" className="mt-1 text-xs font-medium text-[#D9741A]">
+                          {answer.note}
+                        </p>
+                      )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-[#16150F]/50">
                         <span>
                           Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
