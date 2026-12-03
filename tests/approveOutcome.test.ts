@@ -18,7 +18,9 @@ import {
 import { EXTENSION_CONSENT_REQUIRED_TOAST } from "../src/lib/extensionConsent.ts";
 
 test("jalur kirim dari platform persetujuan (nilai nyata di approval_requests.platform)", () => {
-  for (const p of ["greenhouse", "Lever", "smartrecruiters", "applify-uji"]) assert.equal(approveRouteFor(p), "server_agent", p);
+  for (const p of ["greenhouse", "Workable", "breezy", "applify-uji"]) assert.equal(approveRouteFor(p), "server_agent", p);
+  // REQ-061 (3 Des 2026): Ashby, Lever, SmartRecruiters langsung ke ekstensi (tests/extensionFirstAts.test.ts).
+  for (const p of ["ashby", "Lever", "smartrecruiters"]) assert.equal(approveRouteFor(p), "extension_first", p);
   for (const p of ["jobstreet", "dealls", "Glints", "kalibrr"]) assert.equal(approveRouteFor(p), "extension", p);
   for (const p of ["web", "linkedin", "LinkedIn", "e2e-mock", "", null, undefined, 3]) assert.equal(approveRouteFor(p), "other", String(p));
 });
@@ -52,7 +54,7 @@ test("OTO-11: login disebut bersyarat untuk jalur ekstensi, dan jalur agen serve
 
 test("modal Persetujuan memakai teks per jalur dan tanpa em dash", () => {
   const src = readFileSync(new URL("../src/components/ApprovalReviewModal.tsx", import.meta.url), "utf8");
-  assert.match(src, /data-testid="real-submit-warning">\s*\{afterApproveText\(request\.platform\)\}/);
+  assert.match(src, /data-testid="real-submit-warning">\s*\{afterApproveText\(request\.platform, \{ applyChannel: request\.apply_channel, jobUrl \}\)\}/);
   assert.doesNotMatch(src, /Edit dulu bila perlu —/);
 });
 

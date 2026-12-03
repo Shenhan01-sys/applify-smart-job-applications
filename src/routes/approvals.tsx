@@ -500,6 +500,7 @@ function ApprovalsPage() {
       {selectedRequest && (
         <ApprovalReviewModal
           request={selectedRequest as any}
+          jobUrl={emailData.jobUrls[selectedRequest.id]}
           open={modalOpen}
           onClose={() => {
             setModalOpen(false);

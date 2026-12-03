@@ -1024,11 +1024,11 @@ function HowItWorks() {
         <div className="mx-auto mt-10 grid max-w-6xl gap-4 px-4 md:grid-cols-3 md:px-8">
           <div className="rounded-2xl border border-neutral-200 bg-white p-5">
             <h3 className="font-display font-bold text-neutral-900">Situs karier perusahaan</h3>
-            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk situs yang didukung seperti Greenhouse, Lever, Ashby, dan Workable, agen server mengisi dan mengirim lamaran setelah kamu menekan Setujui.</p>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk situs yang didukung seperti Greenhouse dan Workable, agen server mengisi dan mengirim lamaran setelah kamu menekan Setujui.</p>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-5">
             <h3 className="font-display font-bold text-neutral-900">Portal akun pelamar</h3>
-            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.</p>
+            <p className="mt-2 text-sm leading-relaxed text-neutral-600">Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Ashby, Lever, dan SmartRecruiters juga langsung dikerjakan ekstensi karena sering menampilkan CAPTCHA ke agen server.</p>
           </div>
           <div className="rounded-2xl border border-neutral-200 bg-white p-5">
             <h3 className="font-display font-bold text-neutral-900">Lamaran lewat email</h3>
@@ -1258,11 +1258,11 @@ function SubmissionPaths() {
   const paths = [
     {
       title: "Situs karier perusahaan",
-      body: "Untuk Greenhouse, Lever, Ashby, Workable, dan situs yang didukung, agen server mengisi formulir lalu mengirim setelah kamu menekan Setujui.",
+      body: "Untuk Greenhouse, Workable, dan situs yang didukung, agen server mengisi formulir lalu mengirim setelah kamu menekan Setujui.",
     },
     {
       title: "Portal akun pelamar",
-      body: "Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
+      body: "Untuk JobStreet, Glints, Kalibrr, dan Dealls, Ekstensi Browser di laptop dengan Chrome atau Edge mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Ashby, Lever, dan SmartRecruiters juga langsung dikerjakan ekstensi karena sering menampilkan CAPTCHA ke agen server.",
     },
     {
       title: "Lamaran lewat email",

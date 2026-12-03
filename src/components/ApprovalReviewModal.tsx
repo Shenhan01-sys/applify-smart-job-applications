@@ -36,6 +36,8 @@ interface ApprovalRequest {
   job_title: string
   company: string
   platform: string
+  /** approval_requests.apply_channel: 'extension' berarti Setujui mengantre ke Ekstensi Browser (BL-018, REQ-061). */
+  apply_channel?: string | null
   cover_letter?: string
   /** jsonb from approval_requests.answers; cleaned by normalizeAnswers() before use */
   answers?: unknown
@@ -47,6 +49,8 @@ interface ApprovalRequest {
 
 interface ApprovalReviewModalProps {
   request: ApprovalRequest
+  /** Tautan lowongan dari data halaman Persetujuan; menentukan teks jalur kirim (Ashby, Lever, SmartRecruiters lewat ekstensi). */
+  jobUrl?: string | null
   open: boolean
   onClose: () => void
   /** `consentRequired`: lamaran belum diantre; pengguna harus mengizinkan Ekstensi Browser di kartu persetujuan (tab Menunggu). */
@@ -67,6 +71,7 @@ const REJECT_PRESETS = [
 
 export default function ApprovalReviewModal({
   request,
+  jobUrl,
   open,
   onClose,
   onApproved,
@@ -260,7 +265,7 @@ export default function ApprovalReviewModal({
             Tidak ada yang terkirim sebelum kamu menyetujui. Edit dulu bila perlu: versi di layar inilah yang disetujui.
           </DialogDescription>
           <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="real-submit-warning">
-            {afterApproveText(request.platform)}
+            {afterApproveText(request.platform, { applyChannel: request.apply_channel, jobUrl })}
           </p>
         </DialogHeader>
 
