@@ -140,6 +140,7 @@ export function chunkList<T>(list: readonly T[], size: number): T[][] {
 
 /** Subjudul halaman Lowongan saat daftar hanya memuat hasil pencarian terakhir. */
 export function scanResultSubtitle(shown: number, total: number): string {
+  if (total === 0) return "Pencarian terakhir tidak menemukan lowongan.";
   if (shown >= total) return `Menampilkan ${shown} lowongan dari pencarian terakhir.`;
   return `Menampilkan ${shown} dari ${total} lowongan pencarian terakhir. Sisanya tersaring oleh penyaring aktif, sudah tidak aktif, atau gagal disimpan.`;
 }
@@ -360,6 +361,8 @@ export function workplaceQueryFilter(filter: string): string | null {
 }
 
 export interface JobsEmptyInput {
+  /** True bila "Cari Sekarang" terakhir selesai tanpa satu pun lowongan (UAT-039). Daftar kosong karena itu, bukan karena penyaring. */
+  scanFoundNothing?: boolean;
   /** Kunci penyaring aktif: all, remote, hybrid, onsite, high-match, saved. */
   filter: string;
   searchQuery: string;
@@ -460,6 +463,14 @@ export const GENERIC_EMPTY_TEXT = "Coba ubah penyaring atau kata kunci pencarian
  * ia hanya melihat lowongan yang termuat (paling banyak JOBS_PAGE_LIMIT yang terbaru).
  */
 export function jobsEmptyState(input: JobsEmptyInput): JobsEmptyState {
+  // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
+  if (input.scanFoundNothing && input.loadedCount === 0) {
+    return {
+      title: "Pencarian terakhir tidak menemukan lowongan",
+      text: `Coba kata kunci lain, ubah atau kosongkan kota, atau pilih lebih banyak situs lowongan. Pilih "Tampilkan semua lowongan" untuk kembali ke daftar biasa.`,
+      action: null,
+    };
+  }
   const query = input.searchQuery.trim();
   const among = `${input.loadedCount} lowongan yang dimuat${query ? ` untuk pencarian "${query}"` : ""}`;
 

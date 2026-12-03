@@ -164,6 +164,9 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
 
       if (total === 0) {
         settleStage('Pencarian selesai, tetapi tidak ada lowongan yang cocok. Coba pilih lebih banyak situs lowongan.', 'error')
+        // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
+        // Daftar di bawah ikut dikosongkan: dulu kartu dari daftar sebelumnya tetap tampil (6 kartu lama pada pencarian "Backend").
+        onComplete({ urls: [], total: 0 })
         setIsScanning(false)
         return
       }

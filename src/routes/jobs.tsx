@@ -346,6 +346,7 @@ function JobsPage() {
   // Keadaan kosong khusus tiap penyaring: menyebut berapa lowongan yang dimuat dan dicari, lalu apa yang bisa dicoba.
   const loadedScores = jobs.map(scoreOf).filter((s): s is number => s !== null);
   const emptyState = jobsEmptyState({
+    scanFoundNothing: scanResult?.total === 0,
     filter: activeFilter,
     searchQuery,
     loadedCount: jobs.length,
@@ -431,8 +432,10 @@ function JobsPage() {
           <div id="panel-pemindai" className="mt-4">
             <AIJobScanner
               onComplete={(found) => {
-                // Tanpa URL (semua hasil ditolak saat disimpan): muat ulang daftar biasa.
-                if (found.urls.length > 0) setScanResult(found);
+                // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
+                // Pencarian tanpa hasil (total 0): daftar dikosongkan, bukan kartu pencarian sebelumnya.
+                // Tanpa URL padahal ada hasil (semua ditolak saat disimpan): muat ulang daftar biasa.
+                if (found.urls.length > 0 || found.total === 0) setScanResult(found);
                 else {
                   setScanResult(null);
                   fetchJobs(searchQuery);
