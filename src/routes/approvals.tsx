@@ -9,6 +9,7 @@ import AgentApplyStatus from "@/components/AgentApplyStatus";
 import AgentQuestions from "@/components/AgentQuestions";
 import AgentSecurityCode from "@/components/AgentSecurityCode";
 import AgentManualSubmit from "@/components/AgentManualSubmit";
+import AgentRunCard from "@/components/AgentRunCard";
 import OutcomeActions, { type OutcomeChange } from "@/components/OutcomeActions";
 import LockedClaimBanner from "@/components/LockedClaimBanner";
 import { isAgentApplyActive } from "@/lib/agentApplyStatus";
@@ -413,6 +414,7 @@ function ApprovalsPage() {
                     {approved && !expired && !isSent && (
                       <AgentQuestions approvalId={request.id} row={emailData.agent[request.id]} onRerun={handleAgentRerun} />
                     )}
+                    {approved && !expired && !isSent && <AgentRunCard approvalId={request.id} />}
                     {approved && !expired && !isSent && (
                       <AgentManualSubmit
                         approvalId={request.id}

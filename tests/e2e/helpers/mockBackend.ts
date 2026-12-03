@@ -576,6 +576,8 @@ export class MockBackend {
       projects: s.projects,
       events_activities: [],
       subscriptions: s.subscriptions,
+      // REQ-048: kartu jalan agen ekstensi di /approvals. Kosong: belum ada jalan agen, kartu tidak tampil.
+      extension_agent_runs: [],
     };
     const rows = sources[table];
     if (!rows) {

@@ -170,6 +170,30 @@ export const AGENT_AWAITING_LOGIN_HINT =
 /** Petunjuk saat ekstensi menunggu login: tab-nya dibuka ekstensi di latar belakang, bukan tab baru dari Applify. */
 export const LOGIN_TAB_INSTRUCTION =
   "Ekstensi sudah membuka situs lowongan di tab baru dalam grup tab Applify. Pindah ke tab itu, lalu masuk ke akunmu di sana.";
+
+// STATUS UAT-045: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/accountHandoffUat045.test.ts) | E2E BELUM
+// Tembok akun portal dibedakan per langkah (REQ-040 Fase 1). Responden tanpa akun Dealls dulu hanya disuruh "masuk ke
+// akunmu", padahal portal meminta pembuatan akun baru, lalu meminta profil dilengkapi.
+export const AGENT_AWAITING_SIGNUP_LABEL = "Menunggu kamu membuat akun di portal";
+export const AGENT_AWAITING_SIGNUP_HINT =
+  "Portal lowongan meminta akun baru sebelum lamaran lanjut. Ekstensi sudah menyorot kolom password di tab lowongan. Ketik password sendiri di sana (Applify tidak pernah mengetik atau menyimpan password), lalu tekan tombol daftar di halaman itu. Ekstensi melanjutkan isian di tab yang sama (maks. 15 menit).";
+export const SIGNUP_TAB_INSTRUCTION =
+  "Pindah ke tab lowongan dalam grup tab Applify. Ketik password sendiri di kolom yang disorot, lalu tekan tombol daftar di halaman itu.";
+export const AGENT_AWAITING_PROFILE_LABEL = "Portal meminta profil dilengkapi";
+export const AGENT_AWAITING_PROFILE_HINT =
+  "Sesudah akun dibuat, portal meminta profilmu dilengkapi (misalnya nomor WhatsApp, pengalaman, pendidikan) sebelum lamaran lanjut. Lengkapi sendiri di tab lowongan lalu kembali ke halaman lowongan; ekstensi melanjutkan isian di tab yang sama (maks. 15 menit). Pengisian profil portal secara otomatis belum tersedia.";
+export const PROFILE_TAB_INSTRUCTION =
+  "Pindah ke tab lowongan dalam grup tab Applify, lengkapi profil yang diminta portal, lalu buka lagi halaman lowongannya.";
+export const AGENT_OFF_JOB_PAGE_LABEL = "Tab berpindah dari halaman lowongan";
+export const AGENT_OFF_JOB_PAGE_HINT =
+  "Ekstensi menemukan tab berada di beranda portal, bukan di halaman lowongan, dan berhenti tanpa mengisi atau mengirim apa pun. Buka lagi halaman lowongannya, lalu jalankan ulang dari Applify.";
+
+/** Petunjuk kotak kuning saat ekstensi menunggu pengguna di tab lowongan, sesuai langkah akun yang diminta portal. */
+export function loginTabInstruction(kind: string | null | undefined): string {
+  if (kind === "signup") return SIGNUP_TAB_INSTRUCTION;
+  if (kind === "profile") return PROFILE_TAB_INSTRUCTION;
+  return LOGIN_TAB_INSTRUCTION;
+}
 export const OPEN_JOB_PAGE_HINT = "Tab itu tidak ketemu? Buka halaman lowongannya sendiri:";
 export const OPEN_JOB_PAGE_LABEL = "Buka halaman lowongan";
 
@@ -317,12 +341,30 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
   }
   if (status === "incomplete") {
     if (reason === "auth_required") {
+      // Log ekstensi: tab lowongan sudah terbuka di grup tab Applify, jadi "buka di Chrome lalu jalankan ekstensi" menyesatkan.
+      if (facts.channel === "extension" && facts.handoff_kind === "signup") {
+        return { label: "Portal meminta akun baru", hint: `${SIGNUP_TAB_INSTRUCTION} Sesudah itu jalankan ulang dari Applify.`, tone: "manual", suggestEmail: false };
+      }
+      if (facts.channel === "extension") {
+        return {
+          label: "Portal meminta masuk (login) pelamar",
+          hint: "Masuk ke akunmu di tab lowongan dalam grup tab Applify (ketik password sendiri; Applify tidak pernah mengetik atau menyimpannya), lalu jalankan ulang dari Applify.",
+          tone: "manual",
+          suggestEmail: false,
+        };
+      }
       return {
         label: "Portal meminta masuk (login) pelamar",
         hint: "Situs ini mewajibkan akun pelamar. Buka lowongan di Chrome/Edge, masuk ke akunmu, lalu jalankan Ekstensi Browser Applify.",
         tone: "manual",
         suggestEmail: false,
       };
+    }
+    if (reason === "profile_incomplete") {
+      return { label: AGENT_AWAITING_PROFILE_LABEL, hint: `${PROFILE_TAB_INSTRUCTION} Sesudah itu jalankan ulang dari Applify.`, tone: "manual", suggestEmail: false };
+    }
+    if (reason === "off_job_page") {
+      return { label: AGENT_OFF_JOB_PAGE_LABEL, hint: AGENT_OFF_JOB_PAGE_HINT, tone: "manual", suggestEmail: false };
     }
     if (reason === "captcha_blocked") {
       // Log Ekstensi Browser: tab lowongan sudah dibuka ekstensi, jadi "lamar lewat ekstensi" menyesatkan.
@@ -542,6 +584,12 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
     case "processing":
       if (row.log_status === "awaiting_login") {
         if (awaitingLoginState(row, now).waiting) {
+          if (row.handoff_kind === "signup") {
+            return { label: AGENT_AWAITING_SIGNUP_LABEL, hint: AGENT_AWAITING_SIGNUP_HINT, tone: "waiting", suggestEmail: false };
+          }
+          if (row.handoff_kind === "profile") {
+            return { label: AGENT_AWAITING_PROFILE_LABEL, hint: AGENT_AWAITING_PROFILE_HINT, tone: "waiting", suggestEmail: false };
+          }
           return { label: AGENT_AWAITING_LOGIN_LABEL, hint: AGENT_AWAITING_LOGIN_HINT, tone: "waiting", suggestEmail: false };
         }
         return { label: AGENT_LOGIN_TIMEOUT_LABEL, hint: AGENT_LOGIN_TIMEOUT_HINT, tone: "manual", suggestEmail: false };

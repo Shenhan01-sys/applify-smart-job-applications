@@ -55,6 +55,11 @@ export interface AgentScreenshots {
 }
 
 /** Fakta hasil percobaan agen yang dibaca dari log: dipakai kartu Persetujuan dan jendela detail Lamaran Saya. */
+export type AgentHandoffKind = "signup" | "login" | "profile";
+const HANDOFF_KINDS: readonly string[] = ["signup", "login", "profile"];
+const cleanHandoffKind = (v: unknown): AgentHandoffKind | null =>
+  typeof v === "string" && HANDOFF_KINDS.includes(v) ? (v as AgentHandoffKind) : null;
+
 export interface AgentLogFacts {
   /** application_logs.status: success, ready, incomplete, submit_unverified, awaiting_code, atau nilai lain dari worker. */
   log_status?: string | null;
@@ -82,6 +87,12 @@ export interface AgentLogFacts {
   awaiting_until?: string | null;
   /** details.login_url (tanpa query/hash): alamat portal login saat status awaiting_login. */
   login_url?: string | null;
+  // STATUS UAT-045: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/accountHandoffUat045.test.ts) | E2E BELUM
+  /**
+   * details.handoff_kind dari Ekstensi Browser: langkah akun portal yang diserahkan ke pengguna. `signup` = buat password
+   * akun baru, `login` = masuk, `profile` = lengkapi profil portal. Hanya tiga nilai ini yang dibaca.
+   */
+  handoff_kind?: AgentHandoffKind | null;
   /** details.code_length: panjang kode yang diharapkan (null bila tidak diketahui). Hanya pada log awaiting_code. */
   code_length?: number | null;
   /** null atau undefined = log percobaan belum ada atau tidak terbaca */
@@ -284,6 +295,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     ...(row.status === "awaiting_login"
       ? { awaiting_until: cleanIso(details.awaiting_until), login_url: cleanHttpUrl(details.login_url) }
       : {}),
+    ...(fromExtension && cleanHandoffKind(details.handoff_kind) ? { handoff_kind: cleanHandoffKind(details.handoff_kind) } : {}),
     submit_blocked: cleanText(details.submit_blocked, 40),
     remaining_required: cleanRemaining(details.remaining_required),
     questions: parsedQuestions,

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AGENT_EXPIRED_ACTION_LABEL,
-  LOGIN_TAB_INSTRUCTION,
+  loginTabInstruction,
   OPEN_JOB_PAGE_HINT,
   OPEN_JOB_PAGE_LABEL,
   awaitingLoginState,
@@ -153,7 +153,7 @@ export default function AgentApplyStatus({
       {nextSteps && <AgentNextSteps items={nextSteps} jobUrl={jobUrl} />}
       {loginWaiting && (
         <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2" data-testid="login-tab-guide">
-          <p className="text-xs leading-relaxed text-amber-900">{LOGIN_TAB_INSTRUCTION}</p>
+          <p className="text-xs leading-relaxed text-amber-900">{loginTabInstruction(row?.handoff_kind)}</p>
           {openLoginUrl && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-900">
               <span>{OPEN_JOB_PAGE_HINT}</span>

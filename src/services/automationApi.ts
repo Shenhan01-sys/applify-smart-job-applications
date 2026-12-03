@@ -294,6 +294,15 @@ export const automationApi = {
    * 200 { success, queue_job_id }; 404, 409 (not approved, already sent or agent working), 410 expired,
    * 422 no job, 429 too many reruns are thrown as ApiError (see describeRerunError).
    */
+  /** REQ-048: balasan kartu agen (Lanjutkan sesudah password/OTP, atau jawaban fakta pribadi). */
+  async replyAgentRun(runId: string, reply?: string) {
+    return apiFetch<{ ok: true }>(
+      `${apiBase()}/api/agent-runs/${encodeURIComponent(runId)}/reply`,
+      { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify(reply ? { reply } : {}) },
+      () => ({ ok: true as const }),
+    )
+  },
+
   async rerunApproval(id: string) {
     return apiFetch<{ success: boolean; queue_job_id?: string }>(
       `${apiBase()}/api/approvals/${encodeURIComponent(id)}/rerun`,
