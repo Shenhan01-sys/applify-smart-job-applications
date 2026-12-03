@@ -1,4 +1,5 @@
 import { newestRow } from "./formGaps.ts";
+import { isAutoCheckedConsentQuestion } from "./consentAutoCheck.ts";
 import { parseQuestions, type PendingQuestion } from "./formQuestions.ts";
 
 /**
@@ -338,7 +339,17 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
   const documents = fromExtension ? cleanDocumentsAttached(details.documents_attached) : null;
   const nextSteps = fromExtension ? cleanNextSteps(details.next_steps) : [];
   const autoConsents = fromExtension ? cleanAutoConsents(details.auto_consents) : [];
-  const parsedQuestions = mergeSecretSkips(parseQuestions(details.questions), fromExtension ? details.secret_skipped : null);
+  // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058ConsentQuestion.test.ts) | E2E BELUM
+  // Log percobaan LAMA (sebelum REQ-065) masih memuat pertanyaan persetujuan pemrosesan data yang kini dicentang otomatis oleh perencana
+  // backend, dan pertanyaan itu menahan kartu Persetujuan ("Lengkapi semua jawaban dulu"). Pertanyaan yang pasti dicentang perencana
+  // (aturan sama: consent-auto-check.ts) tidak masuk fakta, dan jumlah tertunda dikurangi. Pemasaran, pihak ketiga, pernyataan kebenaran,
+  // syarat dan ketentuan, dan data sensitif tetap ada.
+  const rawQuestions = Array.isArray(details.questions) ? details.questions : null;
+  const shownQuestions = rawQuestions ? rawQuestions.filter((q) => !isAutoCheckedConsentQuestion(q)) : details.questions;
+  const hiddenConsents = rawQuestions ? rawQuestions.length - (shownQuestions as unknown[]).length : 0;
+  const rawPending = cleanCount(details.questions_pending);
+  const questionsPending = rawPending === null ? null : Math.max(0, rawPending - hiddenConsents);
+  const parsedQuestions = mergeSecretSkips(parseQuestions(shownQuestions), fromExtension ? details.secret_skipped : null);
   return {
     log_status: cleanText(row.status, 40),
     submit_check_verdict: check ? cleanText(check.verdict, 40) : null,
@@ -354,7 +365,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     submit_blocked: cleanText(details.submit_blocked, 40),
     remaining_required: cleanRemaining(details.remaining_required),
     questions: parsedQuestions,
-    ...(cleanCount(details.questions_pending) !== null ? { questions_pending: cleanCount(details.questions_pending) } : {}),
+    ...(questionsPending !== null ? { questions_pending: questionsPending } : {}),
     fields_filled: cleanCount(details.fields_filled),
     filled_fields: cleanFilledFields(details.filled_fields),
     screenshots: cleanScreenshots(details.screenshots),
