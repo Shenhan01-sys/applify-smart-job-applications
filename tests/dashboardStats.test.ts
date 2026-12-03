@@ -36,7 +36,8 @@ test("hitungan per status: draf dan siap dihitung terpisah; submitted, follow_up
 test("Lamaran Saya memakai hitungan Beranda: kartu Terkirim = summarizeApplications().sent, bukan hanya kolom Terkirim", () => {
   const src = readFileSync(new URL("../src/routes/applications.tsx", import.meta.url), "utf8");
   assert.match(src, /const stats = summarizeApplications\(applications\)/);
-  assert.match(src, /\{ l: "Terkirim", v: stats\.sent,/);
+  // REQ-049: kotak statistik diganti satu baris ringkasan di bawah judul; angkanya tetap stats.sent.
+  assert.match(src, /\{stats\.sent\} terkirim<\/span>/);
   assert.doesNotMatch(src, /stats\.submitted/);
   // Arti yang sama: follow_up dan responded ikut terkirim, closed hanya bila pernah dikirim.
   const s = summarizeApplications([
@@ -258,5 +259,6 @@ test("Lamaran Saya: kartu, baris daftar, dan jendela detail memakai aturan terki
   assert.doesNotMatch(src, /daysAgo/);
   assert.match(src, /isApplicationSent\(selectedApp\) && selectedApp\.submitted_at/);
   assert.match(src, /const stats = summarizeApplications\(applications\)/);
-  assert.match(src, /\{ l: "Terkirim", v: stats\.sent,/);
+  // REQ-049: kotak statistik diganti satu baris ringkasan di bawah judul; angkanya tetap stats.sent.
+  assert.match(src, /\{stats\.sent\} terkirim<\/span>/);
 });

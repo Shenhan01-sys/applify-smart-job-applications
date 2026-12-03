@@ -115,7 +115,7 @@ function SettingsPage() {
 
         {/* Kunci LLM milik pengguna: dikirim hanya lewat badan permintaan, tidak disimpan di browser */}
         {/* STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/byokHidden.test.ts) | E2E BELUM */}
-        {/* Disembunyikan kecuali VITE_ENABLE_BYOK_UI=true (REQ-049); komponen dan backend tetap ada. */}
+        {/* Disembunyikan kecuali flag kunci API sendiri hidup (REQ-049, lib/appConfig.ts); komponen dan backend tetap ada. */}
         {byok && (
           <Card icon={KeyRound} title="Kunci API Sendiri"
             desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
