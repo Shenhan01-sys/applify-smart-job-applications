@@ -14,6 +14,7 @@ import { applicationSentNote, groupByStatus, isApplicationSent, summarizeApplica
 import { highlightedSkills, profileSkillList } from "@/lib/matchScore";
 import { profileService } from "@/services/profileService";
 import { duplicateApplications, duplicateLabel, jobDisplay, type DuplicateInfo } from "@/lib/applicationCards";
+import { BOARD_COLUMN_CLASS, BOARD_LIST_CLASS } from "@/lib/boardLayout";
 import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from "@/lib/personalData";
 import { attemptForApplication, fieldsFilledByQueueJob, needsFillYourself, sentQueueJobIds, type ApplyAttempt, type FormGaps } from "@/lib/formGaps";
 import { getApplyState } from "@/services/formGapService";
@@ -96,13 +97,14 @@ export const Route = createFileRoute("/applications")({
 });
 
 // Kode status tetap bahasa Inggris di database; hanya label tampilannya yang Indonesia (statusLabels.ts).
-const statusConfig: Record<string, { color: string; icon: any }> = {
-  draft: { color: "bg-[#6B6B6B] text-white", icon: FileText },
-  ready: { color: "bg-[#0A5BE0] text-white", icon: CheckCircle2 },
-  submitted: { color: "bg-[#D2F801] text-[#16150F]", icon: Send },
-  follow_up: { color: "bg-[#B45309] text-white", icon: Mail },
-  responded: { color: "bg-green-700 text-white", icon: CheckCircle2 },
-  closed: { color: "bg-[#6B6B6B] text-white", icon: X },
+// `dot`: penanda warna kecil di kepala kolom papan (REQ-049: kepala kolom tidak lagi berupa blok warna penuh).
+const statusConfig: Record<string, { color: string; dot: string; icon: any }> = {
+  draft: { color: "bg-[#6B6B6B] text-white", dot: "bg-[#6B6B6B]", icon: FileText },
+  ready: { color: "bg-[#0A5BE0] text-white", dot: "bg-[#0A5BE0]", icon: CheckCircle2 },
+  submitted: { color: "bg-[#D2F801] text-[#16150F]", dot: "bg-[#A3C200]", icon: Send },
+  follow_up: { color: "bg-[#B45309] text-white", dot: "bg-[#B45309]", icon: Mail },
+  responded: { color: "bg-green-700 text-white", dot: "bg-green-700", icon: CheckCircle2 },
+  closed: { color: "bg-[#6B6B6B] text-white", dot: "bg-[#A3A3A3]", icon: X },
 };
 
 const jobOf = (app: AIApplicationData) => (app as any).jobs as { title?: string; company?: string; platform_source?: string | null; external_url?: string | null } | undefined;
@@ -168,16 +170,14 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
 
   return (
     <div ref={setNodeRef} style={style} className="group">
-      <div className="rounded-xl bg-[#F5F5F5] border-2 border-[#E0E0E0] p-3 hover:border-[#0A5BE0] hover:shadow-md transition relative">
+      <div className="rounded-xl bg-white border border-black/[10%] p-3 hover:border-[#0A5BE0]/60 transition relative">
         <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing touch-none">
           <div aria-hidden="true" className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center opacity-0 group-hover:opacity-100 transition">
             <GripVertical className="h-3 w-3" />
           </div>
-          <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
-            <p className="text-sm font-semibold truncate">{jobDisplay(job).title}</p>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1 truncate">{jobDisplay(job).company}</p>
+          {/* REQ-049: judul boleh dua baris (sebelumnya terpotong satu baris di kolom sempit); ikon robot dihapus. */}
+          <p className="text-sm font-semibold leading-snug line-clamp-2 break-words" title={jobDisplay(job).title}>{jobDisplay(job).title}</p>
+          <p className="text-xs text-muted-foreground mt-0.5 truncate">{jobDisplay(job).company}</p>
           <DuplicateNote info={duplicate} className="mt-1 leading-snug" />
           <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
             <Clock className="h-3 w-3" aria-hidden="true" />
@@ -235,7 +235,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
           onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           onClick={onOpen}
-          className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg border-2 border-[#0A5BE0]/30 text-sm font-medium text-[#0A5BE0] hover:bg-[#0A5BE0]/5"
+          className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-lg bg-[#0A5BE0]/[6%] text-xs font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/[12%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
         >
           Lihat detail
         </button>
@@ -250,19 +250,24 @@ function DroppableColumn({ status, apps, children }: {
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { status } });
   const config = statusConfig[status];
   return (
+    // STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/boardLayout.test.ts) | E2E BELUM
+    // Tinggi kolom dibatasi tinggi layar; kepala kolom tetap terlihat dan hanya daftar kartunya yang digulir.
     <div
       ref={setNodeRef}
       role="group"
       aria-label={`Kolom ${applicationStatusLabel(status)}, ${apps.length} lamaran`}
-      className={`rounded-2xl border-2 p-3 min-h-[400px] transition-colors ${
-        isOver ? 'border-[#0A5BE0] bg-[#0A5BE0]/5' : 'border-[#999999] bg-white'
+      className={`${BOARD_COLUMN_CLASS} ${
+        isOver ? 'border-[#0A5BE0] bg-[#0A5BE0]/5' : 'border-black/[8%] bg-black/[2.5%]'
       }`}
     >
-      <div className={`flex items-center justify-between rounded-lg px-3 py-2 ${config.color}`}>
-        <span className="text-sm font-semibold">{applicationStatusLabel(status)}</span>
-        <span className="text-xs font-semibold tabular-nums">{apps.length}</span>
+      <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1.5">
+        <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${config.dot}`} />
+          <span className="truncate">{applicationStatusLabel(status)}</span>
+        </span>
+        <span className="rounded-full bg-black/[6%] px-2 py-0.5 text-xs font-semibold tabular-nums">{apps.length}</span>
       </div>
-      <div className="mt-3 space-y-2">
+      <div data-testid={`board-column-list-${status}`} className={BOARD_LIST_CLASS}>
         {children}
       </div>
     </div>
@@ -735,10 +740,14 @@ export function AppsPage() {
       <header className="mb-6 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold">Lamaran Saya</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            {stats.total > 0
-              ? `${stats.total} lamaran · ${stats.sent} terkirim · ${stats.responded} sudah dibalas`
-              : "Belum ada lamaran. Mulai dari halaman Lowongan."}
+          {/* REQ-049: ringkasan angka cukup satu baris ini; empat kotak statistik yang mengulang angka yang sama dihapus. */}
+          <p className="text-muted-foreground text-sm mt-1 tabular-nums">
+            {stats.total > 0 ? (
+              <>
+                {stats.total} lamaran · <span title={stats.sent > groupedApps.submitted.length ? `${groupedApps.submitted.length} di kolom Terkirim, sisanya sudah pindah ke kolom berikutnya` : undefined}>{stats.sent} terkirim</span>
+                {stats.followUp > 0 && <> · {stats.followUp} perlu tindak lanjut</>} · {stats.responded} sudah dibalas
+              </>
+            ) : "Belum ada lamaran. Mulai dari halaman Lowongan."}
           </p>
         </div>
         <div className="flex gap-2" role="group" aria-label="Pilih tampilan">
@@ -773,23 +782,6 @@ export function AppsPage() {
         <ErrorState title="Daftar lamaran belum bisa dimuat" message={loadError} onRetry={loadApplications} />
       ) : (
         <>
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-            {[
-              { l: "Total Lamaran", v: stats.total, hint: "" },
-              // Terkirim = isApplicationSent(): kolom Terkirim ditambah yang sudah pindah ke Tindak Lanjut, Dibalas, atau Ditutup.
-              { l: "Terkirim", v: stats.sent, hint: stats.sent > groupedApps.submitted.length ? `${groupedApps.submitted.length} di kolom Terkirim, sisanya sudah pindah kolom` : "" },
-              { l: "Tindak Lanjut", v: stats.followUp, hint: "" },
-              { l: "Sudah Dibalas", v: stats.responded, hint: "" },
-            ].map((s) => (
-              <div key={s.l} className="rounded-xl border-2 border-[#999999] bg-white p-4">
-                <p className="text-xs font-medium text-muted-foreground">{s.l}</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums">{s.v}</p>
-                {s.hint && <p className="mt-0.5 text-xs text-muted-foreground">{s.hint}</p>}
-              </div>
-            ))}
-          </div>
-
           {/* Cari & Saring Lamaran (UX-P7-06) */}
           {applications.length > 0 && (
             <div className="mb-4 flex flex-col sm:flex-row gap-2.5">
@@ -859,7 +851,7 @@ export function AppsPage() {
                     }),
                   }}
                 >
-                  <div className="hidden md:grid grid-cols-3 lg:grid-cols-6 gap-3">
+                  <div className="hidden md:grid grid-cols-3 xl:grid-cols-6 gap-3">
                     {APPLICATION_STATUSES.map((status) => (
                       <DroppableColumn key={status} status={status} apps={displayedGroupedApps[status]}>
                         {displayedGroupedApps[status].map((app) => (
