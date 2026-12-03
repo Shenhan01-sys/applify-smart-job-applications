@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import AppShell from "@/components/app/AppShell";
 import { ErrorState } from "@/components/ErrorState";
 import { useSubscription } from "@/hooks/useSubscription";
-import { isBillingEnabled } from "@/lib/appConfig";
+import { isBillingEnabled, isByokUiEnabled } from "@/lib/appConfig";
 import { PLAN_PRICE } from "@/lib/subscriptionStore";
 import { describePlanSummary } from "@/lib/planSummary";
 import SavedAnswers from "@/components/SavedAnswers";
@@ -51,6 +51,7 @@ function SoonButton({ icon: Icon, children }: { icon?: typeof Lock; children: Re
 function SettingsPage() {
   const plan = useSubscription();
   const billing = isBillingEnabled();
+  const byok = isByokUiEnabled();
   const planSummary = describePlanSummary(plan.tier, plan.quota?.quota);
   const search = Route.useSearch();
   const navigate = useNavigate();
@@ -113,13 +114,17 @@ function SettingsPage() {
         </Card>
 
         {/* Kunci LLM milik pengguna: dikirim hanya lewat badan permintaan, tidak disimpan di browser */}
-        <Card icon={KeyRound} title="Kunci API Sendiri"
-          desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
-          <LlmKeysCard />
-        </Card>
+        {/* STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/byokHidden.test.ts) | E2E BELUM */}
+        {/* Disembunyikan kecuali VITE_ENABLE_BYOK_UI=true (REQ-049); komponen dan backend tetap ada. */}
+        {byok && (
+          <Card icon={KeyRound} title="Kunci API Sendiri"
+            desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
+            <LlmKeysCard />
+          </Card>
+        )}
 
         <Card icon={ClipboardList} title="Jawaban formulir tersimpan"
-          desc="Jawaban yang kamu berikan untuk pertanyaan agen. Agen memakainya lagi saat menemui pertanyaan yang sama di lowongan lain.">
+          desc="Dipakai lagi oleh agen bila pertanyaan yang sama muncul di lowongan lain.">
           <SavedAnswers />
         </Card>
 

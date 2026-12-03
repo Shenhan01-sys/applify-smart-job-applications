@@ -1,3 +1,4 @@
+import { isByokUiEnabled } from "../../lib/appConfig.ts";
 /** Teks halaman Bantuan. Tanpa em dash dan tanpa tanda seru, supaya nada tetap tenang. */
 
 export interface HelpStep {
@@ -156,7 +157,10 @@ export const HELP_EXTRA_GLOSSARY: readonly HelpTerm[] = [
 export const HELP_EXTRA_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "Kuota draf bulanan sudah habis",
-    answer: "Paket Free mendapat 10 draf per bulan dan paket Pro 100 draf per bulan. Kamu tetap bisa melamar sendiri dari tautan lowongan, menunggu awal bulan, atau memakai API key sendiri jika tersedia.",
+    // REQ-049: kunci API sendiri (BYOK) hanya disebut bila fiturnya ditampilkan (VITE_ENABLE_BYOK_UI).
+    answer: isByokUiEnabled()
+      ? "Paket Free mendapat 10 draf per bulan dan paket Pro 100 draf per bulan. Kamu tetap bisa melamar sendiri dari tautan lowongan, menunggu awal bulan, atau memakai API key sendiri jika tersedia."
+      : "Paket Free mendapat 10 draf per bulan dan paket Pro 100 draf per bulan. Kamu tetap bisa melamar sendiri dari tautan lowongan atau menunggu awal bulan.",
   },
   {
     question: "Ekstensi Browser belum tersambung",

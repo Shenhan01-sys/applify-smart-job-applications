@@ -10,6 +10,8 @@ export interface AppEnv {
   VITE_API_URL?: string;
   VITE_MOCK_MODE?: string;
   VITE_ENABLE_BILLING?: string;
+  /** Kunci API sendiri (BYOK) di antarmuka. Bawaan mati sejak REQ-049 (3 Des 2026). */
+  VITE_ENABLE_BYOK_UI?: string;
   /** true hanya pada `vite dev`; false pada build produksi */
   DEV?: boolean;
 }
@@ -52,6 +54,15 @@ export const isMockMode = (): boolean => flagOn(readEnv().VITE_MOCK_MODE);
 
 /** Langganan dan pembayaran disembunyikan kecuali VITE_ENABLE_BILLING bernilai "true". */
 export const isBillingEnabled = (): boolean => flagOn(readEnv().VITE_ENABLE_BILLING);
+
+// STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/byokHidden.test.ts) | E2E BELUM
+/**
+ * Fitur kunci API sendiri (BYOK) disembunyikan dari antarmuka kecuali VITE_ENABLE_BYOK_UI bernilai "true"
+ * (REQ-049, keputusan Hans 3 Des 2026). Kode backend, rute /api/llm-keys, dan data tidak diubah; untuk
+ * menampilkannya lagi cukup set variabel ini saat build.
+ */
+export const byokUiEnabled = (env: AppEnv): boolean => flagOn(env.VITE_ENABLE_BYOK_UI);
+export const isByokUiEnabled = (): boolean => byokUiEnabled(readEnv());
 
 /** Alamat dasar server otomasi, atau lempar ApiConfigError bila build produksi tidak mengaturnya. */
 export function getApiBaseUrl(): string {
