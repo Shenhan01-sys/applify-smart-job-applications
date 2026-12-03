@@ -47,6 +47,12 @@ test.describe("Profil: unggah CV menawarkan isi profil dari CV itu", () => {
     seed(backend);
     await app.goto("/profile");
     await expect(app.locator("#resume-ai-consent")).not.toBeChecked();
+    // REQ-049: kartu impor PDF LinkedIn (opsi kedua) dilipat sampai dibuka.
+    const openImport = app.getByRole("button", { name: /Opsi lain: Impor dari PDF LinkedIn/ });
+    await expect(openImport).toHaveAttribute("aria-expanded", "false");
+    await expect(app.locator("#li-import-ai-consent")).toHaveCount(0);
+    await openImport.click();
+    await expect(openImport).toHaveAttribute("aria-expanded", "true");
     await expect(app.locator("#li-import-ai-consent")).not.toBeChecked();
     await expect(app.locator("#li-import-file")).toBeDisabled();
 
@@ -184,6 +190,7 @@ test.describe("Profil: unggah CV menawarkan isi profil dari CV itu", () => {
   test("kartu Impor dari PDF tetap bekerja sendiri: satu panggilan, dialog umum, dan teksnya menjelaskan bahwa satu unggahan sudah cukup", async ({ app, backend }) => {
     seed(backend);
     await app.goto("/profile");
+    await app.getByRole("button", { name: /Opsi lain: Impor dari PDF LinkedIn/ }).click();
     await expect(app.getByTestId("li-import-cv-note")).toContainText("Tidak perlu mengunggah dua kali");
 
     await app.locator("#li-import-ai-consent").click();

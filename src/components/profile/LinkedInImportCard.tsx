@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { FileUp, Loader2, AlertCircle, Info } from "lucide-react";
+import { FileUp, Loader2, AlertCircle, Info, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -83,6 +83,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
   const [phase, setPhase] = useState<Phase>("idle");
   const [source, setSource] = useState<ImportSource>("card");
   const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -226,6 +227,9 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
   };
 
   const saving = phase === "saving";
+  // STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/profileImportCollapse.test.ts, e2e profile-cv-import.spec) | E2E BELUM
+  // Sebagai opsi kedua (di bawah kartu CV) isinya dilipat; terbuka sendiri saat PDF dibaca, ada galat, atau dialog tampil.
+  const showBody = !secondary || expanded || reading || !!error || phase !== "idle";
   const total = plan ? selectionSize(selectionFromPlan(plan, selected)) : 0;
   const spinner = <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />;
 
@@ -234,8 +238,23 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
           <h2 id="li-import-heading" ref={heading} tabIndex={-1} className={`${secondary ? "text-sm " : ""}font-semibold flex items-center gap-2 focus:outline-none`}>
-            <FileUp className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {secondary ? "Opsi lain: " : ""}Impor dari PDF LinkedIn
+            {secondary ? (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-expanded={showBody}
+                aria-controls="li-import-body"
+                className="-mx-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-left hover:text-[#0A5BE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
+              >
+                <FileUp className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Opsi lain: Impor dari PDF LinkedIn
+                <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${showBody ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
+            ) : (
+              <><FileUp className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Impor dari PDF LinkedIn</>
+            )}
           </h2>
+          {showBody && (
+          <div id="li-import-body">
           <p id="li-import-hint" className="mt-1 text-sm text-muted-foreground">{LINKEDIN_PDF_HINT}</p>
           <p className="mt-1 text-xs text-muted-foreground">{LINKEDIN_PDF_PRIVACY}</p>
           <div className="mt-3 flex items-start gap-2 text-sm">
@@ -256,8 +275,11 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
               <a href="#resume-section" className="font-semibold text-[#0A5BE0] underline underline-offset-2">Punya CV biasa? Unggah di kartu CV untuk Dilampirkan</a>
             </p>
           )}
+          </div>
+          )}
         </div>
 
+        {showBody && (
         <div className="shrink-0" aria-busy={reading}>
           <input
             id="li-import-file"
@@ -278,6 +300,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
             {reading ? "Membaca PDF..." : "Pilih PDF LinkedIn"}
           </label>
         </div>
+        )}
       </div>
 
       {reading && (
