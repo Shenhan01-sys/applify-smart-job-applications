@@ -61,7 +61,8 @@ test("ON-05: alasan kanal di applyChannel mengikuti perilaku nyata tanpa jargon 
   assert.match(portal.reason, /Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui/);
   assert.match(portal.reason, /kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi/);
 
-  const webExt = classifyJobChannel({ platform_source: "other", external_url: "https://acme.teamtailor.com/jobs/1" });
+  // REQ-059: Teamtailor kini ATS publik; Pinpoint contoh situs ATS yang hanya diisi ekstensi.
+  const webExt = classifyJobChannel({ platform_source: "other", external_url: "https://acme.pinpointhq.com/en/postings/6fc547ee-7139-41eb-92c8-add28d89e8c5" });
   assert.match(webExt.reason, /khusus laptop \(Chrome atau Edge/);
 
   const webManual = classifyJobChannel({ platform_source: "other", external_url: "https://karier.contoh.id/loker/1" });
