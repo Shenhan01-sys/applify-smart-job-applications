@@ -171,7 +171,10 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
   return (
     <div ref={setNodeRef} style={style} className="group">
       <div className="rounded-xl bg-white border border-black/[10%] p-3 hover:border-[#0A5BE0]/60 transition relative">
-        <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing touch-none">
+        {/* STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/gel6ApplicationTracking.test.ts, e2e board-touch.spec) | E2E BELUM */}
+        {/* touch-manipulation, bukan touch-none: jari di atas kartu tetap bisa menggulir kolom; seretan baru mulai sesudah
+            ditahan 250 ms (TouchSensor, BOARD_TOUCH_CONSTRAINT). Review sesi utama REQ-053. */}
+        <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing touch-manipulation">
           <div aria-hidden="true" className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center opacity-0 group-hover:opacity-100 transition">
             <GripVertical className="h-3 w-3" />
           </div>
