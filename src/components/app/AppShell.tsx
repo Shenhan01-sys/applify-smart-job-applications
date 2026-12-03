@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HELP_NAV_ITEM, MOBILE_TAB_ITEMS, NAV_GROUPS, NAV_ITEMS, isActivePath, type NavItem } from "@/lib/navItems";
 import { InAppNotificationsBell } from "@/components/app/InAppNotificationsBell";
+import { NextStepBar } from "@/components/app/NextStepBar";
 
 const ICONS: Record<NavItem["to"], typeof Bot> = {
   "/dashboard": LayoutDashboard,
@@ -95,6 +96,8 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
               </button>
             </div>
           </div>
+          {/* REQ-051: langkah checklist berikutnya di atas setiap halaman (kecuali Beranda). */}
+          <NextStepBar path={path} />
           {children ?? <Outlet />}
         </div>
         {rightPanel && (
