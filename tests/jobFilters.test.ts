@@ -411,9 +411,9 @@ test("empty state belum ada lowongan menyebut nama tombol pemindai, bukan tombol
 });
 
 
-test("halaman Lowongan hanya menampilkan enam portal tanpa login dan lowongan off-portal milik pengguna", () => {
+test("halaman Lowongan hanya menampilkan portal tanpa login yang didukung dan lowongan off-portal milik pengguna", () => {
   const url = "https://boards.greenhouse.io/acme/jobs/1";
-  for (const src of ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls"]) {
+  for (const src of ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls", "breezy"]) {
     assert.equal(isVisibleJob({ status: "active", external_url: url, platform_source: src }), true, src);
   }
   for (const src of ["jobstreet", "glints", "kalibrr", "linkedin", "indeed", "applify-uji", null]) {
@@ -421,5 +421,5 @@ test("halaman Lowongan hanya menampilkan enam portal tanpa login dan lowongan of
   }
   assert.equal(isVisibleJob({ status: "active", external_url: null, platform_source: "off_portal_caption", description: "Kirim CV ke hr@contoh.co.id" }), true);
   assert.equal(isSupportedJobSource(" Lever "), true);
-  assert.deepEqual([...SUPPORTED_PORTAL_SOURCES].sort(), ["ashby", "dealls", "greenhouse", "lever", "manatal", "smartrecruiters", "teamtailor", "workable"]); // REQ-059: + teamtailor, manatal
+  assert.deepEqual([...SUPPORTED_PORTAL_SOURCES].sort(), ["ashby", "breezy", "dealls", "greenhouse", "lever", "manatal", "smartrecruiters", "teamtailor", "workable"]); // REQ-059: + breezy, teamtailor, manatal
 });
