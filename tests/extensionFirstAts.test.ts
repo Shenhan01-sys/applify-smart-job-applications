@@ -89,7 +89,7 @@ test("teks jalur Ashby, Lever, SmartRecruiters tidak khusus Dealls dan memberi l
   assert.doesNotMatch(c.reason, /Dealls|JobStreet|Glints|Kalibrr|masuk akun|login|—|!/i);
 });
 
-test("Greenhouse, Workable, Breezy, Recruitee, Google Form, dan Portal Uji tetap worker; Teamtailor tidak ikut aturan ini", () => {
+test("Greenhouse, Workable, Breezy, Recruitee, Google Form, dan Portal Uji tetap worker; Teamtailor (ATS publik sejak REQ-059) tidak ikut aturan ini", () => {
   const controls: Array<[string, string, string]> = [
     ["greenhouse", "https://boards.greenhouse.io/acme/jobs/1", "worker"],
     ["greenhouse", "https://job-boards.greenhouse.io/acme/jobs/4412", "worker"],
@@ -108,7 +108,9 @@ test("Greenhouse, Workable, Breezy, Recruitee, Google Form, dan Portal Uji tetap
   assert.equal(classifyJobChannel({ platform_source: "greenhouse", external_url: "https://boards.greenhouse.io/acme/jobs/1" }).badgeLabel, "Formulir ATS · Agen");
   const tt = classifyJobChannel({ platform_source: "teamtailor", external_url: "https://acme.teamtailor.com/jobs/5551234-backend-engineer" });
   assert.equal(tt.extensionFirst, undefined);
-  assert.equal(tt.channel, "external_web");
+  // REQ-059: Teamtailor kini ATS publik (formulir tanpa login dan tanpa CAPTCHA terlihat): agen server lebih dulu.
+  assert.equal(tt.channel, "public_ats");
+  assert.equal(approvalDispatchTarget(tt), "worker");
 });
 
 test("host mirip dan subdomain lain tidak lolos; label platform tanpa host Ashby, Lever, SmartRecruiters tidak cukup", () => {

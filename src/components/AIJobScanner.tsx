@@ -39,13 +39,16 @@ const PLATFORMS: Platform[] = [
   { name: 'Ashby', icon: '⚡', id: 'ashby' },
   { name: 'SmartRecruiters', icon: '🧩', id: 'smartrecruiters' },
   { name: 'Workable', icon: '🔧', id: 'workable' },
+  // STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/req059PortalTerbuka.test.ts) | E2E BELUM
+  { name: 'Teamtailor', icon: '🧲', id: 'teamtailor' },
+  { name: 'Manatal', icon: '🗂️', id: 'manatal' },
 ]
 
 const PORTAL_IDS = new Set(['dealls'])
 const PLATFORM_HINTS: Record<string, string> = {}
 
 // Default: semua portal yang didukung (punya papan default di backend, config/job-boards.json).
-const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable']
+const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'teamtailor', 'manatal']
 
 
 export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) => void }) {

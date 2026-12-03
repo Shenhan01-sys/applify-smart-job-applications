@@ -20,7 +20,8 @@ import { EXTENSION_CONSENT_REQUIRED_TOAST, consentRequiredFrom } from "./extensi
 
 export type ApproveRoute = "server_agent" | "extension" | "extension_first" | "other";
 
-const SERVER_AGENT_PLATFORMS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "breezy", "applify-uji"]);
+// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/req059PortalTerbuka.test.ts) | E2E BELUM
+const SERVER_AGENT_PLATFORMS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "breezy", "teamtailor", "manatal", "applify-uji"]);
 const EXTENSION_PLATFORMS = new Set(["jobstreet", "glints", "kalibrr", "dealls"]);
 const EXTENSION_FIRST_PLATFORMS = new Set(EXTENSION_FIRST_ATS.map((ats) => ats.platform));
 

@@ -98,6 +98,9 @@ const PUBLIC_ATS_PLATFORMS = new Set([
   "recruitee",
   "breezy",
   "bamboohr",
+  // STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/req059PortalTerbuka.test.ts) | E2E BELUM
+  "teamtailor",
+  "manatal",
 ]);
 
 const IGNORED_EMAIL_LOCAL = new Set([

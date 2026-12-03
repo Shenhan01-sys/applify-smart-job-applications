@@ -57,7 +57,9 @@ export function isOffPortalSource(source: unknown): boolean {
  * tidak ditampilkan lagi; datanya di database tidak diubah. Lowongan pribadi off-portal (impor poster, tautan, caption)
  * tetap tampil karena milik pengguna sendiri.
  */
-export const SUPPORTED_PORTAL_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls"] as const;
+// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/req059PortalTerbuka.test.ts) | E2E BELUM
+// REQ-059: Teamtailor dan Manatal ditambahkan (formulir publik tanpa login).
+export const SUPPORTED_PORTAL_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls", "teamtailor", "manatal"] as const;
 export const OFF_PORTAL_SOURCES = ["off_portal_link", "off_portal_poster", "off_portal_caption"] as const;
 
 /** Sumber yang boleh tampil di halaman Lowongan: enam portal yang didukung atau lowongan off-portal milik pengguna. */
