@@ -386,6 +386,32 @@ export function answeredButStillAsked(
   return out;
 }
 
+// STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+/** Tombol di pertanyaan "sudah dijawab tetapi tidak terisi": membuka kolom jawabannya lagi untuk dikoreksi. */
+export const EDIT_ANSWER_LABEL = "Ubah jawaban";
+export const EDIT_ANSWER_HINT =
+  "Bila jawaban tersimpan itu tidak cocok dengan pilihan di halaman lowongan, ubah jawabannya lalu jalankan ekstensi lagi.";
+
+/**
+ * Membagi pertanyaan menjadi yang punya kolom jawaban (`open`) dan yang hanya dijelaskan (`answered`). Pertanyaan yang
+ * jawabannya sudah tersimpan tetapi tetap tidak terisi (`answeredKeys`) tidak ditanyakan lagi supaya tidak berputar tanpa
+ * akhir, kecuali pengguna sendiri memilih Ubah jawaban (`editing`): jawaban lama bisa keliru, misalnya kota padahal
+ * kolom meminta negara, dan pengguna tidak punya jalan lain untuk memperbaikinya dari kartu.
+ */
+export function partitionAnswered(
+  questions: readonly PendingQuestion[],
+  answeredKeys: ReadonlySet<string>,
+  editing: ReadonlySet<string>,
+): { open: PendingQuestion[]; answered: PendingQuestion[] } {
+  const open: PendingQuestion[] = [];
+  const answered: PendingQuestion[] = [];
+  for (const q of questions ?? []) {
+    if (answeredKeys.has(q.key) && !editing.has(q.key)) answered.push(q);
+    else open.push(q);
+  }
+  return { open, answered };
+}
+
 // ---- Pesan untuk pengguna ----
 
 export const ANSWERS_TABLE_MISSING_TEXT = "Jawaban tersimpan belum tersedia.";
