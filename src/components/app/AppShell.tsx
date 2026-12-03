@@ -129,7 +129,8 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
     <nav aria-label="Menu utama" className="mt-6 flex-1 flex flex-col gap-4">
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-1">
-          <p className="px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground/75">{group.title}</p>
+          {/* REQ-049: judul grup huruf biasa, bukan kapital berjarak (ciri tampilan templat). */}
+          <p className="px-3 text-xs font-medium text-muted-foreground/80">{group.title}</p>
           {group.items.map((to) => {
             const it = NAV_ITEMS.find((item) => item.to === to);
             if (!it) return null;

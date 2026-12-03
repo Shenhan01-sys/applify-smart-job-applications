@@ -261,9 +261,10 @@ function DroppableColumn({ status, apps, children }: {
       }`}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 px-2 py-1.5">
-        <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold">
+        {/* Label kolom boleh dua baris: di layar 1280 kolomnya sempit dan label terpotong ("Siap di..."). */}
+        <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold leading-tight">
           <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${config.dot}`} />
-          <span className="truncate">{applicationStatusLabel(status)}</span>
+          <span>{applicationStatusLabel(status)}</span>
         </span>
         <span className="rounded-full bg-black/[6%] px-2 py-0.5 text-xs font-semibold tabular-nums">{apps.length}</span>
       </div>
