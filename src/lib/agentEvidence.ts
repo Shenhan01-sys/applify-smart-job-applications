@@ -150,6 +150,10 @@ function cleanIso(value: unknown): string | null {
 
 const KINDS: ReadonlySet<string> = new Set(["text", "select", "check", "upload"]);
 
+/** Batas nilai satu isian yang ditampilkan: jawaban esai AI penuh harus muat (sama dengan batas ekstensi dan backend). */
+export const MAX_FILLED_VALUE = 1500;
+
+// STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM
 /** Daftar isian yang diisi agen (paling banyak 40). Baris tanpa label dibuang; jenis tak dikenal dianggap teks. */
 export function cleanFilledFields(value: unknown): AgentFilledField[] {
   if (!Array.isArray(value)) return [];
@@ -160,7 +164,7 @@ export function cleanFilledFields(value: unknown): AgentFilledField[] {
     if (!label) continue;
     const kind = typeof item.kind === "string" && KINDS.has(item.kind) ? (item.kind as FilledFieldKind) : "text";
     const raw = typeof item.value === "number" && Number.isFinite(item.value) ? String(item.value) : item.value;
-    const val = cleanText(raw, 300);
+    const val = cleanText(raw, MAX_FILLED_VALUE);
     out.push(val ? { label, kind, value: val } : { label, kind });
     if (out.length >= MAX_FILLED_FIELDS) break;
   }

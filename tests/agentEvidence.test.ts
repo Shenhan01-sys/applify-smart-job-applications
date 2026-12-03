@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   AGENT_SCREENSHOT_BUCKET,
   MAX_FILLED_FIELDS,
+  MAX_FILLED_VALUE,
   SCREENSHOT_ERROR_TEXT,
   SCREENSHOT_MISSING_TEXT,
   SIGNED_URL_TTL_SECONDS,
@@ -123,7 +124,58 @@ test("cleanFilledFields: label wajib, jenis tak dikenal jadi teks, nilai kosong 
   assert.equal(many.length, MAX_FILLED_FIELDS);
   assert.equal(MAX_FILLED_FIELDS, 40);
   assert.deepEqual(cleanFilledFields("x"), []);
-  assert.equal(cleanFilledFields([{ label: "L".repeat(500), kind: "text", value: "v".repeat(900) }])[0].value?.length, 300);
+  // BL-026: batas nilai naik dari 300 ke 1500 (jawaban AI penuh); label tetap 200.
+  const capped = cleanFilledFields([{ label: "L".repeat(500), kind: "text", value: "v".repeat(1900) }])[0];
+  assert.equal(capped.value?.length, MAX_FILLED_VALUE);
+  assert.equal(MAX_FILLED_VALUE, 1500);
+  assert.equal(capped.label.length, 200);
+});
+
+// ---- BL-026: data nyata. Fixture: production run 2026-12-03 Lever Insider One, approval 45035c51. ----
+// Log produksi lama hanya menyimpan label dan jenis; nilai dari known_real_values dibaca dari tangkapan layar dan jawaban
+// tersimpan. Pasangan jawaban panjang dengan kolom tertentu adalah asumsi tes.
+const REAL = JSON.parse(read("./fixtures/bl026-insider-one.json"));
+const STORED: Array<{ label: string; kind: string }> = REAL.filled_fields_as_stored;
+const LONG_AI: string = REAL.known_real_values.long_ai_text_example;
+const TOOLS_LABEL = "Which AI assistants or AI-powered tools do you actively use?";
+
+test("BL-026 data lama (label dan jenis saja): teks tetap 'tidak dicatat', pilihan 'dipilih', berkas 'berkas diunggah'", () => {
+  const out = cleanFilledFields(STORED);
+  assert.equal(out.length, STORED.length);
+  const text = (label: string) => fieldValueText(out.find((f) => f.label === label)!);
+  assert.equal(text("Current location"), "tidak dicatat");
+  assert.equal(text(TOOLS_LABEL), "tidak dicatat");
+  assert.equal(text("Which university did you graduate from?"), "dipilih");
+  assert.equal(text(STORED.find((f) => f.kind === "upload")!.label), "berkas diunggah");
+});
+
+test("BL-026 data baru dengan nilai: teks pendek, jawaban AI panjang utuh berparagraf, dan teks pilihan tampil apa adanya", () => {
+  assert.ok(LONG_AI.length > 1000 && LONG_AI.length <= MAX_FILLED_VALUE);
+  const howLabel = STORED.find((f) => f.label.startsWith("How do you use AI in your daily work?"))!.label;
+  const withValues = STORED.map((f) => {
+    if (f.label === howLabel) return { ...f, value: LONG_AI };
+    if (f.label === TOOLS_LABEL) return { ...f, value: REAL.known_real_values[TOOLS_LABEL] };
+    if (f.label === "Current location") return { ...f, value: REAL.known_real_values["Current location"] };
+    if (f.label === "Full name") return { ...f, value: REAL.known_real_values["Full name"] };
+    if (f.label === "Which university did you graduate from?") return { ...f, value: "Universitas Kristen Duta Wacana" }; // asumsi tes
+    return f;
+  });
+  const out = cleanFilledFields(withValues);
+  const shown = (label: string) => fieldValueText(out.find((f) => f.label === label)!);
+  assert.equal(shown(howLabel), LONG_AI, "jawaban AI utuh (sebelumnya dipotong 300 karakter)");
+  assert.ok(shown(howLabel).includes("\n\n"), "baris kosong antarparagraf sampai ke tampilan");
+  assert.equal(shown(TOOLS_LABEL), "Claude, Google Gemini, Groq, Composio, MCP, Langfuse");
+  assert.equal(shown("Current location"), "Yogyakarta");
+  assert.equal(shown("Full name"), "Hans Gunawan");
+  assert.equal(shown("Which university did you graduate from?"), "Universitas Kristen Duta Wacana");
+  // Kolom tanpa nilai tetap memakai keterangan jenisnya, tidak dikarang.
+  assert.equal(shown("Phone"), "tidak dicatat");
+});
+
+test("BL-026: kartu merender nilai dengan baris baru terjaga dan kata panjang terpatah", () => {
+  for (const rel of ["../src/components/AgentEvidence.tsx", "../src/components/AgentManualSubmit.tsx"]) {
+    assert.match(read(rel), /whitespace-pre-line break-words/, rel);
+  }
 });
 
 test("cleanScreenshots: hanya jalur aman, tautan hanya http(s), satu dari dua tetap dipakai", () => {

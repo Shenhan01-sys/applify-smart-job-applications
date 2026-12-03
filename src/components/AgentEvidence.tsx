@@ -118,7 +118,8 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
             {fields.map((f, i) => (
               <li key={i} className="px-3 py-2 text-xs">
                 <span className="block break-words font-medium">{f.label}</span>
-                <span className="block break-words text-muted-foreground">{fieldValueText(f)}</span>
+                {/* STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM */}
+                <span className="block whitespace-pre-line break-words text-muted-foreground">{fieldValueText(f)}</span>
               </li>
             ))}
           </ul>

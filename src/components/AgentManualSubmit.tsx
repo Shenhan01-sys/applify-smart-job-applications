@@ -180,7 +180,8 @@ export default function AgentManualSubmit({
                   <p className="break-words font-semibold">
                     {f.label} <span className="font-normal text-muted-foreground">({f.kind})</span>
                   </p>
-                  <p className="break-words text-muted-foreground">{f.shown}</p>
+                  {/* STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM */}
+                  <p className="whitespace-pre-line break-words text-muted-foreground">{f.shown}</p>
                 </div>
                 {f.copy && (
                   <button
