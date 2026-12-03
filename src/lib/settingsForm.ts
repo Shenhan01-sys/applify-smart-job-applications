@@ -35,6 +35,23 @@ export function parseOptionalNumber(raw: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+// STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/settingsForm.test.ts) | E2E BELUM
+/**
+ * Masa pemberitahuan (hari). Beda dengan parseOptionalNumber: 0 sah dan berarti bisa langsung ("Isi 0 bila bisa langsung"
+ * di Profil), jadi 0 tetap 0. Kosong, bukan angka, dan negatif = null (belum diisi).
+ */
+export function parseNoticePeriod(raw: string): number | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const n = Number(text);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/** Masa pemberitahuan tersimpan -> isi kolom. null atau tidak ada = kosong; 0 = "0" (bisa langsung). */
+export function noticePeriodToText(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? String(value) : "";
+}
+
 /**
  * Membaca nominal gaji Indonesia. Titik/koma berkelompok tiga digit dianggap pemisah ribuan; koma atau titik
  * desimal diperbolehkan sebelum satuan (mis. "6,5 jt"). Tanpa satuan, "6.500" berarti enam ribu lima ratus.

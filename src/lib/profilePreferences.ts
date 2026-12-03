@@ -26,8 +26,9 @@ export interface PreferencesForm {
   /** 0 = belum diisi */
   desired_salary: number;
   current_ctc: number;
-  /** hari; 0 = belum diisi */
-  notice_period: number;
+  // STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+  /** hari; null = belum diisi, 0 = bisa langsung (backend menjawab "Immediately"), tersimpan sebagai 0 */
+  notice_period: number | null;
   job_types: string[];
   work_types: string[];
   search_location: string;
@@ -36,7 +37,7 @@ export interface PreferencesForm {
 export const EMPTY_PREFERENCES: PreferencesForm = {
   desired_salary: 0,
   current_ctc: 0,
-  notice_period: 0,
+  notice_period: null,
   job_types: [],
   work_types: [],
   search_location: "",
@@ -50,6 +51,14 @@ const num = (v: unknown): number => {
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
 
+// STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+/** Masa pemberitahuan dalam hari. 0 sah (bisa langsung); kosong, null, teks kosong, bukan angka, dan negatif = null (belum diisi). */
+const noticeDays = (v: unknown): number | null => {
+  if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+};
+
 const list = (v: unknown, allowed: readonly string[]): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && allowed.includes(x)) : [];
 
@@ -59,7 +68,7 @@ export function preferencesFromSettings(s: Record<string, unknown> | null | unde
   return {
     desired_salary: num(o.desired_salary),
     current_ctc: num(o.current_ctc),
-    notice_period: num(o.notice_period),
+    notice_period: noticeDays(o.notice_period),
     job_types: list(o.job_type_filter, JOB_TYPE_OPTIONS.map((x) => x.value)),
     work_types: list(o.work_type_filter, WORK_TYPE_OPTIONS.map((x) => x.value)),
     search_location: typeof o.search_location === "string" ? o.search_location : "",
@@ -72,7 +81,7 @@ export function validatePreferences(p: PreferencesForm): PreferencesErrors {
   const errors: PreferencesErrors = {};
   if (p.desired_salary < 0 || p.desired_salary > MAX_MONEY) errors.desired_salary = "Gaji harapan tidak masuk akal. Isi angka rupiah, atau kosongkan.";
   if (p.current_ctc < 0 || p.current_ctc > MAX_MONEY) errors.current_ctc = "Gaji saat ini tidak masuk akal. Isi angka rupiah, atau kosongkan.";
-  if (p.notice_period < 0 || p.notice_period > MAX_NOTICE_DAYS) errors.notice_period = `Masa pemberitahuan maksimal ${MAX_NOTICE_DAYS} hari.`;
+  if (p.notice_period !== null && (p.notice_period < 0 || p.notice_period > MAX_NOTICE_DAYS)) errors.notice_period = `Masa pemberitahuan maksimal ${MAX_NOTICE_DAYS} hari.`;
   if (p.search_location.trim().length > 120) errors.search_location = "Lokasi maksimal 120 karakter.";
   return errors;
 }
@@ -93,7 +102,8 @@ export function preferencesToSettings(p: PreferencesForm): {
   return {
     desired_salary: p.desired_salary > 0 ? Math.round(p.desired_salary) : null,
     current_ctc: p.current_ctc > 0 ? Math.round(p.current_ctc) : null,
-    notice_period: p.notice_period > 0 ? Math.round(p.notice_period) : null,
+    // 0 tetap 0 (bisa langsung); hanya kolom yang dikosongkan menjadi null.
+    notice_period: p.notice_period === null ? null : Math.round(p.notice_period),
     search_location: loc || null,
     job_type_filter: list(p.job_types, JOB_TYPE_OPTIONS.map((x) => x.value)),
     work_type_filter: list(p.work_types, WORK_TYPE_OPTIONS.map((x) => x.value)),

@@ -1295,9 +1295,14 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                     id={id}
                     type="number"
                     inputMode="numeric"
-                    value={preferences[field.key] || ''}
+                    // STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+                    // Kolom ini hanya masa pemberitahuan: kosong = null (belum diisi), 0 tetap 0 (bisa langsung) dan tampil "0".
+                    value={preferences.notice_period ?? ''}
                     placeholder="Kosongkan bila tidak ingin diisi"
-                    onChange={(e) => setPreferences({ ...preferences, [field.key]: Math.max(0, parseInt(e.target.value) || 0) })}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      setPreferences({ ...preferences, notice_period: raw === '' ? null : Math.max(0, parseInt(raw, 10) || 0) });
+                    }}
                     min={0}
                     step={field.step}
                     aria-invalid={!!errors[field.key]}
@@ -1458,7 +1463,7 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
           <div className="flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <span className="text-muted-foreground">Pemberitahuan:</span>
-            <span className="font-medium">{preferences.notice_period > 0 ? `${preferences.notice_period} hari` : "-"}</span>
+            <span className="font-medium">{preferences.notice_period === null ? "-" : preferences.notice_period === 0 ? "Bisa langsung" : `${preferences.notice_period} hari`}</span>
           </div>
         </div>
       </div>
