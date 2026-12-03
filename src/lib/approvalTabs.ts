@@ -74,6 +74,8 @@ export const SENT_BY_USER_LABEL = "Terkirim (dikonfirmasi kamu)";
 /** Persetujuan yang gagal dan masa berlakunya habis: tidak bisa dicoba lagi, jadi ditutup (tahap expired). */
 export const FAILED_CLOSED_LABEL = STATUS_TERM.expiredNotSent;
 export const EXPIRED_NOT_SENT_LABEL = STATUS_TERM.expiredNotSent;
+/** Bacaan status agen yang pertama masih berjalan (UAT-055): bukan gagal baca, jadi bukan "Status belum terbaca". */
+export const STATUS_LOADING_LABEL = "Memuat status...";
 /** Masa berlaku habis dan status agen tidak terbaca: ditutup dari Menunggu, tetapi tidak diklaim "belum terkirim". */
 export const EXPIRED_UNKNOWN_LABEL = "Masa berlaku habis, status belum terbaca";
 
@@ -98,6 +100,12 @@ export interface ApprovalPlacementContext {
   testMode?: boolean;
   /** false = status agen belum terbaca (belum dimuat, atau gagal). */
   agentKnown?: boolean;
+  // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+  /**
+   * true = bacaan status agen yang pertama masih berjalan (belum kembali, belum gagal). Kartu berlabel "Memuat status..."
+   * dan bukan "Status belum terbaca", yang hanya untuk bacaan yang gagal.
+   */
+  agentLoading?: boolean;
   /** Pengguna masih harus mengizinkan Ekstensi Browser sebelum lamaran diantre. */
   consentRequired?: boolean;
   /**
@@ -125,6 +133,8 @@ export interface PlacementSourceData {
   jobs: Record<string, EmailQueueRow>;
   testMode: ReadonlySet<string>;
   agentKnown: boolean;
+  /** true = bacaan pertama masih berjalan (UAT-055). Boleh kosong: dibaca sebagai false. */
+  agentLoading?: boolean;
   notQueued: Record<string, NotQueuedRoute>;
 }
 
@@ -148,6 +158,7 @@ export function placementContextFromData(
     emailJob: data.jobs[id],
     testMode: data.testMode.has(id),
     agentKnown: data.agentKnown,
+    agentLoading: data.agentLoading === true,
     consentRequired: local.consentRequired === true,
     notQueued: local.notQueued ?? data.notQueued[id] ?? null,
   };
@@ -219,7 +230,9 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
     // agen yang tidak terbaca tidak boleh menahannya di Menunggu (uji E2E production 26 November 2026: tab Menunggu
     // menunjukkan 18 sementara Beranda menghitung 2 tindakan, sebagian besar kartu kedaluwarsa berlabel
     // "Status belum terbaca"). Labelnya tidak menyebut "belum terkirim": tanpa status agen, belum pasti lamarannya tidak terkirim.
-    return isExpiredByTime(approval?.expires_at, now) ? place("expired", EXPIRED_UNKNOWN_LABEL) : place("checking");
+    if (isExpiredByTime(approval?.expires_at, now)) return place("expired", EXPIRED_UNKNOWN_LABEL);
+    // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+    return ctx.agentLoading === true ? place("checking", STATUS_LOADING_LABEL) : place("checking");
   }
 
   // Masa berlaku habis dan agen tidak sedang bekerja: tidak ada lagi yang bisa dijawab, diunggah, atau dilanjutkan di

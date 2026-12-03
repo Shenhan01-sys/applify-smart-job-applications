@@ -10,6 +10,7 @@ import { describeConsentError } from "@/lib/extensionConsent";
 import { useSavedAnswers } from "@/hooks/useSavedAnswers";
 import { answeredButStillAsked, questionsToAnswer } from "@/lib/formQuestions";
 import { safeJobUrl } from "@/lib/manualSubmit";
+import { cardActions } from "@/lib/selfFillActions";
 import { isAgentApplyActive, type AgentApplyRow } from "@/lib/agentApplyStatus";
 import type { ApprovalStage } from "@/lib/approvalTabs";
 import {
@@ -24,7 +25,6 @@ import {
   describeOutcomeError,
   offersOutcomeChoice,
   outcomeIntroKind,
-  panelActions,
   terminalExplanation,
   type StatusActionId,
 } from "@/lib/outcomeActions";
@@ -84,7 +84,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   const saved = useSavedAnswers(checkAnswered, `${approvalId}|${row?.logged_at ?? ""}`);
   const answeredKeys = checkAnswered ? answeredButStillAsked(questionsToAnswer(row), saved.rows, { approvalId, ranAt: row?.logged_at }) : null;
 
-  const actions = panelActions({ stage, approvalStatus, row, jobUrl, platform, answeredKeys });
+  // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+  // cardActions = panelActions + Sudah terkirim bila kartu menyuruh pengguna melengkapi sendiri di tab lowongan.
+  const actions = cardActions({ stage, approvalStatus, row, jobUrl, platform, answeredKeys });
   if (actions.length === 0) return null;
   const choice = offersOutcomeChoice({ stage, approvalStatus, row });
   const explanation = terminalExplanation(stage, approvalStatus);

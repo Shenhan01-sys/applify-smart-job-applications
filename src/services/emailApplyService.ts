@@ -46,9 +46,14 @@ export interface EmailApplyData {
   notQueued: Record<string, NotQueuedRoute>;
   /** Status agen sudah terbaca dari database. false = belum dimuat atau gagal, jadi "tidak ada tugas" belum berarti apa-apa. */
   agentKnown: boolean;
+  /**
+   * true = bacaan pertama belum kembali (data awal halaman), false = sudah kembali atau gagal. Dengan agentKnown false,
+   * pembeda antara "Memuat status..." dan "Status belum terbaca" (UAT-055). Kosong dibaca false.
+   */
+  agentLoading?: boolean;
 }
 
-export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEmail: null, used: new Set(), jobs: {}, suggestions: {}, agent: {}, manual: new Set(), sentAction: {}, jobUrls: {}, testMode: new Set(), attachmentPlans: {}, sentAttachments: {}, notQueued: {}, agentKnown: false });
+export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEmail: null, used: new Set(), jobs: {}, suggestions: {}, agent: {}, manual: new Set(), sentAction: {}, jobUrls: {}, testMode: new Set(), attachmentPlans: {}, sentAttachments: {}, notQueued: {}, agentKnown: false, agentLoading: true });
 
 /**
  * What the form-filling agent did for each approval: the latest `apply` job (payload.approval_request_id)
@@ -158,7 +163,7 @@ async function loadAttachmentProfile(): Promise<AttachmentProfile | null> {
  */
 export async function loadEmailApplyData(approvals: ApprovalLike[], options: { placementOnly?: boolean } = {}): Promise<EmailApplyData> {
   const approved = approvals.filter((a) => a.status === "approved");
-  const data = emptyEmailApplyData();
+  const data = { ...emptyEmailApplyData(), agentLoading: false };
   if (approved.length === 0) return data;
   if (isMockMode()) return { ...data, gmail: true, agentKnown: true };
 

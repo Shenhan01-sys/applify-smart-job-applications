@@ -195,6 +195,9 @@ function ApprovalsPage() {
       loadEmailApplyData(hist as unknown as ApprovalRequest[]).then(applyLoadedData).catch((err) => {
         // Data lama tetap dipakai: layar kosong lebih menyesatkan daripada status yang sedikit tertinggal.
         console.warn('[approvals] email action data unavailable:', err);
+        // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+        // Bacaan pertama gagal: kartu berhenti berlabel "Memuat status..." dan jujur berkata "Status belum terbaca".
+        setEmailData((d) => (d.agentLoading ? { ...d, agentLoading: false } : d));
       });
     } catch (error) {
       // Tanpa data contoh: galat ditampilkan di halaman dengan tombol "Coba lagi".
@@ -376,6 +379,8 @@ function ApprovalsPage() {
             const expired = approved && placement.stage === 'expired';
             // Sudah tercatat terkirim: percobaan agen yang lebih lama tidak boleh lagi meminta jawaban, kode, atau langkah.
             const isSent = placement.stage === 'sent';
+            // Bacaan status agen yang pertama masih berjalan: kartu disetujui menunggu, tanpa tombol dan tanpa ringkasan agen (UAT-055).
+            const statusLoading = approved && placement.stage === 'checking' && emailData.agentLoading === true && !emailData.agent[request.id];
             const sentVia = isSent
               ? (emailData.manual.has(request.id) ? 'manual' as const : emailData.sentAction[request.id] === 'email_apply' ? 'email' as const : 'agent' as const)
               : null;
@@ -423,7 +428,7 @@ function ApprovalsPage() {
                       </p>
                     )}
                     {approved && (
-                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} onExtensionReconnected={handleExtensionReconnected} />
+                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} agentLoading={statusLoading} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} onExtensionReconnected={handleExtensionReconnected} />
                     )}
                     {approved && !expired && !isSent && (
                       <AgentSecurityCode approvalId={request.id} row={emailData.agent[request.id]} onRerun={handleAgentRerun} onCodeSent={handleCodeSent} />
@@ -431,7 +436,9 @@ function ApprovalsPage() {
                     {approved && !expired && !isSent && (
                       <AgentQuestions approvalId={request.id} row={emailData.agent[request.id]} onRerun={handleAgentRerun} />
                     )}
-                    {approved && !expired && !isSent && <AgentRunCard approvalId={request.id} />}
+                    {/* STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM */}
+                    {/* Ringkasan jalan agen baru tampil sesudah status agen terbaca (bukan saat memuat atau gagal baca), dan dicek terhadap log isian ekstensi (kolom wajib kosong mengalahkan "sudah lengkap"). */}
+                    {approved && !expired && !isSent && placement.stage !== 'checking' && <AgentRunCard approvalId={request.id} formFacts={emailData.agent[request.id] ?? null} />}
                     {approved && !expired && !isSent && (
                       <AgentManualSubmit
                         approvalId={request.id}
@@ -444,7 +451,7 @@ function ApprovalsPage() {
                     {approved && (
                       <LockedClaimBanner approvalId={request.id} row={emailData.agent[request.id]} onResolved={() => loadData({ quiet: true })} />
                     )}
-                    <OutcomeActions
+                    {!statusLoading && <OutcomeActions
                       approvalId={request.id}
                       stage={placement.stage}
                       approvalStatus={request.status}
@@ -453,7 +460,7 @@ function ApprovalsPage() {
                       platform={request.platform}
                       onChanged={(change) => handleOutcomeChanged(request.id, change)}
                       onShowPending={() => handleTabChange("pending")}
-                    />
+                    />}
                     {approved && (() => {
                       const agentRow = emailData.agent[request.id];
                       const blockedByAgent =
