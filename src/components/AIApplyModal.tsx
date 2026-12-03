@@ -728,6 +728,12 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                               {a.answer.trim() || "(kosong)"}
                               {a.source ? ` · ${SOURCE_LABEL[a.source]}` : ""}
                             </span>
+                            {/* STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM */}
+                            {a.reason && (
+                              <span data-testid="answer-reason" className="mt-0.5 block text-muted-foreground">
+                                {a.reason}
+                              </span>
+                            )}
                           </span>
                           <span className={`shrink-0 font-mono ${attention ? "font-semibold text-[#B45309]" : "text-muted-foreground"}`}>
                             {attention && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />}
