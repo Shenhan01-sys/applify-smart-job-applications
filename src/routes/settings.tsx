@@ -13,6 +13,8 @@ import { NotificationSettingsCard } from "@/components/NotificationSettingsCard"
 import LlmKeysCard from "@/components/LlmKeysCard";
 import { gmailBanner, parseGmailCallback, validateGmailSearch, type GmailBanner } from "@/lib/gmailCallback";
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
+import { validateReturnSearch } from "@/lib/returnTo";
+import { ReturnLink } from "@/components/ReturnLink";
 import { Chrome, Bell, CreditCard, Lock, Sparkles, Gauge, ChevronRight, Loader2, ClipboardList, KeyRound } from "lucide-react";
 
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
@@ -25,7 +27,8 @@ export const Route = createFileRoute("/settings")({
   },
   head: () => ({ meta: [{ title: "Pengaturan — Applify" }] }),
   // Backend mengarahkan balik ke /settings?gmail=connected atau ?gmail=error&reason=... sesudah sambungan Gmail.
-  validateSearch: validateGmailSearch,
+  // REQ-051: ?dari=persetujuan menampilkan tautan kembali ke Persetujuan (lib/returnTo.ts).
+  validateSearch: (search: Record<string, unknown>) => ({ ...validateGmailSearch(search), ...validateReturnSearch(search) }),
   component: SettingsPage,
 });
 
@@ -69,6 +72,7 @@ function SettingsPage() {
   return (
     <AppShell>
       <header className="mb-6 max-w-5xl sm:mb-8">
+        <ReturnLink search={search} className="mb-2 -ml-0.5" />
         <h1 className="text-2xl font-bold sm:text-3xl">Pengaturan</h1>
         <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">Kelola kuota, notifikasi, dan privasi akunmu</p>
       </header>
