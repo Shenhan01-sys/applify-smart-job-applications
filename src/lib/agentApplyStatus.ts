@@ -531,7 +531,9 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
       const wait = describeExtensionWait({ ...row, job_type: jobType, status, error_message: err }, now);
       return {
         label: jobType === "extension_apply" ? "Menunggu Ekstensi Browser" : "Menunggu agen",
-        hint: queueStatusHint(status, jobType, err, filled, null, { scheduledAt: row.scheduled_at, now }),
+        // STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionWaitReason.test.ts) | E2E BELUM
+        // Tanpa scheduled_at, awal tugas (created_at) jadi patokan satu menit, sama dengan describeExtensionWait di atas.
+        hint: queueStatusHint(status, jobType, err, filled, null, { scheduledAt: row.scheduled_at ?? row.queue_created_at, now }),
         tone: "waiting",
         suggestEmail: false,
         ...(wait.extension_wait_reason ? { waitReason: wait.extension_wait_reason } : {}),

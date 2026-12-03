@@ -1,5 +1,6 @@
 import { expect, test, TEST_ACCESS_TOKEN } from "./helpers/test";
 import { TEST_USER_ID } from "./helpers/constants";
+import { installFakeExtension } from "./helpers/fakeExtension";
 import {
   EXTENSION_QUESTIONS,
   QUESTIONS,
@@ -724,25 +725,53 @@ test.describe("Persetujuan: ekstensi menunggu", () => {
     await expect(hint).toContainText("klik tombol Izinkan");
   });
 
-  test("tugas jatuh tempo lebih dari lima menit tanpa disentuh: ekstensi belum aktif", async ({ app, backend }) => {
-    seedDealls(backend, { error_message: null, scheduled_at: isoAgo(12 * 60_000) });
+  test("UAT-048: tugas jatuh tempo lebih dari satu menit tanpa disentuh: ekstensi belum tersambung atau belum berjalan, dengan tombol sambung ulang", async ({ app, backend }) => {
+    seedDealls(backend, { error_message: null, scheduled_at: isoAgo(90_000) });
     await app.goto("/approvals");
 
     const hint = app.getByTestId("extension-wait-hint");
     await expect(hint).toHaveAttribute("data-wait-reason", "no_extension_seen");
-    await expect(hint).toContainText("Belum ada ekstensi Applify yang aktif");
+    await expect(hint).toContainText("Ekstensi Applify belum mengambil tugas ini");
+    await expect(hint).toContainText("belum tersambung atau Chrome/Edge belum berjalan");
     await expect(hint).toContainText("Isi otomatis di latar");
+    await expect(app.getByTestId("extension-reconnect-button")).toHaveText("Hubungkan ulang ekstensi");
   });
 
-  test("OTO-12: sambungan ekstensi habis memberi alasan khusus dan tautan sambung ulang ke Pengaturan", async ({ app, backend }) => {
+  test("OTO-12 + UAT-048: sambungan ekstensi habis memberi alasan khusus; tombol menyambung ulang di tempat tanpa pindah halaman", async ({ app, backend }) => {
     seedDealls(backend, { error_message: null, scheduled_at: isoAgo(30_000) });
+    await installFakeExtension(app);
     await app.addInitScript(() => window.localStorage.setItem("applify_ext_token_expires_at", new Date(Date.now() - 60_000).toISOString()));
     await app.goto("/approvals");
 
     const hint = app.getByTestId("extension-wait-hint");
     await expect(hint).toHaveAttribute("data-wait-reason", "token_expired");
     await expect(hint).toContainText("Sambungan ekstensi Applify sudah habis masa berlakunya");
-    await expect(app.getByTestId("extension-reconnect-link")).toHaveAttribute("href", "/settings");
+    await expect(app.getByTestId("extension-reconnect-link")).toHaveCount(0);
+
+    await app.getByTestId("extension-reconnect-button").click();
+    // Tetap di /approvals; kartu berganti dari peringatan ke pesan tersambung.
+    await expect(app.getByTestId("extension-reconnect-done")).toContainText("Ekstensi tersambung kembali");
+    await expect(app.getByTestId("extension-wait-hint")).toHaveCount(0);
+    expect(new URL(app.url()).pathname).toBe("/approvals");
+    const seen = await app.evaluate(() => ({
+      tokens: (window as unknown as { __bridgeTokens: string[] }).__bridgeTokens,
+      storage: JSON.stringify({ ...window.localStorage }),
+      expiry: window.localStorage.getItem("applify_ext_token_expires_at"),
+    }));
+    expect(seen.tokens).toEqual(["ext_tok_v1.e2e-test-token-value.e2e-signature"]);
+    expect(seen.storage).not.toContain("ext_tok_v1");
+    expect(Date.parse(seen.expiry ?? "")).toBeGreaterThan(Date.now());
+  });
+
+  test("UAT-048: ekstensi tidak menjawab saat sambung ulang: pesan jelas dan tautan ke Pengaturan sebagai cadangan", async ({ app, backend }) => {
+    seedDealls(backend, { error_message: null, scheduled_at: isoAgo(30_000) });
+    await app.addInitScript(() => window.localStorage.setItem("applify_ext_token_expires_at", new Date(Date.now() - 60_000).toISOString()));
+    await app.goto("/approvals");
+
+    await app.getByTestId("extension-reconnect-button").click();
+    const failed = app.getByTestId("extension-reconnect-failed");
+    await expect(failed).toContainText("Ekstensi Applify tidak menjawab", { timeout: 10_000 });
+    await expect(app.getByTestId("extension-reconnect-link")).toHaveAttribute("href", "/settings#ekstensi");
   });
 
   test("izin situs tidak menawarkan sambung ulang", async ({ app, backend }) => {

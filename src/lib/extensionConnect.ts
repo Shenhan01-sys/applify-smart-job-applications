@@ -32,8 +32,8 @@ export const EXTENSION_LAPTOP_ONLY_NOTE =
 /** Langkah singkat menghubungkan ekstensi. Panduan lengkap ada di halaman Bantuan. */
 export const EXTENSION_INSTALL_STEPS: readonly string[] = [
   "Pasang ekstensi Applify khusus laptop (Chrome atau Edge). Ekstensi tidak bisa dipasang di HP.",
-  "Klik Hubungkan Ekstensi Chrome/Edge di bawah, lalu salin token yang muncul.",
-  "Buka panel samping ekstensi Applify dan tempel tokennya di sana.",
+  "Klik Hubungkan Ekstensi Chrome/Edge di bawah. Sambungan langsung jadi tanpa menyalin token, dan diperbarui otomatis selama Applify terbuka.",
+  "Hanya bila ekstensi tidak menjawab, salin token yang muncul lalu tempel di panel samping ekstensi Applify.",
 ];
 
 /**

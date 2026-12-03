@@ -21,6 +21,8 @@ const USER_LOCAL_PREFIXES = [
   "applify_profile_reminder_dismissed",
   "applify_subscription",
   "applify_billing",
+  // UAT-048: metadata sambungan ekstensi (akun, waktu ack, waktu habis token). Bukan token. Akun berikutnya tidak mewarisinya.
+  "applify_ext_",
 ];
 
 function clearMatchingKeys(storage: BrowserKeyStorage | null | undefined, prefixes: readonly string[]): void {

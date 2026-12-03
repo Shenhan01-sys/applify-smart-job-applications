@@ -4,10 +4,15 @@ import assert from "node:assert/strict";
 import {
   NO_EXTENSION_SEEN_AFTER_MS,
   NO_EXTENSION_SEEN_HINT,
+  EXTENSION_LINK_KEY,
   EXTENSION_TOKEN_EXPIRY_KEY,
   TOKEN_EXPIRED_HINT,
+  clearExtensionLink,
   describeExtensionWait,
+  readExtensionAckAt,
+  readExtensionLink,
   readStoredExtensionTokenExpiry,
+  rememberExtensionLink,
   reconnectFixesWait,
   rememberExtensionTokenExpiry,
   extensionWaitHint,
@@ -17,6 +22,7 @@ import {
 import { describeAgentApply } from "../src/lib/agentApplyStatus.ts";
 import { buildAgentApplyRows } from "../src/lib/agentApplyRows.ts";
 import { queueStatusHint } from "../src/lib/statusLabels.ts";
+import { clearUserBrowserState } from "../src/lib/signOutCleanup.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
@@ -39,7 +45,7 @@ test("parsePermissionRequired: kode dengan host, baris lama tanpa kode, host rus
   }
 });
 
-test("describeExtensionWait: izin, ekstensi tidak aktif (jatuh tempo terlewat 5 menit), dan keadaan lain kosong", () => {
+test("describeExtensionWait: izin, ekstensi tidak aktif (jatuh tempo terlewat 1 menit), dan keadaan lain kosong", () => {
   assert.deepEqual(describeExtensionWait({ ...PENDING_EXT, error_message: PERMISSION_ERROR }, NOW), {
     extension_wait_reason: "permission_required",
     extension_wait_host: "dealls.com",
@@ -114,7 +120,7 @@ test("queueStatusHint (panel antrean): pesan izin ikut tampil lewat error_messag
     "Ekstensi perlu izin untuk membuka dealls.com. Buka panel ekstensi Applify lalu klik Izinkan dealls.com.",
   );
   assert.match(queueStatusHint("pending", "extension_apply", null), /Ekstensi akan membuka tab baru di browser kamu/);
-  assert.match(queueStatusHint("pending", "extension_apply", null, null, null, { scheduledAt: iso(NOW - 20 * 60_000), now: NOW }), /Belum ada ekstensi Applify yang aktif/);
+  assert.match(queueStatusHint("pending", "extension_apply", null, null, null, { scheduledAt: iso(NOW - 20 * 60_000), now: NOW }), /Ekstensi Applify belum mengambil tugas ini/);
   assert.match(queueStatusHint("pending", "apply", PERMISSION_ERROR), /Agen akan mengerjakannya/);
 });
 
@@ -161,7 +167,8 @@ test("OTO-12: token tersimpan yang sudah habis memberi alasan token_expired, men
   assert.equal(reconnectFixesWait("permission_required"), false);
   for (const text of [TOKEN_EXPIRED_HINT, NO_EXTENSION_SEEN_HINT]) {
     assert.doesNotMatch(text, /permission|chrome\.|host permission|origin|manifest|service worker|token|401|—/i);
-    assert.match(text, /Pengaturan/);
+    // UAT-048: tombol sambung ulang ada di kartu persetujuan, bukan lagi perjalanan ke Pengaturan.
+    assert.match(text, /Hubungkan ulang ekstensi/);
   }
 });
 
@@ -189,12 +196,94 @@ test("OTO-12: simpan dan baca waktu habis token di penyimpanan browser, aman saa
   }
 });
 
-test("OTO-12: kartu menawarkan tautan sambung ulang ke Pengaturan, dan kartu Pengaturan menyimpan waktu habis token", () => {
+test("UAT-048: kartu menawarkan tombol sambung ulang di tempat (bukan tautan ke Pengaturan), dan kartu Pengaturan menyimpan waktu habis token", () => {
   const card = read("../src/components/AgentApplyStatus.tsx");
-  assert.match(card, /data-testid="extension-reconnect-link"/);
+  assert.match(card, /<ExtensionReconnectButton/);
   assert.match(card, /reconnectFixesWait\(view\.waitReason\)/);
-  assert.match(card, /to="\/settings"/);
+  assert.doesNotMatch(card, /data-testid="extension-reconnect-link"/, "tautan ke Pengaturan hanya muncul sebagai cadangan di dalam tombol");
+  const button = read("../src/components/ExtensionReconnectButton.tsx");
+  assert.match(button, /data-testid="extension-reconnect-button"/);
+  assert.match(button, /data-testid="extension-reconnect-link"/);
+  assert.match(button, /to="\/settings"/);
+  assert.match(button, /connectExtension\(browserLinkDeps\(/);
   const settings = read("../src/components/ExtensionConnectCard.tsx");
-  assert.match(settings, /rememberExtensionTokenExpiry\(res\.expiresAt\)/);
+  // Waktu habis token dicatat lewat connectExtension (rememberExpiry) dan saat token dicabut.
+  assert.match(read("../src/lib/extensionLink.ts"), /deps\.rememberExpiry\(minted\.expiresAt\)/);
   assert.match(settings, /rememberExtensionTokenExpiry\(new Date\(\)\.toISOString\(\)\)/);
+});
+
+// UAT-048 (3 Des 2026): insiden Lever Insider One, tugas extension_apply pending ~10 menit sesudah token habis.
+const LEVER_ROW = {
+  id: "5e0f8a4c-61d2-4d6e-9a3b-0c7d41b2f9aa",
+  user_id: "0b9d1c7e-33aa-4f29-8d55-2a6c9e4b7f10",
+  job_type: "extension_apply",
+  status: "pending",
+  created_at: iso(NOW - 10 * 60_000),
+  processed_at: null as string | null,
+};
+
+test("UAT-048: baris antrean asli (tanpa scheduled_at) pending lebih dari 60 detik menjadi ekstensi belum mengambil tugas", () => {
+  assert.equal(NO_EXTENSION_SEEN_AFTER_MS, 60_000);
+  const at = (ms: number) => describeExtensionWait({ ...LEVER_ROW, created_at: iso(NOW - ms) }, NOW, null, null).extension_wait_reason;
+  assert.equal(at(59_000), null);
+  assert.equal(at(60_000), "no_extension_seen");
+  assert.equal(at(10 * 60_000), "no_extension_seen");
+  // Kartu persetujuan membaca created_at sebagai queue_created_at.
+  assert.equal(describeExtensionWait({ job_type: "extension_apply", status: "pending", queue_created_at: LEVER_ROW.created_at }, NOW, null, null).extension_wait_reason, "no_extension_seen");
+  // Bukan pending, atau bukan tugas ekstensi: tidak ada alasan.
+  assert.equal(describeExtensionWait({ ...LEVER_ROW, status: "processing" }, NOW, null, null).extension_wait_reason, null);
+  assert.equal(describeExtensionWait({ ...LEVER_ROW, job_type: "apply" }, NOW, null, null).extension_wait_reason, null);
+  // scheduled_at menang atas created_at: tugas yang dijadwalkan nanti belum terlambat.
+  assert.equal(describeExtensionWait({ ...LEVER_ROW, scheduled_at: iso(NOW + 30_000) }, NOW, null, null).extension_wait_reason, null);
+});
+
+test("UAT-048: sesudah ekstensi menjawab ack, ekstensi diberi satu menit penuh sebelum peringatan muncul lagi", () => {
+  const ackNow = NOW - 5_000;
+  assert.equal(describeExtensionWait(LEVER_ROW, NOW, null, ackNow).extension_wait_reason, null);
+  assert.equal(describeExtensionWait(LEVER_ROW, ackNow + NO_EXTENSION_SEEN_AFTER_MS, null, ackNow).extension_wait_reason, "no_extension_seen");
+  // Ack lama (sebelum tugas dibuat) tidak menggeser patokan.
+  assert.equal(describeExtensionWait(LEVER_ROW, NOW, null, NOW - 3 * 60 * 60_000).extension_wait_reason, "no_extension_seen");
+});
+
+test("UAT-048: teks kartu asli sambungan habis tetap, dan kartu persetujuan memakai alasan baru untuk tugas yang diam lebih dari satu menit", () => {
+  const view = describeAgentApply({ ...LEVER_ROW, queue_created_at: LEVER_ROW.created_at, error_message: null } as never, NOW);
+  assert.equal(view.label, "Menunggu Ekstensi Browser");
+  assert.equal(view.waitReason, "no_extension_seen");
+  assert.equal(view.hint, NO_EXTENSION_SEEN_HINT);
+  assert.match(view.hint, /belum tersambung atau Chrome\/Edge belum berjalan/);
+  // Token habis menang, dan teksnya masih diawali kalimat yang dikenal responden pada insiden.
+  const expired = describeExtensionWait(LEVER_ROW, NOW, NOW - 1, null);
+  assert.equal(expired.extension_wait_reason, "token_expired");
+  assert.match(extensionWaitHint(expired) ?? "", /^Sambungan ekstensi Applify sudah habis masa berlakunya/);
+});
+
+test("UAT-048: metadata sambungan hanya akun dan waktu (bukan token), aman saat penyimpanan rusak, dan hilang saat keluar akun", () => {
+  const g = globalThis as { localStorage?: unknown };
+  const prev = g.localStorage;
+  const data = new Map<string, string>();
+  g.localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+  try {
+    assert.equal(readExtensionLink(), null);
+    rememberExtensionLink(LEVER_ROW.user_id, NOW);
+    assert.deepEqual(readExtensionLink(), { userId: LEVER_ROW.user_id, ackedAt: iso(NOW) });
+    assert.equal(readExtensionAckAt(LEVER_ROW.user_id), NOW);
+    assert.equal(readExtensionAckAt("akun-lain"), null, "ack akun lain tidak dihitung");
+    assert.doesNotMatch(String(data.get(EXTENSION_LINK_KEY)), /ext_tok_v1/);
+    rememberExtensionLink("", NOW);
+    assert.equal(readExtensionLink()?.userId, LEVER_ROW.user_id, "tanpa akun tidak menimpa");
+    data.set(EXTENSION_LINK_KEY, "{bukan json");
+    assert.equal(readExtensionLink(), null);
+    data.set(EXTENSION_LINK_KEY, JSON.stringify({ userId: "x", ackedAt: "bukan-tanggal" }));
+    assert.equal(readExtensionLink(), null);
+    rememberExtensionLink(LEVER_ROW.user_id, NOW);
+    clearUserBrowserState(null, { length: data.size, key: (i) => [...data.keys()][i] ?? null, removeItem: (k) => void data.delete(k) });
+    assert.equal(readExtensionLink(), null, "keluar akun menghapus metadata sambungan");
+    g.localStorage = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => { throw new Error("blocked"); } };
+    assert.doesNotThrow(() => rememberExtensionLink(LEVER_ROW.user_id, NOW));
+    assert.equal(readExtensionLink(), null);
+    assert.doesNotThrow(() => clearExtensionLink());
+  } finally {
+    if (prev === undefined) delete g.localStorage;
+    else g.localStorage = prev;
+  }
 });

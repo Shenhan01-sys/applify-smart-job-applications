@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { HELP_NAV_ITEM, MOBILE_TAB_ITEMS, NAV_GROUPS, NAV_ITEMS, isActivePath, type NavItem } from "@/lib/navItems";
 import { InAppNotificationsBell } from "@/components/app/InAppNotificationsBell";
+import { ExtensionKeeper } from "@/components/app/ExtensionKeeper";
 
 const ICONS: Record<NavItem["to"], typeof Bot> = {
   "/dashboard": LayoutDashboard,
@@ -41,6 +42,7 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
 
   return (
     <div className="app-ui min-h-screen flex">
+      <ExtensionKeeper />
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-lg"

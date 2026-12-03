@@ -1,4 +1,5 @@
 import { expect, test } from "./helpers/test";
+import { installFakeExtension } from "./helpers/fakeExtension";
 
 /**
  * Halaman Pengaturan (src/routes/settings.tsx) dan Pengaturan Agen (src/routes/automation-settings.tsx).
@@ -89,7 +90,10 @@ test.describe("Pengaturan: kartu Ekstensi Browser", () => {
     await expect(app.getByTestId("extension-install-steps")).toContainText("Pasang ekstensi Applify");
     await expect(app.getByRole("link", { name: "Baca panduan pasang ekstensi" })).toHaveAttribute("href", "/bantuan#ekstensi");
 
+    // UAT-048: tanpa ekstensi, tidak ada ack dalam ~3 detik: kartu kembali ke salin tempel dan menjelaskannya.
     await app.getByRole("button", { name: "Hubungkan Ekstensi Chrome/Edge" }).click();
+    await expect(app.getByTestId("extension-not-reached")).toContainText("Ekstensi Applify tidak menjawab", { timeout: 10_000 });
+    await expect(app.getByTestId("extension-connected")).toHaveCount(0);
     await expect(app.getByTestId("extension-token-expiry")).toContainText(/Berlaku sampai pukul \d{2}[.:]\d{2} \(/);
     await expect(app.getByTestId("extension-token-expiry")).toContainText("jam lagi");
 
@@ -97,6 +101,50 @@ test.describe("Pengaturan: kartu Ekstensi Browser", () => {
     const fallback = app.getByTestId("extension-token-fallback");
     await expect(fallback).toContainText("belum bisa disalin otomatis");
     await expect(fallback.getByRole("textbox")).toHaveValue("ext_tok_v1.e2e-test-token-value.e2e-signature");
+  });
+});
+
+test.describe("Pengaturan: sambungan ekstensi otomatis (UAT-048)", () => {
+  test("ekstensi menjawab: tersambung tanpa token di layar, token hanya lewat jembatan, tidak di penyimpanan browser", async ({ app }) => {
+    await installFakeExtension(app);
+    await app.goto("/settings");
+    await app.getByRole("button", { name: "Hubungkan Ekstensi Chrome/Edge" }).click();
+
+    const connected = app.getByTestId("extension-connected");
+    await expect(connected).toContainText("Ekstensi tersambung.");
+    await expect(connected).toContainText("Sambungan diperbarui otomatis selama Applify terbuka di browser ini.");
+    await expect(app.getByRole("button", { name: "Salin Token" })).toHaveCount(0);
+    await expect(app.getByTestId("extension-not-reached")).toHaveCount(0);
+    await expect(app.getByRole("button", { name: "Hubungkan Ulang Ekstensi Chrome/Edge" })).toBeVisible();
+
+    const seen = await app.evaluate(() => ({
+      tokens: (window as unknown as { __bridgeTokens: string[] }).__bridgeTokens,
+      storage: JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage }),
+      body: document.body.innerText,
+      url: location.href,
+    }));
+    expect(seen.tokens).toEqual(["ext_tok_v1.e2e-test-token-value.e2e-signature"]);
+    expect(seen.storage).not.toContain("ext_tok_v1");
+    expect(seen.body).not.toContain("ext_tok_v1");
+    expect(seen.url).not.toContain("ext_tok_v1");
+    // Hanya metadata: akun dan waktu ack, serta waktu habis token.
+    expect(seen.storage).toContain("applify_ext_link");
+    expect(seen.storage).toContain("applify_ext_token_expires_at");
+  });
+
+  test("ekstensi menolak token: kartu menjelaskan dan menyediakan salin tempel sebagai cadangan", async ({ app }) => {
+    await installFakeExtension(app, { accept: false });
+    await app.goto("/settings");
+    await app.getByRole("button", { name: "Hubungkan Ekstensi Chrome/Edge" }).click();
+    await expect(app.getByTestId("extension-not-reached")).toContainText("Ekstensi menolak token ini");
+    await expect(app.getByRole("button", { name: "Salin Token" })).toBeVisible();
+  });
+
+  test("ekstensi sudah tersambung: kartu menandainya saat dibuka, tanpa membuat token", async ({ app }) => {
+    await installFakeExtension(app, { connected: true });
+    await app.goto("/settings");
+    await expect(app.getByTestId("extension-connected")).toContainText("Ekstensi tersambung.");
+    expect(await app.evaluate(() => (window as unknown as { __bridgeTokens: string[] }).__bridgeTokens)).toEqual([]);
   });
 });
 

@@ -52,8 +52,8 @@ test("panduan pasang ekstensi dari zip: enam langkah berurutan dengan tautan und
     [/chrome:\/\/extensions.*edge:\/\/extensions.*Mode pengembang \(Developer mode\)/, "buka halaman ekstensi"],
     [/Muat yang belum dikemas \(Load unpacked\).*manifest\.json/, "muat ekstensi"],
     [/ikon puzzle.*pin/, "sematkan ikon"],
-    [/Pengaturan.*Hubungkan Ekstensi Chrome\/Edge.*token/, "salin token"],
-    [/panel samping.*Tempel token/, "tempel token"],
+    [/Pengaturan.*Hubungkan Ekstensi Chrome\/Edge.*tanpa menyalin token/, "hubungkan otomatis"],
+    [/Salin token.*panel samping.*tempel token/, "tempel token bila ekstensi tidak menjawab"],
   ];
   urutan.forEach(([pola, nama], i) => assert.match(HELP_EXTENSION_STEPS[i]?.detail ?? "", pola, `langkah ${i + 1} (${nama})`));
   assert.equal(HELP_EXTENSION_STEPS[0]?.link, "download");

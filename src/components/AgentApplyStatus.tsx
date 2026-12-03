@@ -1,4 +1,5 @@
 import { AlertCircle, Bot, CheckCircle2, Clock, ExternalLink, Loader2, XCircle } from "lucide-react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AGENT_EXPIRED_ACTION_LABEL,
@@ -20,6 +21,8 @@ import {
 import { describeDocumentsAttached, hasAgentEvidence } from "@/lib/agentEvidence";
 import { manualSubmitState } from "@/lib/manualSubmit";
 import { reconnectFixesWait } from "@/lib/extensionWaitReason";
+import { EXTENSION_RECONNECTED_TEXT } from "@/lib/extensionLink";
+import { ExtensionReconnectButton } from "@/components/ExtensionReconnectButton";
 import AgentEvidence from "@/components/AgentEvidence";
 import AgentNextSteps from "@/components/AgentNextSteps";
 import { nextStepGuideFor } from "@/lib/nextStepsGuide";
@@ -57,6 +60,7 @@ export default function AgentApplyStatus({
   expired = false,
   sentVia = null,
   agentKnown = true,
+  onExtensionReconnected,
 }: {
   row: AgentApplyRow | null | undefined;
   /** false = status agen belum terbaca (kueri antrean gagal): tanpa baris, kartu tidak boleh berkata "Agen belum dijalankan". */
@@ -68,7 +72,11 @@ export default function AgentApplyStatus({
   notQueued?: NotQueuedRoute | null;
   /** Persetujuan sudah tercatat terkirim lewat jalur ini. Bila percobaan agen terbaru bukan hasil terkirim, teks percobaan lama diganti. */
   sentVia?: SentVia | null;
+  /** Dipanggil sesudah tombol Hubungkan ulang ekstensi berhasil (ekstensi menjawab ack): induk memuat ulang status tugas. */
+  onExtensionReconnected?: () => void;
 }) {
+  // UAT-048: pesan sukses bertahan walau petunjuk "ekstensi tidak tersambung" sudah hilang sesudah muat ulang status.
+  const [reconnected, setReconnected] = useState(false);
   if (notQueued && !row) return <NotQueuedNotice route={notQueued} jobUrl={jobUrl} />;
   const sentOverride = !expired && sentVia ? describeSentApproval(row, sentVia) : null;
   const view = sentOverride ?? (expired ? describeExpiredApproval() : !row && !agentKnown ? describeUnreadAgent() : describeAgentApply(row));
@@ -98,16 +106,21 @@ export default function AgentApplyStatus({
           <p data-testid="extension-wait-hint" data-wait-reason={view.waitReason}>
             {view.hint}
           </p>
+          {/* STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM */}
           {reconnectFixesWait(view.waitReason) && (
-            <Link
-              to="/settings"
-              data-testid="extension-reconnect-link"
-              className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
-            >
-              Hubungkan ulang ekstensi
-            </Link>
+            <ExtensionReconnectButton
+              onReconnected={() => {
+                setReconnected(true);
+                onExtensionReconnected?.();
+              }}
+            />
           )}
         </div>
+      )}
+      {reconnected && row?.status === "pending" && !view.waitReason && (
+        <p role="status" data-testid="extension-reconnect-done" className="mt-2 rounded-lg border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-900">
+          {EXTENSION_RECONNECTED_TEXT}
+        </p>
       )}
       {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{view.hint}</p>}
       {handoff && (

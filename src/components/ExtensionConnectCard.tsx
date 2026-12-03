@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { automationApi } from "@/services/automationApi";
 import { describeApiError } from "@/lib/apiErrors";
 import {
@@ -17,7 +18,16 @@ import {
   copyToClipboard,
   describeTokenExpiry,
 } from "@/lib/extensionConnect";
-import { rememberExtensionTokenExpiry } from "@/lib/extensionWaitReason";
+import { readStoredExtensionTokenExpiry, rememberExtensionTokenExpiry } from "@/lib/extensionWaitReason";
+import {
+  EXTENSION_AUTO_RENEW_NOTE,
+  EXTENSION_CONNECTED_TEXT,
+  EXTENSION_NOT_REACHED_TEXT,
+  EXTENSION_REJECTED_TEXT,
+  browserLinkDeps,
+  connectExtension,
+  pingExtension,
+} from "@/lib/extensionLink";
 import { Check, Copy, Download, KeyRound, Loader2, ShieldAlert } from "lucide-react";
 
 interface ExtensionTokenState {
@@ -34,6 +44,7 @@ const maskToken = (token: string) =>
  * (`extension:apply`) tanpa menyimpan kata sandi atau cookie portal pihak ketiga di server Applify.
  */
 export function ExtensionConnectCard() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [notice, setNotice] = useState("");
@@ -42,28 +53,52 @@ export function ExtensionConnectCard() {
   const [copiedToken, setCopiedToken] = useState(false);
   // Peramban menolak menyalin otomatis (halaman non-HTTPS, izin ditolak): token tampil utuh di kotak yang bisa dipilih.
   const [copyFailed, setCopyFailed] = useState(false);
+  // UAT-048: ekstensi menjawab ack lewat jembatan (tanpa salin tempel). `manualReason` terisi bila ekstensi tidak menjawab.
+  const [linked, setLinked] = useState(false);
+  const [manualReason, setManualReason] = useState<"no_extension" | "rejected" | null>(null);
 
+  // Ekstensi yang sudah tersambung ditandai begitu halaman dibuka (ping tanpa token), supaya pengguna tidak menekan tombol percuma.
+  useEffect(() => {
+    if (import.meta.env.VITE_MOCK_MODE === "true") return;
+    let alive = true;
+    void pingExtension().then((p) => {
+      // Token yang tersimpan di ekstensi dan sudah habis menurut waktu habis di browser ini tidak ditandai tersambung.
+      const expiresAt = readStoredExtensionTokenExpiry();
+      if (alive && p.present && p.connected && (expiresAt === null || expiresAt > Date.now())) setLinked(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM
+  // Tombol Hubungkan: buat token lalu titipkan ke ekstensi lewat jembatan. Salin tempel hanya bila ekstensi tidak menjawab.
   const handleGenerate = async () => {
     setLoading(true);
     setError("");
     setNotice("");
     setCopiedToken(false);
     setCopyFailed(false);
-    try {
-      const res = await automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
-      setIssued({ token: res.token, expiresAt: res.expiresAt, scope: res.scope });
-      // Kartu persetujuan memakai waktu ini untuk memberi tahu saat sambungan ekstensi habis (OTO-12).
-      rememberExtensionTokenExpiry(res.expiresAt);
-    } catch (err) {
+    setManualReason(null);
+    setIssued(null);
+    setLinked(false);
+    const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
+    const outcome = await connectExtension(browserLinkDeps(user?.id ?? "", mint));
+    if (outcome.status === "connected") {
+      setLinked(true);
+    } else if (outcome.status === "manual") {
+      // Token hanya hidup di state komponen ini (tidak di localStorage), untuk jalur salin tempel.
+      setIssued({ token: outcome.token, expiresAt: outcome.expiresAt, scope: "extension:apply" });
+      setManualReason(outcome.reason);
+    } else {
       setError(
         describeApiError(
-          err,
+          outcome.error,
           "Token ekstensi belum bisa dibuat. Periksa koneksi internetmu lalu tekan tombol hubungkan lagi. Pengaturan dan token lamamu tidak hilang.",
         ),
       );
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const handleRevokeAll = async () => {
@@ -73,6 +108,8 @@ export function ExtensionConnectCard() {
     try {
       await automationApi.revokeAllExtensionTokens();
       setIssued(null);
+      setLinked(false);
+      setManualReason(null);
       // Token lama tidak berlaku lagi sejak sekarang.
       rememberExtensionTokenExpiry(new Date().toISOString());
       setNotice("Semua token ekstensi lama telah dicabut. Perangkat lama harus terhubung ulang dengan token baru.");
@@ -157,6 +194,19 @@ export function ExtensionConnectCard() {
         </div>
       )}
 
+      {linked && !issued && (
+        <div role="status" data-testid="extension-connected" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-0.5">
+          <p className="font-semibold">{EXTENSION_CONNECTED_TEXT}</p>
+          <p>{EXTENSION_AUTO_RENEW_NOTE}</p>
+        </div>
+      )}
+
+      {manualReason && (
+        <div role="alert" data-testid="extension-not-reached" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {manualReason === "rejected" ? EXTENSION_REJECTED_TEXT : EXTENSION_NOT_REACHED_TEXT}
+        </div>
+      )}
+
       {issued ? (
         <div className="rounded-xl border-2 border-[#0A5BE0]/30 bg-white p-3.5 space-y-2.5">
           <div className="space-y-0.5 text-xs">
@@ -202,7 +252,7 @@ export function ExtensionConnectCard() {
           className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <KeyRound className="h-4 w-4" aria-hidden="true" />}
-          {issued ? "Buat Ulang Token Ekstensi Chrome/Edge" : "Hubungkan Ekstensi Chrome/Edge"}
+          {issued ? "Buat Ulang Token Ekstensi Chrome/Edge" : linked ? "Hubungkan Ulang Ekstensi Chrome/Edge" : "Hubungkan Ekstensi Chrome/Edge"}
         </button>
         <button
           type="button"

@@ -27,6 +27,9 @@ export interface ExtensionWaitRow {
   status?: string | null;
   error_message?: string | null;
   scheduled_at?: string | null;
+  /** automation_queue.created_at (kartu persetujuan menyebutnya queue_created_at). Dipakai bila scheduled_at kosong. */
+  created_at?: string | null;
+  queue_created_at?: string | null;
 }
 
 const PERMISSION_REQUIRED_CODE = "permission_required";
@@ -61,8 +64,73 @@ export function readStoredExtensionTokenExpiry(): number | null {
   }
 }
 
-/** Tugas pending yang jatuh temponya terlewat sejauh ini belum disentuh ekstensi mana pun (ekstensi poll tiap menit). */
-export const NO_EXTENSION_SEEN_AFTER_MS = 5 * 60 * 1000;
+/**
+ * UAT-048 (3 Des 2026): metadata sambungan jembatan di browser ini: akun yang terakhir dijawab ack oleh ekstensi dan kapan.
+ * Hanya metadata (id akun, waktu ISO), tidak pernah token. Dipakai untuk pembaruan senyap dan untuk memberi ekstensi
+ * waktu mengambil tugas sesudah disambungkan ulang. Dihapus saat keluar akun (`signOutCleanup.ts`, awalan `applify_ext_`).
+ */
+export const EXTENSION_LINK_KEY = "applify_ext_link";
+
+export interface ExtensionLinkMeta {
+  userId: string;
+  ackedAt: string;
+}
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Catat bahwa ekstensi baru saja menjawab ack untuk akun ini. Gagal menyimpan diabaikan. */
+export function rememberExtensionLink(userId: string, now: number = Date.now()): void {
+  try {
+    if (!userId) return;
+    browserStorage()?.setItem(EXTENSION_LINK_KEY, JSON.stringify({ userId, ackedAt: new Date(now).toISOString() } satisfies ExtensionLinkMeta));
+  } catch {
+    // Penyimpanan tidak tersedia: pembaruan senyap tidak jalan, tombol Hubungkan tetap bekerja.
+  }
+}
+
+/** Metadata sambungan tersimpan, atau null bila tidak ada, rusak, atau penyimpanan tidak tersedia. */
+export function readExtensionLink(): ExtensionLinkMeta | null {
+  try {
+    const raw = browserStorage()?.getItem(EXTENSION_LINK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ExtensionLinkMeta> | null;
+    if (!parsed || typeof parsed.userId !== "string" || !parsed.userId || typeof parsed.ackedAt !== "string" || !Number.isFinite(Date.parse(parsed.ackedAt))) return null;
+    return { userId: parsed.userId, ackedAt: parsed.ackedAt };
+  } catch {
+    return null;
+  }
+}
+
+export function clearExtensionLink(): void {
+  try {
+    browserStorage()?.removeItem(EXTENSION_LINK_KEY);
+  } catch {
+    // diabaikan
+  }
+}
+
+/** Waktu ack terakhir (ms) untuk akun tertentu, atau null. Akun lain di browser yang sama tidak dihitung. */
+export function readExtensionAckAt(userId?: string | null): number | null {
+  const link = readExtensionLink();
+  if (!link || (userId && link.userId !== userId)) return null;
+  return Date.parse(link.ackedAt);
+}
+
+// STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionWaitReason.test.ts) | E2E BELUM
+/**
+ * Tugas pending yang jatuh temponya terlewat sejauh ini belum disentuh ekstensi mana pun. Dulu 5 menit; insiden
+ * 3 Des 2026 (Lever Insider One): tugas diam 10 menit sementara responden awam tidak tahu apa yang salah. Sekarang
+ * satu menit, sama dengan periode poll ekstensi: ekstensi yang hidup dan tersambung mengambil tugas dalam satu putaran,
+ * dan tombol Hubungkan ulang juga memicu poll langsung. (Ambang backend `services/extension-wait-reason.ts` tetap 5 menit:
+ * itu untuk jawaban API, bukan kartu ini.)
+ */
+export const NO_EXTENSION_SEEN_AFTER_MS = 60 * 1000;
 
 function cleanHost(raw: string): string | null {
   const host = raw.trim().toLowerCase();
@@ -83,8 +151,8 @@ export function parsePermissionRequired(errorMessage: unknown): { host: string |
  * Alasan satu baris antrean menunggu.
  *  - `token_expired`: pending dan token ekstensi terakhir yang dibuat di browser ini sudah habis. Ekstensi dengan token
  *    habis berhenti mengambil tugas tanpa memberi tahu server, jadi alasan ini menang atas yang lain.
- *  - `no_extension_seen`: pending dan jatuh temponya terlewat >= 5 menit, jadi tidak ada ekstensi aktif yang
- *    mengambilnya. Menang atas pesan izin yang sudah basi.
+ *  - `no_extension_seen`: pending dan jatuh temponya terlewat >= 1 menit (sejak ack terakhir bila lebih baru), jadi
+ *    belum ada ekstensi aktif yang mengambilnya. Menang atas pesan izin yang sudah basi.
  *  - `permission_required`: pending dan pelepasan terakhir membawa kode izin.
  * Selain itu kosong: teks menunggu biasa tetap dipakai.
  */
@@ -92,14 +160,19 @@ export function describeExtensionWait(
   row: ExtensionWaitRow | null | undefined,
   now: number = Date.now(),
   tokenExpiresAtMs: number | null = readStoredExtensionTokenExpiry(),
+  lastAckAtMs: number | null = readExtensionAckAt(),
 ): ExtensionWait {
   const none: ExtensionWait = { extension_wait_reason: null, extension_wait_host: null };
   if (!row || row.job_type !== "extension_apply" || row.status !== "pending") return none;
   if (tokenExpiresAtMs !== null && Number.isFinite(tokenExpiresAtMs) && tokenExpiresAtMs <= now) {
     return { extension_wait_reason: "token_expired", extension_wait_host: null };
   }
-  const scheduled = typeof row.scheduled_at === "string" ? Date.parse(row.scheduled_at) : NaN;
-  if (Number.isFinite(scheduled) && now - scheduled >= NO_EXTENSION_SEEN_AFTER_MS) {
+  // Patokan waktu: jatuh tempo tugas (scheduled_at; bila kosong awal tugas), dan paling awal saat ekstensi terakhir
+  // dijawab ack: sesudah disambungkan ulang, ekstensi diberi satu menit penuh untuk mengambil tugas.
+  const dueRaw = typeof row.scheduled_at === "string" ? row.scheduled_at : typeof row.created_at === "string" ? row.created_at : row.queue_created_at;
+  const due = typeof dueRaw === "string" ? Date.parse(dueRaw) : NaN;
+  const since = Number.isFinite(due) ? Math.max(due, lastAckAtMs !== null && Number.isFinite(lastAckAtMs) ? lastAckAtMs : -Infinity) : NaN;
+  if (Number.isFinite(since) && now - since >= NO_EXTENSION_SEEN_AFTER_MS) {
     return { extension_wait_reason: "no_extension_seen", extension_wait_host: null };
   }
   const permission = parsePermissionRequired(row.error_message);
@@ -115,12 +188,12 @@ export function permissionRequiredHint(host: string | null): string {
 }
 
 export const NO_EXTENSION_SEEN_HINT =
-  "Belum ada ekstensi Applify yang aktif mengambil tugas ini. Pastikan ekstensinya terpasang dan terhubung, lalu cek bahwa saklar Isi otomatis di latar di panel ekstensi menyala. Sambungan ekstensi berlaku 8 jam; bila sudah lewat, sambungkan ulang dari Pengaturan.";
+  "Ekstensi Applify belum mengambil tugas ini, kemungkinan belum tersambung atau Chrome/Edge belum berjalan. Tekan Hubungkan ulang ekstensi di halaman Persetujuan. Bila tetap menunggu, pastikan ekstensi terpasang dan saklar Isi otomatis di latar di panel ekstensi menyala.";
 
 export const TOKEN_EXPIRED_HINT =
-  "Sambungan ekstensi Applify sudah habis masa berlakunya, jadi ekstensi berhenti mengambil tugas. Buka Pengaturan lalu tekan Hubungkan Ekstensi untuk menyambungkannya lagi. Tugas ini tetap di antrean dan dikerjakan sesudah tersambung.";
+  "Sambungan ekstensi Applify sudah habis masa berlakunya, jadi ekstensi berhenti mengambil tugas. Tekan Hubungkan ulang ekstensi di halaman Persetujuan untuk menyambungkannya lagi, tanpa salin tempel. Tugas ini tetap di antrean dan dikerjakan sesudah tersambung.";
 
-/** Alasan menunggu yang diselesaikan dengan menyambungkan ulang ekstensi dari Pengaturan. */
+/** Alasan menunggu yang diselesaikan dengan menyambungkan ulang ekstensi (tombol Hubungkan ulang ekstensi di kartu). */
 export const reconnectFixesWait = (reason: ExtensionWaitReason | null | undefined): boolean =>
   reason === "token_expired" || reason === "no_extension_seen";
 

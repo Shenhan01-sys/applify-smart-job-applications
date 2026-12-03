@@ -142,6 +142,12 @@ function ApprovalsPage() {
     loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
   };
 
+  // UAT-048: sesudah tombol Hubungkan ulang ekstensi berhasil, baca status tugas sekarang juga (alasan menunggu hilang dari kartu).
+  const handleExtensionReconnected = () => {
+    if (isMockMode()) return;
+    loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
+  };
+
   // Sesudah pengguna menjawab pertanyaan agen dan backend menerima tugas ulang: tandai tugasnya menunggu
   // (supaya status berubah dan polling 15 detik jalan), lalu baca status sebenarnya dari database.
   const handleAgentRerun = (approvalId: string) => {
@@ -399,7 +405,7 @@ function ApprovalsPage() {
                       </p>
                     )}
                     {approved && (
-                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} />
+                      <AgentApplyStatus row={emailData.agent[request.id]} jobUrl={emailData.jobUrls[request.id]} agentKnown={emailData.agentKnown} notQueued={notQueuedFor(request.id)} expired={expired} sentVia={sentVia} onExtensionReconnected={handleExtensionReconnected} />
                     )}
                     {approved && !expired && !isSent && (
                       <AgentSecurityCode approvalId={request.id} row={emailData.agent[request.id]} onRerun={handleAgentRerun} onCodeSent={handleCodeSent} />

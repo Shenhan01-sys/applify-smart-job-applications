@@ -69,13 +69,13 @@ export const HELP_EXTENSION_STEPS: readonly HelpExtensionStep[] = [
     detail: "Klik ikon puzzle di toolbar peramban, lalu klik ikon pin di samping Applify Form Copilot.",
   },
   {
-    title: "Salin token di Applify",
-    detail: "Buka Pengaturan, klik Hubungkan Ekstensi Chrome/Edge, lalu salin token yang muncul.",
+    title: "Hubungkan ekstensi di Applify",
+    detail: "Buka Pengaturan lalu klik Hubungkan Ekstensi Chrome/Edge. Bila ekstensinya terpasang, sambungan langsung jadi tanpa menyalin token dan diperbarui otomatis selama Applify terbuka.",
     link: "settings",
   },
   {
-    title: "Tempel token di ekstensi",
-    detail: "Klik ikon Applify di toolbar untuk membuka panel samping. Tempel token di kolom token, lalu tekan Hubungkan Ekstensi.",
+    title: "Bila ekstensi tidak menjawab: tempel token",
+    detail: "Salin token yang muncul di Pengaturan. Klik ikon Applify di toolbar untuk membuka panel samping, tempel token di kolom token, lalu tekan Hubungkan Ekstensi.",
   },
 ];
 
@@ -160,7 +160,7 @@ export const HELP_EXTRA_FAQ: readonly { question: string; answer: string }[] = [
   },
   {
     question: "Ekstensi Browser belum tersambung",
-    answer: "Buka halaman Pengaturan bagian Ekstensi Browser, salin token ekstensi, lalu tempel di panel ekstensi Chrome atau Edge di laptopmu.",
+    answer: "Buka halaman Pengaturan bagian Ekstensi Browser lalu klik Hubungkan Ekstensi Chrome/Edge. Ekstensi yang terpasang tersambung otomatis. Hanya bila ekstensi tidak menjawab, salin token yang muncul lalu tempel di panel ekstensi Chrome atau Edge di laptopmu.",
   },
   {
     question: "Lowongan berlabel Eksperimental",
@@ -168,7 +168,7 @@ export const HELP_EXTRA_FAQ: readonly { question: string; answer: string }[] = [
   },
   {
     question: "Panel ekstensi bilang token tidak sah atau sudah kedaluwarsa",
-    answer: "Token ekstensi berlaku 8 jam. Buka Applify, masuk ke Pengaturan, klik Hubungkan Ekstensi Chrome/Edge, salin token baru, lalu tempel di panel ekstensi dan tekan Hubungkan Ekstensi.",
+    answer: "Sambungan ekstensi berlaku 8 jam dan diperbarui otomatis selama Applify terbuka di browser yang sama. Bila sudah habis, buka halaman Persetujuan lalu tekan Hubungkan ulang ekstensi di kartu tugasnya, atau buka Pengaturan dan klik Hubungkan Ekstensi Chrome/Edge. Hanya bila ekstensi tidak menjawab, salin token baru lalu tempel di panel ekstensi dan tekan Hubungkan Ekstensi.",
   },
   {
     question: "Kartu tidak bisa dipindah ke kolom Terkirim",

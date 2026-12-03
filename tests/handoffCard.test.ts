@@ -48,7 +48,9 @@ const handoffLog = (queueJobId: string, over: Record<string, unknown> = {}) => (
 });
 
 const applyJob = { id: "q-apply", job_type: "apply", status: "completed", created_at: iso(NOW - 700_000), payload: { approval_request_id: "apr-gf" } };
-const extensionJob = (status: string) => ({ id: "q-ext", job_type: "extension_apply", status, created_at: iso(NOW - 500_000), payload: { approval_request_id: "apr-gf" } });
+// UAT-048: tugas pending lebih dari satu menit tanpa diambil dianggap ekstensi tidak aktif (needs_action). Tugas ekstensi di sini
+// baru dijadwalkan (scheduled_at dekat NOW), seperti baris asli, jadi tetap "sedang diproses".
+const extensionJob = (status: string) => ({ id: "q-ext", job_type: "extension_apply", status, created_at: iso(NOW - 500_000), scheduled_at: iso(NOW - 10_000), payload: { approval_request_id: "apr-gf" } });
 
 test("alasan pengalihan google_forms_missing_required tampil apa adanya: pertanyaan yang kosong disebut, bukan situs yang belum diizinkan", () => {
   const facts = agentLogFacts(handoffLog("q-apply"));
