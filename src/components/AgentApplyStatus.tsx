@@ -19,7 +19,7 @@ import {
   type AgentApplyTone,
   type SentVia,
 } from "@/lib/agentApplyStatus";
-import { describeDocumentsAttached, hasAgentEvidence } from "@/lib/agentEvidence";
+import { describeAutoConsents, describeDocumentsAttached, hasAgentEvidence } from "@/lib/agentEvidence";
 import { manualSubmitState } from "@/lib/manualSubmit";
 import { reconnectFixesWait } from "@/lib/extensionWaitReason";
 import { EXTENSION_RECONNECTED_TEXT } from "@/lib/extensionLink";
@@ -93,6 +93,9 @@ export default function AgentApplyStatus({
   const showHint = !!view.hint && !nextSteps && (expired || manualSubmitState(row)?.kind !== "not_allowed");
   // Hanya log Ekstensi Browser yang mencatat berkas terpasang (details.documents_attached). Hanya jenisnya, tanpa nama atau jalur berkas.
   const documents = !sentOverride && row?.channel === "extension" ? describeDocumentsAttached(row.documents_attached) : null;
+  // STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+  // Persetujuan pemrosesan data pribadi wajib yang dicentang otomatis (details.auto_consents pada log ekstensi). Hanya-baca.
+  const autoConsent = !sentOverride && row?.channel === "extension" ? describeAutoConsents(row.auto_consents) : null;
   const loginWaiting = !expired && awaitingLoginState(row).waiting;
   const openLoginUrl = loginWaiting ? resolveLoginTabUrl(row, jobUrl) : null;
   return (
@@ -178,6 +181,18 @@ export default function AgentApplyStatus({
         <p data-testid="agent-documents" className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
           {documents}
         </p>
+      )}
+      {autoConsent && (
+        <div data-testid="agent-auto-consent" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          <p className="font-medium">{autoConsent.headline}</p>
+          <ul className="mt-0.5 space-y-0.5">
+            {autoConsent.labels.map((label, i) => (
+              <li key={i} className="break-words">
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {row && !sentOverride && hasAgentEvidence(row) && (
         <AgentEvidence screenshots={row.screenshots} filledFields={row.filled_fields} loggedAt={row.logged_at} />

@@ -42,6 +42,16 @@ export interface AgentFilledField {
   value?: string;
 }
 
+// STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+/**
+ * Satu persetujuan pemrosesan data pribadi wajib yang dicentang otomatis (`details.auto_consents`, ditulis backend dari laporan
+ * Ekstensi Browser). Hanya label kotak dan jenis; tidak ada nilai.
+ */
+export interface AgentAutoConsent {
+  label: string;
+  kind: "data_processing";
+}
+
 export interface AgentScreenshotRef {
   /** Jalur objek di bucket agent-screenshots. Dasar pembuatan tautan bertanda tangan. */
   path: string;
@@ -121,6 +131,12 @@ export interface AgentLogFacts {
   channel?: "extension";
   /** details.documents_attached pada log ekstensi: berkas yang terpasang ke formulir. Hanya ada bila log memuatnya. */
   documents_attached?: AgentDocumentsAttached;
+  // STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+  /**
+   * details.auto_consents pada log ekstensi: persetujuan pemrosesan data pribadi wajib yang dicentang otomatis atas keputusan
+   * pemilik akun. Hanya ada bila log memuatnya; kartu Persetujuan menampilkannya sebagai catatan hanya-baca.
+   */
+  auto_consents?: AgentAutoConsent[];
   /**
    * details.next_steps pada log ekstensi: langkah yang masih harus dilakukan pengguna sebelum tombol kirim akhir
    * (simpan sub-formulir, halaman berikutnya, unggah berkas, jawab pertanyaan, login). Hanya ada bila log memuatnya.
@@ -247,6 +263,44 @@ export function cleanNextSteps(value: unknown): AgentNextStep[] {
   return out;
 }
 
+/** Batas daftar (sama dengan backend) dan panjang label yang ditampilkan di kartu. */
+export const MAX_AUTO_CONSENTS = 20;
+export const AUTO_CONSENT_LABEL_SHOWN = 120;
+/** Paling banyak label yang ditulis di kartu; sisanya diringkas "dan N lainnya". */
+export const AUTO_CONSENT_LABELS_SHOWN = 3;
+export const AUTO_CONSENT_HEADLINE = "Dicentang otomatis: persetujuan pemrosesan data pribadi";
+
+// STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+/**
+ * `details.auto_consents` -> persetujuan dengan jenis `data_processing` dan label tidak kosong (paling banyak 20, tanpa label kembar).
+ * Jenis lain, baris rusak, dan kunci tambahan dibuang. Tidak melempar.
+ */
+export function cleanAutoConsents(value: unknown): AgentAutoConsent[] {
+  if (!Array.isArray(value)) return [];
+  const out: AgentAutoConsent[] = [];
+  for (const item of value) {
+    if (out.length >= MAX_AUTO_CONSENTS) break;
+    if (!isRecord(item) || item.kind !== "data_processing") continue;
+    const label = cleanText(typeof item.label === "string" ? item.label.replace(/\s+/g, " ") : item.label, 300);
+    if (!label || out.some((c) => c.label === label)) continue;
+    out.push({ label, kind: "data_processing" });
+  }
+  return out;
+}
+
+/**
+ * Catatan satu baris untuk kartu: apa yang dicentang otomatis, dengan label kotaknya (dipotong 120 karakter, paling banyak tiga).
+ * Null bila tidak ada. Hanya membaca; tidak ada tombol atau pengaturan di sini.
+ */
+export function describeAutoConsents(consents: AgentAutoConsent[] | null | undefined): { headline: string; labels: string[] } | null {
+  if (!Array.isArray(consents) || consents.length === 0) return null;
+  const shown = consents.slice(0, AUTO_CONSENT_LABELS_SHOWN).map((c) =>
+    c.label.length > AUTO_CONSENT_LABEL_SHOWN ? `${c.label.slice(0, AUTO_CONSENT_LABEL_SHOWN).trimEnd()}...` : c.label
+  );
+  const rest = consents.length - shown.length;
+  return { headline: `${AUTO_CONSENT_HEADLINE}.`, labels: rest > 0 ? [...shown, `dan ${rest} lainnya`] : shown };
+}
+
 function cleanRemaining(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
@@ -283,6 +337,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
   const fromExtension = details.channel === "extension";
   const documents = fromExtension ? cleanDocumentsAttached(details.documents_attached) : null;
   const nextSteps = fromExtension ? cleanNextSteps(details.next_steps) : [];
+  const autoConsents = fromExtension ? cleanAutoConsents(details.auto_consents) : [];
   const parsedQuestions = mergeSecretSkips(parseQuestions(details.questions), fromExtension ? details.secret_skipped : null);
   return {
     log_status: cleanText(row.status, 40),
@@ -309,6 +364,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     ...(cleanText(details.approval_request_id, 64) ? { approval_request_id: cleanText(details.approval_request_id, 64) } : {}),
     ...(fromExtension ? { channel: "extension" as const } : {}),
     ...(documents ? { documents_attached: documents } : {}),
+    ...(autoConsents.length > 0 ? { auto_consents: autoConsents } : {}),
     ...(nextSteps.length > 0 ? { next_steps: nextSteps } : {}),
     ...(details.extension_handoff === true ? { extension_handoff: true } : {}),
     ...(cleanText(details.handoff_reason, 40) ? { handoff_reason: cleanText(details.handoff_reason, 40) } : {}),
