@@ -10,23 +10,27 @@ import type { ChecklistFacts } from "@/lib/onboardingChecklist";
  * supaya langkah yang disebut sama dengan checklist di sana. Hanya membaca, dengan sesi pengguna sendiri (RLS).
  * Hasil disimpan sebentar per pengguna supaya pindah halaman tidak selalu membaca ulang database.
  */
-const CACHE_MS = 20_000;
+// STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/nextStepBar.test.ts, e2e next-step-bar.spec) | E2E BELUM
+// Review sesi utama: cache 2 menit, satu permintaan berjalan dipakai bersama (dedupe), dan ai_applications dibaca
+// tanpa join lowongan. Cache dibuang (force) oleh NextStepBar saat pengguna meninggalkan halaman tujuan langkahnya.
+export const CHECKLIST_CACHE_MS = 120_000;
 let cache: { userId: string; at: number; facts: ChecklistFacts } | null = null;
+let inflight: { userId: string; promise: Promise<ChecklistFacts> } | null = null;
 
-export function clearChecklistCache(): void {
-  cache = null;
+export function loadChecklistFacts(userId: string, opts: { force?: boolean } = {}): Promise<ChecklistFacts> {
+  if (!opts.force && cache && cache.userId === userId && Date.now() - cache.at < CHECKLIST_CACHE_MS) return Promise.resolve(cache.facts);
+  if (inflight && inflight.userId === userId) return inflight.promise;
+  const promise = readFacts(userId).finally(() => {
+    if (inflight?.promise === promise) inflight = null;
+  });
+  inflight = { userId, promise };
+  return promise;
 }
 
-export async function loadChecklistFacts(userId: string): Promise<ChecklistFacts> {
-  if (cache && cache.userId === userId && Date.now() - cache.at < CACHE_MS) return cache.facts;
+async function readFacts(userId: string): Promise<ChecklistFacts> {
   const [p, apps, summary, approvedRes] = await Promise.all([
-    supabase.from("profiles").select("full_name, resume_url").eq("id", userId).maybeSingle(),
-    supabase
-      .from("ai_applications")
-      .select("id, status, submitted_at, created_at, jobs(title, company)")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(500),
+    supabase.from("profiles").select("resume_url").eq("id", userId).maybeSingle(),
+    supabase.from("ai_applications").select("status, submitted_at").eq("user_id", userId).limit(500),
     profileService.getSummary(userId).then((x) => needsOnboarding(x), () => null),
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "approved"),
   ]);

@@ -3,11 +3,16 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { buildChecklist, type Checklist } from "@/lib/onboardingChecklist";
-import { nextStepBarState, NEXT_STEP_HIDDEN_PATHS } from "@/lib/nextStepBar";
+import { nextStepBarState, shouldRefreshChecklist, NEXT_STEP_HIDDEN_PATHS } from "@/lib/nextStepBar";
 import { isMockMode } from "@/lib/appConfig";
 import { loadChecklistFacts } from "@/services/checklistService";
 
 const HIDDEN_KEY = "applify-next-step-hidden";
+
+// Setiap halaman memasang AppShell sendiri, jadi bilah dipasang ulang tiap pindah halaman: jalur terakhir dan tujuan
+// langkah yang tampil disimpan di tingkat modul, bukan di ref komponen.
+let lastPath: string | null = null;
+let lastStepTo: string | null = null;
 
 function readHidden(): string | null {
   try {
@@ -28,11 +33,19 @@ export function NextStepBar({ path }: { path: string }) {
   const [hidden, setHidden] = useState<string | null>(() => (typeof window === "undefined" ? null : readHidden()));
   const skip = !user?.id || isMockMode() || NEXT_STEP_HIDDEN_PATHS.includes(path);
 
+  // Pengguna baru saja meninggalkan halaman tujuan langkah yang tampil (mis. selesai mengunggah CV di Profil):
+  // baca ulang supaya bilah tidak tertinggal satu langkah (review REQ-053).
   useEffect(() => {
     if (skip || !user?.id) return;
+    const force = shouldRefreshChecklist(lastPath, path, lastStepTo);
+    lastPath = path;
     let alive = true;
-    loadChecklistFacts(user.id)
-      .then((facts) => { if (alive) setChecklist(buildChecklist(facts)); })
+    loadChecklistFacts(user.id, { force })
+      .then((facts) => {
+        const next = buildChecklist(facts);
+        lastStepTo = next.next?.to ?? null;
+        if (alive) setChecklist(next);
+      })
       .catch(() => { if (alive) setChecklist(null); });
     return () => { alive = false; };
   }, [user?.id, path, skip]);

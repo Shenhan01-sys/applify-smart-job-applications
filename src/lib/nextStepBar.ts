@@ -39,3 +39,13 @@ export function nextStepBarState(checklist: Checklist | null, path: string, hidd
     showButton: !onPath(path, step.to),
   };
 }
+
+// STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/nextStepBar.test.ts) | E2E BELUM
+/**
+ * true bila fakta checklist harus dibaca ulang tanpa cache: pengguna baru meninggalkan halaman tujuan langkah yang
+ * tampil (di sanalah langkah itu biasanya diselesaikan, mis. unggah CV di Profil). Review sesi utama REQ-053.
+ */
+export function shouldRefreshChecklist(previousPath: string | null, path: string, shownStepTo: string | null): boolean {
+  if (!previousPath || !shownStepTo || previousPath === path) return false;
+  return onPath(previousPath, shownStepTo) && !onPath(path, shownStepTo);
+}
