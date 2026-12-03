@@ -145,7 +145,7 @@ test("alur P01 dari log: pertanyaan dari application_logs yang dijawab sebelum p
 
 // ---- bentuk kode ----
 
-test("AgentQuestions: penjaga pengulangan memakai kalimat penjelasan, tanpa isian atau tombol untuk pertanyaan yang sudah dijawab", () => {
+test("AgentQuestions: penjaga pengulangan memakai kalimat penjelasan, tanpa isian atau tombol jalankan ulang untuk pertanyaan yang sudah dijawab (UAT-055: hanya Ubah jawaban yang membuka isian lagi)", () => {
   assert.equal(
     ANSWER_SAVED_NOT_FILLED_TEXT,
     "Jawabanmu sudah tersimpan, tetapi kolom ini belum bisa diisi otomatis. Isi langsung di halaman lalu kirim."
@@ -156,6 +156,8 @@ test("AgentQuestions: penjaga pengulangan memakai kalimat penjelasan, tanpa isia
   assert.match(src, /data-testid="agent-answered-not-filled"/);
   assert.match(src, /\{ANSWER_SAVED_NOT_FILLED_TEXT\}/);
   // Semua pertanyaan sudah dijawab: hanya kartu penjelasan, tanpa QuestionForm dan tombol "Simpan jawaban ...".
-  assert.match(src, /if \(open\.length === 0\) return <SelfFillCard questions=\{selfFill\} uploads=\{uploads\} answered=\{answered\} \/>;/);
+  // UAT-055: tombol Ubah jawaban (onEdit) membuka isian lagi atas pilihan pengguna; tanpa pilihan itu tetap hanya kartu penjelasan.
+  assert.match(src, /if \(open\.length === 0\) return <SelfFillCard questions=\{selfFill\} uploads=\{uploads\} answered=\{answered\} onEdit=\{startEditing\} \/>;/);
+  assert.match(src, /partitionAnswered\(questions, answeredKeys, editing\)/);
   assert.doesNotMatch(src, /—/);
 });

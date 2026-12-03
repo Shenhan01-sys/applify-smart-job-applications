@@ -37,6 +37,8 @@ export interface BackendState {
   profiles: Row[];
   /** user_form_answers */
   answers: Row[];
+  /** extension_agent_runs (kartu jalan agen ekstensi, REQ-048). Kosong: belum ada jalan agen, kartu tidak tampil. */
+  agentRuns: Row[];
   /** ai_applications, dengan `jobs` tertanam seperti hasil select("*, jobs(*)") */
   applications: Row[];
   /** GET /api/approvals/:id */
@@ -188,6 +190,7 @@ export class MockBackend {
       jobs: [],
       profiles: [],
       answers: [],
+      agentRuns: [],
       applications: [],
       approvalDetail: {},
       claims: {},
@@ -585,7 +588,7 @@ export class MockBackend {
       events_activities: [],
       subscriptions: s.subscriptions,
       // REQ-048: kartu jalan agen ekstensi di /approvals. Kosong: belum ada jalan agen, kartu tidak tampil.
-      extension_agent_runs: [],
+      extension_agent_runs: s.agentRuns,
     };
     const rows = sources[table];
     if (!rows) {

@@ -7,6 +7,8 @@ import {
   ANSWER_NO,
   ANSWER_SAVED_NOT_FILLED_TEXT,
   ANSWER_YES,
+  EDIT_ANSWER_HINT,
+  EDIT_ANSWER_LABEL,
   ERROR_NO_ANSWERS,
   MAX_ANSWER_LENGTH,
   RERUN_STARTED_TEXT,
@@ -15,6 +17,7 @@ import {
   answersToRows,
   fileUploadInstruction,
   initialAnswers,
+  partitionAnswered,
   questionsToAnswer,
   questionsToSelfFill,
   questionsToUpload,
@@ -76,6 +79,13 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   // pertanyaannya lebih baru daripada awal tugas itu (canShowQuestions).
   const active = !canShowQuestions(row);
   const [started, setStarted] = useState(false);
+  // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+  // Pertanyaan "sudah dijawab tetapi tidak terisi" yang dibuka lagi pengguna lewat Ubah jawaban. Kosong lagi tiap percobaan baru.
+  const [editing, setEditing] = useState<ReadonlySet<string>>(() => new Set());
+  const startEditing = (key: string) => setEditing((prev) => new Set(prev).add(key));
+  useEffect(() => {
+    setEditing(new Set());
+  }, [row?.logged_at]);
   const saved = useSavedAnswers(!active && questions.length > 0, `${approvalId}|${row?.logged_at ?? ""}`);
 
   // Catatan "Agen berjalan lagi" hanya selama tugas ulang itu berjalan; sesudah selesai, formulir (bila masih
@@ -92,12 +102,11 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   if (active) return started ? <StartedNote /> : null;
   if (questions.length === 0 && selfFill.length === 0 && uploads.length === 0) return null;
   // Hanya kolom rahasia dan berkas: tidak ada yang bisa dijawab di sini, jadi tidak ada formulir dan tombol simpan.
-  if (questions.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={[]} />;
+  if (questions.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={[]} onEdit={startEditing} />;
   // Sudah dijawab sebelum percobaan ini, tetapi tetap belum terisi: tidak ditanyakan lagi (penjaga pengulangan).
   const answeredKeys = answeredButStillAsked(questions, saved.rows, { approvalId, ranAt: row?.logged_at });
-  const open = questions.filter((q) => !answeredKeys.has(q.key));
-  const answered = questions.filter((q) => answeredKeys.has(q.key));
-  if (open.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={answered} />;
+  const { open, answered } = partitionAnswered(questions, answeredKeys, editing);
+  if (open.length === 0) return <SelfFillCard questions={selfFill} uploads={uploads} answered={answered} onEdit={startEditing} />;
   const formKey = `${[...questions, ...selfFill, ...uploads].map((q) => q.key).join("\u0001")}|${row?.logged_at ?? ""}`;
   return (
     <QuestionForm
@@ -109,6 +118,7 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
       selfFill={selfFill}
       uploads={uploads}
       extension={extension}
+      onEdit={startEditing}
       onStarted={() => {
         setStarted(true);
         onRerun(approvalId);
@@ -117,14 +127,24 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   );
 }
 
-function SelfFillCard({ questions, uploads, answered }: { questions: PendingQuestion[]; uploads: PendingQuestion[]; answered: PendingQuestion[] }) {
+function SelfFillCard({
+  questions,
+  uploads,
+  answered,
+  onEdit,
+}: {
+  questions: PendingQuestion[];
+  uploads: PendingQuestion[];
+  answered: PendingQuestion[];
+  onEdit?: (key: string) => void;
+}) {
   const headingId = `${useId()}-heading`;
   return (
     <section aria-labelledby={headingId} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
       <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
         <HelpCircle className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {SELF_FILL_LABEL}
       </h4>
-      <AnsweredList questions={answered} />
+      <AnsweredList questions={answered} onEdit={onEdit} />
       <SelfFillList questions={questions} />
       <UploadList questions={uploads} />
     </section>
@@ -135,7 +155,7 @@ function SelfFillCard({ questions, uploads, answered }: { questions: PendingQues
  * Pertanyaan yang jawabannya sudah tersimpan tetapi tetap tidak terisi otomatis: hanya label dan penjelasan, tanpa
  * kolom isian, supaya pengguna tidak menjawab dan menjalankan ulang tanpa akhir.
  */
-function AnsweredList({ questions }: { questions: PendingQuestion[] }) {
+function AnsweredList({ questions, onEdit }: { questions: PendingQuestion[]; onEdit?: (key: string) => void }) {
   if (questions.length === 0) return null;
   return (
     <div data-testid="agent-answered-not-filled" className="mt-3">
@@ -147,6 +167,19 @@ function AnsweredList({ questions }: { questions: PendingQuestion[] }) {
               {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
             </span>
             <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{ANSWER_SAVED_NOT_FILLED_TEXT}</span>
+            {onEdit && (
+              <>
+                <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{EDIT_ANSWER_HINT}</span>
+                <button
+                  type="button"
+                  data-testid="agent-answer-edit"
+                  onClick={() => onEdit(q.key)}
+                  className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border-2 border-[#999999] bg-white px-4 text-sm font-semibold transition hover:bg-black/[4%]"
+                >
+                  {EDIT_ANSWER_LABEL}
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -210,6 +243,7 @@ function QuestionForm({
   selfFill,
   uploads,
   extension,
+  onEdit,
   onStarted,
 }: {
   approvalId: string;
@@ -219,6 +253,7 @@ function QuestionForm({
   selfFill: PendingQuestion[];
   uploads: PendingQuestion[];
   extension: boolean;
+  onEdit: (key: string) => void;
   onStarted: () => void;
 }) {
   const uid = useId();
@@ -238,9 +273,9 @@ function QuestionForm({
       for (const q of questions) if (!prev[q.key] && prefill[q.key]) next[q.key] = prefill[q.key];
       return next;
     });
-    // `questions` hanya menyusut (pertanyaan yang sudah dijawab dikeluarkan) selama formulir ini hidup
+    // Pertanyaan bisa bertambah (Ubah jawaban membuka lagi pertanyaan yang sudah dijawab): jawaban tersimpannya jadi isian awal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved.rows]);
+  }, [saved.rows, questions.map((q) => q.key).join("\u0001")]);
 
   const setAnswer = (key: string, value: string) => {
     setAnswers((a) => ({ ...a, [key]: value }));
@@ -448,7 +483,7 @@ function QuestionForm({
         </div>
       </form>
 
-      <AnsweredList questions={answered} />
+      <AnsweredList questions={answered} onEdit={onEdit} />
       <SelfFillList questions={selfFill} />
       <UploadList questions={uploads} />
     </section>
