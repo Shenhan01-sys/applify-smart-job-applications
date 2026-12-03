@@ -1,5 +1,6 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { findReviewTarget, validateReviewSearch } from "@/lib/reviewDeepLink";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import AppShell from "@/components/app/AppShell";
 import { automationApi } from "@/services/automationApi";
@@ -39,6 +40,8 @@ export const Route = createFileRoute("/approvals")({
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
   head: () => ({ meta: [{ title: "Persetujuan Lamaran — Applify" }] }),
+  // REQ-051: ?periksa=<id> membuka layar periksa persetujuan itu (lib/reviewDeepLink.ts).
+  validateSearch: validateReviewSearch,
   component: ApprovalsPage,
 });
 
@@ -200,6 +203,20 @@ function ApprovalsPage() {
     setSelectedRequest(request);
     setModalOpen(true);
   };
+
+  // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewDeepLink.test.ts, e2e approvals-deeplink.spec) | E2E BELUM
+  // Dari tombol "Periksa sekarang" di modal Lamar: buka layar periksa sekali sesudah daftar termuat, lalu bersihkan alamat.
+  const reviewSearch = Route.useSearch();
+  const navigate = useNavigate();
+  const deepLinkHandled = useRef(false);
+  useEffect(() => {
+    if (!reviewSearch.periksa || loading || deepLinkHandled.current) return;
+    deepLinkHandled.current = true;
+    const target = findReviewTarget(pendingApprovals, reviewSearch.periksa);
+    if (target) handleReview(target);
+    navigate({ to: "/approvals", search: {}, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewSearch.periksa, loading, pendingApprovals]);
 
   const handleApproved = (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => {
     const approvedId = selectedRequest?.id;

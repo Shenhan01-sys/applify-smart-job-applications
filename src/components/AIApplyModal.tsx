@@ -935,13 +935,16 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               {application ? "Tutup (draf tersimpan)" : "Tutup"}
             </button>
             {approvalId ? (
+              // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewDeepLink.test.ts, e2e approvals-deeplink.spec) | E2E BELUM
+              // Langsung membuka layar periksa draf ini di Persetujuan (bukan hanya halaman daftarnya).
               <Link
                 to="/approvals"
+                search={{ periksa: approvalId }}
                 onClick={onClose}
                 className="flex-1 min-h-11 rounded-xl bg-[#16150F] text-white text-sm font-semibold hover:-translate-y-0.5 hover:shadow-lg transition flex items-center justify-center gap-2"
               >
                 <ShieldCheck className="h-4 w-4 text-[#D2F801]" aria-hidden="true" />
-                Buka Persetujuan
+                Periksa sekarang
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             ) : editable && (
