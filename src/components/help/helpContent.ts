@@ -168,7 +168,7 @@ export const HELP_EXTRA_FAQ: readonly { question: string; answer: string }[] = [
   },
   {
     question: "Panel ekstensi bilang token tidak sah atau sudah kedaluwarsa",
-    answer: "Sambungan ekstensi berlaku 8 jam dan diperbarui otomatis selama Applify terbuka di browser yang sama. Bila sudah habis, buka halaman Persetujuan lalu tekan Hubungkan ulang ekstensi di kartu tugasnya, atau buka Pengaturan dan klik Hubungkan Ekstensi Chrome/Edge. Hanya bila ekstensi tidak menjawab, salin token baru lalu tempel di panel ekstensi dan tekan Hubungkan Ekstensi.",
+    answer: "Token ekstensi berlaku 8 jam. Buka Applify, masuk ke Pengaturan, klik Hubungkan Ekstensi Chrome/Edge. Ekstensi yang terpasang tersambung otomatis tanpa menyalin token, dan sambungan diperbarui sendiri selama Applify terbuka di browser yang sama. Di halaman Persetujuan, tombol Hubungkan ulang ekstensi pada kartu tugas melakukan hal yang sama. Hanya bila ekstensi tidak menjawab, salin token baru lalu tempel di panel ekstensi dan tekan Hubungkan Ekstensi.",
   },
   {
     question: "Kartu tidak bisa dipindah ke kolom Terkirim",
