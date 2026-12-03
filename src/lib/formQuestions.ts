@@ -38,6 +38,11 @@ export type PendingQuestion = {
   required?: boolean;
   /** Konteks bagian/grup/petunjuk tempat pertanyaan berasal (mis. "Riwayat Pekerjaan #1"), bila tersedia. */
   context?: string;
+  /**
+   * Hanya `"no_label"` yang dibawa dari log ekstensi (`details.questions[].reason`): kolom wajib yang tidak terbaca labelnya
+   * ("Kolom wajib tanpa label 2"). Alasan lain tidak dipakai layar.
+   */
+  reason?: "no_label";
 };
 
 export const MAX_QUESTIONS = 200;
@@ -190,6 +195,7 @@ export function parseQuestions(details: unknown): PendingQuestion[] {
       ...(options ? { options } : {}),
       ...(typeof item.required === "boolean" ? { required: item.required } : {}),
       ...(context ? { context } : {}),
+      ...(item.reason === "no_label" ? { reason: "no_label" as const } : {}),
     });
     if (out.length >= MAX_QUESTIONS) break;
   }
@@ -246,13 +252,28 @@ export function fileUploadInstruction(label: string): string {
 /** Pertanyaan bertanda `required: false` boleh dikosongkan. Tanpa tanda itu (log lama dan log worker) pertanyaan wajib dijawab. */
 export const isRequiredQuestion = (q: PendingQuestion): boolean => q.required !== false;
 
+// STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+/**
+ * Kolom wajib tanpa label ("Kolom wajib tanpa label 2", `reason: no_label`): ekstensi tidak bisa membaca label kolomnya, jadi
+ * pengguna tidak tahu kolom mana yang dimaksud dan jawabannya tidak pernah cocok dengan kolom di halaman (perencana mencari
+ * jawaban tersimpan lewat label kolom, yang kosong). Meminta jawaban adalah jalan buntu: pertanyaan ini tetap ditampilkan sebagai
+ * keterangan, tanpa kolom isian, tidak divalidasi, tidak pernah disimpan ke bank jawaban, dan tidak menahan jalankan ulang.
+ */
+export const isUnlabeledQuestion = (q: PendingQuestion): boolean => q.reason === "no_label";
+export const UNLABELED_QUESTION_NOTE =
+  "Kolom ini tidak berlabel di halaman lowongan; agen akan membacanya ulang saat dijalankan lagi.";
+
+/** Kartu boleh menyimpan dan menjalankan ulang tanpa satu pun jawaban: semua pertanyaan di formulirnya kolom tanpa label. */
+export const mayRerunWithoutAnswers = (questions: readonly PendingQuestion[] | null | undefined): boolean =>
+  Array.isArray(questions) && questions.length > 0 && questions.every(isUnlabeledQuestion);
+
 /** Jawaban awal per kunci: jawaban tersimpan yang masih cocok dengan pertanyaannya, selain itu kosong. */
 export function initialAnswers(questions: readonly PendingQuestion[], saved: Record<string, string> | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const q of questions ?? []) {
     out[q.key] = "";
-    // Kolom rahasia dan berkas tidak pernah diisi dari jawaban tersimpan.
-    if (q.kind === "secret_skip" || q.kind === "file") continue;
+    // Kolom rahasia, berkas, dan kolom tanpa label (UAT-058) tidak pernah diisi dari jawaban tersimpan.
+    if (q.kind === "secret_skip" || q.kind === "file" || isUnlabeledQuestion(q)) continue;
     if (!isRecord(saved) || !hasOwn(saved, q.key)) continue;
     const value = saved[q.key];
     if (typeof value !== "string") continue;
@@ -291,7 +312,8 @@ function answerOf(answers: Record<string, string> | null | undefined, key: strin
 export function validateAnswers(questions: readonly PendingQuestion[], answers: Record<string, string> | null | undefined): AnswerValidation {
   const errors: Record<string, string> = {};
   for (const q of questions ?? []) {
-    if (q.kind === "secret_skip" || q.kind === "file") continue;
+    // Kolom tanpa label (UAT-058) tidak divalidasi: tidak ada kolom isian untuknya dan ia tidak menahan jalankan ulang.
+    if (q.kind === "secret_skip" || q.kind === "file" || isUnlabeledQuestion(q)) continue;
     const text = answerOf(answers, q.key);
     if (!text) {
       if (!isRequiredQuestion(q)) continue;
@@ -326,7 +348,7 @@ export function answersToRows(
 ): AnswerRow[] {
   const rows: AnswerRow[] = [];
   for (const q of questions ?? []) {
-    if (q.kind === "secret_skip" || q.kind === "file") continue;
+    if (q.kind === "secret_skip" || q.kind === "file" || isUnlabeledQuestion(q)) continue;
     const text = answerOf(answers, q.key).slice(0, MAX_ANSWER_LENGTH);
     if (!text) continue;
     const key = approvalId && isConsentAnswerLabel(q.label) ? consentAnswerKey(approvalId, questionKey(q.label)) : q.key.slice(0, MAX_KEY_LENGTH);
@@ -369,7 +391,7 @@ export function answeredButStillAsked(
     return Number.isFinite(at) && at < ran;
   };
   for (const q of questions ?? []) {
-    if (q.kind === "secret_skip" || q.kind === "file") continue;
+    if (q.kind === "secret_skip" || q.kind === "file" || isUnlabeledQuestion(q)) continue;
     if (isConsentAnswerLabel(q.label)) {
       const qKey = questionKey(q.label);
       const keys = [consentAnswerKey(ctx.approvalId, qKey), legacyConsentAnswerKey(ctx.approvalId, qKey)];
