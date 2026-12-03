@@ -428,6 +428,12 @@ export default function ApprovalReviewModal({
                           {answer.note}
                         </p>
                       )}
+                      {/* STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM */}
+                      {answer.reason && (
+                        <p data-testid="answer-reason" className="mt-1 text-xs text-[#16150F]/70">
+                          {answer.reason}
+                        </p>
+                      )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-[#16150F]/50">
                         <span>
                           Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
