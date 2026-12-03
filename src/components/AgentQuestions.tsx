@@ -13,10 +13,13 @@ import {
   MAX_ANSWER_LENGTH,
   RERUN_STARTED_TEXT,
   SELF_FILL_LABEL,
+  UNLABELED_QUESTION_NOTE,
   answeredButStillAsked,
   answersToRows,
   fileUploadInstruction,
   initialAnswers,
+  isUnlabeledQuestion,
+  mayRerunWithoutAnswers,
   partitionAnswered,
   questionsToAnswer,
   questionsToSelfFill,
@@ -302,13 +305,15 @@ function QuestionForm({
       return;
     }
     const rows = answersToRows(questions, answers, approvalId);
-    if (rows.length === 0) {
+    // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+    // Kartu yang hanya berisi kolom tanpa label tidak punya jawaban untuk disimpan: langsung jalankan ulang, bukan "Isi minimal satu jawaban".
+    if (rows.length === 0 && !mayRerunWithoutAnswers(questions)) {
       setFormError(ERROR_NO_ANSWERS);
       return;
     }
     setBusy(true);
     try {
-      await saveAnswers(rows);
+      if (rows.length > 0) await saveAnswers(rows);
     } catch (err) {
       if (err instanceof AnswersTableMissingError) setTableMissingOnSave(true);
       setFormError(describeAnswerError(err, "Jawabanmu belum bisa disimpan. Coba lagi."));
@@ -333,14 +338,26 @@ function QuestionForm({
         <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
           <HelpCircle className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Agen butuh jawabanmu
         </h4>
-        <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
-          {questions.length} pertanyaan
-        </span>
+        {questions.some((q) => !isUnlabeledQuestion(q)) && (
+          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+            {questions.filter((q) => !isUnlabeledQuestion(q)).length} pertanyaan
+          </span>
+        )}
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{extension ? EXTENSION_INTRO : INTRO}</p>
 
       <form onSubmit={submit} noValidate className="mt-3 space-y-3">
         {questions.map((q, i) => {
+          // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+          // Kolom wajib tanpa label: keterangan saja, tanpa kolom isian (pengguna tidak tahu kolom mana yang dimaksud).
+          if (isUnlabeledQuestion(q)) {
+            return (
+              <div key={q.key} data-testid="agent-unlabeled-question" className="rounded-lg border-2 border-black/[8%] px-3 py-2">
+                <span className="block text-xs font-semibold leading-snug break-words">{q.label}</span>
+                <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{UNLABELED_QUESTION_NOTE}</span>
+              </div>
+            );
+          }
           const id = fieldId(i);
           const errId = `${id}-err`;
           const hintId = `${id}-hint`;
