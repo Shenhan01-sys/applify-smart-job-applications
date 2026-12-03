@@ -1295,7 +1295,7 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                     id={id}
                     type="number"
                     inputMode="numeric"
-                    // STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+                    // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
                     // Kolom ini hanya masa pemberitahuan: kosong = null (belum diisi), 0 tetap 0 (bisa langsung) dan tampil "0".
                     value={preferences.notice_period ?? ''}
                     placeholder="Kosongkan bila tidak ingin diisi"

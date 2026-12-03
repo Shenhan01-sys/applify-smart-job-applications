@@ -219,7 +219,7 @@ export function needsBrowserExtension(c: Pick<ChannelClassification, "channel" |
 
 export type ApprovalDispatchTarget = "worker" | "extension" | "email_direct" | "manual";
 
-// STATUS BL-018: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/applyChannelDispatch.test.ts) | E2E BELUM
+// STATUS BL-018: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
 /**
  * Target eksekusi saat lamaran disetujui, dari klasifikasi yang sama dengan label di modal dan kartu. Sama persis dengan
  * `approvalDispatchTarget` di backend/services/apply-channel.ts (manualOnly dulu, lalu email langsung, lalu ekstensi untuk

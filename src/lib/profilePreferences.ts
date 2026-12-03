@@ -26,7 +26,7 @@ export interface PreferencesForm {
   /** 0 = belum diisi */
   desired_salary: number;
   current_ctc: number;
-  // STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+  // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
   /** hari; null = belum diisi, 0 = bisa langsung (backend menjawab "Immediately"), tersimpan sebagai 0 */
   notice_period: number | null;
   job_types: string[];
@@ -51,7 +51,7 @@ const num = (v: unknown): number => {
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
 
-// STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/onboarding.test.ts, tests/settingsForm.test.ts) | E2E BELUM
+// STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
 /** Masa pemberitahuan dalam hari. 0 sah (bisa langsung); kosong, null, teks kosong, bukan angka, dan negatif = null (belum diisi). */
 const noticeDays = (v: unknown): number | null => {
   if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
