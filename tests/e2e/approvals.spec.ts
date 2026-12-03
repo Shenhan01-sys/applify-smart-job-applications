@@ -1220,3 +1220,177 @@ test.describe("Persetujuan: disetujui tanpa antrean (LinkedIn, email langsung)",
     await expect(card("LinkedIn Lama").getByText("Kedaluwarsa, belum terkirim")).toBeVisible();
   });
 });
+
+// STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM
+/**
+ * REQ-051 butir 4: isian Data Pribadi yang kosong (telepon, negara, ...) dilengkapi langsung di modal persetujuan.
+ * Menyimpan memakai PUT /api/automation/settings, tempat yang sama dengan Pengaturan Agen. Menyimpan bukan menyetujui:
+ * POST approve hanya terjadi lewat klik Setujui yang terpisah.
+ */
+test.describe("Persetujuan: lengkapi data pribadi di modal", () => {
+  const emptyAnswer = (question: string) => ({ question, answer: "", confidence: 0, needs_review: true, source: "default" });
+  const OTHER_SETTINGS = { first_name: "Budi", desired_salary: 6_000_000, require_visa: "no", pause_before_submit: true, search_keywords: ["frontend"] };
+
+  async function openModal(app: import("@playwright/test").Page) {
+    await app.goto("/approvals");
+    await app.getByRole("button", { name: /Periksa/ }).click();
+    const dialog = app.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Persetujuan Lamaran" })).toBeVisible();
+    return dialog;
+  }
+
+  test("telepon dan negara kosong: dua kolom, simpan mengirim PUT parsial, modal tetap terbuka, Setujui tidak dipanggil", async ({ app, backend }) => {
+    backend.state.settings = { ...OTHER_SETTINGS };
+    backend.state.pending = [
+      approval("apr-1", { answers: [emptyAnswer("Phone"), emptyAnswer("Country"), emptyAnswer("LinkedIn Profile")] }),
+    ];
+    const dialog = await openModal(app);
+
+    const form = dialog.getByTestId("approval-personal-data-form");
+    await expect(form).toBeVisible();
+    await expect(form.getByRole("heading", { name: "Lengkapi data pribadi" })).toBeVisible();
+    // Hanya dua kolom: LinkedIn bukan Data Pribadi, jadi tidak ada kolomnya. Petunjuk lama dan tautan "Isi Data Pribadi" tidak tampil.
+    await expect(form.getByRole("textbox")).toHaveCount(2);
+    const phone = form.getByLabel("Nomor telepon");
+    const country = form.getByLabel("Negara");
+    await expect(phone).toHaveAttribute("autocomplete", "tel");
+    await expect(phone).toHaveAttribute("type", "tel");
+    await expect(country).toHaveAttribute("autocomplete", "country-name");
+    await expect(dialog.getByTestId("approval-personal-data-hint")).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Isi Data Pribadi" })).toHaveCount(0);
+    await expect(form.getByText("Isian formulir: Phone")).toBeVisible();
+    await expect(dialog.getByText("(kosong: isi dulu di Profil atau Pengaturan Agen)")).toHaveCount(3);
+    // Pengaturan dibaca saat modal dibuka (mode pengembangan menjalankan efek dua kali, jadi satu atau dua kali).
+    expect(backend.callsTo("GET", "/api/automation/settings").length).toBeGreaterThan(0);
+
+    await phone.fill("+62 812 3456 7890");
+    await country.fill("Indonesia");
+    await form.getByRole("button", { name: "Simpan data pribadi" }).click();
+
+    await expect(dialog.getByTestId("approval-personal-data-saved")).toHaveText("Tersimpan. Agen memakai data ini saat mengisi formulir sesudah kamu menyetujui.");
+    // Hanya dua kolom yang dikirim (pembaruan parsial), dan pengaturan lain di tiruan backend tidak hilang.
+    const puts = backend.callsTo("PUT", "/api/automation/settings");
+    expect(puts).toHaveLength(1);
+    expect(puts[0].body).toEqual({ phone_number: "+62 812 3456 7890", country: "Indonesia" });
+    expect(puts[0].authorization).toBe(`Bearer ${TEST_ACCESS_TOKEN}`);
+    expect(backend.state.settings).toMatchObject({ ...OTHER_SETTINGS, phone_number: "+62 812 3456 7890", country: "Indonesia" });
+
+    // Modal tetap terbuka, kolom yang sudah tersimpan hilang, dan baris jawaban Phone dan Country memakai teks baru.
+    await expect(dialog.getByRole("heading", { name: "Persetujuan Lamaran" })).toBeVisible();
+    await expect(form.getByRole("textbox")).toHaveCount(0);
+    await expect(dialog.getByTestId("approval-answer-personal-covered")).toHaveCount(2);
+    await expect(dialog.getByText("(diisi dari Data Pribadi saat agen mengisi formulir)").first()).toBeVisible();
+    await expect(dialog.getByText("(kosong: isi dulu di Profil atau Pengaturan Agen)")).toHaveCount(1);
+
+    // Gerbang persetujuan tidak berubah: tombol Setujui masih ada dan belum diklik; tidak ada approve atau reject.
+    await expect(dialog.getByRole("button", { name: /Setujui/ })).toBeEnabled();
+    expect(backend.callsTo("POST", "/api/approvals/apr-1/approve")).toHaveLength(0);
+    expect(backend.callsTo("POST", "/api/approvals/apr-1/reject")).toHaveLength(0);
+  });
+
+  test("simpan gagal: galat tampil di dalam modal (role alert), isian tetap ada, pengaturan tidak berubah", async ({ app, backend }) => {
+    backend.state.settings = { ...OTHER_SETTINGS };
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone")] })];
+    backend.override("PUT /api/automation/settings", { status: 500, body: { error: "Pengaturan belum bisa disimpan. Coba lagi.", code: "settings_save_failed" } });
+    const dialog = await openModal(app);
+
+    const phone = dialog.getByLabel("Nomor telepon");
+    await phone.fill("+62 812 3456 7890");
+    await dialog.getByRole("button", { name: "Simpan data pribadi" }).click();
+
+    const alert = dialog.getByTestId("approval-personal-data-error");
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveAttribute("role", "alert");
+    await expect(alert).not.toBeEmpty();
+    await expect(dialog.getByTestId("approval-personal-data-saved")).toHaveCount(0);
+    await expect(phone).toHaveValue("+62 812 3456 7890");
+    await expect(dialog.getByRole("button", { name: "Simpan data pribadi" })).toBeEnabled();
+    expect(backend.state.settings).toEqual(OTHER_SETTINGS);
+    await expect(dialog.getByRole("heading", { name: "Persetujuan Lamaran" })).toBeVisible();
+    expect(backend.callsTo("POST", "/api/approvals/apr-1/approve")).toHaveLength(0);
+  });
+
+  test("nomor telepon tidak valid atau semua kolom kosong: galat di kolom, tidak ada PUT", async ({ app, backend }) => {
+    backend.state.settings = {};
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone"), emptyAnswer("Zip code")] })];
+    const dialog = await openModal(app);
+
+    // Semua kosong: tidak ada yang dikirim.
+    await dialog.getByRole("button", { name: "Simpan data pribadi" }).click();
+    await expect(dialog.getByRole("alert").filter({ hasText: "Isi minimal satu isian dulu, lalu simpan." })).toBeVisible();
+
+    await dialog.getByLabel("Nomor telepon").fill("halo");
+    await dialog.getByRole("button", { name: "Simpan data pribadi" }).click();
+    await expect(dialog.getByRole("alert").filter({ hasText: "Nomor telepon tidak valid." })).toBeVisible();
+    await expect(dialog.getByLabel("Nomor telepon")).toHaveAttribute("aria-invalid", "true");
+    expect(backend.callsTo("PUT", "/api/automation/settings")).toHaveLength(0);
+
+    // Kolom kode pos boleh dikosongkan: hanya telepon yang tersimpan dan kolom kode pos tetap ada.
+    await dialog.getByLabel("Nomor telepon").fill("0812-3456-7890");
+    await dialog.getByRole("button", { name: "Simpan data pribadi" }).click();
+    await expect(dialog.getByTestId("approval-personal-data-saved")).toBeVisible();
+    expect(backend.callsTo("PUT", "/api/automation/settings")[0].body).toEqual({ phone_number: "0812-3456-7890" });
+    await expect(dialog.getByLabel("Kode pos")).toBeVisible();
+    await expect(dialog.getByLabel("Nomor telepon")).toHaveCount(0);
+  });
+
+  test("pengaturan sudah berisi nilainya: tidak ada kolom isian, baris jawaban menyebut diisi dari Data Pribadi", async ({ app, backend }) => {
+    backend.state.settings = { ...OTHER_SETTINGS, phone_number: "+62 812 3456 7890", country: "Indonesia" };
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone"), emptyAnswer("Country")] })];
+    const dialog = await openModal(app);
+
+    await expect(dialog.getByTestId("approval-answer-personal-covered")).toHaveCount(2);
+    await expect(dialog.getByTestId("approval-personal-data-form")).toHaveCount(0);
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await expect(dialog.getByTestId("approval-personal-data-hint")).toHaveCount(0);
+    await expect(dialog.getByText("(kosong: isi dulu di Profil atau Pengaturan Agen)")).toHaveCount(0);
+    expect(backend.callsTo("PUT", "/api/automation/settings")).toHaveLength(0);
+    expect(backend.callsTo("POST", "/api/approvals/apr-1/approve")).toHaveLength(0);
+  });
+
+  test("pengaturan gagal dimuat: kembali ke petunjuk lama dengan tautan Isi Data Pribadi, tanpa kolom isian", async ({ app, backend }) => {
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone"), emptyAnswer("Country")] })];
+    backend.override("GET /api/automation/settings", { status: 500, body: { error: "gagal" } });
+    const dialog = await openModal(app);
+
+    const hint = dialog.getByTestId("approval-personal-data-hint");
+    await expect(hint).toContainText("Phone dan Country diisi dari Data Pribadi di Pengaturan Agen.");
+    await expect(hint.getByRole("link", { name: "Isi Data Pribadi" })).toHaveAttribute("href", "/automation-settings?dari=persetujuan");
+    await expect(dialog.getByTestId("approval-personal-data-form")).toHaveCount(0);
+    await expect(dialog.getByText("(kosong: isi dulu di Profil atau Pengaturan Agen)")).toHaveCount(2);
+  });
+
+  test("tautan Buka Pengaturan Agen membawa ?dari=persetujuan dan menutup modal", async ({ app, backend }) => {
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone")] })];
+    const dialog = await openModal(app);
+
+    const link = dialog.getByRole("link", { name: "Buka Pengaturan Agen" });
+    await expect(link).toHaveAttribute("href", "/automation-settings?dari=persetujuan");
+    await link.click();
+    await expect(app).toHaveURL(/\/automation-settings\?dari=persetujuan$/);
+    await expect(app.getByRole("dialog")).toHaveCount(0);
+    expect(backend.callsTo("POST", "/api/approvals/apr-1/approve")).toHaveLength(0);
+  });
+
+  test("lebar ponsel 375: kolom selebar kartu, tinggi sentuh 44 px, tanpa gulir samping", async ({ app, backend }) => {
+    await app.setViewportSize({ width: 375, height: 812 });
+    backend.state.pending = [approval("apr-1", { answers: [emptyAnswer("Phone"), emptyAnswer("Country"), emptyAnswer("City")] })];
+    const dialog = await openModal(app);
+
+    const form = dialog.getByTestId("approval-personal-data-form");
+    await expect(form.getByRole("textbox")).toHaveCount(3);
+    // offsetHeight/offsetWidth, bukan boundingBox: animasi buka dialog (zoom) mengecilkan kotak sesaat.
+    const size = (loc: import("@playwright/test").Locator) => loc.evaluate((el) => ({ w: (el as HTMLElement).offsetWidth, h: (el as HTMLElement).offsetHeight }));
+    const formSize = await size(form);
+    for (const label of ["Nomor telepon", "Negara", "Kota tempat tinggal"]) {
+      const box = await size(form.getByLabel(label));
+      expect(box.h, `${label}: tinggi`).toBeGreaterThanOrEqual(44);
+      // Satu kolom penuh: selebar kartu dikurangi padding.
+      expect(box.w, `${label}: lebar`).toBeGreaterThan(formSize.w - 40);
+    }
+    const saveSize = await size(form.getByRole("button", { name: "Simpan data pribadi" }));
+    expect(saveSize.h).toBeGreaterThanOrEqual(44);
+    const overflow = await dialog.getByTestId("approval-review-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+});
