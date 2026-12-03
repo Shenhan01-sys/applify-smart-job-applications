@@ -45,6 +45,8 @@ const REASON_TEXT: Record<string, string> = {
   off_site: "Tab berpindah ke situs di luar lowongan, jadi agen berhenti demi keamanan.",
   user_timeout: "Agen menunggu terlalu lama (15 menit) tanpa jawaban.",
   driver_limit: "Batas langkah ekstensi tercapai.",
+  queue_time_limit: "Batas waktu tugas antrean (10 menit) hampir habis, jadi agen berhenti lebih dulu.",
+  cancelled: "Jalan agen dihentikan dari ekstensi.",
 };
 
 const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString("id-ID");

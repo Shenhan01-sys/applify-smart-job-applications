@@ -39,7 +39,7 @@ test("REQ-048 kartu: berhenti karena token 200k atau penjaga dijelaskan, bukan b
   assert.equal(t.tone, "warning");
   assert.match(t.body, /200\.000 token/);
   assert.match(t.body, /Lengkapi sisanya sendiri/);
-  for (const reason of ["stalled", "no_effect", "errors", "off_site", "user_timeout", "budget"]) {
+  for (const reason of ["stalled", "no_effect", "errors", "off_site", "user_timeout", "budget", "queue_time_limit", "cancelled", "driver_limit"]) {
     assert.ok(agentRunCardView({ ...base, status: "finished", outcome: "handoff", reason })!.body.length > 60, reason);
   }
   const ok = agentRunCardView({ ...base, status: "finished", outcome: "success", summary: "Formulir lengkap." })!;
