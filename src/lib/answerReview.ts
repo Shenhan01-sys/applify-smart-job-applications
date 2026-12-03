@@ -23,6 +23,8 @@ export interface ApprovalAnswer {
   confidence: number;
   needs_review: boolean;
   source?: AnswerSource;
+  /** Catatan dari server untuk kartu ini (mis. angka pengalaman di surat berbeda dari profil, BL-017). Kosong bila tidak ada. */
+  note?: string;
 }
 
 /** Same cut-offs as the backend: above 0.8 high, 0.5 to 0.8 medium, below 0.5 low. */
@@ -84,6 +86,8 @@ export function normalizeAnswers(raw: unknown): ApprovalAnswer[] {
       confidence: Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 0,
       needs_review: (item as any).needs_review !== false,
       source: src === "rule" || src === "profile" || src === "ai" || src === "default" ? src : undefined,
+      // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/answerNote.test.ts) | E2E BELUM
+      ...(typeof (item as any).note === "string" && (item as any).note.trim() ? { note: (item as any).note.trim().slice(0, 600) } : {}),
     });
   }
   return out;

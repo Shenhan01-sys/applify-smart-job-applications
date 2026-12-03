@@ -13,6 +13,8 @@
 //
 // Fungsi murni, tanpa API Deno, Node, atau browser, supaya jalan di Edge Function dan di `node --test`.
 
+import { findExperienceMismatches, yearsLabelEn } from './experience-figure.ts'
+
 export type ClaimKind = 'experience_duration' | 'job_title' | 'employer'
 
 export interface ClaimViolation {
@@ -28,6 +30,12 @@ export interface ClaimViolation {
 export interface ClaimKnowledge {
   /** Paling banyak berapa bulan pengalaman yang boleh diklaim (ExperienceFacts.claimMonths). */
   claimMonths: number
+  /**
+   * Ada bila pengguna mengisi angka pengalaman sendiri (basis 'declared'): durasi yang menempel pada kata "pengalaman" atau
+   * "experience" harus sama dengan angka ini, bukan sekadar di bawah batas. Surat Artra menulis "16 months (1 year 4 months)"
+   * untuk profil 3 tahun (BL-017): angka di bawah batas tetapi berbeda dari angka profil.
+   */
+  exactMonths?: number
   /** Jabatan sah: jabatan saat ini, semua jabatan di riwayat kerja, dan judul lowongan yang dilamar. */
   titles: string[]
   /** Teks yang memuat nama organisasi sah: perusahaan, institusi, ringkasan, penghargaan, lokasi, dan perusahaan target. */
@@ -168,6 +176,18 @@ export function findClaimViolations(letter: string, k: ClaimKnowledge): ClaimVio
         }
       }
     }
+    // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
+    if (k.exactMonths !== undefined && k.exactMonths > 0) {
+      for (const c of findExperienceMismatches(sentence, k.exactMonths / 12)) {
+        if (out.some((v) => v.sentence === sentence && v.kind === 'experience_duration' && v.claim === c.text)) continue
+        out.push({
+          kind: 'experience_duration',
+          sentence,
+          claim: c.text,
+          message: `Lama pengalaman "${c.text}" berbeda dari angka di profilmu (${yearsLabelEn(k.exactMonths / 12)}).`,
+        })
+      }
+    }
 
     if (!intent) {
       for (const phrase of titlePhrases(sentence)) {
@@ -203,13 +223,15 @@ export function correctionNote(violations: ClaimViolation[], k: ClaimKnowledge):
   const lines = violations.slice(0, 6).map((v) => {
     const what =
       v.kind === 'experience_duration'
-        ? `states "${v.claim}" of experience, but the verified maximum is ${k.claimMonths} month(s)`
+        ? k.exactMonths !== undefined && k.exactMonths > 0
+          ? `states "${v.claim}" of experience, but the candidate's profile states exactly ${yearsLabelEn(k.exactMonths / 12)}`
+          : `states "${v.claim}" of experience, but the verified maximum is ${k.claimMonths} month(s)`
         : v.kind === 'job_title'
           ? `names the job title "${v.claim}", which is not in the candidate data`
           : `names the employer "${v.claim}", which is not in the candidate data`
     return `- "${v.sentence.slice(0, 160)}" ${what}.`
   })
-  return `CORRECTION: your previous draft was rejected because it contained claims the candidate data does not support:\n${lines.join('\n')}\nWrite the whole JSON again. Remove those claims. Use no duration of experience above the verified maximum, and use job titles and employers exactly as listed in the candidate data.`
+  return `CORRECTION: your previous draft was rejected because it contained claims the candidate data does not support:\n${lines.join('\n')}\nWrite the whole JSON again. Remove those claims. Use no duration of experience other than the verified figure, and use job titles and employers exactly as listed in the candidate data.`
 }
 
 /** Satu butir catatan untuk pengguna per jenis klaim yang dihapus. */
@@ -217,7 +239,7 @@ export function removalWarnings(violations: ClaimViolation[]): { kind: ClaimKind
   const byKind = new Map<ClaimKind, string[]>()
   for (const v of violations) byKind.set(v.kind, [...(byKind.get(v.kind) ?? []), v.claim])
   const label: Record<ClaimKind, string> = {
-    experience_duration: 'Kalimat tentang lama pengalaman dihapus karena angkanya melebihi riwayat kerja di profil',
+    experience_duration: 'Kalimat tentang lama pengalaman dihapus karena angkanya berbeda dari profil',
     job_title: 'Kalimat dihapus karena menyebut jabatan yang tidak ada di profil',
     employer: 'Kalimat dihapus karena menyebut perusahaan yang tidak ada di profil',
   }

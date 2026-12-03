@@ -62,6 +62,7 @@ import {
   experiencePromptBlock,
   monthsLabelId,
 } from "../_shared/experience-facts.ts";
+import { experienceFigureRule } from "../_shared/experience-figure.ts";
 import { correctionNote, findClaimViolations, removalWarnings, removeViolatingSentences, type ClaimKnowledge } from "../_shared/letter-claims.ts";
 import { extractDraftJson } from "../_shared/json-salvage.ts";
 import { CLOSED_STATUS, isUniqueViolation, pickActiveApplication, reusedAnalysis } from "../_shared/active-application.ts";
@@ -236,7 +237,7 @@ Deno.serve(async (req: Request) => {
     try {
 
     // 4) Context
-    const [{ data: job }, { data: profile }, { data: skills }, { data: work }, { data: education }, { data: achievementRows }] = await Promise.all([
+    const [{ data: job }, { data: profile }, { data: skills }, { data: work }, { data: education }, { data: achievementRows }, { data: automation }] = await Promise.all([
       admin.from("jobs").select("*").eq("id", jobId).maybeSingle(),
       admin.from("profiles").select("*").eq("id", userId).maybeSingle(),
       admin.from("user_skills").select("name, proficiency_level").eq("user_id", userId),
@@ -254,6 +255,9 @@ Deno.serve(async (req: Request) => {
       admin.from("achievements")
         .select("title, category, issuer, achievement_date, is_featured, created_at")
         .eq("user_id", userId).order("achievement_date", { ascending: false, nullsFirst: false }).limit(50),
+      // Angka pengalaman dari Pengaturan Otomasi: menang atas profiles.experience_years, sama dengan jawaban formulir (BL-017).
+      // Bila bacanya gagal, datanya null dan hanya profil yang dipakai.
+      admin.from("user_automation_settings").select("years_of_experience").eq("user_id", userId).maybeSingle(),
     ]);
     if (!job) return json({ error: "Job not found" }, 404);
     // Lowongan privat (poster, tautan, caption) hanya untuk pemiliknya: klien admin melewati RLS, jadi dicek di sini.
@@ -264,18 +268,24 @@ Deno.serve(async (req: Request) => {
       || (Array.isArray(profile?.skills) ? profile!.skills.join(", ") : "");
     const workList = (work ?? []).slice(0, 3)
       .map((w: any) => `- ${w.role_title} @ ${w.company_name}: ${w.description ?? ""}`).join("\n");
-    // Lama pengalaman dihitung di kode dari tanggal peran (peran teknis dipisah dari non-teknis, peran yang bertumpuk
-    // dihitung sekali). profiles.experience_years diisi sendiri oleh pengguna dan tidak dipercaya bila ada peran bertanggal
-    // (E2E production 27 November 2026: surat menulis "3 tahun" untuk 13 bulan pengalaman teknis).
+    // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
+    // Satu angka lama pengalaman: yang diisi pengguna (Pengaturan Otomasi positif, lalu profiles.experience_years) menjadi satu-satunya
+    // angka untuk surat, sama dengan jawaban formulir. Hitungan dari tanggal peran (teknis dipisah dari non-teknis, peran bertumpuk
+    // dihitung sekali) hanya dipakai bila pengguna tidak mengisi angka. Dulu (27 November 2026) angka isian diabaikan karena surat
+    // menulis "3 tahun" untuk 13 bulan peran teknis; 3 Desember 2026 Hans memastikan 3 tahun benar, dan hitungan teknis itu membuat
+    // surat menulis "16 months (1 year 4 months)" sementara jawaban lain menulis 3 tahun.
     const experience = computeExperienceFacts(work, {
       jobTitle: job.title,
       jobDescription: job.description,
+      settingsYears: automation?.years_of_experience,
       declaredYears: profile?.experience_years,
     });
     const achievementLines = buildAchievementLines(achievementRows);
     // Kosong bila tidak ada penghargaan: prompt sama persis dengan sebelumnya.
     const achievementSection = achievementLines.length ? `\n${achievementPromptSection(achievementLines)}` : "";
     const achievementRule = achievementLines.length ? `\n- ${ACHIEVEMENT_GROUNDING_RULE}` : "";
+    // BL-017: aturan angka tunggal yang sama dengan jawaban formulir (backend), hanya bila pengguna mengisi angka pengalaman.
+    const figureRule = experience.basis === "declared" && experience.declaredYears !== null ? `\n- ${experienceFigureRule(experience.declaredYears)}` : "";
 
     // Language: Bahasa Indonesia by default; English only when the posting is clearly English (or asked for).
     // Hanya bagian awal deskripsi yang dipakai, agar boilerplate panjang tidak membalik bahasa lowongan Indonesia.
@@ -285,8 +295,8 @@ Deno.serve(async (req: Request) => {
       firstName: profile?.full_name ?? "",
       currentTitle: profile?.current_title ?? "",
       location: profile?.location ?? "",
-      // Bukan profiles.experience_years (diisi sendiri, tidak terverifikasi): angka yang sah adalah hasil hitungan kode.
-      yearsOfExperience: Math.floor(experience.claimMonths / 12),
+      // Angka isian pengguna bila ada (basis 'declared'), selain itu hasil hitungan kode dari tanggal peran.
+      yearsOfExperience: experience.basis === "declared" && experience.declaredYears !== null ? experience.declaredYears : Math.floor(experience.claimMonths / 12),
       skills: skillList ? skillList.split(",").map((x: string) => x.trim()).filter(Boolean) : [],
       summary: profile?.summary ?? profile?.bio ?? "",
       workExperiences: (work ?? []).map((w: any) => ({
@@ -300,6 +310,8 @@ Deno.serve(async (req: Request) => {
     // Pengetahuan untuk penguji klaim surat (_shared/letter-claims.ts): jabatan dan organisasi yang sah.
     const claimKnowledge: ClaimKnowledge = {
       claimMonths: experience.claimMonths,
+      // Angka isian pengguna: durasi pengalaman di surat harus sama dengannya, bukan hanya di bawah batas.
+      ...(experience.basis === "declared" ? { exactMonths: experience.claimMonths } : {}),
       titles: [
         String(profile?.current_title ?? ""),
         ...(work ?? []).map((w: any) => String(w.role_title ?? "")),
@@ -340,7 +352,7 @@ TONE: ${tone}
 LANGUAGE: ${languageInstruction(language)}
 
 GROUNDING RULES (strict):
-${[...GROUNDING_RULES, ...EXPERIENCE_CLAIM_RULES].map((r) => `- ${r}`).join("\n")}${achievementRule}
+${[...GROUNDING_RULES, ...EXPERIENCE_CLAIM_RULES].map((r) => `- ${r}`).join("\n")}${achievementRule}${figureRule}
 
 LETTER STRUCTURE (strict):
 ${letterStructureRules(job.title, job.company).map((r) => `- ${r}`).join("\n")}
@@ -580,7 +592,9 @@ Return JSON exactly in this shape:
         count: w.values.length,
         message:
           w.kind === "experience_duration"
-            ? `${w.message} Batas dari riwayat kerjamu: ${monthsLabelId(experience.claimMonths)}.`
+            ? experience.basis === "declared"
+              ? `${w.message} Angka di profilmu: ${monthsLabelId(experience.claimMonths)}.`
+              : `${w.message} Batas dari riwayat kerjamu: ${monthsLabelId(experience.claimMonths)}.`
             : w.message,
       })),
     ];

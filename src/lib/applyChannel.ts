@@ -217,6 +217,22 @@ export function needsBrowserExtension(c: Pick<ChannelClassification, "channel" |
   return c.channel === "auth_portal" && c.extensionSupported && !c.manualOnly;
 }
 
+export type ApprovalDispatchTarget = "worker" | "extension" | "email_direct" | "manual";
+
+// STATUS BL-018: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/applyChannelDispatch.test.ts) | E2E BELUM
+/**
+ * Target eksekusi saat lamaran disetujui, dari klasifikasi yang sama dengan label di modal dan kartu. Sama persis dengan
+ * `approvalDispatchTarget` di backend/services/apply-channel.ts (manualOnly dulu, lalu email langsung, lalu ekstensi untuk
+ * portal atau situs yang didukung ekstensi dan tidak diisi worker, selain itu worker). Label "Portal · Butuh Ekstensi"
+ * selalu berarti "extension"; tests/applyChannelDispatch.test.ts mengunci keduanya dengan baris Dealls asli (Artra).
+ */
+export function approvalDispatchTarget(c: Pick<ChannelClassification, "channel" | "autoWorkerSupported" | "extensionSupported" | "manualOnly">): ApprovalDispatchTarget {
+  if (c.manualOnly) return "manual";
+  if (c.channel === "email_direct") return "email_direct";
+  if (!c.autoWorkerSupported && c.extensionSupported) return "extension";
+  return "worker";
+}
+
 export function classifyJobChannel(job: JobChannelInput): ChannelClassification {
   const platform = String(job.platform ?? job.platform_source ?? "")
     .trim()

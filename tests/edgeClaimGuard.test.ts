@@ -43,8 +43,9 @@ const HANS_ROLES = [
 ];
 
 const COINBASE = { jobTitle: "Software Engineer Intern", jobDescription: "Build and test software for the exchange. TypeScript and React." };
+// Tanpa angka isian pengguna: hitungan dari tanggal peran. Dengan angka isian (BL-017): lihat bagian "satu angka" di bawah.
 const facts = (over: Record<string, unknown> = {}) =>
-  computeExperienceFacts(HANS_ROLES, { now: NOW, ...COINBASE, declaredYears: 3, ...over } as Parameters<typeof computeExperienceFacts>[1]);
+  computeExperienceFacts(HANS_ROLES, { now: NOW, ...COINBASE, ...over } as Parameters<typeof computeExperienceFacts>[1]);
 
 const knowledge = (claimMonths: number): ClaimKnowledge => ({
   claimMonths,
@@ -57,7 +58,7 @@ const knowledge = (claimMonths: number): ClaimKnowledge => ({
 
 // ---- 1. lama pengalaman dihitung di kode -------------------------------------------------------------
 
-test("profil Hans: pengalaman teknis 13 bulan, bukan 3 tahun; peran non-teknis dipisah", () => {
+test("tanpa angka isian: pengalaman teknis dihitung 13 bulan dari tanggal peran; peran non-teknis dipisah", () => {
   const f = facts();
   assert.equal(f.technicalMonths, 13);
   assert.equal(f.technicalRoles.length, 3);
@@ -66,12 +67,11 @@ test("profil Hans: pengalaman teknis 13 bulan, bukan 3 tahun; peran non-teknis d
   assert.deepEqual(f.nonTechnicalRoles, ["Teaching Assistant @ UKDW", "Student Staff @ UKDW", "Fitness Coach @ Gym Sehat"]);
   assert.equal(f.nonTechnicalMonths, 35);
   assert.equal(f.totalMonths, 35, "peran yang bertumpuk dihitung sekali");
-  // Lowongan teknis: batasnya hanya pengalaman teknis, dan angka isian profil (3) diabaikan karena ada peran bertanggal.
+  // Lowongan teknis tanpa angka isian: batasnya hanya pengalaman teknis.
   assert.equal(f.jobIsTechnical, true);
   assert.equal(f.claimMonths, 13);
   assert.equal(f.basis, "technical");
-  assert.equal(f.declaredYears, 3);
-  assert.ok(f.claimMonths < 36, "3 tahun melebihi batas");
+  assert.equal(f.declaredYears, null);
 });
 
 test("lowongan non-teknis memakai semua peran bertanggal; lowongan teknis tanpa peran teknis tidak boleh mengklaim durasi", () => {
@@ -80,18 +80,18 @@ test("lowongan non-teknis memakai semua peran bertanggal; lowongan teknis tanpa 
   assert.equal(marketing.claimMonths, 35);
   assert.equal(marketing.basis, "total");
 
-  const onlyFitness = computeExperienceFacts([HANS_ROLES[5]], { now: NOW, ...COINBASE, declaredYears: 3 });
+  const onlyFitness = computeExperienceFacts([HANS_ROLES[5]], { now: NOW, ...COINBASE });
   assert.equal(onlyFitness.technicalMonths, 0);
   assert.equal(onlyFitness.claimMonths, 0);
   assert.match(experiencePromptBlock(onlyFitness), /most you may claim for this job is 0 months\. Do not state any duration/);
 });
 
-test("tanpa peran bertanggal: angka isian pengguna dipakai dan ditandai belum terverifikasi; tanpa keduanya nol", () => {
+test("tanpa peran bertanggal: angka isian pengguna dipakai apa adanya; tanpa keduanya nol", () => {
   const declared = computeExperienceFacts([{ role_title: "Developer", company_name: "X", start_date: null }], { now: NOW, ...COINBASE, declaredYears: 2 });
   assert.equal(declared.skippedRoles, 1);
   assert.equal(declared.basis, "declared");
   assert.equal(declared.claimMonths, 24);
-  assert.match(experiencePromptBlock(declared), /unverified/);
+  assert.match(experiencePromptBlock(declared), /Total work experience: 2 years/);
   const none = computeExperienceFacts([], { now: NOW, ...COINBASE });
   assert.equal(none.claimMonths, 0);
   assert.equal(none.basis, "none");
@@ -257,7 +257,7 @@ test("catatan percobaan ulang menyebut klaim dan batas, dan catatan untuk penggu
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-test("index.ts: pengalaman dihitung dari semua peran, prompt memakai fakta hitungan, bukan experience_years", () => {
+test("index.ts: angka isian pengguna adalah satu angka (pengaturan lalu profil), dan hitungan peran hanya cadangan; prompt memakai blok fakta", () => {
   const src = read("../supabase/functions/generate-application/index.ts");
   assert.match(src, /\.select\("role_title, company_name, description, start_date, end_date, is_current"\)[\s\S]*?\.limit\(50\)/);
   assert.doesNotMatch(src, /work_experiences"\)\s*\.select\([^)]*\)\s*\.eq\("user_id", userId\)\.order\("start_date", \{ ascending: false \}\)\.limit\(3\)/);
@@ -265,8 +265,11 @@ test("index.ts: pengalaman dihitung dari semua peran, prompt memakai fakta hitun
   assert.match(src, /declaredYears: profile\?\.experience_years/);
   assert.match(src, /\$\{experiencePromptBlock\(experience\)\}/);
   assert.doesNotMatch(src, /Total work experience across all roles \(years\): \$\{profile\?\.experience_years/);
-  assert.match(src, /yearsOfExperience: Math\.floor\(experience\.claimMonths \/ 12\)/);
+  assert.match(src, /yearsOfExperience: experience\.basis === "declared" && experience\.declaredYears !== null \? experience\.declaredYears : Math\.floor\(experience\.claimMonths \/ 12\)/);
   assert.doesNotMatch(src, /yearsOfExperience: profile\?\.experience_years/);
+  assert.match(src, /settingsYears: automation\?\.years_of_experience/);
+  assert.match(src, /exactMonths: experience\.claimMonths/);
+  assert.match(src, /experienceFigureRule\(experience\.declaredYears\)/);
   assert.match(src, /\[\.\.\.GROUNDING_RULES, \.\.\.EXPERIENCE_CLAIM_RULES\]/);
   // Prompt lama yang diuji tes lain tetap ada.
   assert.match(src, /LETTER STRUCTURE \(strict\):/);
