@@ -13,7 +13,8 @@ import {
   SEARCH_INPUT_HINT_TEXT,
   SEARCH_INPUT_HINT_TITLE,
 } from '@/lib/searchReadiness'
-import { loadSearchInputMissing } from '@/services/searchReadinessService'
+import { loadSearchReadiness } from '@/services/searchReadinessService'
+import { LOCATION_LABEL, LOCATION_PLACEHOLDER, locationHint, noResultLocationTip } from '@/lib/searchLocation'
 import { scanResultUrls } from '@/lib/jobFilters'
 
 /** Hasil pencarian untuk halaman Lowongan: URL lowongan yang disimpan backend dan jumlah lowongan yang ditemukan. */
@@ -64,11 +65,15 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
   // Tanpa kata kunci tersimpan dan tanpa jabatan di profil, pencarian tidak punya bahan: petunjuk tampil sebelum mencari.
   // Bernilai true juga bila backend menjawab 400 keywords_required.
   const [inputMissing, setInputMissing] = useState(false)
+  // Lokasi di Pengaturan Agen: dipakai backend bila kolom kota kosong. Dibaca supaya petunjuk di bawah kolom menyebutnya (UAT-040).
+  const [savedLocation, setSavedLocation] = useState('')
 
   useEffect(() => {
     let alive = true
-    loadSearchInputMissing().then((missing) => {
-      if (alive) setInputMissing(missing)
+    loadSearchReadiness().then((readiness) => {
+      if (!alive) return
+      setInputMissing(readiness.inputMissing)
+      setSavedLocation(readiness.savedLocation)
     })
     return () => {
       alive = false
@@ -145,6 +150,9 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
         return
       }
       const { groups: searchResults, total, stats, failed } = searched
+      // STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM
+      // Lokasi ikut membatasi hasil (bawaan Indonesia dan remote), jadi hasil kosong menyebut cara melonggarkannya.
+      const locationTip = ' Coba pilih lebih banyak situs lowongan.' + noResultLocationTip(loc, savedLocation)
 
       setProgress(60)
 
@@ -163,7 +171,7 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
       }
 
       if (total === 0) {
-        settleStage('Pencarian selesai, tetapi tidak ada lowongan yang cocok. Coba pilih lebih banyak situs lowongan.', 'error')
+        settleStage('Pencarian selesai, tetapi tidak ada lowongan yang cocok.' + locationTip, 'error')
         // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
         // Daftar di bawah ikut dikosongkan: dulu kartu dari daftar sebelumnya tetap tampil (6 kartu lama pada pencarian "Backend").
         onComplete({ urls: [], total: 0 })
@@ -246,8 +254,9 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
         </div>
         <div>
           <label htmlFor="scanner-location" className="block text-xs font-medium text-muted-foreground mb-1">
-            Kota atau lokasi (opsional)
+            {LOCATION_LABEL}
           </label>
+          {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
           <input
             id="scanner-location"
             type="text"
@@ -255,9 +264,13 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
             onChange={(e) => setLocationInput(e.target.value)}
             maxLength={80}
             disabled={isScanning}
-            placeholder="Mis. Jakarta, Bandung, Remote"
+            placeholder={LOCATION_PLACEHOLDER}
+            aria-describedby="scanner-location-hint"
             className="w-full min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]"
           />
+          <p id="scanner-location-hint" data-testid="scanner-location-hint" className="mt-1 text-xs text-muted-foreground">
+            {locationHint(savedLocation)}
+          </p>
         </div>
       </div>
 

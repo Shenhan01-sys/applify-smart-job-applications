@@ -39,7 +39,7 @@ test("kontrak backend: pencarian tanpa bahan menjawab 400 dengan kode keywords_r
 
 test("pemindai: petunjuk sebelum mencari, tautan ke Pengaturan Agen dan Profil, dan penyebab galat dari backend ditampilkan", () => {
   const scanner = read("../src/components/AIJobScanner.tsx");
-  assert.match(scanner, /loadSearchInputMissing\(\)/);
+  assert.match(scanner, /loadSearchReadiness\(\)/);
   assert.match(scanner, /data-testid="search-input-hint"/);
   assert.match(scanner, /to="\/automation-settings"/);
   assert.match(scanner, /to="\/profile"/);
@@ -62,7 +62,7 @@ test("layanan pembaca bahan pencarian: sesi pengguna sendiri, gagal baca berarti
   const service = read("../src/services/searchReadinessService.ts");
   assert.match(service, /from\("profiles"\)\.select\("current_title"\)\.eq\("id", user\.id\)/);
   assert.match(service, /automationApi\.getSettings\(\)/);
-  assert.match(service, /catch \{\s*return false;/);
+  assert.match(service, /catch \{\s*return unknown;/);
   // hanya membaca: tidak ada tulis ke database
   assert.doesNotMatch(service, /\.(insert|update|upsert|delete)\(/);
 });

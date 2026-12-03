@@ -17,6 +17,7 @@ import { VISA_OPTIONS, visaSelectValue, visaValueToStore } from "@/lib/visaChoic
 import { listToText, numberToText, parseCommaList, parseIndonesianSalary, parseOptionalNumber, sameList } from "@/lib/settingsForm";
 import { mergeIdentityFromProfile } from "@/lib/settingsProfileFallback";
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
+import { SETTINGS_LOCATION_HINT, SETTINGS_LOCATION_PLACEHOLDER } from "@/lib/searchLocation";
 
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
@@ -285,11 +286,13 @@ function AutomationSettingsPage() {
                   onChange={(list: string[]) => updateField('search_keywords', list)}
                   placeholder="Software Engineer, React Developer, Full Stack"
                 />
+                {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
                 <InputField 
                   label="Lokasi pencarian" 
                   value={settings.search_location || ''} 
                   onChange={(v: string) => updateField('search_location', v)} 
-                  placeholder="Jakarta, Indonesia atau Remote"
+                  placeholder={SETTINGS_LOCATION_PLACEHOLDER}
+                  hint={SETTINGS_LOCATION_HINT}
                   icon={MapPin}
                 />
                 {/* Pilihan "hanya lamaran cepat" tidak ditampilkan: belum ada pencarian yang memakainya. */}
@@ -367,7 +370,7 @@ function AutomationSettingsPage() {
 }
 
 // Komponen bantu. Setiap label terhubung ke kolomnya lewat htmlFor/id (useId), dan sakelar memakai role="switch".
-function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, placeholder = '', icon: Icon, error }: any) {
+function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, placeholder = '', icon: Icon, error, hint }: any) {
   const id = useId();
   return (
     <div>
@@ -386,6 +389,7 @@ function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, 
         aria-invalid={error ? true : undefined}
         className="mt-1.5 w-full h-12 rounded-xl bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all hover:border-black/[12%]"
       />
+      {hint && !error && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
     </div>
   );
