@@ -421,5 +421,5 @@ test("halaman Lowongan hanya menampilkan enam portal tanpa login dan lowongan of
   }
   assert.equal(isVisibleJob({ status: "active", external_url: null, platform_source: "off_portal_caption", description: "Kirim CV ke hr@contoh.co.id" }), true);
   assert.equal(isSupportedJobSource(" Lever "), true);
-  assert.deepEqual([...SUPPORTED_PORTAL_SOURCES].sort(), ["ashby", "dealls", "greenhouse", "lever", "smartrecruiters", "workable"]);
+  assert.deepEqual([...SUPPORTED_PORTAL_SOURCES].sort(), ["ashby", "dealls", "greenhouse", "lever", "manatal", "smartrecruiters", "teamtailor", "workable"]); // REQ-059: + teamtailor, manatal
 });
