@@ -25,6 +25,11 @@ export interface ApprovalAnswer {
   source?: AnswerSource;
   /** Catatan dari server untuk kartu ini (mis. angka pengalaman di surat berbeda dari profil, BL-017). Kosong bila tidak ada. */
   note?: string;
+  /**
+   * Mengapa agen menanyakan kartu pribadi yang terikat negara ini untuk lowongan ini (UAT-049), mis. "Ditanya karena lowongan
+   * ini di Turkey, sedangkan negaramu Indonesia." Hanya diisi server. Bukan peringatan, jadi tidak memengaruhi needsAttention.
+   */
+  reason?: string;
 }
 
 /** Same cut-offs as the backend: above 0.8 high, 0.5 to 0.8 medium, below 0.5 low. */
@@ -88,6 +93,8 @@ export function normalizeAnswers(raw: unknown): ApprovalAnswer[] {
       source: src === "rule" || src === "profile" || src === "ai" || src === "default" ? src : undefined,
       // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/answerNote.test.ts) | E2E BELUM
       ...(typeof (item as any).note === "string" && (item as any).note.trim() ? { note: (item as any).note.trim().slice(0, 600) } : {}),
+      // STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM
+      ...(typeof (item as any).reason === "string" && (item as any).reason.trim() ? { reason: (item as any).reason.trim().slice(0, 600) } : {}),
     });
   }
   return out;
