@@ -13,7 +13,7 @@
  *   3. Lainnya: penjelasan umum yang tetap benar (lamaran bisa terkirim sungguhan, tidak bisa ditarik).
  */
 
-import { classifyJobChannel, type JobChannelInput } from "./applyChannel.ts";
+import { approvalDispatchTarget, classifyJobChannel, type JobChannelInput } from "./applyChannel.ts";
 import { EXTENSION_CONSENT_REQUIRED_TOAST, consentRequiredFrom } from "./extensionConsent.ts";
 
 export type ApproveRoute = "server_agent" | "extension" | "other";
@@ -90,8 +90,6 @@ export function approvedToast(approveResponse: unknown): string {
  * dimuat ulang, ketika jawaban POST /approve sudah tidak ada.
  */
 export function notQueuedRouteForJob(job: JobChannelInput): NotQueuedRoute | null {
-  const c = classifyJobChannel(job);
-  if (c.manualOnly) return "manual";
-  if (c.channel === "email_direct") return "email_direct";
-  return null;
+  const target = approvalDispatchTarget(classifyJobChannel(job));
+  return target === "manual" || target === "email_direct" ? target : null;
 }
