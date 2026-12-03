@@ -89,8 +89,8 @@ test("Portal Uji Applify: diisi worker, bukan ekstensi, dan tidak memakai teks '
   assert.equal(other.badgeTone, "manual");
   assert.match(other.reason, /lamar manual/i);
 
-  // Host ATS terdaftar di EXTENSION_HOST_DOMAINS (mis. Teamtailor) tetap didukung ekstensi.
-  const tt = classifyJobChannel({ platform_source: "other", external_url: "https://acme.teamtailor.com/jobs/123" });
+  // Host ATS terdaftar di EXTENSION_HOST_DOMAINS (mis. Pinpoint; Teamtailor sudah ATS publik sejak REQ-059) tetap didukung ekstensi.
+  const tt = classifyJobChannel({ platform_source: "other", external_url: "https://acme.pinpointhq.com/en/postings/6fc547ee-7139-41eb-92c8-add28d89e8c5" });
   assert.equal(tt.channel, "external_web");
   assert.equal(tt.extensionSupported, true);
   assert.equal(tt.badgeLabel, "Situs Web · Ekstensi");

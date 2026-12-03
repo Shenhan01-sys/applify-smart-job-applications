@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Bot, Loader2 } from "lucide-react";
-import { AGENT_RUN_POLL_MS, agentRunCardView, shouldPollAgentRun, type AgentRunRow } from "@/lib/agentRunCard";
+import { AGENT_RUN_POLL_MS, agentRunCardView, shouldPollAgentRun, type AgentRunFormFacts, type AgentRunRow } from "@/lib/agentRunCard";
 import { loadLatestAgentRun, replyAgentRun } from "@/services/agentRunService";
 
 // STATUS REQ-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentRunCardReq048.test.ts) | E2E BELUM
@@ -13,7 +13,7 @@ const TONE: Record<string, string> = {
 };
 
 /** Kartu jalan agen ekstensi (REQ-048): apa yang ditunggu agen, tombol Lanjutkan, jawaban fakta pribadi, dan token. */
-export default function AgentRunCard({ approvalId }: { approvalId: string }) {
+export default function AgentRunCard({ approvalId, formFacts = null }: { approvalId: string; formFacts?: AgentRunFormFacts | null }) {
   const [row, setRow] = useState<AgentRunRow | null>(null);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,9 @@ export default function AgentRunCard({ approvalId }: { approvalId: string }) {
     };
   }, [approvalId, busy]);
 
-  const view = agentRunCardView(row);
+  // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+  // formFacts = log isian ekstensi untuk persetujuan ini: kolom wajib yang kosong mengalahkan klaim "sudah lengkap" dari model.
+  const view = agentRunCardView(row, formFacts);
   if (!row || !view) return null;
 
   const submit = async () => {

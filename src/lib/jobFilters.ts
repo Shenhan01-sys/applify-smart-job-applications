@@ -53,12 +53,13 @@ export function isOffPortalSource(source: unknown): boolean {
 
 /**
  * Portal yang didukung halaman Lowongan: enam portal keputusan Hans 1 Desember 2026 (sama dengan panduan peserta UAT)
- * ditambah Breezy (REQ-059). Lowongannya bisa dilamar tanpa login di situs asal. JobStreet, Glints, Kalibrr, LinkedIn,
+ * ditambah Breezy, Teamtailor, dan Manatal (REQ-059). Lowongannya bisa dilamar tanpa login di situs asal. JobStreet, Glints, Kalibrr, LinkedIn,
  * dan lowongan uji [UJI] tidak ditampilkan lagi; datanya di database tidak diubah. Lowongan pribadi off-portal (impor
  * poster, tautan, caption) tetap tampil karena milik pengguna sendiri.
  */
-// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit LOLOS (tests/jobFilters.test.ts) | E2E BELUM
-export const SUPPORTED_PORTAL_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls", "breezy"] as const;
+// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobFilters.test.ts, tests/req059PortalTerbuka.test.ts) | E2E BELUM
+// REQ-059: Breezy, Teamtailor, dan Manatal ditambahkan (formulir publik tanpa login).
+export const SUPPORTED_PORTAL_SOURCES = ["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "dealls", "breezy", "teamtailor", "manatal"] as const;
 export const OFF_PORTAL_SOURCES = ["off_portal_link", "off_portal_poster", "off_portal_caption"] as const;
 
 /** Sumber yang boleh tampil di halaman Lowongan: portal yang didukung atau lowongan off-portal milik pengguna. */

@@ -12,7 +12,7 @@ import { Search, Zap, Loader2, Brain, Target, BookmarkPlus } from "lucide-react"
 import { describeError } from "@/lib/authErrors";
 import { isMockMode } from "@/lib/appConfig";
 import { buildSavedJobRow } from "@/lib/savedJob";
-import { classifyJobChannel, needsBrowserExtension } from "@/lib/applyChannel";
+import { classifyJobChannel, needsBrowserExtension, runsExtensionFirst } from "@/lib/applyChannel";
 import { isHighRiskJob } from "@/lib/jobSafety";
 import { EXTENSION_GUIDE_HREF } from "@/lib/extensionConnect";
 import {
@@ -339,7 +339,12 @@ function JobsPage() {
   };
   const shownJobs = sortByMatch(filteredJobs, orderScoreOf);
   const hasPortalJobs = useMemo(
-    () => shownJobs.some((job) => needsBrowserExtension(classifyJobChannel(job))),
+    () =>
+      shownJobs.some((job) => {
+        const channel = classifyJobChannel(job);
+        // REQ-061: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters) juga dikerjakan ekstensi, jadi banner panduannya ikut tampil.
+        return needsBrowserExtension(channel) || runsExtensionFirst(channel);
+      }),
     [shownJobs],
   );
 
@@ -498,11 +503,11 @@ function JobsPage() {
           >
             <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
               <p>
-                Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (Dealls) diisi lewat Ekstensi Browser{" "}
+                Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (Dealls) atau <strong>Formulir ATS · Ekstensi</strong> (Ashby, Lever, SmartRecruiters) diisi lewat Ekstensi Browser{" "}
                 <strong>khusus laptop (Chrome atau Edge)</strong> dan tidak bisa dipasang di HP. Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
               </p>
               <p className="text-muted-foreground">
-                Memakai HP atau belum memasang ekstensi? Pilih lowongan dari <strong>situs karier perusahaan</strong> (diisi dan dikirim agen server setelah kamu menekan Setujui) atau lamaran <strong>Email Gmail</strong> (dikirim lewat Gmail kamu setelah Setujui).
+                Memakai HP atau belum memasang ekstensi? Pilih lowongan dari <strong>situs karier perusahaan</strong> berlabel Formulir ATS · Agen (diisi dan dikirim agen server setelah kamu menekan Setujui) atau lamaran <strong>Email Gmail</strong> (dikirim lewat Gmail kamu setelah Setujui).
               </p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
                 <Link

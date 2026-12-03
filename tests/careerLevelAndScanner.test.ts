@@ -47,5 +47,5 @@ test("P2-06 & P2-01 wiring: /jobs menyediakan chip Magang/Fresh Grad/SMA-SMK dan
   assert.doesNotMatch(scanner, /workable:\s*'Perlu papan perusahaan'/);
   // Keputusan Hans 1 Des 2026: hanya portal tanpa login; Breezy ditambahkan lewat REQ-059.
   for (const id of ['jobstreet', 'glints', 'kalibrr', 'linkedin']) assert.doesNotMatch(scanner, new RegExp(`id: '${id}'`));
-  assert.match(scanner, /DEFAULT_PLATFORMS = \['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'breezy'\]/);
+  assert.match(scanner, /DEFAULT_PLATFORMS = \['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'breezy', 'teamtailor', 'manatal'\]/);
 });

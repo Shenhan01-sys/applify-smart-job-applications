@@ -18,6 +18,8 @@ const PLATFORM_LABELS: Record<string, string> = {
   off_portal_poster: "Poster Pribadi",
   off_portal_caption: "Caption Pribadi",
   google_forms: "Google Form",
+  teamtailor: "Teamtailor", // REQ-059
+  manatal: "Manatal", // REQ-059
 };
 
 export function platformLabel(source?: string | null): string {

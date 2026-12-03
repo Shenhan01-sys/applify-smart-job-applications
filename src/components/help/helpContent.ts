@@ -131,11 +131,11 @@ export const HELP_FAQ: readonly { question: string; answer: string }[] = [
   },
   {
     question: "Agen sedang mengisi lowongan di situs karier perusahaan",
-    answer: "Lowongan Greenhouse, Lever, Ashby, atau Workable diisi dan dikirim agen di server. Agen juga bisa menunggu kode keamanan dari emailmu.",
+    answer: "Lowongan Greenhouse atau Workable diisi dan dikirim agen di server. Agen juga bisa menunggu kode keamanan dari emailmu.",
   },
   {
     question: "Lowongan portal menunggu Ekstensi Browser",
-    answer: "Portal seperti JobStreet, Glints, Kalibrr, dan Dealls diisi ekstensi di laptop, lalu dikirim sesudah kamu menyetujui. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti. Kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
+    answer: "Portal seperti JobStreet, Glints, Kalibrr, dan Dealls diisi ekstensi di laptop, lalu dikirim sesudah kamu menyetujui. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti. Kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Lowongan Ashby, Lever, dan SmartRecruiters juga langsung dikerjakan ekstensi, karena situs itu sering menampilkan CAPTCHA ke agen server.",
   },
   {
     question: "Kirim lewat email belum siap",

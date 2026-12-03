@@ -542,6 +542,18 @@ export function describeUnreadAgent(): AgentApplyView {
   return { label: AGENT_UNREAD_LABEL, hint: AGENT_UNREAD_HINT, tone: "none", suggestEmail: false };
 }
 
+// STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+/**
+ * Status agen sedang dibaca untuk pertama kali sesudah halaman terbuka (kueri antrean, log, dan klaim belum kembali).
+ * Bukan gagal baca: tanpa pembeda ini setiap kartu disetujui menulis "Status belum terbaca" dan menyuruh Muat ulang
+ * status selama beberapa detik, sementara kartu jalan agen sudah menulis "sudah lengkap" dari datanya sendiri.
+ */
+export const AGENT_LOADING_LABEL = "Memuat status agen...";
+export const AGENT_LOADING_HINT = "Status agen sedang dibaca. Kartu ini diperbarui sendiri begitu selesai.";
+export function describeLoadingAgent(): AgentApplyView {
+  return { label: AGENT_LOADING_LABEL, hint: AGENT_LOADING_HINT, tone: "none", suggestEmail: false };
+}
+
 export function describeAgentApply(row: AgentApplyRow | null | undefined, now: number = Date.now()): AgentApplyView {
   // Pernyataan pengguna mengalahkan kirim yang belum terkonfirmasi; hanya log success yang lebih kuat.
   if (row?.claim_state === "abandoned" && row.log_status !== "success") {

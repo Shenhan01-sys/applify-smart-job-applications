@@ -10,6 +10,7 @@ import {
   describeAgentApply,
   describeExpiredApproval,
   describeHandoffReason,
+  describeLoadingAgent,
   describeSentApproval,
   describeUnreadAgent,
   isAgentApplyActive,
@@ -60,11 +61,14 @@ export default function AgentApplyStatus({
   expired = false,
   sentVia = null,
   agentKnown = true,
+  agentLoading = false,
   onExtensionReconnected,
 }: {
   row: AgentApplyRow | null | undefined;
   /** false = status agen belum terbaca (kueri antrean gagal): tanpa baris, kartu tidak boleh berkata "Agen belum dijalankan". */
   agentKnown?: boolean;
+  /** true = bacaan status agen pertama masih berjalan (UAT-055): "Memuat status agen...", bukan "belum terbaca". */
+  agentLoading?: boolean;
   jobUrl?: string | null;
   /** Masa berlaku persetujuan habis dan agen tidak bekerja lagi: tanpa langkah lanjutan, hanya penjelasan dan tautan ajukan lagi. */
   expired?: boolean;
@@ -79,7 +83,7 @@ export default function AgentApplyStatus({
   const [reconnected, setReconnected] = useState(false);
   if (notQueued && !row) return <NotQueuedNotice route={notQueued} jobUrl={jobUrl} />;
   const sentOverride = !expired && sentVia ? describeSentApproval(row, sentVia) : null;
-  const view = sentOverride ?? (expired ? describeExpiredApproval() : !row && !agentKnown ? describeUnreadAgent() : describeAgentApply(row));
+  const view = sentOverride ?? (expired ? describeExpiredApproval() : !row && !agentKnown && agentLoading ? describeLoadingAgent() : !row && !agentKnown ? describeUnreadAgent() : describeAgentApply(row));
   // Tugas ekstensi hasil pengalihan sedang menunggu: formulir jawabannya disembunyikan selama tugas aktif, jadi pertanyaan yang kosong ditampilkan sebagai daftar.
   const handoff = !expired && !sentOverride && row?.handoff_context && isAgentApplyActive(row) ? row.handoff_context : null;
   // Berhenti sebelum kirim dengan langkah dari ekstensi: daftar bernomor menggantikan kalimat umumnya.

@@ -1,0 +1,36 @@
+// STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
+import { isAgentApplyBusy } from "./agentApplyStatus.ts";
+import { questionsToAnswer } from "./formQuestions.ts";
+import { panelActions, questionsWithOwnForm, type PanelInput, type StatusActionId } from "./outcomeActions.ts";
+
+/**
+ * Kartu yang memberi tahu pengguna "lengkapi langsung di tab lowongan lalu kirim" (log Ekstensi Browser terisi sebagian,
+ * atau pertanyaan yang jawabannya sudah tersimpan tetapi tidak bisa diisi otomatis). Pengguna yang menurutinya mengirim
+ * sendiri di situs lowongan, jadi kartu wajib punya "Sudah terkirim". Tanpa itu status tidak pernah menjadi terkirim
+ * (UAT-055, ElevenLabs Ashby: kolom Location tidak terisi, kartu hanya punya Coba lagi, Lanjutkan di ekstensi, dan Tutup).
+ *
+ * Fungsi ini dipisah dari `panelActions` (lib/outcomeActions.ts): blok needs_action di sana BEKU (UAT-009) dan tidak diubah.
+ */
+export function canFinishByHand(input: PanelInput): boolean {
+  const { stage, row } = input;
+  if (stage !== "needs_action" || input.approvalStatus !== "approved" || !row) return false;
+  if (row.channel !== "extension") return false;
+  if (isAgentApplyBusy(row, input.now)) return false;
+  const partlyFilled = row.log_status === "incomplete" && row.reason === "partly_filled" && (row.remaining_required?.length ?? 0) > 0;
+  // Semua pertanyaan terbuka sudah dijawab sebelum percobaan ini tetapi tetap tidak terisi: tidak ada kolom jawaban lagi.
+  const onlyAnsweredLeft = questionsToAnswer(row).length > 0 && questionsWithOwnForm(row, input.answeredKeys).length === 0;
+  return partlyFilled || onlyAnsweredLeft;
+}
+
+/**
+ * Daftar tindakan yang digambar OutcomeActions: `panelActions` ditambah "Sudah terkirim" (sebelum "Tutup") bila pengguna
+ * diminta melengkapi sendiri di tab lowongan. Selebihnya sama persis dengan `panelActions`.
+ */
+export function cardActions(input: PanelInput): StatusActionId[] {
+  const actions = panelActions(input);
+  if (actions.includes("confirm_sent") || !canFinishByHand(input)) return actions;
+  const next = [...actions];
+  const at = next.indexOf("close");
+  next.splice(at >= 0 ? at : next.length, 0, "confirm_sent");
+  return next;
+}

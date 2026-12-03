@@ -5,6 +5,7 @@
  * Tanpa impor React/Supabase agar dapat diuji langsung lewat `node --test`.
  */
 
+import { EXTENSION_FIRST_BADGE_LABEL } from "./applyChannel.ts";
 import type { JobSafetyReport } from "./jobSafety.ts";
 
 export type OffPortalSourceType = "off_portal_link" | "off_portal_poster" | "off_portal_caption";
@@ -32,6 +33,8 @@ export interface ParsedOffPortalJob {
     emailApplySupported: boolean;
     extensionSupported: boolean;
     manualOnly: boolean;
+    /** REQ-061: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters) yang langsung dikerjakan Ekstensi Browser. */
+    extensionFirst?: boolean;
     reason: string;
   };
   safety: JobSafetyReport;
@@ -257,6 +260,14 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       label: "Formulir Online",
       tone: "manual",
       detail: "Tautan formulir pendaftaran eksternal terdeteksi; siapkan draf di Applify lalu isi di situs formulir.",
+    };
+  }
+  if (job.channel.channel === "public_ats" && job.channel.extensionFirst) {
+    // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
+    return {
+      label: EXTENSION_FIRST_BADGE_LABEL,
+      tone: "extension",
+      detail: "Situs lowongan ini sering menampilkan CAPTCHA ke agen server, jadi lamarannya langsung dikerjakan Ekstensi Browser Applify di laptopmu setelah kamu menyetujui draf.",
     };
   }
   if (job.channel.channel === "public_ats") {

@@ -5,7 +5,9 @@
  * sedangkan teks ekstensi saat itu berkata "berhenti sebelum kirim". Sejak keputusan produk 30 Nov 2026 kedua jalur sama-sama
  * mengirim sendiri, tetapi pengguna tetap tidak tahu jalur mana yang dipakai lowongannya. Fungsi ini memilih satu
  * penjelasan dari `platform` persetujuan, sama seperti pembagian di lib/applyChannel.ts:
- *   1. ATS publik (Greenhouse, Lever, Ashby, dan sejenisnya): agen server mengisi dan menekan kirim sendiri.
+ *   1. ATS publik (Greenhouse, Workable, Breezy, dan sejenisnya): agen server mengisi dan menekan kirim sendiri.
+ *   1b. ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters; REQ-061, keputusan Hans 3 Des 2026): ekstensi langsung, tanpa
+ *      percobaan agen server lebih dulu.
  *   2. Portal berakun yang didukung ekstensi (JobStreet, Glints, Kalibrr, Dealls): ekstensi di laptop mengisi lalu
  *      menekan kirim sendiri sesudah Setujui. Ekstensi baru berhenti bila situs menampilkan CAPTCHA, ada kolom wajib
  *      yang belum terjawab, perlu login, atau cek kirim gagal; pengguna lalu menekan Kirim Sekarang di panel ekstensi.
@@ -13,16 +15,34 @@
  *   3. Lainnya: penjelasan umum yang tetap benar (lamaran bisa terkirim sungguhan, tidak bisa ditarik).
  */
 
-import { approvalDispatchTarget, classifyJobChannel, type JobChannelInput } from "./applyChannel.ts";
+import { EXTENSION_FIRST_ATS, approvalDispatchTarget, classifyJobChannel, isExtensionFirstUrl, type JobChannelInput } from "./applyChannel.ts";
 import { EXTENSION_CONSENT_REQUIRED_TOAST, consentRequiredFrom } from "./extensionConsent.ts";
 
-export type ApproveRoute = "server_agent" | "extension" | "other";
+export type ApproveRoute = "server_agent" | "extension" | "extension_first" | "other";
 
-const SERVER_AGENT_PLATFORMS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "breezy", "applify-uji"]);
+// STATUS REQ-059: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/req059PortalTerbuka.test.ts) | E2E BELUM
+const SERVER_AGENT_PLATFORMS = new Set(["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee", "breezy", "teamtailor", "manatal", "applify-uji"]);
 const EXTENSION_PLATFORMS = new Set(["jobstreet", "glints", "kalibrr", "dealls"]);
+const EXTENSION_FIRST_PLATFORMS = new Set(EXTENSION_FIRST_ATS.map((ats) => ats.platform));
 
-export function approveRouteFor(platform: unknown): ApproveRoute {
+/** Petunjuk tambahan dari baris persetujuan: kanal yang sudah tercatat (apply_channel) dan tautan lowongannya. */
+export interface ApproveRouteHints {
+  applyChannel?: unknown;
+  jobUrl?: unknown;
+}
+
+// STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
+/**
+ * Jalur kirim untuk teks sesudah Setujui. Ashby, Lever, dan SmartRecruiters langsung ke ekstensi: dikenali dari host tautan
+ * lowongan bila ada (label `platform` seperti `off_portal_caption` tidak memberi tahu hostnya), selain itu dari labelnya.
+ * `apply_channel = "extension"` pada baris persetujuan juga berarti ekstensi (BL-018, REQ-061); nilai "worker" tidak dipercaya
+ * karena itu nilai bawaan kolom untuk baris pending lama.
+ */
+export function approveRouteFor(platform: unknown, hints: ApproveRouteHints = {}): ApproveRoute {
   const p = typeof platform === "string" ? platform.trim().toLowerCase() : "";
+  const url = typeof hints.jobUrl === "string" ? hints.jobUrl.trim() : "";
+  if (url ? isExtensionFirstUrl(url) : EXTENSION_FIRST_PLATFORMS.has(p)) return "extension_first";
+  if (hints.applyChannel === "extension") return "extension";
   if (SERVER_AGENT_PLATFORMS.has(p)) return "server_agent";
   if (EXTENSION_PLATFORMS.has(p)) return "extension";
   return "other";
@@ -33,12 +53,14 @@ export const AFTER_APPROVE_TEXT: Record<ApproveRoute, string> = {
     "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini. Bila situsnya pernah menahan agen dengan CAPTCHA, persetujuan berikutnya dikerjakan Ekstensi Browser Applify di laptopmu.",
   extension:
     "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini lalu mengisi formulir dan mengirimnya. Bila situs meminta kamu masuk ke akun pelamar dan kamu belum masuk, ekstensi menunggu sampai kamu masuk. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
+  extension_first:
+    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs lowongan ini, mengisi formulir, lalu mengirimnya. Situs seperti ini sering menampilkan CAPTCHA ke agen server, jadi lamaran ini tidak dicoba lewat server lebih dulu. Bila CAPTCHA atau kolom wajib yang belum terjawab muncul, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Ekstensi harus terpasang dan tersambung; bila belum, kartunya di halaman Persetujuan menunjukkan langkah berikutnya. Lamaran yang sudah terkirim tidak bisa ditarik.",
   other:
     "Setujui berarti lamaran ini boleh dikirim ke perusahaan atas namamu, dan lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin melamar.",
 };
 
-export function afterApproveText(platform: unknown): string {
-  return AFTER_APPROVE_TEXT[approveRouteFor(platform)];
+export function afterApproveText(platform: unknown, hints: ApproveRouteHints = {}): string {
+  return AFTER_APPROVE_TEXT[approveRouteFor(platform, hints)];
 }
 
 /**
