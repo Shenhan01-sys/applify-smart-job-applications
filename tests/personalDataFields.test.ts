@@ -91,6 +91,35 @@ test("personalFieldForLabel: label yang bukan satu isian Data Pribadi tidak dipe
   for (const value of [null, undefined, 42, {}, []]) assert.equal(personalFieldForLabel(value), null);
 });
 
+// Review sesi utama REQ-053 (3 Des 2026): label tentang hal atau orang lain dipetakan terlalu luas.
+test("REQ-053: kewarganegaraan, tempat lahir, kontak darurat, perusahaan, pasangan, referensi tidak dipetakan", () => {
+  for (const label of [
+    "Country of citizenship",
+    "Country of birth",
+    "Nationality",
+    "City of birth",
+    "Company city",
+    "Emergency contact phone",
+    "Employer address",
+    "Spouse phone",
+    "Reference phone number",
+    "Kota lahir",
+    "Nomor HP kontak darurat",
+    "Alamat perusahaan",
+    "Work phone",
+    "Mailing address",
+  ]) {
+    assert.equal(personalFieldForLabel(label), null, label);
+  }
+  // Isian milik pelamar sendiri tetap dipetakan.
+  assert.equal(personalFieldForLabel("Phone"), "phone_number");
+  assert.equal(personalFieldForLabel("Country"), "country");
+  assert.equal(personalFieldForLabel("Location (City)"), "current_city");
+  // Label yang tidak dipetakan tidak diminta dan tidak ditandai "diisi dari Data Pribadi".
+  assert.deepEqual(missingPersonalFields(["Country of citizenship", "Emergency contact phone"], {}), []);
+  assert.equal(personalFieldCovered("Country of birth", { country: "Indonesia" }), false);
+});
+
 test("personalFieldForLabel: hanya label yang juga dianggap Data Pribadi oleh petunjuk lama", () => {
   const labels = ["Phone", "Location (City)", "Country", "Zip code", "Nama depan", "LinkedIn Profile", "Email", "Are you authorized to work in Indonesia?"];
   for (const label of labels) {

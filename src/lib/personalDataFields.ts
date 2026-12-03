@@ -54,6 +54,14 @@ export interface MissingPersonalField extends PersonalFieldDef {
 const DIAL_CODE = /\b(?:country|dial(?:ing)?|calling|area|phone)\s+code\b|\bkode\s+(?:negara|telepon|telp|area|panggilan)\b/i;
 /** "Email address", "Website address", "IP address" bukan alamat tempat tinggal. */
 const NOT_A_HOME_ADDRESS = /\b(?:e-?mail|web(?:site)?|url|ip)\s+address\b/i;
+// STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts) | E2E BELUM
+/**
+ * Label tentang hal lain atau orang lain: kewarganegaraan, tempat lahir, kontak darurat, perusahaan/pemberi kerja,
+ * pasangan, referensi, wali. Perencana backend juga tidak mengisinya dari Data Pribadi (COUNTRY_LABEL_RE dan
+ * OTHER_PERSON_CONTEXT_RE di backend/services/extension-planner.ts), jadi modal tidak boleh memintanya (review REQ-053).
+ */
+const OTHER_CONTEXT =
+  /\b(?:citizen(?:ship)?|nationality|kewarganegaraan|warga negara|birth|born|lahir|emergency|darurat|employer|company|perusahaan|kantor|office|work|business|spouse|suami|istri|reference|references|referee|referensi|guardian|wali|parent|orang tua|next of kin|billing|shipping|mailing)\b/i;
 /** Kalimat tanya, bukan nama isian. */
 const QUESTION = /\?\s*$|^\s*(?:are|do|does|did|have|has|will|can|could|would|is|apakah|bersedia)\b/i;
 
@@ -71,7 +79,7 @@ const RULES: ReadonlyArray<readonly [PersonalFieldKey, RegExp]> = [
 export function personalFieldForLabel(label: unknown): PersonalFieldKey | null {
   if (!isPersonalDataLabel(label)) return null;
   const text = (label as string).trim();
-  if (QUESTION.test(text) || DIAL_CODE.test(text)) return null;
+  if (QUESTION.test(text) || DIAL_CODE.test(text) || OTHER_CONTEXT.test(text)) return null;
   const hits: PersonalFieldKey[] = [];
   for (const [key, pattern] of RULES) {
     if (key === "street" && NOT_A_HOME_ADDRESS.test(text)) continue;
