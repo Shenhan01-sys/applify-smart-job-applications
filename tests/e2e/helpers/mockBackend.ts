@@ -489,6 +489,14 @@ export class MockBackend {
       return route.fulfill({ status: 201, body: "" });
     }
 
+    // REQ-053: Hapus jawaban tersimpan di Pengaturan (formAnswerService.deleteAnswer: delete().eq("id", id)).
+    if (method === "DELETE" && table === "user_form_answers") {
+      const id = url.searchParams.get("id")?.replace(/^eq\./, "") ?? "";
+      this.restWrites.push({ seq: ++callSeq, method, path, search: url.search, body: null, authorization: request.headers()["authorization"] ?? null });
+      this.state.answers = this.state.answers.filter((a) => a.id !== id);
+      return route.fulfill({ status: 204, body: "" });
+    }
+
     this.unmocked.push(`SUPABASE ${method} ${path}`);
     return route.fulfill(json(501, { message: "not_mocked", path }));
   }

@@ -269,6 +269,23 @@ test.describe("Pengaturan: jawaban formulir tersimpan", () => {
     await expect(section.getByText("Tidak ada jawaban yang cocok.")).toBeVisible();
   });
 
+  // REQ-053: fokus tidak jatuh ke body sesudah tombol yang ditekan hilang.
+  test("fokus sesudah Simpan sunting kembali ke baris itu, dan sesudah Hapus pindah ke baris berikutnya", async ({ app, backend }) => {
+    seed(backend, 3);
+    await app.goto("/settings");
+    const section = app.getByRole("region", { name: "Jawaban formulir tersimpan" });
+    const toggle = (text: string) => section.locator("button[aria-expanded]").filter({ hasText: text });
+    await toggle("What are your salary expectations?").click();
+    await section.getByRole("button", { name: "Ubah jawaban: What are your salary expectations?" }).click();
+    await section.getByRole("button", { name: "Simpan", exact: true }).click();
+    await expect(toggle("What are your salary expectations?")).toBeFocused();
+
+    await section.getByRole("button", { name: "Hapus jawaban: What are your salary expectations?" }).click();
+    await section.getByRole("button", { name: "Ya, hapus" }).click();
+    await expect(toggle("What are your salary expectations?")).toHaveCount(0);
+    await expect(toggle("Berapa ekspektasi gaji bulanan Anda?")).toBeFocused();
+  });
+
   test("sedikit jawaban: tanpa kolom cari dan tanpa Tampilkan semua", async ({ app, backend }) => {
     seed(backend, 3);
     await app.goto("/settings");

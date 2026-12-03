@@ -63,7 +63,8 @@ test("REQ-049: komponen Jawaban tersimpan memakai daftar lipat dan pencarian ber
   assert.ok(SAVED_ANSWERS_SEARCH_MIN > 1);
   assert.match(src, /rows\.length >= SAVED_ANSWERS_SEARCH_MIN &&/);
   assert.match(src, /aria-expanded=\{open\}/);
-  assert.match(src, /aria-controls=\{panelId\}/);
+  // REQ-053: aria-controls hanya saat panelnya dirender.
+  assert.match(src, /aria-controls=\{open \? panelId : undefined\}/);
   assert.match(src, /filterSavedAnswers\(rows, query\)/);
   assert.match(src, /visibleSavedAnswers\(/);
   // Tombol Ubah dan Hapus tetap punya nama yang menyebut pertanyaannya.

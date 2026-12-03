@@ -9,7 +9,8 @@ test("REQ-049: kartu impor sekunder dilipat, tetapi terbuka sendiri saat membaca
   const card = read("../src/components/profile/LinkedInImportCard.tsx");
   assert.match(card, /const showBody = !secondary \|\| expanded \|\| reading \|\| !!error \|\| phase !== "idle";/);
   assert.match(card, /aria-expanded=\{showBody\}/);
-  assert.match(card, /aria-controls="li-import-body"/);
+  // REQ-053: aria-controls hanya menunjuk badan kartu saat badan itu ada di halaman.
+  assert.match(card, /aria-controls=\{showBody \? "li-import-body" : undefined\}/);
   // Persetujuan AI dan input berkas hanya ada di dalam badan kartu; pesan galat dan alasan terkunci di luar lipatan.
   const body = card.slice(card.indexOf('<div id="li-import-body">'), card.indexOf("{reading && ("));
   assert.match(body, /id="li-import-ai-consent"/);

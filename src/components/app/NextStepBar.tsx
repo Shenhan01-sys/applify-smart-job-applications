@@ -27,6 +27,7 @@ function readHidden(): string | null {
  * Satu baris di atas isi halaman: langkah checklist yang belum selesai dan tombol ke halamannya (lib/nextStepBar.ts).
  * Galat membaca data cukup menyembunyikan bilah; halaman tetap jalan.
  */
+// STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewPolish.test.ts) | E2E BELUM (target sentuh 44 px)
 export function NextStepBar({ path }: { path: string }) {
   const { user } = useAuth();
   const [checklist, setChecklist] = useState<Checklist | null>(null);
@@ -76,7 +77,7 @@ export function NextStepBar({ path }: { path: string }) {
       {state.showButton && (
         <Link
           to={state.step.to}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-3 text-sm font-semibold text-white hover:bg-[#0256d3]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-3 text-sm font-semibold text-white hover:bg-[#0256d3]"
         >
           {state.step.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
@@ -85,7 +86,7 @@ export function NextStepBar({ path }: { path: string }) {
         type="button"
         onClick={hide}
         aria-label="Sembunyikan langkah berikutnya"
-        className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-black/[5%]"
+        className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-black/[5%]"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

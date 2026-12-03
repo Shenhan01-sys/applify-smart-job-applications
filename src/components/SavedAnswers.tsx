@@ -41,6 +41,15 @@ export default function SavedAnswers() {
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
 
+  // STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewPolish.test.ts, e2e settings.spec) | E2E BELUM
+  // Fokus tidak boleh jatuh ke body sesudah tombol yang ditekan hilang (Simpan/Batal sunting, Ya hapus): pindahkan
+  // ke tombol pembuka baris itu, atau sesudah hapus ke baris berikutnya (atau keterangan jumlah bila daftar habis).
+  const focusAfter = (id: string | null) =>
+    window.requestAnimationFrame(() => {
+      const target = (id && document.getElementById(`${uid}-toggle-${id}`)) || document.getElementById(`${uid}-count`);
+      target?.focus();
+    });
+
   const toggle = (id: string) =>
     setOpenIds((prev) => {
       const next = new Set(prev);
@@ -59,7 +68,6 @@ export default function SavedAnswers() {
         else setLoadError("Jawaban tersimpan belum bisa dimuat. Coba lagi.");
       });
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
 
   const startEdit = (row: SavedAnswer) => {
@@ -80,6 +88,7 @@ export default function SavedAnswers() {
       await saveAnswers([{ question_key: row.question_key, question_label: row.question_label, answer }]);
       setRows((list) => (list ?? []).map((r) => (r.id === row.id ? { ...r, answer, updated_at: new Date().toISOString() } : r)));
       setEditingId(null);
+      focusAfter(row.id);
     } catch (err) {
       setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa disimpan. Coba lagi.") });
     } finally {
@@ -92,7 +101,11 @@ export default function SavedAnswers() {
     setRowError(null);
     try {
       await deleteAnswer(row.id);
-      setRows((list) => (list ?? []).filter((r) => r.id !== row.id));
+      const list = rows ?? [];
+      const at = list.findIndex((r) => r.id === row.id);
+      const neighbour = list[at + 1] ?? list[at - 1] ?? null;
+      setRows((current) => (current ?? []).filter((r) => r.id !== row.id));
+      focusAfter(neighbour?.id ?? null);
       setConfirmId(null);
     } catch (err) {
       setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa dihapus. Coba lagi.") });
@@ -141,7 +154,7 @@ export default function SavedAnswers() {
           />
         </div>
       )}
-      <p className="text-xs text-muted-foreground" aria-live="polite">{savedAnswersCountText(rows.length, filtered.length, query)}</p>
+      <p id={`${uid}-count`} tabIndex={-1} className="text-xs text-muted-foreground focus:outline-none" aria-live="polite">{savedAnswersCountText(rows.length, filtered.length, query)}</p>
       {shown.length > 0 && (
         <ul className="divide-y divide-black/[7%] overflow-hidden rounded-xl border border-black/[8%] bg-white">
           {shown.map((row) => {
@@ -156,7 +169,8 @@ export default function SavedAnswers() {
                   type="button"
                   onClick={() => { if (!editing) toggle(row.id); }}
                   aria-expanded={open}
-                  aria-controls={panelId}
+                  aria-controls={open ? panelId : undefined}
+                  id={`${uid}-toggle-${row.id}`}
                   className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50"
                 >
                   <span className="min-w-0 flex-1">
@@ -184,7 +198,7 @@ export default function SavedAnswers() {
                           <button type="button" onClick={() => saveEdit(row)} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3] transition disabled:cursor-not-allowed disabled:opacity-60">
                             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Simpan
                           </button>
-                          <button type="button" onClick={() => { setEditingId(null); setRowError(null); }} disabled={busy} className={BUTTON}>Batal</button>
+                          <button type="button" onClick={() => { setEditingId(null); setRowError(null); focusAfter(row.id); }} disabled={busy} className={BUTTON}>Batal</button>
                         </div>
                       </div>
                     ) : (

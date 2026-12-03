@@ -58,7 +58,6 @@ interface ApprovalReviewModalProps {
 type PersonalSettingsRow = Record<string, unknown>
 type PersonalLoad = 'idle' | 'loading' | 'ready' | 'error'
 
-
 const REJECT_PRESETS = [
   "Posisi kurang cocok",
   "Gaji belum sesuai",
@@ -583,6 +582,13 @@ function PersonalDataInline({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState('')
+  // STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewPolish.test.ts, e2e approvals.spec) | E2E BELUM
+  // Sesudah tersimpan, isian dan tombol Simpan hilang (kolomnya tidak kosong lagi): fokus dipindah ke kabar tersimpan,
+  // bukan jatuh ke body (review REQ-053).
+  const savedRef = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (saved) savedRef.current?.focus()
+  }, [saved])
 
   if (personalFieldKeys(emptyLabels).length === 0 || loadState === 'error') return <>{fallback}</>
   if (loadState !== 'ready') {
@@ -714,7 +720,7 @@ function PersonalDataInline({
       )}
       <div role="status" aria-live="polite">
         {saved && (
-          <p data-testid="approval-personal-data-saved" className="mt-2 font-semibold text-emerald-800">
+          <p ref={savedRef} tabIndex={-1} data-testid="approval-personal-data-saved" className="mt-2 font-semibold text-emerald-800 focus:outline-none">
             {PERSONAL_FORM_TEXT.saved}
           </p>
         )}

@@ -243,7 +243,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 aria-expanded={showBody}
-                aria-controls="li-import-body"
+                aria-controls={showBody ? "li-import-body" : undefined}
                 className="-mx-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-left hover:text-[#0A5BE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
               >
                 <FileUp className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Opsi lain: Impor dari PDF LinkedIn

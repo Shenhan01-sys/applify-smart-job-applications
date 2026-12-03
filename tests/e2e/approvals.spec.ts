@@ -1268,6 +1268,8 @@ test.describe("Persetujuan: lengkapi data pribadi di modal", () => {
     await form.getByRole("button", { name: "Simpan data pribadi" }).click();
 
     await expect(dialog.getByTestId("approval-personal-data-saved")).toHaveText("Tersimpan. Agen memakai data ini saat mengisi formulir sesudah kamu menyetujui.");
+    // REQ-053: isian dan tombol Simpan hilang sesudah tersimpan; fokus pindah ke kabar tersimpan, bukan ke body.
+    await expect(dialog.getByTestId("approval-personal-data-saved")).toBeFocused();
     // Hanya dua kolom yang dikirim (pembaruan parsial), dan pengaturan lain di tiruan backend tidak hilang.
     const puts = backend.callsTo("PUT", "/api/automation/settings");
     expect(puts).toHaveLength(1);

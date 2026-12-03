@@ -127,7 +127,8 @@ function AutomationSettingsPage() {
         await automationApi.updateSettings(nextSettings);
       }
       setSettings(nextSettings);
-      setShowSaved(true); setSavedOnce(true);
+      setShowSaved(true);
+      setSavedOnce(true);
       setTimeout(() => setShowSaved(false), 2000);
     } catch (error) {
       toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'));

@@ -238,7 +238,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
           onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           onClick={onOpen}
-          className="mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-lg bg-[#0A5BE0]/[6%] text-xs font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/[12%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
+          className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0A5BE0]/[6%] text-xs font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/[12%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
         >
           Lihat detail
         </button>
