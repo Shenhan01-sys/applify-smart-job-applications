@@ -83,7 +83,8 @@ test("useJobSearch.searchJobs meneruskan query backend, dan null pada jawaban ga
   assert.match(hook, /stats: sourceStats, query \}/);
   assert.equal((hook.match(/stats: \[\], query: null, (?:cancelled|failed): true/g) ?? []).length, 2, "dibatalkan dan gagal");
   // STATUS ditandai di atas blok yang diubah.
-  assert.match(hook, /\/\/ STATUS UAT-063: DIPERBAIKI 2026-12-04[^\n]*\n[^\n]*\n[^\n]*\n\s*const query = /);
+  // Penanda boleh berstatus DIPERBAIKI atau SELESAI (dinaikkan sesudah E2E 4 Des 2026).
+  assert.match(hook, /\/\/ STATUS UAT-063: (?:DIPERBAIKI 2026-12-04|SELESAI)[^\n]*\n[^\n]*\n[^\n]*\n\s*const query = /);
 });
 
 test("AIJobScanner: kata kunci dikosongkan saat mulai, diisi dari query backend, dan tampil sebagai teks polos dengan data-testid scan-keywords", () => {
@@ -101,7 +102,7 @@ test("AIJobScanner: kata kunci dikosongkan saat mulai, diisi dari query backend,
   assert.ok(scanner.indexOf('data-testid="scan-keywords"') > scanner.indexOf("Scan stages log"));
   assert.ok(scanner.indexOf('data-testid="scan-keywords"') < scanner.indexOf('data-testid="search-hints"'));
   // STATUS ditandai di atas tiap blok yang diubah (state, pengisian, tampilan).
-  assert.equal((scanner.match(/STATUS UAT-063: DIPERBAIKI 2026-12-04 \| unit\+integrasi LOLOS \(tests\/scanKeywordsUat063\.test\.ts\) \| E2E BELUM/g) ?? []).length, 3);
+  assert.equal((scanner.match(/STATUS UAT-063: (?:DIPERBAIKI 2026-12-04|SELESAI) \| unit\+integrasi LOLOS \(tests\/scanKeywordsUat063\.test\.ts\) \| E2E (?:BELUM|LOLOS)/g) ?? []).length, 3);
 });
 
 test("pembacaan kesiapan pencarian: savedKeywords dibaca dari search_keywords Pengaturan Agen lewat hasSavedKeywords", () => {
