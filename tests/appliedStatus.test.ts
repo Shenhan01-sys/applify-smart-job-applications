@@ -51,15 +51,16 @@ test("lowongan yang sama sudah terkirim (Insider One): 'Sudah dilamar pada <tang
   assert.equal(v.warning, null);
 });
 
-test("perusahaan sama (Cermati vs Cermati.com): 'Sudah melamar ke <perusahaan> pada <tanggal>' dan lowongan yang dilamar", () => {
+test("perusahaan sama posisi berbeda (UAT-065, Cermati vs Cermati.com): lencana info tampil, tombol tetap aktif dengan catatan", () => {
   const v = appliedView(all[J("5")]);
   assert.equal(v.badges.length, 1);
   assert.equal(v.badges[0].tone, "company");
   assert.equal(v.badges[0].text, "Sudah melamar ke Cermati pada 4 Desember 2026");
   assert.equal(v.badges[0].detail, "Lowongan yang dilamar: Software Engineer In Test Automation Testing (junior- senior level) di Cermati.com.");
-  assert.equal(v.applyDisabled, true);
-  assert.equal(v.applyLabel, "Perusahaan sudah dilamar");
-  assert.equal(v.applyReason, SAME_COMPANY_REASON);
+  assert.equal(v.applyDisabled, false);
+  assert.equal(v.applyLabel, null);
+  assert.equal(v.applyReason, null);
+  assert.equal(v.warning, SAME_COMPANY_WARNING);
 });
 
 test("amarbank vs Amar Bank: nama pada kartu dipakai di teks, tanggal 29 November 2026 sama dengan pesan penjaga", () => {
@@ -86,12 +87,14 @@ test("nama sama persis tanpa judul: tidak ada kalimat tambahan yang mengulang na
   assert.equal(none.badges[0].text, "Sudah melamar ke Acme sebelumnya");
 });
 
-test("persetujuan menunggu di perusahaan yang sudah dilamar (amarbank): dua lencana, tautan ke /approvals, tombol nonaktif", () => {
+test("persetujuan menunggu di perusahaan sama posisi berbeda (UAT-065, amarbank): dua lencana, tautan ke /approvals, tombol aktif 'Lanjutkan lamaran'", () => {
   const v = appliedView(all[J("2")]);
   assert.deepEqual(v.badges.map((b) => b.tone), ["company", "progress"]);
   assert.equal(v.badges[1].text, "Menunggu persetujuanmu");
   assert.deepEqual(v.badges[1].link, { to: "/approvals", label: "Buka Persetujuan" });
-  assert.equal(v.applyDisabled, true);
+  assert.equal(v.applyDisabled, false);
+  assert.equal(v.applyLabel, CONTINUE_APPLICATION_LABEL);
+  assert.equal(v.warning, SAME_COMPANY_WARNING);
 });
 
 test("draf siap dan draf baru: tautan status, tombol tetap aktif dan jadi 'Lanjutkan lamaran' (jendela membuka draf yang ada)", () => {
@@ -108,11 +111,23 @@ test("draf siap dan draf baru: tautan status, tombol tetap aktif dan jadi 'Lanju
   assert.equal(draft.applyLabel, CONTINUE_APPLICATION_LABEL);
 });
 
-test("Amartha: draf siap sekaligus perusahaan sudah dilamar = diblokir, label tetap 'Perusahaan sudah dilamar'", () => {
+test("Amartha (UAT-065): draf siap sekaligus perusahaan pernah dilamar posisi lain = tombol aktif 'Lanjutkan lamaran'", () => {
   const v = appliedView(all[J("8")]);
   assert.deepEqual(v.badges.map((b) => b.tone), ["company", "progress"]);
+  assert.equal(v.applyDisabled, false);
+  assert.equal(v.applyLabel, CONTINUE_APPLICATION_LABEL);
+  assert.equal(v.warning, SAME_COMPANY_WARNING);
+});
+
+test("UAT-065 fallback server lama: bila server masih mengirim blocks_apply=true untuk same_company, alasan tetap tersedia", () => {
+  const v = appliedView({
+    sent: { kind: "same_company", submitted_at: null, date_label: "4 Desember 2026", company: "Team Online", prior_company: "Team Online", prior_title: "IT Tester", application_id: "a" },
+    in_progress: null,
+    blocks_apply: true,
+    guard_applies: true,
+  });
   assert.equal(v.applyDisabled, true);
-  assert.equal(v.applyLabel, "Perusahaan sudah dilamar");
+  assert.equal(v.applyReason, SAME_COMPANY_REASON);
 });
 
 test("kanal manual (LinkedIn): peringatan saja, tombol tidak dinonaktifkan dan teksnya bawaan", () => {

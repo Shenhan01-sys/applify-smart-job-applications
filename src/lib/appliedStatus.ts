@@ -1,11 +1,13 @@
-// STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
+// STATUS UAT-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+// Sebelumnya UAT-023 BEKU; dibuka atas izin Hans 4 Des 2026 (REQ-072): posisi berbeda di perusahaan sama tampil sebagai info tanpa memblokir tombol Lamar.
 /**
- * Penanda "sudah dilamar" di daftar lowongan (UAT-023, REQ-038).
+ * Penanda "sudah dilamar" di daftar lowongan (UAT-023, REQ-038, diperbarui UAT-065/REQ-072).
  *
  * Server (POST /api/jobs/applied-status, backend services/applied-status.ts) memakai aturan yang sama dengan penjaga
- * lamaran ganda saat Setujui (409 already_applied): satu lowongan satu lamaran, dan satu perusahaan satu lamaran
- * (nama dinormalkan, jadi "Cermati" = "Cermati.com"). Berkas ini hanya mengubah jawaban server menjadi teks dan
- * keadaan tombol. Tidak ada aturan perusahaan di sini, supaya tidak ada aturan kedua yang bisa berbeda dari penjaga.
+ * lamaran ganda saat Setujui (409 already_applied): satu lowongan/posisi satu lamaran; posisi berbeda di perusahaan
+ * yang sama tetap diperbolehkan (`blocks_apply: false`, tampil sebagai info saja). Berkas ini hanya mengubah jawaban
+ * server menjadi teks dan keadaan tombol. Tidak ada aturan perusahaan di sini, supaya tidak ada aturan kedua yang bisa
+ * berbeda dari penjaga.
  *
  * TypeScript murni tanpa impor, supaya jalan di bawah `node --test`. Masukan dari server tidak dipercaya: bentuk yang
  * rusak tidak pernah melempar galat, hanya tidak menghasilkan penanda.
@@ -157,8 +159,9 @@ export const SAME_JOB_REASON =
   "Lamaran ke lowongan ini sudah terkirim. Applify tidak mengirim dua kali ke lowongan yang sama, jadi kuota AI tidak dipakai.";
 export const SAME_COMPANY_REASON =
   "Applify hanya mengirim satu lamaran per perusahaan agar tidak dobel. Draf untuk lowongan ini akan ditolak saat disetujui, jadi kuota AI tidak dipakai.";
+// STATUS UAT-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
 export const SAME_COMPANY_WARNING =
-  "Lowongan ini dilamar lewat email atau manual, jadi Applify tidak menolaknya otomatis. Lamar hanya bila kamu memang ingin melamar dua kali ke perusahaan yang sama.";
+  "Kamu sudah pernah melamar posisi lain di perusahaan ini. Selama posisinya berbeda, kamu tetap boleh melamar.";
 export const CONTINUE_APPLICATION_LABEL = "Lanjutkan lamaran";
 
 /** Tampilan penanda untuk satu lowongan. Tanpa status = tampilan kosong (tombol Lamar bawaan). */
