@@ -334,6 +334,30 @@ export class MockBackend {
       return route.fulfill(json(404, { error: "Approval request not found" }));
     }
 
+    // UAT-062: PATCH /api/approvals/:id/answers, aturan sama dengan backend: hanya pending, hanya kartu di editable_questions.
+    const patchAnswer = path.match(/^\/api\/approvals\/([^/]+)\/answers$/);
+    if (method === "PATCH" && patchAnswer) {
+      const id = decodeURIComponent(patchAnswer[1]);
+      const { question, answer } = (body ?? {}) as { question?: string; answer?: string };
+      const row = s.pending.find((a) => a.id === id);
+      if (!row) {
+        return route.fulfill(
+          s.history.some((a) => a.id === id)
+            ? json(409, { error: "Approval request was already processed", code: "already_processed" })
+            : json(404, { error: "Approval request not found" }),
+        );
+      }
+      const cards = (Array.isArray(row.answers) ? row.answers : []) as Row[];
+      const card = cards.find((c) => c.question === question);
+      if (!card) return route.fulfill(json(404, { error: "Jawaban untuk pertanyaan itu tidak ditemukan", code: "answer_not_found" }));
+      if (!Array.isArray(row.editable_questions) || !row.editable_questions.includes(question)) {
+        return route.fulfill(json(422, { error: "Jawaban ini diambil dari Profil atau Pengaturan Agen", code: "answer_not_editable" }));
+      }
+      const { note: _note, ...rest } = card;
+      row.answers = cards.map((c) => (c === card ? { ...rest, answer: String(answer ?? "").trim(), source: "user", needs_review: false, confidence: 1 } : c));
+      return route.fulfill(json(200, { success: true, approval: row }));
+    }
+
     const detail = path.match(/^\/api\/approvals\/([^/]+)$/);
     if (method === "GET" && detail) {
       const row = s.approvalDetail[decodeURIComponent(detail[1])];

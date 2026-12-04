@@ -18,12 +18,19 @@ import {
 } from '@/lib/personalDataFields'
 import {
   LEVEL_LABEL,
+  MAX_ANSWER_EDIT_LENGTH,
   SOURCE_LABEL,
+  answerDraftChanged,
+  answerDraftError,
+  applyLocalAnswerEdit,
+  canEditAnswer,
   confidenceLevel,
+  editableQuestionSet,
   countNeedingAttention,
   needsAttention,
   normalizeAnswers,
   rejectReasonHint,
+  showsConfidence,
 } from '@/lib/answerReview'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -41,6 +48,8 @@ interface ApprovalRequest {
   cover_letter?: string
   /** jsonb from approval_requests.answers; cleaned by normalizeAnswers() before use */
   answers?: unknown
+  /** UAT-062: teks pertanyaan kartu yang boleh disunting (diisi server pada persetujuan pending). */
+  editable_questions?: unknown
   resume_url?: string
   status: string
   expires_at: string
@@ -56,6 +65,8 @@ interface ApprovalReviewModalProps {
   /** `consentRequired`: lamaran belum diantre; pengguna harus mengizinkan Ekstensi Browser di kartu persetujuan (tab Menunggu). */
   onApproved: (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => void
   onRejected: () => void
+  /** UAT-062: daftar jawaban terbaru sesudah satu jawaban disunting dan tersimpan, supaya daftar di halaman ikut diperbarui. */
+  onAnswersChanged?: (approvalId: string, answers: unknown) => void
 }
 
 /** Pengaturan agen apa adanya dari GET /api/automation/settings (kunci dikenali lewat lib/personalDataFields). */
@@ -76,6 +87,7 @@ export default function ApprovalReviewModal({
   onClose,
   onApproved,
   onRejected,
+  onAnswersChanged,
 }: ApprovalReviewModalProps) {
   const [loading, setLoading] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
@@ -140,8 +152,59 @@ export default function ApprovalReviewModal({
     ? { value: Math.round(minutesLeft / 60), unit: 'jam' }
     : { value: minutesLeft, unit: 'menit' }
   const edited = editedCoverLetter !== (request.cover_letter || '')
-  const answers = normalizeAnswers(request.answers)
+  // STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+  // Jawaban formulir yang bisa disunting: salinan lokal dari request.answers, diganti daftar terbaru dari server sesudah simpan.
+  const [answersRaw, setAnswersRaw] = useState<unknown>(request.answers)
+  const [editingQuestion, setEditingQuestion] = useState<string | null>(null)
+  const [answerDraft, setAnswerDraft] = useState('')
+  const [answerError, setAnswerError] = useState<string | null>(null)
+  const [savingAnswer, setSavingAnswer] = useState(false)
+  useEffect(() => {
+    setAnswersRaw(request.answers)
+  }, [request.id, request.answers])
+  useEffect(() => {
+    setEditingQuestion(null)
+    setAnswerError(null)
+  }, [request.id])
+  const answers = normalizeAnswers(answersRaw)
+  const editableQuestions = editableQuestionSet(request.editable_questions)
   const needAttention = countNeedingAttention(answers)
+  const editedSaved = answers.find((a) => a.question === editingQuestion)
+  // Suntingan yang belum disimpan tidak ikut terkirim: Setujui ditahan sampai disimpan atau dibatalkan.
+  const unsavedAnswerEdit = editingQuestion !== null && answerDraftChanged(editedSaved?.answer ?? '', answerDraft)
+
+  const startAnswerEdit = (question: string, current: string) => {
+    setEditingQuestion(question)
+    setAnswerDraft(current)
+    setAnswerError(null)
+  }
+  const cancelAnswerEdit = () => {
+    setEditingQuestion(null)
+    setAnswerError(null)
+  }
+  const saveAnswerEdit = async () => {
+    if (editingQuestion === null) return
+    const problem = answerDraftError(answerDraft)
+    if (problem) {
+      setAnswerError(problem)
+      return
+    }
+    setSavingAnswer(true)
+    setAnswerError(null)
+    try {
+      const result = await automationApi.updateApprovalAnswer(request.id, editingQuestion, answerDraft.trim())
+      const fromServer = result?.approval?.answers
+      const next = Array.isArray(fromServer) ? fromServer : applyLocalAnswerEdit(answersRaw, editingQuestion, answerDraft)
+      setAnswersRaw(next)
+      onAnswersChanged?.(request.id, next)
+      setEditingQuestion(null)
+      toast.success('Jawaban disimpan.')
+    } catch (error: any) {
+      setAnswerError(describeApiError(error, 'Jawaban belum tersimpan. Coba lagi.'))
+    } finally {
+      setSavingAnswer(false)
+    }
+  }
   // Jawaban kosong untuk isian Data Pribadi (telepon, negara, kota, ...): tab itu di Pengaturan Agen belum diisi.
   const personalHint = personalDataHint(answers.filter((a) => a.answer.trim() === '').map((a) => a.question))
   // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM
@@ -366,6 +429,7 @@ export default function ApprovalReviewModal({
                   <span>Semua berkeyakinan tinggi.</span>
                 )}{' '}
                 Isian pada formulir lowongan yang sebenarnya dibaca agen setelah persetujuan.
+                {answers.some((a) => canEditAnswer(a, editableQuestions)) && ' Jawaban tulisan AI bisa kamu sunting dengan tombol Edit.'}
               </p>
               {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM */}
               {personalHint && (
@@ -405,24 +469,89 @@ export default function ApprovalReviewModal({
                         attention ? 'border-[#D9741A]/50 bg-[#D9741A]/5' : 'border-[#16150F]/10'
                       }`}
                     >
-                      <div className="mb-1 flex items-center justify-between gap-2">
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                         <span className="min-w-0 break-words text-sm font-medium">{answer.question}</span>
-                        {attention && (
-                          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#D9741A]">
-                            <AlertTriangle className="h-3 w-3" />
-                            Perlu dicek
-                          </span>
-                        )}
+                        <span className="flex shrink-0 items-center gap-2">
+                          {attention && (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#D9741A]">
+                              <AlertTriangle className="h-3 w-3" />
+                              Perlu dicek
+                            </span>
+                          )}
+                          {/* STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM */}
+                          {canEditAnswer(answer, editableQuestions) && editingQuestion !== answer.question && (
+                            <button
+                              type="button"
+                              data-testid="answer-edit-button"
+                              aria-label={`Edit jawaban: ${answer.question}`}
+                              onClick={() => startAnswerEdit(answer.question, answer.answer)}
+                              disabled={loading || savingAnswer}
+                              className="flex min-h-11 items-center gap-1 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] transition hover:border-[#0A5BE0] disabled:opacity-60"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              Edit
+                            </button>
+                          )}
+                        </span>
                       </div>
-                      <p className="text-sm text-[#16150F]/80">
-                        {answer.answer.trim() ? (
-                          answer.answer
-                        ) : personalCovered(answer.question) ? (
-                          <em className="text-[#16150F]/50" data-testid="approval-answer-personal-covered">{PERSONAL_FORM_TEXT.covered}</em>
-                        ) : (
-                          <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>
-                        )}
-                      </p>
+                      {editingQuestion === answer.question ? (
+                        <div className="mt-1" data-testid="answer-edit-form">
+                          <textarea
+                            data-testid="answer-edit-input"
+                            aria-label={`Jawaban untuk: ${answer.question}`}
+                            aria-invalid={answerError ? true : undefined}
+                            value={answerDraft}
+                            onChange={(e) => {
+                              setAnswerDraft(e.target.value)
+                              if (answerError) setAnswerError(null)
+                            }}
+                            rows={8}
+                            disabled={savingAnswer}
+                            className="w-full resize-y rounded-xl border-2 border-[#16150F]/15 p-3 text-sm leading-relaxed focus:border-[#0A5BE0] focus:outline-none disabled:opacity-60"
+                          />
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#16150F]/60">
+                            <span className={answerDraft.trim().length > MAX_ANSWER_EDIT_LENGTH ? 'font-semibold text-red-700' : ''}>
+                              <span className="font-mono">{answerDraft.trim().length.toLocaleString('id-ID')}</span> / {MAX_ANSWER_EDIT_LENGTH.toLocaleString('id-ID')} karakter
+                            </span>
+                            <span className="flex gap-2">
+                              <button
+                                type="button"
+                                data-testid="answer-edit-cancel"
+                                onClick={cancelAnswerEdit}
+                                disabled={savingAnswer}
+                                className="min-h-11 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] disabled:opacity-60"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="answer-edit-save"
+                                onClick={saveAnswerEdit}
+                                disabled={savingAnswer || answerDraftError(answerDraft) !== null}
+                                className="flex min-h-11 items-center gap-1 rounded-lg bg-[#16150F] px-3 text-xs font-semibold text-white disabled:opacity-60"
+                              >
+                                {savingAnswer && <Loader2 className="h-3 w-3 animate-spin" />}
+                                Simpan jawaban
+                              </button>
+                            </span>
+                          </div>
+                          {answerError && (
+                            <p role="alert" data-testid="answer-edit-error" className="mt-1 text-xs font-semibold text-red-700">
+                              {answerError}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap text-sm text-[#16150F]/80">
+                          {answer.answer.trim() ? (
+                            answer.answer
+                          ) : personalCovered(answer.question) ? (
+                            <em className="text-[#16150F]/50" data-testid="approval-answer-personal-covered">{PERSONAL_FORM_TEXT.covered}</em>
+                          ) : (
+                            <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>
+                          )}
+                        </p>
+                      )}
                       {answer.note && (
                         <p data-testid="answer-note" className="mt-1 text-xs font-medium text-[#D9741A]">
                           {answer.note}
@@ -435,9 +564,11 @@ export default function ApprovalReviewModal({
                         </p>
                       )}
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-[#16150F]/50">
-                        <span>
-                          Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
-                        </span>
+                        {showsConfidence(answer) && (
+                          <span>
+                            Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
+                          </span>
+                        )}
                         {answer.source && <span>{SOURCE_LABEL[answer.source]}</span>}
                       </div>
                     </div>
@@ -507,6 +638,11 @@ export default function ApprovalReviewModal({
                 {rejectHint}
               </span>
             )}
+            {unsavedAnswerEdit && !showRejectForm && (
+              <span role="status" data-testid="answer-edit-unsaved-hint" className="text-xs font-semibold text-[#D9741A]">
+                Simpan atau batalkan suntingan jawabanmu dulu, supaya yang disetujui sama dengan yang di layar.
+              </span>
+            )}
           </div>
           <div className="flex gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
             {!showRejectForm ? (
@@ -521,7 +657,7 @@ export default function ApprovalReviewModal({
                 </button>
                 <button
                   onClick={handleApprove}
-                  disabled={loading || isExpired}
+                  disabled={loading || isExpired || unsavedAnswerEdit || savingAnswer}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:hover:translate-y-0"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4 text-[#D2F801]" />}

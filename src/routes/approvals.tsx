@@ -60,6 +60,8 @@ interface ApprovalRequest {
   application_id?: string | null;
   cover_letter?: string | null;
   resume_url?: string | null;
+  /** approval_requests.answers (jsonb); dibersihkan normalizeAnswers() di modal Periksa. */
+  answers?: unknown;
 }
 
 type StageStyle = { icon: LucideIcon; text: string };
@@ -254,6 +256,14 @@ function ApprovalsPage() {
     // Sudah terkirim / Tutup: kartu langsung pindah ke Riwayat tanpa menunggu data log yang lambat (UAT-012).
     setEmailData((d) => applyOutcomeLocally(d, approvalId, change));
     await loadData({ quiet: true });
+  };
+
+  // STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+  // Sesudah satu jawaban formulir disunting: daftar dan persetujuan yang sedang dibuka memakai jawaban terbaru, jadi membuka
+  // Periksa lagi menampilkan teks yang tersimpan, bukan salinan lama.
+  const handleAnswersChanged = (approvalId: string, answers: unknown) => {
+    setPendingApprovals((list) => list.map((r) => (r.id === approvalId ? { ...r, answers } : r)));
+    setSelectedRequest((r) => (r && r.id === approvalId ? { ...r, answers } : r));
   };
 
   const handleRejected = () => {
@@ -515,6 +525,7 @@ function ApprovalsPage() {
           }}
           onApproved={handleApproved}
           onRejected={handleRejected}
+          onAnswersChanged={handleAnswersChanged}
         />
       )}
     </AppShell>

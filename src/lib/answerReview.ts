@@ -14,7 +14,9 @@ export function rejectReasonHint(showRejectForm: boolean, reason: string): strin
 }
 
 export type ConfidenceLevel = "high" | "medium" | "low";
-export type AnswerSource = "rule" | "profile" | "ai" | "default";
+// STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+// "user": jawaban yang ditulis atau disunting pengguna sendiri di kartu persetujuan.
+export type AnswerSource = "rule" | "profile" | "ai" | "default" | "user";
 
 export interface ApprovalAnswer {
   question: string;
@@ -54,6 +56,7 @@ export const SOURCE_LABEL: Record<AnswerSource, string> = {
   profile: "Dari Profil",
   ai: "Ditulis AI",
   default: "Belum ada data",
+  user: "Ditulis olehmu",
 };
 
 /** An answer the user should look at before approving. */
@@ -90,7 +93,7 @@ export function normalizeAnswers(raw: unknown): ApprovalAnswer[] {
       // Older rows have no number: unknown is treated as low, so they get checked.
       confidence: Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 0,
       needs_review: (item as any).needs_review !== false,
-      source: src === "rule" || src === "profile" || src === "ai" || src === "default" ? src : undefined,
+      source: src === "rule" || src === "profile" || src === "ai" || src === "default" || src === "user" ? src : undefined,
       // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/answerNote.test.ts) | E2E BELUM
       ...(typeof (item as any).note === "string" && (item as any).note.trim() ? { note: (item as any).note.trim().slice(0, 600) } : {}),
       // STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM
@@ -98,4 +101,55 @@ export function normalizeAnswers(raw: unknown): ApprovalAnswer[] {
     });
   }
   return out;
+}
+
+// STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+/** Batas panjang jawaban yang disunting; sama dengan batas di backend (PATCH /api/approvals/:id/answers). */
+export const MAX_ANSWER_EDIT_LENGTH = 4000;
+
+/**
+ * Teks pertanyaan kartu yang boleh disunting, dari `editable_questions` pada persetujuan pending (diisi server). Kartu hasil
+ * Pengaturan Agen atau Profil tidak ada di daftar itu: dihitung ulang dari sana, jadi tidak disunting di kartu.
+ */
+export function editableQuestionSet(raw: unknown): Set<string> {
+  return new Set(Array.isArray(raw) ? raw.filter((q): q is string => typeof q === "string") : []);
+}
+
+/** Kartu yang boleh disunting: hanya yang ada di daftar server. Tanpa daftar, tidak ada tombol Edit. */
+export function canEditAnswer(a: ApprovalAnswer, editable: ReadonlySet<string>): boolean {
+  return editable.has(a.question);
+}
+
+/** Pesan galat untuk teks sunting yang belum boleh disimpan; null bila boleh. */
+export function answerDraftError(draft: string): string | null {
+  const text = draft.trim();
+  if (!text) return "Jawaban tidak boleh kosong.";
+  if (text.length > MAX_ANSWER_EDIT_LENGTH) return `Jawaban terlalu panjang (maksimal ${MAX_ANSWER_EDIT_LENGTH.toLocaleString("id-ID")} karakter).`;
+  return null;
+}
+
+/** Teks sunting yang berbeda dari jawaban tersimpan (spasi di tepi dan akhir baris Windows tidak dihitung). */
+export function answerDraftChanged(saved: string, draft: string): boolean {
+  const norm = (v: string) => v.replace(/\r\n?/g, "\n").trim();
+  return norm(saved) !== norm(draft);
+}
+
+/** Kartu tampil dengan keyakinan agen hanya bila bukan tulisan pengguna: untuk teksmu sendiri angka keyakinan tidak berarti. */
+export function showsConfidence(a: ApprovalAnswer): boolean {
+  return a.source !== "user";
+}
+
+/**
+ * Daftar jawaban setelah satu kartu disunting, dihitung di layar bila server tidak mengirim daftar terbaru: kartunya jadi
+ * tulisan pengguna (source "user", tidak perlu dicek, catatan lama dibuang). Bentuk sama dengan hasil PATCH di server.
+ */
+export function applyLocalAnswerEdit(raw: unknown, question: string, answer: string): ApprovalAnswer[] {
+  return normalizeAnswers(raw).map((a) =>
+    a.question === question
+      ? (() => {
+          const { note: _note, reason: _reason, ...rest } = a;
+          return { ...rest, answer: answer.trim(), source: "user" as const, needs_review: false, confidence: 1 };
+        })()
+      : a,
+  );
 }

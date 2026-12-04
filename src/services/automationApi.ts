@@ -370,6 +370,23 @@ export const automationApi = {
   },
 
   /**
+   * UAT-062: simpan sunting satu jawaban formulir (kartu "Jawaban formulir") pada persetujuan yang masih pending. Kartu dicari
+   * dengan teks pertanyaannya. Jawaban berisi `approval` dengan daftar jawaban terbaru (kartu yang disunting: source "user"); layar
+   * memakai `applyLocalAnswerEdit` bila daftar itu tidak ada.
+   */
+  async updateApprovalAnswer(id: string, question: string, answer: string) {
+    return apiFetch<{ success: boolean; approval?: { id?: string; answers?: unknown; editable_questions?: unknown } }>(
+      `${apiBase()}/api/approvals/${encodeURIComponent(id)}/answers`,
+      {
+        method: 'PATCH',
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ question, answer }),
+      },
+      () => ({ success: true, approval: { id } }),
+    )
+  },
+
+  /**
    * E2E-04: sinkronkan perubahan surat lamaran dari AIApplyModal ke approval yang masih berstatus pending.
    */
   async updateApprovalCoverLetter(id: string, coverLetter: string) {
