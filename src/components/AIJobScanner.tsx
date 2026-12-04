@@ -22,12 +22,21 @@ import {
 } from '@/lib/searchReadiness'
 import { loadSearchReadiness } from '@/services/searchReadinessService'
 import { LOCATION_LABEL, LOCATION_PLACEHOLDER, locationHint, noResultLocationTip } from '@/lib/searchLocation'
-import { scanResultUrls } from '@/lib/jobFilters'
+import { scanOutsideIndonesiaUrls, scanResultOrder, scanResultUrls } from '@/lib/jobFilters'
+import type { SearchHint } from '@/lib/searchHints'
 
-/** Hasil pencarian untuk halaman Lowongan: URL lowongan yang disimpan backend dan jumlah lowongan yang ditemukan. */
+/**
+ * Hasil pencarian untuk halaman Lowongan: URL lowongan yang disimpan backend dan jumlah lowongan yang ditemukan.
+ * STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+ * `order` = alamat -> posisi dalam jawaban backend (halaman Lowongan mengurutkan kartu dengannya), `outsideUrls` = alamat
+ * lowongan di luar Indonesia, `hints` = petunjuk melonggarkan pencarian dari backend.
+ */
 export interface ScanFound {
   urls: string[]
   total: number
+  order?: Map<string, number>
+  outsideUrls?: Set<string>
+  hints?: SearchHint[]
 }
 
 interface Platform {
@@ -88,6 +97,8 @@ export function AIJobScanner({
   const [inputMissing, setInputMissing] = useState(false)
   // Lokasi di Pengaturan Agen: dipakai backend bila kolom kota kosong. Dibaca supaya petunjuk di bawah kolom menyebutnya (UAT-040).
   const [savedLocation, setSavedLocation] = useState('')
+  // Petunjuk backend untuk pencarian terakhir (hanya ada bila hasil sedikit). Dikosongkan tiap pencarian dimulai.
+  const [hints, setHints] = useState<SearchHint[]>([])
 
   useEffect(() => {
     let alive = true
@@ -142,6 +153,7 @@ export function AIJobScanner({
     onScanningChange?.(true)
     setProgress(0)
     setStages([])
+    setHints([])
 
     try {
       // Stage 1: Initialize
@@ -171,10 +183,13 @@ export function AIJobScanner({
         setProgress(finalScanProgress('cancelled'))
         return
       }
-      const { groups: searchResults, total, stats, failed } = searched
+      const { groups: searchResults, jobs: orderedJobs, hints: searchHints, total, stats, failed } = searched
+      setHints(searchHints)
       // STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM
       // Lokasi ikut membatasi hasil (bawaan Indonesia dan remote), jadi hasil kosong menyebut cara melonggarkannya.
-      const locationTip = ' Coba pilih lebih banyak situs lowongan.' + noResultLocationTip(loc, savedLocation)
+      // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+      // Bila backend mengirim petunjuk, petunjuk itulah yang ditampilkan (kotak di bawah log); saran lokasi bawaan hanya cadangan.
+      const locationTip = ' Coba pilih lebih banyak situs lowongan.' + (searchHints.length > 0 ? '' : noResultLocationTip(loc, savedLocation))
 
       setProgress(SCAN_PROGRESS_SEARCHED)
 
@@ -199,7 +214,7 @@ export function AIJobScanner({
         setProgress(finalScanProgress('empty'))
         // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
         // Daftar di bawah ikut dikosongkan: dulu kartu dari daftar sebelumnya tetap tampil (6 kartu lama pada pencarian "Backend").
-        onComplete({ urls: [], total: 0 })
+        onComplete({ urls: [], total: 0, hints: searchHints })
         setIsScanning(false)
         return
       }
@@ -210,7 +225,16 @@ export function AIJobScanner({
       setProgress(finalScanProgress('found'))
       settleStage(`Selesai. ${total} lowongan ditemukan dan diurutkan. Daftar di bawah kini hanya memuat hasil pencarian ini.`, 'success')
       // Panel tidak ditutup otomatis: dulu tertutup satu detik sesudah selesai, sehingga hasilnya hampir tak terbaca.
-      onComplete({ urls: scanResultUrls(searchResults), total })
+      // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+      // Alamat dan urutan diambil dari daftar berurutan jawaban backend (bukan per sumber), supaya batas SCAN_URL_MAX
+      // membuang lowongan paling tidak relevan dan halaman Lowongan bisa mengikuti urutan itu.
+      onComplete({
+        urls: scanResultUrls([{ jobs: orderedJobs }]),
+        total,
+        order: scanResultOrder(orderedJobs),
+        outsideUrls: scanOutsideIndonesiaUrls(orderedJobs),
+        hints: searchHints,
+      })
     } catch (error) {
       addStage('Terjadi kesalahan saat mencari lowongan.', 'error')
       setProgress(finalScanProgress('error'))
@@ -436,6 +460,21 @@ export function AIJobScanner({
               ))}
             </div>
           </div>
+
+          {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
+          {/* Petunjuk dari backend saat hasil sedikit: kalimatnya sudah siap tampil, jadi ditampilkan apa adanya. */}
+          {!isScanning && hints.length > 0 && (
+            <div role="status" data-testid="search-hints" className="flex items-start gap-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="space-y-1.5">
+                {hints.map((hint, i) => (
+                  <p key={`${hint.code}-${i}`} data-testid="search-hint" data-hint-code={hint.code}>
+                    {hint.message}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

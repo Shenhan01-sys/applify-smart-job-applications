@@ -43,6 +43,7 @@ import {
   hasUsableSkills,
   profileSkillList,
   sortByMatch,
+  sortByScanOrder,
   type JobMatch,
   type ProfileRankContext,
 } from "@/lib/matchScore";
@@ -387,7 +388,15 @@ function JobsPage() {
     const base = heldScores.has(job.id) ? (heldScores.get(job.id) as number | null) : scoreOf(job);
     return computeJobOrderScore(job, base, profileRankCtx);
   };
-  const shownJobs = sortByMatch(filteredJobs, orderScoreOf);
+  // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+  // Selama daftar memuat hasil "Cari lowongan baru", kartu mengikuti urutan jawaban backend (kecocokan kata kunci lebih dulu).
+  // Dulu semuanya diurutkan ulang menurut skill profil sehingga "QA intern" menampilkan lowongan lain di atas. Daftar biasa
+  // (scanResult kosong) tetap memakai sortByMatch.
+  const scanOrder = scanResult?.order;
+  const shownJobs =
+    scanOrder && scanOrder.size > 0
+      ? sortByScanOrder(filteredJobs, (job) => scanOrder.get(String(job.external_url ?? "")), orderScoreOf)
+      : sortByMatch(filteredJobs, orderScoreOf);
   const hasPortalJobs = useMemo(
     () =>
       shownJobs.some((job) => {
@@ -402,6 +411,7 @@ function JobsPage() {
   const loadedScores = jobs.map(scoreOf).filter((s): s is number => s !== null);
   const emptyState = jobsEmptyState({
     scanFoundNothing: scanResult?.total === 0,
+    scanHints: scanResult?.hints,
     filter: activeFilter,
     searchQuery,
     loadedCount: jobs.length,
@@ -659,6 +669,7 @@ function JobsPage() {
                 onApply={() => handleApply(job)}
                 onJobUpdated={handleJobUpdated}
                 applied={applied[job.id]}
+                outsideIndonesia={Boolean(scanResult?.outsideUrls?.has(String(job.external_url ?? "")))}
                 detailAttempts={detailAttempts.current}
               />
             </li>
@@ -666,10 +677,20 @@ function JobsPage() {
         </ul>
         </>
       ) : (
-        <div className="text-center py-16">
+        <div data-testid="jobs-empty-state" className="text-center py-16">
           <Brain className="h-12 w-12 mx-auto text-[#999999] mb-4" aria-hidden="true" />
           <h2 className="text-lg font-semibold mb-2">{emptyState.title}</h2>
           <p className="mx-auto max-w-md text-sm text-muted-foreground mb-6">{emptyState.text}</p>
+          {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
+          {emptyState.hints && emptyState.hints.length > 0 && (
+            <div className="mx-auto mb-6 max-w-md space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-left text-sm text-amber-900">
+              {emptyState.hints.map((hint, i) => (
+                <p key={`${hint.code}-${i}`} data-testid="search-hint" data-hint-code={hint.code}>
+                  {hint.message}
+                </p>
+              ))}
+            </div>
+          )}
           {emptyState.action === "profile" && (
             <Link to="/profile" className="inline-flex min-h-11 items-center rounded-xl bg-[#0A5BE0] px-6 text-sm font-semibold text-white hover:opacity-90 transition">
               Buka Profil

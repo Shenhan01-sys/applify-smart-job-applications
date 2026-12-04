@@ -51,7 +51,9 @@ test("Lowongan: daftar sesudah Cari Sekarang hanya memuat hasil pencarian itu, d
   assert.match(jobs, /scanTotal: scanResult \? scanResult\.total : null,\s*loadedCount: jobs\.length,\s*shownCount: shownJobs\.length/);
   assert.match(jobs, /onClick=\{\(\) => setScanResult\(null\)\}[\s\S]{0,200}Tampilkan semua lowongan/);
   const scanner = read("../src/components/AIJobScanner.tsx");
-  assert.match(scanner, /onComplete\(\{ urls: scanResultUrls\(searchResults\), total \}\)/);
+  // UAT-022 (4 Des 2026): onComplete kini juga membawa urutan backend, alamat luar Indonesia, dan petunjuk; alamatnya diambil
+  // dari daftar berurutan jawaban backend (orderedJobs), bukan per kelompok sumber.
+  assert.match(scanner, /onComplete\(\{\s*urls: scanResultUrls\(\[\{ jobs: orderedJobs \}\]\),\s*total,/);
   assert.match(scanner, /Daftar di bawah kini hanya memuat hasil pencarian ini\./);
   assert.doesNotMatch(scanner, /Daftar di bawah sudah diperbarui\./);
 });
@@ -63,7 +65,8 @@ test("UAT-039: pencarian tanpa hasil memberi tahu halaman Lowongan (total 0) dan
   const scanner = read("../src/components/AIJobScanner.tsx");
   assert.match(
     scanner,
-    /if \(total === 0\) \{[\s\S]{0,700}onComplete\(\{ urls: \[\], total: 0 \}\)[\s\S]{0,160}return/,
+    // UAT-022: pencarian tanpa hasil ikut membawa petunjuk backend (hints) ke halaman Lowongan.
+    /if \(total === 0\) \{[\s\S]{0,700}onComplete\(\{ urls: \[\], total: 0, hints: searchHints \}\)[\s\S]{0,160}return/,
   );
   // Pencarian yang gagal (galat jaringan atau kata kunci kosong) tidak mengosongkan daftar.
   assert.match(scanner, /if \(failed\) \{[\s\S]{0,500}return\s*\}[\s\S]{0,200}if \(total === 0\)/);

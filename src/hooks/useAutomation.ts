@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { automationApi, type AutomationSettings } from '@/services/automationApi'
 import { toast } from 'sonner'
 import { describeApiError, parseApiError } from '@/lib/apiErrors'
+import { normalizeSearchHints, type SearchHint } from '@/lib/searchHints'
 
 // Satu definisi saja, di services/automationApi.ts.
 export type { AutomationSettings }
@@ -64,8 +65,11 @@ export function useJobSearch() {
   const [totalJobs, setTotalJobs] = useState(0)
 
   /**
-   * POST /api/automation/search. Respons backend: { jobs, total, results: [{platform, jobs, errors}], stats, ingest }.
+   * POST /api/automation/search. Respons backend: { jobs, total, results: [{platform, jobs, errors}], stats, hints, ingest }.
    * Hasil dikelompokkan per sumber supaya kartu platform di AIJobScanner bisa menampilkan jumlahnya.
+   * STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+   * `jobs` memuat semua lowongan dalam urutan jawaban backend (sudah diurutkan menurut kata kunci), karena `groups` per
+   * sumber kehilangan urutan itu. `hints` = petunjuk melonggarkan pencarian dari backend (kosong bila tidak ada).
    */
   const searchJobs = async (
     params: {
@@ -74,7 +78,7 @@ export function useJobSearch() {
       platforms?: string[]
     },
     options?: { signal?: AbortSignal },
-  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; total: number; stats: JobSearchSourceStat[]; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => {
+  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; jobs: any[]; hints: SearchHint[]; total: number; stats: JobSearchSourceStat[]; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => {
     try {
       setLoading(true)
       const data: any = await automationApi.searchJobs(params, options)
@@ -92,19 +96,20 @@ export function useJobSearch() {
       }
       const total = Number(data?.total ?? data?.total_jobs ?? jobs.length) || 0
       const sourceStats: JobSearchSourceStat[] = Array.isArray(data?.stats) ? data.stats : []
+      const hints = normalizeSearchHints(data?.hints)
       setResults(groups)
       setStats(sourceStats)
       setTotalJobs(total)
-      return { groups, total, stats: sourceStats }
+      return { groups, jobs: jobs.length > 0 ? jobs : groups.flatMap((g) => g.jobs), hints, total, stats: sourceStats }
     } catch (error: any) {
       if (error?.name === 'AbortError' || options?.signal?.aborted) {
-        return { groups: [], total: 0, stats: [], cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' }
+        return { groups: [], jobs: [], hints: [], total: 0, stats: [], cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' }
       }
       const message = describeApiError(error, 'Gagal mencari lowongan.')
       toast.error(message)
       // failed membedakan "permintaan gagal" dari "pencarian jalan tetapi hasilnya nol". message dan code membiarkan
       // pemanggil menampilkan penyebabnya (misalnya keywords_required) alih-alih kalimat umum tentang koneksi.
-      return { groups: [], total: 0, stats: [], failed: true, message, code: parseApiError(error).code }
+      return { groups: [], jobs: [], hints: [], total: 0, stats: [], failed: true, message, code: parseApiError(error).code }
     } finally {
       setLoading(false)
     }

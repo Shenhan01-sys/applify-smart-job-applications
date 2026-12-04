@@ -466,6 +466,29 @@ export function sortByMatch<T>(jobs: readonly T[], scoreOf: (job: T) => number |
     .map((x) => x.job);
 }
 
+// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+/**
+ * Urutan kartu tepat sesudah "Cari lowongan baru": mengikuti urutan jawaban backend (kecocokan kata kunci lebih dulu),
+ * bukan skor skill profil, karena backend sudah mengurutkan menurut kata kunci yang diketik. `positionOf` mengembalikan
+ * posisi lowongan di jawaban backend, atau undefined bila tidak ada di sana; yang tidak punya posisi ditaruh di belakang
+ * dan diurutkan seperti biasa (sortByMatch).
+ */
+export function sortByScanOrder<T>(
+  jobs: readonly T[],
+  positionOf: (job: T) => number | undefined,
+  scoreOf: (job: T) => number | null,
+): T[] {
+  const placed: Array<{ job: T; pos: number; i: number }> = [];
+  const rest: T[] = [];
+  jobs.forEach((job, i) => {
+    const pos = positionOf(job);
+    if (pos === undefined) rest.push(job);
+    else placed.push({ job, pos, i });
+  });
+  placed.sort((a, b) => a.pos - b.pos || a.i - b.i);
+  return [...placed.map((x) => x.job), ...sortByMatch(rest, scoreOf)];
+}
+
 export interface ProfileRankContext {
   currentTitle?: string | null;
   location?: string | null;
