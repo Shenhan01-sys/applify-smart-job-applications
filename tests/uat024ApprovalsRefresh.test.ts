@@ -17,7 +17,7 @@ import { AGENT_POLL_MS, CODE_POLL_MS } from "../src/lib/securityCode.ts";
 import { EXPIRED_UNKNOWN_LABEL, emptyPlacementData, placementContextFromData, splitApprovalTabs } from "../src/lib/approvalTabs.ts";
 
 // STATUS UAT-024: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
-// STATUS BL-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
+// STATUS BL-023: SELESAI | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (/approvals tampil "Memuat daftar persetujuan..." lalu kartu aktif tanpa kedip "Status belum terbaca", bukti vault 51) | BEKU: jangan ubah
 //
 // UAT-024 (laporan Hans 3 Des 2026, uji Dealls QA Intern): /approvals hanya memuat daftar saat dibuka dan hanya menyegarkan status agen
 // (bukan daftarnya) bila ada tugas aktif. Kartu baru dari "Ajukan ke Persetujuan" dan kartu yang baru disetujui menunggu muat ulang.

@@ -22,7 +22,7 @@ export const DETAIL_MIN_DESCRIPTION_LENGTH = 600;
 
 export const GLINTS_DETAIL_NOTE = "Glints tidak mengizinkan detail diambil otomatis. Buka lowongan di Glints untuk deskripsi lengkap.";
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 export type JobDetailState = "pending" | "complete" | "unavailable";
 
 export interface JobDetailInput {
@@ -68,7 +68,7 @@ export function isProvisionalMatch(job: Pick<JobDetailInput, "description">): bo
   return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH;
 }
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** Kriteria ringkasan untuk penanda pending, selaras dengan detail yang diharapkan backend. */
 export function isPendingDetail(job: JobDetailInput): boolean {
   if (job.detail_state !== "pending") return false;
@@ -82,7 +82,7 @@ export function isPendingDetail(job: JobDetailInput): boolean {
 
 export const PROVISIONAL_MATCH_NOTE = "Perkiraan: teks lowongan masih pendek, jadi persennya bisa berubah setelah detail lengkap dibuka.";
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** True bila detail layak diambil dari server: sumbernya didukung dan isinya masih ringkasan. */
 export function needsDetail(job: JobDetailInput): boolean {
   return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) && (isThinDetail(job) || isPendingDetail(job));

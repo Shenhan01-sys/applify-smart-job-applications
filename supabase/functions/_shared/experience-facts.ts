@@ -223,7 +223,7 @@ export function monthsLabelId(months: number): string {
  * Aturan tambahan untuk prompt surat: lama pengalaman, jabatan, perusahaan, dan fakta pribadi. Bahasa Inggris karena
  * prompt model berbahasa Inggris. Dipasang di samping GROUNDING_RULES.
  */
-// STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts) | E2E BELUM
+// STATUS UAT-064: SELESAI | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Tulis ulang Mamikos & Ajaib pisahkan 3 thn total vs 1.3 thn teknis & "currently pursuing a B.Sc. ... GPA of 3.79/4.00", bukti vault 51) | BEKU: jangan ubah
 export const EXPERIENCE_CLAIM_RULES = [
   'Never write a number of years or months of experience except the verified figures under VERIFIED EXPERIENCE. Use the total only for total work, and the technical figure for technical work. If the relevant figure is 0 or small, describe roles, projects and skills without a duration.',
   'Write a job title or a company name only if it appears under "Current title" or "Recent experience" or "VERIFIED EXPERIENCE", exactly as written there. Never shorten, translate, upgrade or rename a title (for example "Web 3 Developer" is not "Web Developer" or "Senior Web Developer"), and never move a title to another company.',
@@ -232,7 +232,7 @@ export const EXPERIENCE_CLAIM_RULES = [
 ]
 
 /** Blok fakta pengalaman untuk prompt. Selalu ada, termasuk saat angkanya 0, supaya model tidak mengisi sendiri. */
-// STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E BELUM
+// STATUS UAT-064: SELESAI | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Tulis ulang Mamikos & Ajaib pisahkan 3 thn total vs 1.3 thn teknis & "currently pursuing a B.Sc. ... GPA of 3.79/4.00", bukti vault 51) | BEKU: jangan ubah
 export function experiencePromptBlock(f: ExperienceFacts): string {
   const roles = (list: string[]) => (list.length ? list.join('; ') : 'none')
   if (f.verifiedDurations) return `VERIFIED EXPERIENCE: total work experience ${(f.declaredYears ?? f.verifiedDurations.totalYears).toFixed(1)} years; technical experience ${f.verifiedDurations.relevantYears.toFixed(1)} years. Attribute technical experience only to technical roles.`

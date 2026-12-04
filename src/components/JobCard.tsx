@@ -73,7 +73,7 @@ export interface JobData {
   salary_period: string;
   description: string;
   requirements: string[];
-  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   detail_state?: JobDetailState | null;
   responsibilities: string[];
   benefits: string[];
@@ -482,7 +482,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           onJobUpdated?.(merged);
           setDetail({ phase: "idle" });
         } else {
-          // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+          // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
           if (merged && job.detail_state === "pending" && merged.detail_state === "unavailable") onJobUpdated?.(merged);
           setDetail({ phase: "failed", note: enrichFailureNote(res.reason) });
         }
@@ -618,7 +618,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           </div>
         </div>
 
-        {/* STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM */}
+        {/* STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah */}
         <div className="flex items-center gap-4 mt-4 pt-4 border-t border-[#E0E0E0]">
           {match?.status !== "pending-detail" && (
             <CircularProgress

@@ -96,7 +96,7 @@ function JobsPage() {
   const [searchQuery, setSearchQuery] = useState(cari ?? "");
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [hideRiskyJobs, setHideRiskyJobs] = useState(false);
-  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Penyaring Situs (portal sumber), dijalankan di klien atas lowongan yang termuat: pilihan dan jumlahnya diambil dari data itu.
   const [sourceFilter, setSourceFilter] = useState<string>(SOURCE_FILTER_ALL);
 
@@ -365,7 +365,7 @@ function JobsPage() {
     setSelectedJob((prev) => (prev && prev.id === updated.id ? updated : prev));
   };
 
-  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   // Skor kecocokan per pengguna, dengan penanda untuk ringkasan yang menunggu detail.
   const matches = useMemo(
     () => new Map(jobs.map((job) => [job.id, computeJobCardMatch(job, profileSkills)] as const)),
@@ -376,7 +376,7 @@ function JobsPage() {
   const skillsReady = profileSkills !== null;
   const profileHasSkills = skillsReady ? hasUsableSkills(profileSkills) : null;
 
-  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Lowongan yang lolos semua penyaring dan pencarian KECUALI penyaring Situs. Jumlah per situs dihitung dari sini,
   // jadi angka di pilihan Situs sama dengan jumlah kartu yang tampil sesudah memilihnya.
   const preSourceJobs = jobs.filter((job) => {
@@ -435,7 +435,7 @@ function JobsPage() {
     scoredCount: loadedScores.length,
     topScore: loadedScores.length > 0 ? Math.max(...loadedScores) : null,
   });
-  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Bila penyaring Situs yang mengosongkan daftar, teks kosongnya menyebut situs itu (bukan saran umum).
   const sourceEmpty = sourceFilterEmptyState({ source: sourceFilter, candidateCount: preSourceJobs.length, shownCount: shownJobs.length });
   const emptyState = sourceEmpty ? { ...baseEmptyState, ...sourceEmpty, action: null } : baseEmptyState;
@@ -570,7 +570,7 @@ function JobsPage() {
               {filter.label}
             </button>
           ))}
-          {/* STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts, tests/e2e/jobs-source-filter-uat037.spec.ts) | E2E BELUM */}
+          {/* STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts, tests/e2e/jobs-source-filter-uat037.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah */}
           <div className="inline-flex min-h-11 items-center gap-2">
             <label htmlFor="filter-source" className="text-sm font-medium text-muted-foreground">
               Situs

@@ -440,7 +440,7 @@ test("halaman Lowongan: baris yang diperkaya menggantikan baris lama dan skor di
   assert.match(fn, /setJobs\(\(prev\) => prev\.map\(\(j\) => \(j\.id === updated\.id \? updated : j\)\)\)/);
   assert.match(fn, /setSelectedJob\(\(prev\) => \(prev && prev\.id === updated\.id \? updated : prev\)\)/);
   // computeMatch bergantung pada jobs, jadi mengganti baris menghitung ulang kecocokan
-  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   assert.match(page, /computeJobCardMatch\(job, profileSkills\)[\s\S]*?\[jobs, profileSkills\]/);
   // urutan ditahan sampai daftar dimuat ulang, supaya kartu yang terbuka tidak melompat
   assert.match(fn, /setHeldScores\(/);

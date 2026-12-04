@@ -114,7 +114,8 @@ test("halaman Lowongan: pilihan Situs berlabel, data-testid filter-source, digab
   assert.match(page, /const sourceOptions = jobSourceOptions\(preSourceJobs, sourceFilter\);/);
   assert.match(page, /const filteredJobs = preSourceJobs\.filter\(\(job\) => matchesSourceFilter\(job, sourceFilter\)\);/);
   // Setiap blok yang diubah ditandai (impor tidak perlu): state, penyaringan, teks kosong, tampilan.
-  assert.equal((page.match(/STATUS UAT-037: DIPERBAIKI 2026-12-04 \| unit\+integrasi LOLOS/g) ?? []).length, 4);
-  // Blok beku tidak tersentuh: penanda BEKU di jobs.tsx tetap sebanyak semula (UAT-023 dan dua blok UAT-022).
-  assert.equal((page.match(/BEKU: jangan ubah/g) ?? []).length, 3);
+  // Penanda boleh berstatus DIPERBAIKI atau SELESAI (dinaikkan sesudah E2E 4 Des 2026).
+  assert.equal((page.match(/STATUS UAT-037: (?:DIPERBAIKI 2026-12-04|SELESAI) \| unit\+integrasi LOLOS/g) ?? []).length, 4);
+  // Blok beku sebelumnya (UAT-023 dan dua blok UAT-022) tetap utuh; sesudah E2E 4 Des 2026, BL-005 dan UAT-037 ikut BEKU.
+  assert.ok((page.match(/BEKU: jangan ubah/g) ?? []).length >= 3);
 });

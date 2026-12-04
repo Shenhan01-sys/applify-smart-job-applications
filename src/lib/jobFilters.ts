@@ -704,7 +704,7 @@ export function jobsEmptyState(input: JobsEmptyInput): JobsEmptyState {
 
 // ---- Penyaring situs sumber (UAT-037) --------------------------------------------------------------------------------
 
-// STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+// STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
 /** Nilai pilihan "Semua situs" pada penyaring Situs di halaman Lowongan. */
 export const SOURCE_FILTER_ALL = "all";
 
