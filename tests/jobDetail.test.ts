@@ -440,7 +440,8 @@ test("halaman Lowongan: baris yang diperkaya menggantikan baris lama dan skor di
   assert.match(fn, /setJobs\(\(prev\) => prev\.map\(\(j\) => \(j\.id === updated\.id \? updated : j\)\)\)/);
   assert.match(fn, /setSelectedJob\(\(prev\) => \(prev && prev\.id === updated\.id \? updated : prev\)\)/);
   // computeMatch bergantung pada jobs, jadi mengganti baris menghitung ulang kecocokan
-  assert.match(page, /computeMatch\(job, profileSkills\)[\s\S]*?\[jobs, profileSkills\]/);
+  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  assert.match(page, /computeJobCardMatch\(job, profileSkills\)[\s\S]*?\[jobs, profileSkills\]/);
   // urutan ditahan sampai daftar dimuat ulang, supaya kartu yang terbuka tidak melompat
   assert.match(fn, /setHeldScores\(/);
   assert.match(page, /setJobs\(dedupeJobs\(visibleJobs\(\(data \?\? \[\]\) as JobData\[\]\)\)\);\s*\n\s*setHeldScores\(new Map\(\)\);/);

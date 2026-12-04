@@ -42,7 +42,7 @@ import {
 } from "@/lib/jobFilters";
 import {
   HIGH_MATCH_THRESHOLD,
-  computeMatch,
+  computeJobCardMatch,
   computeJobOrderScore,
   hasUsableSkills,
   profileSkillList,
@@ -365,9 +365,10 @@ function JobsPage() {
     setSelectedJob((prev) => (prev && prev.id === updated.id ? updated : prev));
   };
 
-  // Skor kecocokan per pengguna: irisan skill profil dengan skill yang disebut lowongan (lib/matchScore.ts).
+  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  // Skor kecocokan per pengguna, dengan penanda untuk ringkasan yang menunggu detail.
   const matches = useMemo(
-    () => (profileSkills === null ? null : new Map(jobs.map((job) => [job.id, computeMatch(job, profileSkills)] as const))),
+    () => new Map(jobs.map((job) => [job.id, computeJobCardMatch(job, profileSkills)] as const)),
     [jobs, profileSkills],
   );
   const matchOf = (job: JobData): JobMatch | null => matches?.get(job.id) ?? null;

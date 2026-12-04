@@ -29,6 +29,7 @@ import {
   salaryText,
   skillAnalysisNote,
   type BenchmarkView,
+  type JobDetailState,
   type MatchBreakdown,
   type SalaryBenchmarkResult,
 } from "@/lib/jobDetail";
@@ -72,6 +73,8 @@ export interface JobData {
   salary_period: string;
   description: string;
   requirements: string[];
+  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  detail_state?: JobDetailState | null;
   responsibilities: string[];
   benefits: string[];
   platform_source: string;
@@ -479,6 +482,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           onJobUpdated?.(merged);
           setDetail({ phase: "idle" });
         } else {
+          // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+          if (merged && job.detail_state === "pending" && merged.detail_state === "unavailable") onJobUpdated?.(merged);
           setDetail({ phase: "failed", note: enrichFailureNote(res.reason) });
         }
       } catch (err) {
@@ -613,15 +618,17 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           </div>
         </div>
 
-        {/* Match: a percentage with its basis ("N dari M skill cocok"), or a dash with the reason it is missing. */}
+        {/* STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM */}
         <div className="flex items-center gap-4 mt-4 pt-4 border-t border-[#E0E0E0]">
-          <CircularProgress
-            value={matchScore}
-            label={JOB_LABELS.card.matchLabel}
-            color={matchColor}
-            size={70}
-            title="Persentase skill yang disebut lowongan dan ada di profilmu. Tanda — berarti belum bisa dihitung."
-          />
+          {match?.status !== "pending-detail" && (
+            <CircularProgress
+              value={matchScore}
+              label={JOB_LABELS.card.matchLabel}
+              color={matchColor}
+              size={70}
+              title="Persentase skill yang disebut lowongan dan ada di profilmu. Tanda — berarti belum bisa dihitung."
+            />
+          )}
           <div className="min-w-0 text-sm">
             {match === null ? (
               <p className="text-muted-foreground" role={matchUnavailable ? "alert" : "status"}>
@@ -635,6 +642,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               <>
                 <p
                   className="font-medium"
+                  role={match.status === "pending-detail" ? "status" : undefined}
                   title={match.matched.length > 0 ? `Cocok: ${match.matched.join(", ")}` : undefined}
                 >
                   {matchCaption(match)}

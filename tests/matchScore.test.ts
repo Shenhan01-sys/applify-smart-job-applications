@@ -196,7 +196,8 @@ test("urutan: skor tinggi lebih dulu, tanpa skor di akhir, urutan asal dipertaha
 test("halaman Lowongan: saringan 80% dan urutan memakai skor per pengguna, bukan jobs.match_score", () => {
   const page = read("../src/routes/jobs.tsx");
   assert.match(page, /from "@\/lib\/matchScore"/);
-  assert.match(page, /computeMatch\(job, profileSkills\)/);
+  // STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+  assert.match(page, /computeJobCardMatch\(job, profileSkills\)/);
   assert.match(page, /\(scoreOf\(job\) \?\? -1\) >= HIGH_MATCH_THRESHOLD/);
   assert.match(page, /const scoreOf = \(job: JobData\): number \| null => matchOf\(job\)\?\.score \?\? null/);
   assert.match(page, /sortByMatch\(/);

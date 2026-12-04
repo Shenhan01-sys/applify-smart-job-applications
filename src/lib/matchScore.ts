@@ -19,13 +19,17 @@
  * (`no-job-skills`) tidak diberi skor, dan profil tanpa skill (`no-profile-skills`) juga tidak. Kamus
  * hanya mengenali "Go" lewat nama "Golang", karena "go" biasa adalah kata Inggris.
  *
- * TypeScript murni tanpa impor, supaya jalan di bawah `node --test`.
+ * Logika TypeScript murni, supaya jalan di bawah `node --test`.
  */
+
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+import { isPendingDetail, type JobDetailInput } from "./jobDetail.ts";
 
 /** Batas "Kecocokan tinggi" yang dipakai penyaring, urutan, lencana, dan hitungan di halaman Lowongan. */
 export const HIGH_MATCH_THRESHOLD = 80;
 
-export type MatchStatus = "ok" | "no-profile-skills" | "no-job-skills";
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+export type MatchStatus = "ok" | "no-profile-skills" | "no-job-skills" | "pending-detail";
 
 export interface JobMatch {
   status: MatchStatus;
@@ -494,8 +498,22 @@ export function computeMatch(job: MatchJobInput, profileSkills: readonly string[
   };
 }
 
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+/** Kartu /jobs menunda skor saat server masih menunggu detail dan baris masih berupa ringkasan. */
+export function computeJobCardMatch(
+  job: MatchJobInput & Pick<JobDetailInput, "detail_state">,
+  profileSkills: readonly string[] | null,
+): JobMatch | null {
+  if (isPendingDetail(job)) {
+    return { status: "pending-detail", score: null, matched: [], missing: [], total: 0 };
+  }
+  return profileSkills === null ? null : computeMatch(job, profileSkills);
+}
+
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
 /** Keterangan skor yang jujur tentang dasarnya: "3 dari 5 skill cocok", atau mengapa skor belum ada. */
 export function matchCaption(m: JobMatch): string {
+  if (m.status === "pending-detail") return "Skor menunggu detail";
   if (m.status === "ok") return `${m.matched.length} dari ${m.total} skill cocok`;
   if (m.status === "no-profile-skills") return NO_PROFILE_SKILLS_TEXT;
   return NO_JOB_SKILLS_TEXT;
