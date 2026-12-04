@@ -253,6 +253,45 @@ function dictionarySkills(hay: string): string[] {
   return [...new Set(kept.sort((a, b) => a.start - b.start).map((h) => h.name))];
 }
 
+// ---- padanan skill profil berbahasa Indonesia (BL-004) ------------------------------------------------
+
+// STATUS BL-004: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/matchScoreIndonesianBl004.test.ts) | E2E BELUM
+/**
+ * Padanan istilah skill profil berbahasa Indonesia ke istilah Inggris yang dipakai lowongan. Kunci: istilah
+ * Indonesia (huruf kecil, tanpa tanda baca). Nilai: istilah Inggris kanonik.
+ *
+ * Tanpa padanan, "Kemampuan Analitis" di CV Indonesia tidak cocok dengan "Data Analysis" di lowongan, sehingga skor
+ * CV berbahasa Indonesia lebih rendah dari CV berbahasa Inggris yang isinya sama (BL-004). Kamus di atas sudah memuat
+ * padanan untuk komunikasi, kerja sama tim, desain grafis, penulisan konten, dan analisis data; di sini hanya yang
+ * belum ada. Daftar ini sengaja kecil dan dikurasi, dan hanya dipakai di sisi profil: cara lowongan dibaca tidak
+ * berubah, jadi skor untuk istilah Inggris tetap sama.
+ */
+const ID_SKILL_ALIASES: Readonly<Record<string, string>> = {
+  "kemampuan analitis": "data analysis",
+  "kemampuan analisis": "data analysis",
+  "kemampuan analisa": "data analysis",
+  "keterampilan analitis": "data analysis",
+  "analisa data": "data analysis",
+  "manajemen proyek": "project management",
+  "manajemen projek": "project management",
+  "pengelolaan proyek": "project management",
+  "pemrograman": "programming",
+  "basis data": "database",
+  "pengujian perangkat lunak": "software testing",
+  "pengujian software": "software testing",
+  "pengembangan perangkat lunak": "software development",
+  "pengembangan web": "web development",
+  "analisis bisnis": "business analysis",
+  "manajemen risiko": "risk management",
+};
+
+/** Istilah Inggris kanonik (sudah dinormalkan) untuk istilah Indonesia yang disebut `n` (sudah dinormalkan) sebagai kata utuh. */
+function indonesianAliasTargets(n: string): string[] {
+  const out = new Set<string>();
+  for (const [key, english] of Object.entries(ID_SKILL_ALIASES)) if (containsTerm(n, key)) out.add(english);
+  return [...out];
+}
+
 // ---- skill profil -------------------------------------------------------------------------------------
 
 function stringsOf(v: unknown): string[] {
@@ -308,6 +347,10 @@ function profileEntries(skills: readonly string[]): ProfileEntry[] {
     // "Microsoft Excel (Chart"). Teks utuhnya tidak sama dengan alias kamus, jadi kecocokan jadi 0%.
     // Skill kamus yang disebut di dalam teks itu ikut dihitung.
     if (!canon) for (const name of dictionarySkills(n)) out.push({ raw: name, n: normalize(name), canon: name });
+    // STATUS BL-004: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/matchScoreIndonesianBl004.test.ts) | E2E BELUM
+    // Istilah Indonesia ("Kemampuan Analitis", "Manajemen Proyek") ikut dibaca sebagai padanan Inggrisnya ("Data Analysis",
+    // "Project Management"). Entri aslinya tetap ada; entri padanan memakai ejaan profil supaya yang tampil tetap skill pengguna.
+    for (const english of indonesianAliasTargets(n)) out.push({ raw: raw.trim(), n: english, canon: ALIAS_TO_NAME.get(english) });
   };
   for (const raw of skills) {
     const whole = normalize(raw);
