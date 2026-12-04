@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { JOBS_PAGE_LIMIT, jobsPageSubtitle } from "../src/lib/jobFilters.ts";
 
 // Static wiring checks for fixes that live in React components (the suite has no DOM). They read the
 // source text, as the other tests in this folder do.
@@ -37,7 +38,7 @@ test("Pemindai lowongan: Dealls bisa dipilih dan aktif bawaan, id sama dengan re
 test("Lowongan: panel pencarian tidak menutup sendiri dan pesannya tetap terbaca sesudah selesai", () => {
   const jobs = read("../src/routes/jobs.tsx");
   // Sejak 2 Desember 2026 hasil pencarian menyaring daftar lewat setScanResult; tanpa URL, daftar dimuat ulang.
-  assert.match(jobs, /<AIJobScanner\s+onComplete=\{\(found\) => \{/);
+  assert.match(jobs, /<AIJobScanner\s+onScanningChange=\{setScanning\}\s+onComplete=\{\(found\) => \{/);
   assert.match(jobs, /setScanResult\(found\)/);
   assert.match(jobs, /fetchJobs\(searchQuery\);/);
   assert.doesNotMatch(jobs, /onComplete=\{[^}]*setShowScanner\(false\)/);
@@ -48,8 +49,14 @@ test("Lowongan: panel pencarian tidak menutup sendiri dan pesannya tetap terbaca
 
 test("Lowongan: judul halaman tidak menulis Mulai dengan menekan saat masih memuat, dan jujur soal batas 200", () => {
   const jobs = read("../src/routes/jobs.tsx");
-  assert.match(jobs, /\{loading\s*\?\s*"Memuat lowongan\.\.\."/);
-  assert.match(jobs, /Menampilkan \$\{JOBS_PAGE_LIMIT\} lowongan terbaru/);
+  // Sejak BL-016 teksnya dirakit jobsPageSubtitle (lib/jobFilters.ts) dan angkanya jumlah kartu yang tampil.
+  assert.match(jobs, /jobsPageSubtitle\(\{\s*loading,/);
+  const base = { scanning: false, scanTotal: null, loadedCount: 0, shownCount: 0, pageFull: false, searchQuery: "" };
+  assert.equal(jobsPageSubtitle({ ...base, loading: true }), "Memuat lowongan...");
+  assert.match(
+    jobsPageSubtitle({ ...base, loading: false, loadedCount: JOBS_PAGE_LIMIT, shownCount: JOBS_PAGE_LIMIT, pageFull: true }),
+    new RegExp(`Menampilkan ${JOBS_PAGE_LIMIT} lowongan terbaru`),
+  );
 });
 
 test("Halaman masuk: tombol LinkedIn memakai provider linkedin_oidc dan kembali ke /auth/callback", () => {

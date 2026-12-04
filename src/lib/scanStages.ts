@@ -14,6 +14,22 @@ export interface ScanStage {
   type: ScanStageType;
 }
 
+/** Persen bilah kemajuan: sesudah menghubungi situs, sesudah semua situs menjawab. */
+export const SCAN_PROGRESS_STARTED = 20;
+export const SCAN_PROGRESS_SEARCHED = 60;
+
+export type ScanOutcome = "found" | "empty" | "failed" | "cancelled" | "error";
+
+/**
+ * Persen bilah kemajuan sesudah pencarian berakhir. Pencarian yang selesai (ada hasil atau tidak ada yang cocok)
+ * penuh 100%: dulu tanpa hasil bilahnya tertahan di 60% padahal teksnya sudah "Pencarian selesai" (UAT-059).
+ * Pencarian yang gagal, dibatalkan, atau terhenti oleh galat tidak selesai, jadi bilahnya kosong.
+ */
+// STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+export function finalScanProgress(outcome: ScanOutcome): number {
+  return outcome === "found" || outcome === "empty" ? 100 : 0;
+}
+
 /** Paling banyak baris kemajuan yang diingat selama pencarian berjalan. */
 export const MAX_SCAN_PROGRESS_LINES = 5;
 

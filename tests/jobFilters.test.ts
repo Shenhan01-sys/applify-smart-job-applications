@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isRealJobUrl, isSupportedJobSource, SUPPORTED_PORTAL_SOURCES, isTestSource, isVisibleJob, visibleJobs, jobSearchFilters, matchesJobSearch, searchTerms, JOBS_PAGE_LIMIT, TEST_LISTING_QUERY, isTestListingQuery, JOB_MAX_AGE_DAYS, freshSinceDate, freshJobsFilter, savedFilterEmpty, SAVED_EMPTY_TITLE, SAVED_EMPTY_TEXT, workplaceKind, matchesWorkplaceFilter, workplaceQueryFilter, jobsEmptyState, jobsEmptySubtitle, SCANNER_BUTTON_LABEL, GENERIC_EMPTY_TITLE, GENERIC_EMPTY_TEXT, type JobsEmptyInput } from "../src/lib/jobFilters.ts";
+import { isRealJobUrl, isSupportedJobSource, SUPPORTED_PORTAL_SOURCES, isTestSource, isVisibleJob, visibleJobs, jobSearchFilters, matchesJobSearch, searchTerms, JOBS_PAGE_LIMIT, TEST_LISTING_QUERY, isTestListingQuery, JOB_MAX_AGE_DAYS, freshSinceDate, freshJobsFilter, savedFilterEmpty, SAVED_EMPTY_TITLE, SAVED_EMPTY_TEXT, workplaceKind, matchesWorkplaceFilter, workplaceQueryFilter, jobsEmptyState, jobsEmptySubtitle, jobsListView, jobsPageSubtitle, SCANNER_BUTTON_LABEL, GENERIC_EMPTY_TITLE, GENERIC_EMPTY_TEXT, type JobsEmptyInput } from "../src/lib/jobFilters.ts";
 
 test("freshSinceDate/freshJobsFilter: 30 hari ke belakang (UTC), baris tanpa posted_at tetap dimuat", () => {
   assert.equal(JOB_MAX_AGE_DAYS, 30);
@@ -85,11 +85,12 @@ test("lowongan terlihat hanya bila aktif, beralamat asli, dan bukan dari sumber 
 test("halaman Lowongan menyaring hasil database dan hitungannya mengikuti hasil saringan", () => {
   const page = read("../src/routes/jobs.tsx");
   assert.match(page, /from "@\/lib\/jobFilters"/);
-  assert.match(page, /setJobs\(visibleJobs\(\(data \?\? \[\]\) as JobData\[\]\)\)/);
+  assert.match(page, /setJobs\(dedupeJobs\(visibleJobs\(\(data \?\? \[\]\) as JobData\[\]\)\)\)/);
   // data uji di database tidak diubah: tidak ada tulis/hapus ke tabel jobs dari halaman
   assert.doesNotMatch(page, /from\("jobs"\)\s*\.(delete|update|insert|upsert)/);
-  // hitungan header memakai daftar yang sudah disaring
-  assert.match(page, /\$\{jobs\.length\} lowongan ditemukan/);
+  // hitungan header memakai daftar yang sudah disaring dan tergambar (BL-016: jumlah kartu, bukan jumlah baris termuat)
+  assert.match(page, /shownCount: shownJobs\.length/);
+  assert.doesNotMatch(page, /\$\{jobs\.length\} lowongan ditemukan/);
 });
 
 test("pencarian lowongan: per kata, setiap kata wajib ada, karakter sintaks dibuang", () => {
@@ -343,7 +344,11 @@ test("temuan 7: halaman memasang penyaring tempat kerja di kueri server, memuat 
   assert.match(src, /\(activeFilter === "high-match" && \(scoreOf\(job\) \?\? -1\) >= HIGH_MATCH_THRESHOLD\)/);
   assert.doesNotMatch(fn, /high-match|scoreOf\(|\.eq\("match_score"|\.gte\("match_score"/);
   // sementara kueri berjalan dan belum ada kartu, spinner dipakai, bukan keadaan kosong
-  assert.match(src, /\{loading \|\| \(fetching && shownJobs\.length === 0\) \? \(/);
+  // (sejak UAT-059 pilihan tampilan ada di jobsListView, yang juga menahan kartu lama selama pencarian baru berjalan)
+  assert.match(src, /jobsListView\(\{ loading, scanning: hideStaleList, fetching, hasError: Boolean\(loadError\), shownCount: shownJobs\.length \}\)/);
+  assert.match(src, /listView === "loading" \? \(/);
+  assert.equal(jobsListView({ loading: false, scanning: false, fetching: true, hasError: false, shownCount: 0 }), "loading");
+  assert.equal(jobsListView({ loading: true, scanning: false, fetching: false, hasError: false, shownCount: 4 }), "loading");
 });
 
 test("temuan 7: keadaan kosong 80% tetap menyebut hanya lowongan yang dimuat", () => {
@@ -365,7 +370,11 @@ test("temuan 27: subjudul kosong menyebut tombol dengan namanya, tanpa kata leta
 
 test("temuan 27: halaman Lowongan memakai subjudul dan label tombol dari pustaka yang sama", () => {
   const src = readFileSync(new URL("../src/routes/jobs.tsx", import.meta.url), "utf8");
-  assert.match(src, /: jobsEmptySubtitle\(searchQuery\)\}/);
+  // (sejak BL-016 subjudul dirakit jobsPageSubtitle, yang memakai jobsEmptySubtitle untuk daftar kosong)
+  assert.match(src, /jobsPageSubtitle\(\{/);
+  for (const q of ["", "Blockchain"]) {
+    assert.equal(jobsPageSubtitle({ loading: false, scanning: false, scanTotal: null, loadedCount: 0, shownCount: 0, pageFull: false, searchQuery: q }), jobsEmptySubtitle(q));
+  }
   assert.match(src, /: SCANNER_BUTTON_LABEL\}/);
   assert.doesNotMatch(src, /tombol cari lowongan di bawah/);
 });

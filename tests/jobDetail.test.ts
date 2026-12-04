@@ -441,7 +441,7 @@ test("halaman Lowongan: baris yang diperkaya menggantikan baris lama dan skor di
   assert.match(page, /computeMatch\(job, profileSkills\)[\s\S]*?\[jobs, profileSkills\]/);
   // urutan ditahan sampai daftar dimuat ulang, supaya kartu yang terbuka tidak melompat
   assert.match(fn, /setHeldScores\(/);
-  assert.match(page, /setJobs\(visibleJobs\(\(data \?\? \[\]\) as JobData\[\]\)\);\s*\n\s*setHeldScores\(new Map\(\)\);/);
+  assert.match(page, /setJobs\(dedupeJobs\(visibleJobs\(\(data \?\? \[\]\) as JobData\[\]\)\)\);\s*\n\s*setHeldScores\(new Map\(\)\);/);
 });
 
 test("komentar jobCardData tidak lagi bilang kolom skill_matches dan salary_benchmark tidak ada", () => {

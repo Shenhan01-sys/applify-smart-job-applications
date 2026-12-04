@@ -25,10 +25,11 @@ import {
   matchesCareerLevelFilter,
   workplaceQueryFilter,
   jobsEmptyState,
-  jobsEmptySubtitle,
   freshJobsFilter,
   chunkList,
-  scanResultSubtitle,
+  dedupeJobs,
+  jobsListView,
+  jobsPageSubtitle,
   SCAN_URL_CHUNK,
   isExtensionBannerDismissed,
   dismissExtensionBanner,
@@ -93,6 +94,11 @@ function JobsPage() {
     if (cari !== undefined) setSearchQuery(cari);
   }, [cari]);
   const [showScanner, setShowScanner] = useState(false);
+  // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+  // "Cari lowongan baru" sedang berjalan. Selama itu kartu hasil pencarian sebelumnya disembunyikan (jobsListView).
+  const [scanning, setScanning] = useState(false);
+  // Server mengembalikan satu halaman penuh: mungkin masih ada lowongan lain di luar yang termuat.
+  const [pageFull, setPageFull] = useState(false);
   // Hasil "Cari Sekarang" terakhir. Selama terisi, daftar hanya memuat lowongan dengan external_url dari hasil itu.
   const [scanResult, setScanResult] = useState<ScanFound | null>(null);
   const [showOffPortalModal, setShowOffPortalModal] = useState(false);
@@ -215,7 +221,11 @@ function JobsPage() {
       if (error) throw error;
       // Akun asli tidak pernah diisi data contoh: tabel kosong berarti daftar kosong. Baris uji (localhost,
       // 127.0.0.1, httpbin, sumber e2e-mock) disaring di sini; datanya di database tidak diubah.
-      setJobs(visibleJobs((data ?? []) as JobData[]));
+      // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+      // Lowongan kembar (id, alamat, atau isi yang sama persis) dibuang sebelum digambar, supaya jumlah di subjudul
+      // sama dengan jumlah kartu (BL-016) dan kartu yang sama tidak muncul dua kali (Instacart di Greenhouse).
+      setPageFull(!scanUrls && (data?.length ?? 0) >= JOBS_PAGE_LIMIT);
+      setJobs(dedupeJobs(visibleJobs((data ?? []) as JobData[])));
       setHeldScores(new Map());
     } catch (err) {
       if (seq !== fetchSeq.current) return;
@@ -362,6 +372,10 @@ function JobsPage() {
     scoredCount: loadedScores.length,
     topScore: loadedScores.length > 0 ? Math.max(...loadedScores) : null,
   });
+  // Kartu hanya disembunyikan bila ada hasil pencarian sebelumnya (scanResult): daftar biasa tetap bisa dibaca selama
+  // pencarian pertama berjalan, seperti sebelumnya.
+  const hideStaleList = scanning && scanResult !== null;
+  const listView = jobsListView({ loading, scanning: hideStaleList, fetching, hasError: Boolean(loadError), shownCount: shownJobs.length });
   // Lowongan dengan kecocokan tinggi untuk profilmu. Ini hanya hitungan, bukan fitur Golden Window.
   const strongMatches = jobs.filter((j) => (scoreOf(j) ?? -1) >= HIGH_MATCH_THRESHOLD).length;
 
@@ -372,15 +386,15 @@ function JobsPage() {
           <div>
             <h1 className="text-2xl md:text-3xl font-bold">Lowongan</h1>
             <p className="text-muted-foreground text-sm mt-1">
-              {loading
-                ? "Memuat lowongan..."
-                : scanResult
-                  ? scanResultSubtitle(jobs.length, scanResult.total)
-                  : jobs.length >= JOBS_PAGE_LIMIT
-                  ? `Menampilkan ${JOBS_PAGE_LIMIT} lowongan terbaru. Pakai kotak cari untuk menemukan yang lain.`
-                  : jobs.length > 0
-                    ? `${jobs.length} lowongan ditemukan dari sumber yang didukung`
-                    : jobsEmptySubtitle(searchQuery)}
+              {jobsPageSubtitle({
+                loading,
+                scanning: hideStaleList,
+                scanTotal: scanResult ? scanResult.total : null,
+                loadedCount: jobs.length,
+                shownCount: shownJobs.length,
+                pageFull,
+                searchQuery,
+              })}
             </p>
             {scanResult && (
               <button
@@ -402,7 +416,7 @@ function JobsPage() {
                   : "Draf AI bulan ini habis, kuota direset bulan depan"}
               </span>
             )}
-            {strongMatches > 0 && (
+            {strongMatches > 0 && !hideStaleList && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D2F801] text-[#16150F] px-3 py-1.5 text-xs font-bold">
                 <Zap className="h-3.5 w-3.5" aria-hidden="true" /> {strongMatches} kecocokan tinggi
               </span>
@@ -415,9 +429,11 @@ function JobsPage() {
           <button
             type="button"
             onClick={() => setShowScanner(!showScanner)}
+            // Panel tidak bisa ditutup selama pencarian berjalan: tombol Batalkan ada di dalam panel.
+            disabled={scanning}
             aria-expanded={showScanner}
             aria-controls="panel-pemindai"
-            className="w-full min-h-12 rounded-xl border-2 border-[#0A5BE0] bg-[#0A5BE0]/5 text-[#0A5BE0] font-semibold text-sm hover:bg-[#0A5BE0]/10 transition flex items-center justify-center gap-2 px-4"
+            className="w-full min-h-12 rounded-xl border-2 border-[#0A5BE0] bg-[#0A5BE0]/5 text-[#0A5BE0] font-semibold text-sm hover:bg-[#0A5BE0]/10 transition flex items-center justify-center gap-2 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Brain className="h-4 w-4 shrink-0" aria-hidden="true" />
             {showScanner ? "Tutup pencarian lowongan" : SCANNER_BUTTON_LABEL}
@@ -436,7 +452,13 @@ function JobsPage() {
         {showScanner && (
           <div id="panel-pemindai" className="mt-4">
             <AIJobScanner
+              onScanningChange={setScanning}
               onComplete={(found) => {
+                // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+                // Kosongkan kartu lama dan tandai "memuat" sebelum hasil baru dimuat dari database, supaya kartu pencarian
+                // sebelumnya tidak sempat tampil lagi sesaat setelah pencarian selesai.
+                setJobs([]);
+                setFetching(true);
                 // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
                 // Pencarian tanpa hasil (total 0): daftar dikosongkan, bukan kartu pencarian sebelumnya.
                 // Tanpa URL padahal ada hasil (semua ditolak saat disimpan): muat ulang daftar biasa.
@@ -495,7 +517,7 @@ function JobsPage() {
           </button>
         </div>
         {/* Panduan kontekstual: hanya tampil bila daftar menampilkan lowongan portal yang butuh ekstensi dan belum ditutup pengguna. */}
-        {!loading && hasPortalJobs && !extensionBannerDismissed && (
+        {!loading && !hideStaleList && hasPortalJobs && !extensionBannerDismissed && (
           <div
             role="note"
             data-testid="jobs-extension-banner"
@@ -541,18 +563,27 @@ function JobsPage() {
       </header>
 
       {/* Daftar lowongan */}
-      {loading || (fetching && shownJobs.length === 0) ? (
+      {listView === "scanning" ? (
+        // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+        <div role="status" data-testid="jobs-scanning-state" className="flex flex-col items-center justify-center gap-2 py-20 text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+          <p className="font-semibold">Mencari lowongan baru...</p>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Kartu hasil pencarian sebelumnya disembunyikan sampai pencarian ini selesai. Pencarian dari banyak situs bisa memakan waktu lebih dari satu menit.
+          </p>
+        </div>
+      ) : listView === "loading" ? (
         <div role="status" className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
           <span className="ml-3 text-muted-foreground">Memuat lowongan...</span>
         </div>
-      ) : loadError ? (
+      ) : listView === "error" ? (
         <ErrorState
           title="Lowongan belum bisa dimuat"
           message={loadError}
           onRetry={() => { setLoading(true); fetchJobs(searchQuery); }}
         />
-      ) : shownJobs.length > 0 ? (
+      ) : listView === "list" ? (
         <>
           {fetching && (
             <p role="status" className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-3 py-1.5 text-xs font-medium text-[#0A5BE0]">
