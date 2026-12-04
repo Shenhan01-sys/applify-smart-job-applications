@@ -181,8 +181,11 @@ export function findClaimViolations(letter: string, k: ClaimKnowledge): ClaimVio
       }
     }
     // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
+    // STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E BELUM
     if (k.exactMonths !== undefined && k.exactMonths > 0) {
       for (const c of findExperienceMismatches(sentence, k.exactMonths / 12)) {
+        const relevant = k.claimFacts?.experience?.relevantYears
+        if (relevant !== undefined && /\b(?:software|development|developer|full[- ]?stack|blockchain|AI|QA|SDET|testing|engineering|Python|JavaScript|teknologi|perangkat lunak)\b/i.test(sentence) && findExperienceMismatches(sentence, Math.floor(relevant + 1 / 365)).length === 0) continue
         if (out.some((v) => v.sentence === sentence && v.kind === 'experience_duration' && v.claim === c.text)) continue
         out.push({
           kind: 'experience_duration',
