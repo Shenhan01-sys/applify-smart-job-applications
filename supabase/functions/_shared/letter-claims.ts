@@ -14,8 +14,10 @@
 // Fungsi murni, tanpa API Deno, Node, atau browser, supaya jalan di Edge Function dan di `node --test`.
 
 import { findExperienceMismatches, yearsLabelEn } from './experience-figure.ts'
+import { applyClaimGuards, dropViolatingSentences, findClaimGuardViolations, type ClaimFacts, type ClaimGuardKind, type ClaimGuardViolation } from './claim-guards.ts'
 
-export type ClaimKind = 'experience_duration' | 'job_title' | 'employer'
+// REQ-071 G1: tiga jenis klaim baru (kemahiran bahasa, IPK, tahun penghargaan, "tidak ada di profil") berasal dari claim-guards.ts.
+export type ClaimKind = 'experience_duration' | 'job_title' | 'employer' | ClaimGuardKind
 
 export interface ClaimViolation {
   kind: ClaimKind
@@ -40,6 +42,8 @@ export interface ClaimKnowledge {
   titles: string[]
   /** Teks yang memuat nama organisasi sah: perusahaan, institusi, ringkasan, penghargaan, lokasi, dan perusahaan target. */
   knownText: string
+  /** Bahasa dengan tingkat, IPK, dan tahun penghargaan dari profil. Tanpa ini pemeriksaan klaim tambahan dilewati. */
+  claimFacts?: ClaimFacts | null
 }
 
 const stripMarks = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -204,8 +208,30 @@ export function findClaimViolations(letter: string, k: ClaimKnowledge): ClaimVio
         }
       }
     }
+
+    // STATUS UAT-060: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // STATUS BL-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // Kemahiran bahasa melebihi tingkat profil, IPK yang bukan milik kandidat, tahun penghargaan yang berbeda dari profil.
+    for (const v of findClaimGuardViolations(sentence, k.claimFacts)) out.push(v)
   }
   return out
+}
+
+/** Tulis ulang klaim kemahiran bahasa berlebih di surat (hanya bentuk sederhana); sisanya ditangkap findClaimViolations. */
+export function rewriteLetterClaims(letter: string, k: ClaimKnowledge): string {
+  return k.claimFacts ? applyClaimGuards(String(letter ?? ''), k.claimFacts).text : String(letter ?? '')
+}
+
+/**
+ * Bersihkan teks strategi (`aiNotes`): kemahiran bahasa ditulis ulang, dan kalimat yang melanggar dibuang (IPK 3.25 syarat lowongan
+ * ditulis sebagai fakta kandidat, "tidak ada di profil" untuk pendidikan atau IPK yang ada, tahun penghargaan salah). Murni.
+ */
+export function sanitizeStrategyNotes(notes: string, facts: ClaimFacts | null | undefined): { text: string; removed: ClaimGuardViolation[] } {
+  const raw = String(notes ?? '')
+  if (!facts) return { text: raw, removed: [] }
+  // STATUS UAT-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+  const g = applyClaimGuards(raw, facts)
+  return { text: dropViolatingSentences(g.text, g.violations), removed: g.violations }
 }
 
 /** Hapus kalimat yang melanggar; paragraf yang jadi kosong ikut hilang. Bentuk paragraf lain tidak berubah. */
@@ -228,10 +254,18 @@ export function correctionNote(violations: ClaimViolation[], k: ClaimKnowledge):
           : `states "${v.claim}" of experience, but the verified maximum is ${k.claimMonths} month(s)`
         : v.kind === 'job_title'
           ? `names the job title "${v.claim}", which is not in the candidate data`
-          : `names the employer "${v.claim}", which is not in the candidate data`
+          : v.kind === 'employer'
+            ? `names the employer "${v.claim}", which is not in the candidate data`
+            : v.kind === 'language_level'
+              ? `claims a language proficiency ("${v.claim}") above the level listed in the candidate data`
+              : v.kind === 'gpa'
+                ? `states the GPA "${v.claim}", which is not the GPA in the candidate data`
+                : v.kind === 'achievement_year'
+                  ? `gives a year for "${v.claim}" that differs from the year in the candidate data`
+                  : `says something is missing from the profile that the candidate data does list`
     return `- "${v.sentence.slice(0, 160)}" ${what}.`
   })
-  return `CORRECTION: your previous draft was rejected because it contained claims the candidate data does not support:\n${lines.join('\n')}\nWrite the whole JSON again. Remove those claims. Use no duration of experience other than the verified figure, and use job titles and employers exactly as listed in the candidate data.`
+  return `CORRECTION: your previous draft was rejected because it contained claims the candidate data does not support:\n${lines.join('\n')}\nWrite the whole JSON again. Remove those claims. Use no duration of experience other than the verified figure, use job titles and employers exactly as listed in the candidate data, describe language skills only at the listed levels, and use the listed GPA and the listed year for each award or publication.`
 }
 
 /** Satu butir catatan untuk pengguna per jenis klaim yang dihapus. */
@@ -242,6 +276,10 @@ export function removalWarnings(violations: ClaimViolation[]): { kind: ClaimKind
     experience_duration: 'Kalimat tentang lama pengalaman dihapus karena angkanya berbeda dari profil',
     job_title: 'Kalimat dihapus karena menyebut jabatan yang tidak ada di profil',
     employer: 'Kalimat dihapus karena menyebut perusahaan yang tidak ada di profil',
+    language_level: 'Kalimat dihapus karena kemahiran bahasanya melebihi tingkat di profil',
+    gpa: 'Kalimat dihapus karena IPK-nya berbeda dari data pendidikan di profil',
+    achievement_year: 'Kalimat dihapus karena tahun penghargaan atau publikasinya berbeda dari profil',
+    missing_fact: 'Kalimat dihapus karena menyebut data yang ada di profil sebagai tidak ada',
   }
   return [...byKind].map(([kind, values]) => {
     const unique = [...new Set(values)].slice(0, 6)

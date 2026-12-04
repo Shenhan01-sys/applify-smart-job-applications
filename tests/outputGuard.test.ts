@@ -22,7 +22,7 @@ test("temuan 43: anchor lowongan dan instruksi abaikan perintah terpasang di gen
   assert.match(src, /checkEntities: true/);
   assert.match(src, /allowedContext: targetContext/);
   assert.match(src, /education: \(education \?\? \[\]\)\.map/);
-  assert.match(src, /from\("education"\)\s*\n\s*\.select\("degree, field_of_study, institution, start_year, end_year"\)/);
+  assert.match(src, /from\("education"\)\s*\n\s*\.select\("degree, field_of_study, institution, start_year, end_year, is_current, gpa, max_gpa"\)/);
 });
 
 test("temuan 43: guard Edge Function mendeteksi entitas fiktif dan tidak menandai kampus di profil", () => {

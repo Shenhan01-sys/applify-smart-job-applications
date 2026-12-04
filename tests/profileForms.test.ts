@@ -383,7 +383,8 @@ test("kolom yang ditulis editor semuanya ada di schema.sql; `profiles` memang ti
 
 test("Edge Function generate-application membaca kolom yang kini bisa diisi dari layar profil", () => {
   const fn = read("../supabase/functions/generate-application/index.ts");
-  assert.match(fn, /from\("user_skills"\)\.select\("name, proficiency_level"\)/);
+  // REQ-071 G1 (UAT-060): kategori ikut dibaca supaya bahasa dikenali dan kemahirannya dipakai penjaga klaim surat.
+  assert.match(fn, /from\("user_skills"\)\.select\("name, category, proficiency_level"\)/);
   assert.match(fn, /from\("work_experiences"\)/);
   // Semua peran dibaca (batas 50), karena lama pengalaman dihitung dari seluruh riwayat; prompt mendaftar tiga terbaru.
   assert.match(fn, /select\("role_title, company_name, description, start_date, end_date, is_current"\)/);

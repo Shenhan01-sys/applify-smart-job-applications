@@ -63,7 +63,8 @@ import {
   monthsLabelId,
 } from "../_shared/experience-facts.ts";
 import { experienceFigureRule } from "../_shared/experience-figure.ts";
-import { correctionNote, findClaimViolations, removalWarnings, removeViolatingSentences, type ClaimKnowledge } from "../_shared/letter-claims.ts";
+import { correctionNote, findClaimViolations, removalWarnings, removeViolatingSentences, rewriteLetterClaims, sanitizeStrategyNotes, type ClaimKnowledge } from "../_shared/letter-claims.ts";
+import { buildClaimFacts, claimGuardRules, educationPromptLines, languagePromptLines, withCanonicalAchievementYears } from "../_shared/claim-guards.ts";
 import { extractDraftJson } from "../_shared/json-salvage.ts";
 import { CLOSED_STATUS, isUniqueViolation, pickActiveApplication, reusedAnalysis } from "../_shared/active-application.ts";
 
@@ -240,7 +241,8 @@ Deno.serve(async (req: Request) => {
     const [{ data: job }, { data: profile }, { data: skills }, { data: work }, { data: education }, { data: achievementRows }, { data: automation }] = await Promise.all([
       admin.from("jobs").select("*").eq("id", jobId).maybeSingle(),
       admin.from("profiles").select("*").eq("id", userId).maybeSingle(),
-      admin.from("user_skills").select("name, proficiency_level").eq("user_id", userId),
+      // Kategori dan tingkat dibaca: kemahiran bahasa di surat mengikuti tingkat di profil (UAT-060, English 3 dari 5 bukan "fluent").
+      admin.from("user_skills").select("name, category, proficiency_level").eq("user_id", userId),
       // Semua peran dibaca (bukan tiga terbaru): lama pengalaman dihitung dari seluruh riwayat, dan semua jabatan dan
       // perusahaan di sini adalah fakta sah untuk surat. Prompt hanya mendaftar tiga peran terbaru.
       admin.from("work_experiences")
@@ -248,12 +250,12 @@ Deno.serve(async (req: Request) => {
         .eq("user_id", userId).order("start_date", { ascending: false, nullsFirst: false }).limit(50),
       // Pendidikan ikut menjadi fakta surat, supaya tahun lulus dan nama kampus tidak kena peringatan palsu.
       admin.from("education")
-        .select("degree, field_of_study, institution, start_year, end_year")
+        .select("degree, field_of_study, institution, start_year, end_year, is_current, gpa, max_gpa")
         .eq("user_id", userId).order("end_year", { ascending: false, nullsFirst: false }).limit(5),
       // Penghargaan dan publikasi: dibatasi 8 baris pendek oleh buildAchievementLines (unggulan dulu, lalu terbaru).
       // Bila bacanya gagal, datanya null dan draf dibuat tanpa daftar ini.
       admin.from("achievements")
-        .select("title, category, issuer, achievement_date, is_featured, created_at")
+        .select("title, category, issuer, achievement_date, description, is_featured, created_at")
         .eq("user_id", userId).order("achievement_date", { ascending: false, nullsFirst: false }).limit(50),
       // Angka pengalaman dari Pengaturan Otomasi: menang atas profiles.experience_years, sama dengan jawaban formulir (BL-017).
       // Bila bacanya gagal, datanya null dan hanya profil yang dipakai.
@@ -280,7 +282,21 @@ Deno.serve(async (req: Request) => {
       settingsYears: automation?.years_of_experience,
       declaredYears: profile?.experience_years,
     });
-    const achievementLines = buildAchievementLines(achievementRows);
+    // STATUS BL-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // Tahun penghargaan dikoreksi dari deskripsi sebelum jadi baris prompt: tanggal isian 2025-01-01 untuk makalah ICIC-APTIKOM 2026
+    // membuat surat menulis "ICIC-APTIKOM, 2025" (3 Desember 2026, draf BJAK dan Grab). Deskripsi sendiri tidak masuk prompt.
+    const achievementLines = buildAchievementLines(withCanonicalAchievementYears(achievementRows));
+    // STATUS UAT-060: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // STATUS UAT-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // Fakta untuk penjaga klaim: bahasa dengan tingkat, IPK, dan tahun penghargaan. Prompt memuat pendidikan (dulu tidak, sehingga
+    // strategi menulis "IPK dan status mahasiswa tidak ada di profil") dan bahasa dengan tingkatnya.
+    const claimFacts = buildClaimFacts({ skills, education, achievements: achievementRows });
+    const claimBlock = [
+      ...languagePromptLines(claimFacts.languages),
+      ...(educationPromptLines(education).length ? ["Education:", ...educationPromptLines(education)] : []),
+    ];
+    const claimSection = claimBlock.length ? `\n${claimBlock.join("\n")}` : "";
+    const claimRules = claimGuardRules(claimFacts);
     // Kosong bila tidak ada penghargaan: prompt sama persis dengan sebelumnya.
     const achievementSection = achievementLines.length ? `\n${achievementPromptSection(achievementLines)}` : "";
     const achievementRule = achievementLines.length ? `\n- ${ACHIEVEMENT_GROUNDING_RULE}` : "";
@@ -317,6 +333,7 @@ Deno.serve(async (req: Request) => {
         ...(work ?? []).map((w: any) => String(w.role_title ?? "")),
         String(job.title ?? ""),
       ].filter(Boolean),
+      claimFacts,
       knownText: [
         profile?.full_name, profile?.location, profile?.summary ?? profile?.bio, job.company, job.title,
         ...(work ?? []).flatMap((w: any) => [w.company_name, w.role_title, w.description]),
@@ -344,7 +361,7 @@ Name: ${profile?.full_name ?? "Kandidat"}
 Current title: ${profile?.current_title ?? "-"}
 Skills: ${skillList || "-"}
 Recent experience (most recent three roles):
-${workList || "-"}${achievementSection}
+${workList || "-"}${achievementSection}${claimSection}
 
 ${experiencePromptBlock(experience)}
 
@@ -352,7 +369,7 @@ TONE: ${tone}
 LANGUAGE: ${languageInstruction(language)}
 
 GROUNDING RULES (strict):
-${[...GROUNDING_RULES, ...EXPERIENCE_CLAIM_RULES].map((r) => `- ${r}`).join("\n")}${achievementRule}${figureRule}
+${[...GROUNDING_RULES, ...EXPERIENCE_CLAIM_RULES, ...claimRules].map((r) => `- ${r}`).join("\n")}${achievementRule}${figureRule}
 
 LETTER STRUCTURE (strict):
 ${letterStructureRules(job.title, job.company).map((r) => `- ${r}`).join("\n")}
@@ -364,7 +381,7 @@ Return JSON exactly in this shape:
   "acceptancePotential": 0-100,
   "tailoredSkills": ["short skill names copied exactly from the candidate's Skills list above that this job asks for; never sentences or requirements taken from the job posting"],
   "skillGaps": ["required skills the candidate is missing"],
-  "aiNotes": "1-3 sentence strategy in Bahasa Indonesia"
+  "aiNotes": "1-3 sentence strategy in Bahasa Indonesia, based only on the candidate data above: never say that something listed above is missing from the profile, and never present a requirement from the job posting (for example a minimum GPA) as a fact about the candidate"
 }`;
 
     // 6) Call OpenRouter, trying each model of the tier's chain in order. A reply only counts when it passes the
@@ -524,6 +541,10 @@ Return JSON exactly in this shape:
     // Klaim yang tidak didukung profil (lama pengalaman melebihi hitungan kode, jabatan, perusahaan): surat dibuat ulang
     // sekali dengan peringatan, dan kalimat yang masih melanggar dihapus. Deterministik, tanpa model tambahan di jalur
     // normal: model hanya dipanggil bila ada pelanggaran dan waktu masih ada.
+    // STATUS UAT-060: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // Klaim kemahiran bahasa yang melebihi tingkat profil ("I am fluent in English and Indonesian" untuk English 3 dari 5) ditulis ulang
+    // sesuai tingkat lebih dulu; klaim lain (IPK, tahun penghargaan) ditangkap findClaimViolations bersama klaim pengalaman.
+    parsed = { ...parsed, coverLetter: rewriteLetterClaims(parsed.coverLetter ?? "", claimKnowledge) };
     let claimViolations = findClaimViolations(parsed.coverLetter ?? "", claimKnowledge);
     let claimRetried = false;
     if (claimViolations.length > 0) {
@@ -551,10 +572,11 @@ Return JSON exactly in this shape:
             const retryAttempt = retryText ? (extractJson(retryText) ?? { coverLetter: retryText }) : null;
             const retryVerdict = retryAttempt ? acceptCoverLetter(String(retryAttempt.coverLetter ?? ""), { language, allowedContext }) : null;
             if (retryVerdict?.ok === true) {
-              const remaining = findClaimViolations(retryVerdict.text, claimKnowledge);
+              const retryLetter = rewriteLetterClaims(retryVerdict.text, claimKnowledge);
+              const remaining = findClaimViolations(retryLetter, claimKnowledge);
               // Hanya dipakai bila lebih bersih daripada surat pertama.
               if (remaining.length < claimViolations.length) {
-                parsed = { ...parsed, coverLetter: retryVerdict.text };
+                parsed = { ...parsed, coverLetter: retryLetter };
                 claimViolations = remaining;
               }
             }
@@ -576,6 +598,13 @@ Return JSON exactly in this shape:
     }
     if (claimRetried) console.warn(`[generate-application] claim_check retried=true removed=${removedClaims.length}`);
 
+    // STATUS UAT-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
+    // Strategi (aiNotes) diperiksa dengan penjaga yang sama: kalimat yang menyebut IPK atau status mahasiswa "tidak ada di profil" padahal ada,
+    // IPK syarat lowongan yang ditulis sebagai milik kandidat, atau tahun penghargaan yang salah dibuang. Kemahiran bahasa ditulis ulang.
+    const strategy = sanitizeStrategyNotes(typeof parsed.aiNotes === "string" ? parsed.aiNotes : "", claimFacts);
+    parsed = { ...parsed, aiNotes: strategy.text };
+    if (strategy.removed.length > 0) console.warn(`[generate-application] strategy_check removed=${strategy.removed.map((v) => v.code).join(",")}`);
+
     // Soft checks on the accepted letter: wrong language, unsupported numbers, and invented entity claims.
     // They are returned in analysis.warnings AND written into ai_notes, so the draft screen shows them.
     const warnings = [
@@ -587,7 +616,7 @@ Return JSON exactly in this shape:
       }),
       // Kalimat yang dihapus karena klaimnya tidak didukung profil: pengguna diberi tahu supaya memeriksa suratnya.
       ...removalWarnings(removedClaims).map((w) => ({
-        kind: w.kind === "experience_duration" ? ("unsupported_number" as const) : ("unsupported_entity" as const),
+        kind: w.kind === "experience_duration" || w.kind === "gpa" || w.kind === "achievement_year" ? ("unsupported_number" as const) : ("unsupported_entity" as const),
         values: w.values,
         count: w.values.length,
         message:
