@@ -14,6 +14,7 @@ import {
 
 import { getApiBaseUrl, isMockMode } from '@/lib/appConfig'
 import type { EnrichJobResult, SalaryBenchmarkResult } from '@/lib/jobDetail'
+import { APPLIED_STATUS_CHUNK, parseAppliedStatuses, type AppliedStatusMap } from '@/lib/appliedStatus'
 import { aiCvConsentHeaders, LINKEDIN_IMPORT_TIMEOUT_MS, parseImportPreview, type ImportPreview } from '@/lib/linkedinImport'
 import {
   parseDeleteResponse,
@@ -560,6 +561,28 @@ export const automationApi = {
       { method: 'POST', headers: await getAuthHeaders(), body: '{}' },
       () => null,
     )
+  },
+
+  /**
+   * Penanda sudah dilamar untuk banyak lowongan sekaligus (POST /api/jobs/applied-status): lowongan sama terkirim,
+   * perusahaan sama terkirim, atau draf dan persetujuan yang sedang berjalan. Aturannya dari penjaga lamaran ganda di
+   * server. Hanya lowongan yang punya penanda ada di hasil. Galat jaringan atau server dilempar ke pemanggil, yang harus
+   * menampilkannya (tidak adanya penanda tidak boleh dibaca sebagai belum dilamar). Mode demo: kosong.
+   */
+  async getAppliedStatus(jobIds: readonly string[]): Promise<AppliedStatusMap> {
+    const ids = [...new Set(jobIds.filter((id) => typeof id === 'string' && id))]
+    if (isMockMode() || ids.length === 0) return {}
+    const headers = await getAuthHeaders()
+    const out: AppliedStatusMap = {}
+    for (let i = 0; i < ids.length; i += APPLIED_STATUS_CHUNK) {
+      const res = await apiFetch<unknown>(`${apiBase()}/api/jobs/applied-status`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ job_ids: ids.slice(i, i + APPLIED_STATUS_CHUNK) }),
+      })
+      Object.assign(out, parseAppliedStatuses(res))
+    }
+    return out
   },
 
   /** Median gaji lowongan serupa yang mencantumkan gaji (per bulan). */

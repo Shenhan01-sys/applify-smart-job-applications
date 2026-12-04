@@ -1,0 +1,197 @@
+{
+  "_catatan": "Jawaban POST /api/jobs/applied-status yang dihasilkan backend (services/applied-status.ts) dari fixture production yang disamarkan (backend tests/fixtures/uat023-applied-status.json), waktu uji 2026-12-04T03:00Z. _lowongan hanya keterangan.",
+  "_lowongan": {
+    "10000000-0000-4000-8000-000000000001": "Amar Bank / Amar Bank Digital - Business Head",
+    "10000000-0000-4000-8000-000000000002": "amarbank / Senior Product Owner - Amar Bank Digital",
+    "10000000-0000-4000-8000-000000000003": "amarbank / Tax Specialist",
+    "10000000-0000-4000-8000-000000000004": "Cermati.com / Software Engineer In Test Automation Testing (junior- senior level)",
+    "10000000-0000-4000-8000-000000000005": "Cermati / Backend Engineer",
+    "10000000-0000-4000-8000-000000000006": "Insider One / Software Engineer - (AI Native)",
+    "10000000-0000-4000-8000-000000000007": "Amartha / Data Scientist",
+    "10000000-0000-4000-8000-000000000008": "Amartha / Business Manager (Kepala Cabang) - Yogyakarta",
+    "10000000-0000-4000-8000-000000000009": "gitlab / Engineering Manager, Tenant Scale: Gitaly",
+    "10000000-0000-4000-8000-00000000000a": "GoTo Group / Business Lead",
+    "10000000-0000-4000-8000-00000000000b": "GoToGroup / Data Scientist Intern",
+    "10000000-0000-4000-8000-00000000000c": "GoTo / Product Analyst",
+    "10000000-0000-4000-8000-00000000000d": "reddit / Senior Forward Deployed Engineer (AI Enablement)",
+    "10000000-0000-4000-8000-00000000000e": "Amar Bank / Lowongan privat pengguna lain",
+    "10000000-0000-4000-8000-00000000000f": "Kong / Software Engineer"
+  },
+  "statuses": {
+    "10000000-0000-4000-8000-000000000001": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-11-29T06:42:20.911Z",
+        "date_label": "29 November 2026",
+        "company": "Amar Bank",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-000000000001"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000002": {
+      "sent": {
+        "kind": "same_company",
+        "submitted_at": "2026-11-29T06:42:20.911Z",
+        "date_label": "29 November 2026",
+        "company": "amarbank",
+        "prior_company": "Amar Bank",
+        "prior_title": "Amar Bank Digital - Business Head",
+        "application_id": "20000000-0000-4000-8000-000000000001"
+      },
+      "in_progress": {
+        "stage": "pending_approval",
+        "application_id": "20000000-0000-4000-8000-000000000002",
+        "approval_id": "30000000-0000-4000-8000-000000000002",
+        "expires_at": "2026-12-04T17:42:45.495Z"
+      },
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000003": {
+      "sent": {
+        "kind": "same_company",
+        "submitted_at": "2026-11-29T06:42:20.911Z",
+        "date_label": "29 November 2026",
+        "company": "amarbank",
+        "prior_company": "Amar Bank",
+        "prior_title": "Amar Bank Digital - Business Head",
+        "application_id": "20000000-0000-4000-8000-000000000001"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000004": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-12-04T00:03:43.106Z",
+        "date_label": "4 Desember 2026",
+        "company": "Cermati.com",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-000000000004"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000005": {
+      "sent": {
+        "kind": "same_company",
+        "submitted_at": "2026-12-04T00:03:43.106Z",
+        "date_label": "4 Desember 2026",
+        "company": "Cermati",
+        "prior_company": "Cermati.com",
+        "prior_title": "Software Engineer In Test Automation Testing (junior- senior level)",
+        "application_id": "20000000-0000-4000-8000-000000000004"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000006": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-12-03T09:47:53.601Z",
+        "date_label": "3 Desember 2026",
+        "company": "Insider One",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-000000000006"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000007": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-11-27T08:10:22.107Z",
+        "date_label": "27 November 2026",
+        "company": "Amartha",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-000000000007"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000008": {
+      "sent": {
+        "kind": "same_company",
+        "submitted_at": "2026-11-27T08:10:22.107Z",
+        "date_label": "27 November 2026",
+        "company": "Amartha",
+        "prior_company": "Amartha",
+        "prior_title": "Data Scientist",
+        "application_id": "20000000-0000-4000-8000-000000000007"
+      },
+      "in_progress": {
+        "stage": "ready",
+        "application_id": "20000000-0000-4000-8000-000000000008",
+        "approval_id": null,
+        "expires_at": null
+      },
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-000000000009": {
+      "sent": null,
+      "in_progress": {
+        "stage": "draft",
+        "application_id": "20000000-0000-4000-8000-000000000009",
+        "approval_id": null,
+        "expires_at": null
+      },
+      "blocks_apply": false,
+      "guard_applies": null
+    },
+    "10000000-0000-4000-8000-00000000000a": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-11-28T19:10:21.052Z",
+        "date_label": "29 November 2026",
+        "company": "GoTo Group",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-00000000000a"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-00000000000b": {
+      "sent": {
+        "kind": "same_job",
+        "submitted_at": "2026-11-24T08:12:13.712Z",
+        "date_label": "24 November 2026",
+        "company": "GoToGroup",
+        "prior_company": null,
+        "prior_title": null,
+        "application_id": "20000000-0000-4000-8000-00000000000b"
+      },
+      "in_progress": null,
+      "blocks_apply": true,
+      "guard_applies": true
+    },
+    "10000000-0000-4000-8000-00000000000c": {
+      "sent": {
+        "kind": "same_company",
+        "submitted_at": "2026-11-28T19:10:21.052Z",
+        "date_label": "29 November 2026",
+        "company": "GoTo",
+        "prior_company": "GoTo Group",
+        "prior_title": "Business Lead",
+        "application_id": "20000000-0000-4000-8000-00000000000a"
+      },
+      "in_progress": null,
+      "blocks_apply": false,
+      "guard_applies": false
+    }
+  }
+}
