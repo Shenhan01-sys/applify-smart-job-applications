@@ -466,7 +466,7 @@ export function sortByMatch<T>(jobs: readonly T[], scoreOf: (job: T) => number |
     .map((x) => x.job);
 }
 
-// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+// STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
 /**
  * Urutan kartu tepat sesudah "Cari lowongan baru": mengikuti urutan jawaban backend (kecocokan kata kunci lebih dulu),
  * bukan skor skill profil, karena backend sudah mengurutkan menurut kata kunci yang diketik. `positionOf` mengembalikan

@@ -67,7 +67,7 @@ export function useJobSearch() {
   /**
    * POST /api/automation/search. Respons backend: { jobs, total, results: [{platform, jobs, errors}], stats, hints, ingest }.
    * Hasil dikelompokkan per sumber supaya kartu platform di AIJobScanner bisa menampilkan jumlahnya.
-   * STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+   * STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
    * `jobs` memuat semua lowongan dalam urutan jawaban backend (sudah diurutkan menurut kata kunci), karena `groups` per
    * sumber kehilangan urutan itu. `hints` = petunjuk melonggarkan pencarian dari backend (kosong bila tidak ada).
    */

@@ -144,7 +144,7 @@ export function scanResultUrls(groups: ReadonlyArray<{ jobs?: ReadonlyArray<Scan
   return [...new Set([...primary, ...fallback])].slice(0, SCAN_URL_MAX);
 }
 
-// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+// STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
 /**
  * Urutan hasil pencarian dari backend: alamat lowongan -> posisi (0 = paling atas). `jobs` harus berurutan seperti jawaban
  * backend (`data.jobs`, sudah diurutkan menurut kecocokan kata kunci), bukan per kelompok sumber. Kedua alamat tiap lowongan
@@ -161,7 +161,7 @@ export function scanResultOrder(jobs: ReadonlyArray<ScanResultJob>): Map<string,
   return order;
 }
 
-// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+// STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
 /** Alamat lowongan yang berlokasi di luar Indonesia (location_eligible === false), untuk lencana "Di luar Indonesia" di kartu. */
 export function scanOutsideIndonesiaUrls(jobs: ReadonlyArray<ScanResultJob>): Set<string> {
   const out = new Set<string>();
@@ -626,7 +626,7 @@ export const GENERIC_EMPTY_TEXT = "Coba ubah penyaring atau kata kunci pencarian
 export function jobsEmptyState(input: JobsEmptyInput): JobsEmptyState {
   // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
   if (input.scanFoundNothing && input.loadedCount === 0) {
-    // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+    // STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
     // Petunjuk backend menyebut sebabnya (mis. lowongan cocok tetapi di luar Indonesia) dan saran lokasinya, jadi saran
     // "ubah atau kosongkan kota" di bawah tidak dipakai: mengosongkan kota hanya mengembalikan bawaan Indonesia dan remote.
     const hints = [...(input.scanHints ?? [])];

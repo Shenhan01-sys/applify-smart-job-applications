@@ -388,7 +388,7 @@ function JobsPage() {
     const base = heldScores.has(job.id) ? (heldScores.get(job.id) as number | null) : scoreOf(job);
     return computeJobOrderScore(job, base, profileRankCtx);
   };
-  // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+  // STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
   // Selama daftar memuat hasil "Cari lowongan baru", kartu mengikuti urutan jawaban backend (kecocokan kata kunci lebih dulu).
   // Dulu semuanya diurutkan ulang menurut skill profil sehingga "QA intern" menampilkan lowongan lain di atas. Daftar biasa
   // (scanResult kosong) tetap memakai sortByMatch.
@@ -681,7 +681,7 @@ function JobsPage() {
           <Brain className="h-12 w-12 mx-auto text-[#999999] mb-4" aria-hidden="true" />
           <h2 className="text-lg font-semibold mb-2">{emptyState.title}</h2>
           <p className="mx-auto max-w-md text-sm text-muted-foreground mb-6">{emptyState.text}</p>
-          {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
+          {/* STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah */}
           {emptyState.hints && emptyState.hints.length > 0 && (
             <div className="mx-auto mb-6 max-w-md space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-left text-sm text-amber-900">
               {emptyState.hints.map((hint, i) => (
