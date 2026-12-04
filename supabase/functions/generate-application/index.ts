@@ -63,6 +63,7 @@ import {
   monthsLabelId,
 } from "../_shared/experience-facts.ts";
 import { experienceFigureRule } from "../_shared/experience-figure.ts";
+import { modelMatchScore } from "../_shared/match-score-policy.ts";
 import { correctionNote, findClaimViolations, removalWarnings, removeViolatingSentences, rewriteLetterClaims, sanitizeStrategyNotes, type ClaimKnowledge } from "../_shared/letter-claims.ts";
 import { buildClaimFacts, claimGuardRules, educationPromptLines, languagePromptLines, withCanonicalAchievementYears } from "../_shared/claim-guards.ts";
 import { extractDraftJson } from "../_shared/json-salvage.ts";
@@ -506,8 +507,9 @@ Return JSON exactly in this shape:
         continue;
       }
       // Nilai bawaan dipakai untuk kunci yang tidak ada, termasuk saat hanya surat yang terselamatkan dari JSON terpotong.
+      // STATUS BL-006: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/bl006GlobalJobScore.test.ts, tests/edgeClaimGuard.test.ts) | E2E BELUM
       const attempt = {
-        matchScore: job.match_score ?? 70,
+        matchScore: null,
         acceptancePotential: job.acceptance_potential ?? 60,
         tailoredSkills: [],
         skillGaps: [],
@@ -645,12 +647,13 @@ Return JSON exactly in this shape:
       `${job.title ?? ""}\n${job.description ?? ""}\n${JSON.stringify(job.requirements ?? [])}`,
     );
 
+    // STATUS BL-006: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/bl006GlobalJobScore.test.ts, tests/edgeClaimGuard.test.ts) | E2E BELUM
     const result = {
       coverLetter: parsed.coverLetter ?? "",
       optimizedCV: { summary: parsed.aiNotes ?? "", highlighted_skills: tailoredSkills },
       tailoredSkills,
       aiNotes,
-      matchScore: clamp(parsed.matchScore ?? job.match_score),
+      matchScore: modelMatchScore(parsed.matchScore),
       acceptancePotential: clamp(parsed.acceptancePotential ?? job.acceptance_potential),
       skillGaps: parsed.skillGaps ?? [],
       warnings,
