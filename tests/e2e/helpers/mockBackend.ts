@@ -80,6 +80,12 @@ export interface BackendState {
   offPortalSave: Row | null;
   /** saved_jobs */
   savedJobs: Row[];
+  /** UAT-023: isi `statuses` jawaban POST /api/jobs/applied-status (id lowongan -> penanda). Hanya id yang diminta yang dikembalikan. */
+  appliedStatuses: Row;
+  /** UAT-023: true = POST /api/jobs/applied-status dijawab 500 (penanda gagal dimuat). */
+  appliedStatusFail: boolean;
+  /** UAT-023: daftar id yang diminta tiap panggilan POST /api/jobs/applied-status (untuk memeriksa satu panggilan per daftar). */
+  appliedStatusCalls: string[][];
 }
 
 export interface Override {
@@ -223,6 +229,9 @@ export class MockBackend {
       offPortalParse: null,
       offPortalSave: null,
       savedJobs: [],
+      appliedStatuses: {},
+      appliedStatusFail: false,
+      appliedStatusCalls: [],
       ...initial,
     };
   }
@@ -420,6 +429,15 @@ export class MockBackend {
     // Impor profil dari PDF: hanya mengembalikan pratinjau, seperti backend sungguhan (tidak menulis apa pun).
     if (method === "POST" && path === "/api/profile/import/linkedin-pdf" && s.importPreview) {
       return route.fulfill(json(200, { success: true, preview: s.importPreview }));
+    }
+
+    // UAT-023: penanda sudah dilamar untuk seluruh daftar /jobs (satu panggilan). Bentuk jawaban = backend sungguhan.
+    if (method === "POST" && path === "/api/jobs/applied-status") {
+      const ids = Array.isArray((body as Row | null)?.job_ids) ? ((body as Row).job_ids as string[]) : [];
+      s.appliedStatusCalls.push(ids);
+      if (s.appliedStatusFail) return route.fulfill(json(500, { error: "Penanda sudah dilamar belum bisa dimuat.", code: "applied_status_failed" }));
+      const statuses = Object.fromEntries(Object.entries(s.appliedStatuses).filter(([id]) => ids.includes(id)));
+      return route.fulfill(json(200, { statuses }));
     }
 
     // Impor lowongan off-portal (Gelombang 3): pratinjau & simpan privat aman-migrasi.

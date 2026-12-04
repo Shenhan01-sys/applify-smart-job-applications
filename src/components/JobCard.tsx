@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { platformLabel } from "@/lib/platforms";
 import { classifyJobChannel } from "@/lib/applyChannel";
+import { appliedView, type JobAppliedStatus } from "@/lib/appliedStatus";
+import { AppliedMarkers } from "@/components/AppliedMarkers";
 import { assessJobSafety } from "@/lib/jobSafety";
 import { listOrEmpty, postedDate, radarFromMatches, safeExternalHref } from "@/lib/jobCardData";
 import { HIGH_MATCH_THRESHOLD, NO_PROFILE_SKILLS_TEXT, matchCaption, type JobMatch } from "@/lib/matchScore";
@@ -425,7 +427,7 @@ const DETAIL_SETTLED_REASONS = new Set(["sudah lengkap", "tidak ada data baru"])
 type DetailState ={ phase: "idle" } | { phase: "loading" } | { phase: "failed"; note: string };
 type BenchmarkState = { phase: "idle" } | { phase: "loading" } | { phase: "ready"; data: SalaryBenchmarkResult } | { phase: "unavailable" };
 
-export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, onApply, onJobUpdated, detailAttempts = DETAIL_ATTEMPTS_FALLBACK }: {
+export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, onApply, onJobUpdated, applied, detailAttempts = DETAIL_ATTEMPTS_FALLBACK }: {
   job: JobData;
   /** Per-user match (lib/matchScore.ts); null while it is being worked out or when the profile could not be read. */
   match: JobMatch | null;
@@ -436,6 +438,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   onApply: () => void;
   /** Called with the job row after the server filled in its full detail, so the page can replace it and recompute the match. */
   onJobUpdated?: (job: JobData) => void;
+  /** Penanda sudah dilamar dari server (lib/appliedStatus.ts); kosong = belum ada penanda atau belum dimuat. */
+  applied?: JobAppliedStatus;
   /** Page-level set of job ids whose detail was already requested, so a collapsed and re-opened card never asks twice. */
   detailAttempts?: Set<string>;
 }) {
@@ -511,6 +515,10 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   const detailLoading = detail.phase === "loading";
   const thinDetail = isThinDetail(job);
   const closed = isClosedJob(job);
+  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // Penanda sudah dilamar dan keadaan tombol berasal dari aturan penjaga lamaran ganda di server (tidak ada aturan perusahaan di klien).
+  const appliedInfo = appliedView(applied);
+  const applyBlocked = closed || appliedInfo.applyDisabled;
   // external_url datang dari scraper dan klien MCP: hanya http(s) yang dijadikan tautan (BS-P1-02).
   const externalHref = safeExternalHref(job.external_url);
   const channelInfo = classifyJobChannel(job);
@@ -578,6 +586,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                 </span>
               )}
             </div>
+            <AppliedMarkers view={appliedInfo} />
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -935,11 +944,13 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         <button
           type="button"
           onClick={onApply}
-          disabled={closed}
+          disabled={applyBlocked}
+          aria-describedby={!closed && appliedInfo.applyReason ? `apply-reason-${job.id}` : undefined}
+          data-testid="job-apply-button"
           className="flex-1 min-h-11 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:bg-[#999999] disabled:hover:opacity-100"
         >
           <Send className="h-4 w-4" />
-          {closed ? JOB_LABELS.card.closed : JOB_LABELS.card.apply}
+          {closed ? JOB_LABELS.card.closed : appliedInfo.applyLabel ?? JOB_LABELS.card.apply}
         </button>
         {externalHref && (
           <a
@@ -951,6 +962,11 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           >
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
+        )}
+        {!closed && appliedInfo.applyReason && (
+          <p id={`apply-reason-${job.id}`} data-testid="apply-disabled-reason" className="basis-full text-xs text-muted-foreground">
+            {appliedInfo.applyReason}
+          </p>
         )}
       </div>
     </div>

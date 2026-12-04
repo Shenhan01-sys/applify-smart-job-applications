@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "./helpers/test";
+import { jobRow } from "./helpers/fixtures";
+
+/**
+ * UAT-023 / REQ-038: kartu di /jobs menandai lowongan yang sudah dilamar, perusahaan yang sudah dilamar, dan lamaran yang
+ * sedang berjalan. Jawaban server di tests/fixtures/applied-status-response.json dihasilkan backend dari baris production
+ * yang disamarkan (Insider One, Cermati.com, amarbank, gitlab, GoTo Group). Satu panggilan untuk seluruh daftar.
+ */
+const fx = JSON.parse(readFileSync(new URL("../fixtures/applied-status-response.json", import.meta.url), "utf8")) as {
+  statuses: Record<string, unknown>;
+};
+const J = (n: string) => `10000000-0000-4000-8000-${n.padStart(12, "0")}`;
+
+const JOBS = [
+  { n: "6", company: "Insider One", title: "Software Engineer - (AI Native)" },
+  { n: "5", company: "Cermati", title: "Backend Engineer" },
+  { n: "2", company: "amarbank", title: "Senior Product Owner - Amar Bank Digital" },
+  { n: "9", company: "gitlab", title: "Engineering Manager, Tenant Scale: Gitaly" },
+  { n: "c", company: "GoTo", title: "Product Analyst" },
+  { n: "f", company: "Kong", title: "Software Engineer" },
+];
+
+function seed(backend: { state: { jobs: any[]; appliedStatuses: any } }) {
+  backend.state.jobs = JOBS.map((j) =>
+    jobRow(J(j.n), {
+      title: j.title,
+      company: j.company,
+      location: "Jakarta",
+      status: "active",
+      platform_source: "greenhouse",
+      external_url: `https://boards.greenhouse.io/${j.company.toLowerCase()}/jobs/${j.n}`,
+      created_at: new Date().toISOString(),
+    }),
+  );
+  backend.state.appliedStatuses = fx.statuses;
+}
+
+const card = (app: import("@playwright/test").Page, title: string) =>
+  app
+    .getByRole("list", { name: "Daftar lowongan" })
+    .getByRole("listitem")
+    .filter({ has: app.getByRole("heading", { name: title, exact: true }) })
+    .first();
+
+test.describe("Lowongan: penanda sudah dilamar", () => {
+  test("lowongan yang sama sudah terkirim: lencana dengan tanggal, tombol nonaktif dengan alasan", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Software Engineer - (AI Native)");
+    await expect(c.getByTestId("applied-badge-sent")).toContainText("Sudah dilamar pada 3 Desember 2026");
+    const button = c.getByTestId("job-apply-button");
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveText("Sudah dilamar");
+    await expect(c.getByTestId("apply-disabled-reason")).toContainText("tidak mengirim dua kali ke lowongan yang sama");
+  });
+
+  test("perusahaan sama, nama berbeda penulisan: Cermati vs Cermati.com", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Backend Engineer");
+    await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke Cermati pada 4 Desember 2026");
+    await expect(c.getByTestId("applied-badge-company")).toContainText("Lowongan yang dilamar: Software Engineer In Test Automation Testing (junior- senior level) di Cermati.com.");
+    await expect(c.getByTestId("job-apply-button")).toBeDisabled();
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Perusahaan sudah dilamar");
+    await expect(c.getByTestId("apply-disabled-reason")).toContainText("satu lamaran per perusahaan");
+  });
+
+  test("persetujuan menunggu di perusahaan yang sudah dilamar: tautan status ke /approvals", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Senior Product Owner - Amar Bank Digital");
+    await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke amarbank pada 29 November 2026");
+    await expect(c.getByTestId("applied-badge-progress")).toContainText("Menunggu persetujuanmu");
+    await expect(c.getByTestId("applied-link-progress")).toHaveAttribute("href", "/approvals");
+    await expect(c.getByTestId("job-apply-button")).toBeDisabled();
+  });
+
+  test("hanya draf: lencana dengan tautan ke Lamaran Saya, tombol tetap aktif dan berganti jadi Lanjutkan lamaran", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Engineering Manager, Tenant Scale: Gitaly");
+    await expect(c.getByTestId("applied-badge-progress")).toContainText("Draf sudah dibuat, belum diajukan");
+    await expect(c.getByTestId("applied-link-progress")).toHaveAttribute("href", "/applications");
+    await expect(c.getByTestId("job-apply-button")).toBeEnabled();
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Lanjutkan lamaran");
+  });
+
+  test("kanal manual: penanda tampil sebagai peringatan, tombol tidak dinonaktifkan (penjaga tidak dipasang di jalur itu)", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Product Analyst");
+    await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke GoTo pada 29 November 2026");
+    await expect(c.getByTestId("applied-warning")).toContainText("Applify tidak menolaknya otomatis");
+    await expect(c.getByTestId("job-apply-button")).toBeEnabled();
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Lamar dengan AI");
+  });
+
+  test("lowongan tanpa riwayat tampil biasa; seluruh daftar dicek dalam satu panggilan", async ({ app, backend }) => {
+    seed(backend);
+    await app.goto("/jobs");
+    const c = card(app, "Software Engineer");
+    await expect(app.getByTestId("applied-badge-sent")).toHaveCount(1);
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Lamar dengan AI");
+    await expect(c.getByTestId("applied-markers")).toHaveCount(0);
+    expect(backend.state.appliedStatusCalls).toHaveLength(1);
+    expect([...backend.state.appliedStatusCalls[0]].sort()).toEqual(JOBS.map((j) => J(j.n)).sort());
+  });
+
+  test("penanda gagal dimuat: pengguna diberi tahu, tidak dianggap belum dilamar, dan bisa mencoba lagi", async ({ app, backend }) => {
+    seed(backend);
+    backend.state.appliedStatusFail = true;
+    await app.goto("/jobs");
+    const banner = app.getByTestId("applied-load-error");
+    await expect(banner).toContainText("belum tentu belum dilamar");
+    await expect(card(app, "Software Engineer - (AI Native)").getByTestId("applied-markers")).toHaveCount(0);
+
+    backend.state.appliedStatusFail = false;
+    await banner.getByRole("button", { name: "Coba lagi" }).click();
+    await expect(banner).toHaveCount(0);
+    await expect(card(app, "Software Engineer - (AI Native)").getByTestId("applied-badge-sent")).toBeVisible();
+  });
+});

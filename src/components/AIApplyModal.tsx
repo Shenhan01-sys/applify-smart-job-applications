@@ -23,6 +23,8 @@ import { canRequestApproval, draftToGenerated } from "@/lib/draftApproval";
 import { applicationStatusLabel } from "@/lib/statusLabels";
 import { draftProgressText, draftWaitHint } from "@/lib/draftProgress";
 import { HitlTrack } from "@/components/HitlTrack";
+import { AppliedMarkers } from "@/components/AppliedMarkers";
+import { appliedView, type JobAppliedStatus } from "@/lib/appliedStatus";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   LEVEL_LABEL,
@@ -65,6 +67,8 @@ interface AIApplyModalProps {
    * profil (temuan 30). null = belum dimuat atau gagal dimuat, jadi hanya penyaring frasa yang berlaku.
    */
   profileSkills?: readonly string[] | null;
+  /** Penanda sudah dilamar dari server (lib/appliedStatus.ts). Dipakai memperingatkan atau memblokir SEBELUM kuota dipakai. */
+  applied?: JobAppliedStatus;
   onClose: () => void;
   onSuccess: () => void;
   /** Dipanggil setelah draf baru dibuat (satu kuota terpakai), supaya halaman di belakang jendela membaca ulang kuotanya. */
@@ -89,7 +93,7 @@ type ProfileCheck =
   | { state: "blocked"; missing: string[] }
   | { state: "error"; message: string };
 
-export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, profileSkills = null, onClose, onSuccess, onDraftCreated }: AIApplyModalProps) {
+export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, profileSkills = null, applied, onClose, onSuccess, onDraftCreated }: AIApplyModalProps) {
   const channelInfo = useMemo(() => classifyJobChannel(jobData ?? { id: jobId }), [jobData, jobId]);
   // Penjaga sinkron: state `generating` baru berlaku sesudah render, jadi klik ganda yang cepat bisa lolos dan memicu
   // dua permintaan sekaligus. Ref berubah seketika.
@@ -158,7 +162,10 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   const profileOk = profileCheck.state === "ok";
   // An unknown quota does not block: the Edge Function enforces the limit and answers 429 when it is used up.
   const quotaExhausted = quota !== null && quota.remaining <= 0;
-  const canApply = !quotaExhausted && profileOk;
+  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // Lowongan atau perusahaan yang sudah dilamar (aturan penjaga di server): draf baru tidak dibuat, jadi kuota tidak terbuang.
+  const appliedInfo = appliedView(applied);
+  const canApply = !quotaExhausted && profileOk && !appliedInfo.applyDisabled;
   // A draft that was already sent (or answered, or closed) is shown but not sent to approval again.
   const editable = application !== null && canRequestApproval(application.status);
   const quotaText = quota
@@ -544,6 +551,16 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 </p>
               </div>
 
+              {/* Lowongan atau perusahaan yang sudah dilamar: ditampilkan sebelum tombol yang memakai kuota */}
+              {(appliedInfo.badges.length > 0 || appliedInfo.warning) && (
+                <div className="w-full max-w-md text-left">
+                  <AppliedMarkers view={appliedInfo} onNavigate={onClose} />
+                  {appliedInfo.applyReason && (
+                    <p role="alert" data-testid="apply-disabled-reason" className="mt-2 text-sm text-amber-900">{appliedInfo.applyReason}</p>
+                  )}
+                </div>
+              )}
+
               {/* Profil harus lengkap dulu: kuota tidak dipakai untuk profil kosong */}
               {profileCheck.state === "checking" && (
                 <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -598,7 +615,13 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 className="min-h-12 px-6 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 flex items-center gap-2"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {quotaExhausted ? "Kuota bulan ini habis" : !profileOk ? "Lengkapi profil dulu" : "Buat draf dengan AI (pakai 1 kuota)"}
+                {appliedInfo.applyDisabled
+                  ? appliedInfo.applyLabel
+                  : quotaExhausted
+                    ? "Kuota bulan ini habis"
+                    : !profileOk
+                      ? "Lengkapi profil dulu"
+                      : "Buat draf dengan AI (pakai 1 kuota)"}
               </button>
             </div>
           ) : (

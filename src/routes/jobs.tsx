@@ -47,6 +47,8 @@ import {
   type ProfileRankContext,
 } from "@/lib/matchScore";
 import { profileService } from "@/services/profileService";
+import { automationApi } from "@/services/automationApi";
+import { APPLIED_LOAD_ERROR, type AppliedStatusMap } from "@/lib/appliedStatus";
 import { useSubscription } from "@/hooks/useSubscription";
 // Lowongan contoh dan id tersimpan hanya untuk mode demo eksplisit (VITE_MOCK_MODE=true).
 import { mockJobs as mockJobsData, mockSavedJobIds } from "@/mocks/mockData";
@@ -115,6 +117,13 @@ function JobsPage() {
   const [heldScores, setHeldScores] = useState<Map<string, number | null>>(new Map());
   // Kuota draf AI bulan ini dibaca dari database (get_quota_status). null = belum diketahui, jadi tidak ditampilkan.
   const { quota: draftQuota, reload: reloadQuota } = useSubscription();
+  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // Penanda sudah dilamar per lowongan (POST /api/jobs/applied-status, satu panggilan untuk seluruh daftar). Kunci = daftar id,
+  // jadi detail yang dilengkapi server (mengganti baris dengan id sama) tidak memicu panggilan ulang.
+  const [applied, setApplied] = useState<AppliedStatusMap>({});
+  const [appliedError, setAppliedError] = useState("");
+  const appliedSeq = useRef(0);
+  const jobIdsKey = useMemo(() => jobs.map((j) => j.id).join(","), [jobs]);
 
   useEffect(() => {
     loadProfileSkills();
@@ -142,6 +151,37 @@ function JobsPage() {
     const t = setTimeout(() => fetchJobs(searchQuery), searchQuery ? 350 : 0);
     return () => clearTimeout(t);
   }, [searchQuery, activeFilter, scanResult]);
+
+  const loadApplied = async (ids: string[]) => {
+    const seq = ++appliedSeq.current;
+    try {
+      const map = await automationApi.getAppliedStatus(ids);
+      if (seq !== appliedSeq.current) return;
+      setApplied(map);
+      setAppliedError("");
+    } catch (err) {
+      if (seq !== appliedSeq.current) return;
+      console.error("Error loading applied status:", err);
+      // Penanda lama dipertahankan (fakta lamaran tidak berubah), tetapi pengguna diberi tahu bahwa daftar mungkin belum lengkap.
+      setAppliedError(APPLIED_LOAD_ERROR);
+    }
+  };
+  const reloadApplied = () => {
+    if (isMockMode() || jobs.length === 0) return;
+    void loadApplied(jobs.map((j) => j.id));
+  };
+  useEffect(() => {
+    if (isMockMode() || jobs.length === 0) {
+      appliedSeq.current += 1;
+      setApplied({});
+      setAppliedError("");
+      return;
+    }
+    // Jeda pendek: mengetik di kotak cari mengganti daftar berkali-kali, panggilan yang usang tidak perlu dikirim.
+    const ids = jobs.map((j) => j.id);
+    const t = setTimeout(() => void loadApplied(ids), 250);
+    return () => clearTimeout(t);
+  }, [jobIdsKey]);
 
   // Skill dari user_skills dan skills_used di pengalaman. Gagal memuat bukan berarti "tanpa skill": galatnya
   // ditampilkan dan skor tidak dihitung.
@@ -591,6 +631,14 @@ function JobsPage() {
               Memperbarui daftar lowongan...
             </p>
           )}
+          {appliedError && (
+            <div role="alert" data-testid="applied-load-error" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <span className="min-w-0 flex-1">{appliedError}</span>
+              <button type="button" onClick={reloadApplied} className="min-h-11 rounded-lg bg-amber-600 px-4 font-semibold text-white">
+                Coba lagi
+              </button>
+            </div>
+          )}
           {skillsError && (
             <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
               <span className="min-w-0 flex-1">{skillsError}</span>
@@ -610,6 +658,7 @@ function JobsPage() {
                 onToggleSave={() => toggleSaveJob(job)}
                 onApply={() => handleApply(job)}
                 onJobUpdated={handleJobUpdated}
+                applied={applied[job.id]}
                 detailAttempts={detailAttempts.current}
               />
             </li>
@@ -657,9 +706,10 @@ function JobsPage() {
           jobData={selectedJob}
           match={matchOf(selectedJob)}
           profileSkills={profileSkills}
-          onClose={() => { setShowApplyModal(false); setSelectedJob(null); }}
+          applied={applied[selectedJob.id]}
+          onClose={() => { setShowApplyModal(false); setSelectedJob(null); reloadApplied(); }}
           onSuccess={() => { fetchJobs(searchQuery); reloadQuota(); }}
-          onDraftCreated={reloadQuota}
+          onDraftCreated={() => { reloadQuota(); reloadApplied(); }}
         />
       )}
     </AppShell>
