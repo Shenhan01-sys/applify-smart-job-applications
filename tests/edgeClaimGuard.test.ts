@@ -270,7 +270,7 @@ test("index.ts: angka isian pengguna adalah satu angka (pengaturan lalu profil),
   assert.match(src, /settingsYears: automation\?\.years_of_experience/);
   assert.match(src, /exactMonths: experience\.claimMonths/);
   assert.match(src, /experienceFigureRule\(experience\.declaredYears\)/);
-  assert.match(src, /\[\.\.\.GROUNDING_RULES, \.\.\.EXPERIENCE_CLAIM_RULES\]/);
+  assert.match(src, /\[\.\.\.GROUNDING_RULES, \.\.\.EXPERIENCE_CLAIM_RULES, \.\.\.claimRules\]/);
   // Prompt lama yang diuji tes lain tetap ada.
   assert.match(src, /LETTER STRUCTURE \(strict\):/);
 });

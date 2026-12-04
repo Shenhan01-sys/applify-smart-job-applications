@@ -23,20 +23,20 @@ const row = (title: string, over: Record<string, unknown> = {}) => ({
 test("Edge Function: membaca achievements milik pengguna, membatasinya lewat pembangun bersama, dan menaruhnya di prompt kandidat", () => {
   const src = read(FN);
   assert.match(src, /import \{ ACHIEVEMENT_GROUNDING_RULE, achievementPromptSection, buildAchievementLines \} from "\.\.\/_shared\/profile-context\.ts"/);
-  assert.match(src, /admin\.from\("achievements"\)\s*\.select\("title, category, issuer, achievement_date, is_featured, created_at"\)\s*\.eq\("user_id", userId\)/);
-  assert.match(src, /const achievementLines = buildAchievementLines\(achievementRows\)/);
+  // REQ-071 G1 (BL-025): `description` dibaca hanya untuk mengoreksi tahun (withCanonicalAchievementYears); ia tidak masuk prompt.
+  assert.match(src, /admin\.from\("achievements"\)\s*\.select\("title, category, issuer, achievement_date, description, is_featured, created_at"\)\s*\.eq\("user_id", userId\)/);
+  assert.match(src, /const achievementLines = buildAchievementLines\(withCanonicalAchievementYears\(achievementRows\)\)/);
   // dalam prompt: sesudah pengalaman kerja, sebelum TONE; aturan menyusul daftar aturan grounding
-  assert.match(src, /Recent experience \(most recent three roles\):\n\$\{workList \|\| "-"\}\$\{achievementSection\}\n\n\$\{experiencePromptBlock\(experience\)\}\n\nTONE:/);
-  assert.match(src, /\$\{\[\.\.\.GROUNDING_RULES, \.\.\.EXPERIENCE_CLAIM_RULES\]\.map\(\(r\) => `- \$\{r\}`\)\.join\("\\n"\)\}\$\{achievementRule\}/);
+  assert.match(src, /Recent experience \(most recent three roles\):\n\$\{workList \|\| "-"\}\$\{achievementSection\}\$\{claimSection\}\n\n\$\{experiencePromptBlock\(experience\)\}\n\nTONE:/);
+  assert.match(src, /\$\{\[\.\.\.GROUNDING_RULES, \.\.\.EXPERIENCE_CLAIM_RULES, \.\.\.claimRules\]\.map\(\(r\) => `- \$\{r\}`\)\.join\("\\n"\)\}\$\{achievementRule\}/);
   // tanpa entri, kedua sisipan kosong sehingga prompt tidak berubah
   assert.match(src, /const achievementSection = achievementLines\.length \? `\\n\$\{achievementPromptSection\(achievementLines\)\}` : ""/);
   assert.match(src, /const achievementRule = achievementLines\.length \? `\\n- \$\{ACHIEVEMENT_GROUNDING_RULE\}` : ""/);
   // penjaga: baris itu fakta sah untuk peringatan angka dan untuk pemeriksaan huruf asing
   assert.match(src, /achievements: achievementLines,/);
   assert.match(src, /\$\{workList\}\$\{achievementLines\.length \? ` \$\{achievementLines\.join\(" "\)\}` : ""\}/);
-  // deskripsi tidak dibaca dari database sama sekali
-  const query = src.slice(src.indexOf('admin.from("achievements")'), src.indexOf('admin.from("achievements")') + 260);
-  assert.doesNotMatch(query, /description/);
+  // deskripsi dibaca hanya untuk tahun; ia tidak pernah jadi baris prompt (buildAchievementLines hanya memakai judul, jenis, penyelenggara, tahun)
+  assert.doesNotMatch(src, /achievementRows[^;]{0,80}\.description|\.description[^;]{0,40}achievementRows/);
 });
 
 test("Edge Function: aturan dan batas pembangun sama dengan backend (8 entri, unggulan dulu, satu baris)", () => {
