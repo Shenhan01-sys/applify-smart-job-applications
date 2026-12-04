@@ -291,12 +291,13 @@ test("tautan tangkapan layar dibuat di peramban dengan sesi pengguna: bucket pri
     assert.doesNotMatch(src, /\.(insert|upsert|delete)\(|\.update\(\{/, `${rel} tidak boleh menulis`);
     assert.doesNotMatch(src, /\.upload\(|\.remove\(|\.move\(|\.copy\(/, `${rel} tidak boleh menulis ke Storage`);
   }
-  // lib murni: hanya mengimpor formGaps.ts, formQuestions.ts, dan consentAutoCheck.ts (UAT-058; ketiganya tanpa impor)
+  // lib murni: hanya mengimpor formGaps.ts, formQuestions.ts, consentAutoCheck.ts (UAT-058), dan uploadRestriction.ts (UAT-027; tanpa impor)
   const imports = [...read("../src/lib/agentEvidence.ts").matchAll(/^\s*import\s.*$/gm)].map((m) => m[0]);
   assert.deepEqual(imports, [
     'import { newestRow } from "./formGaps.ts";',
     'import { isAutoCheckedConsentQuestion } from "./consentAutoCheck.ts";',
     'import { parseQuestions, type PendingQuestion } from "./formQuestions.ts";',
+    'import { isUploadRestrictionText } from "./uploadRestriction.ts";',
   ]);
 });
 

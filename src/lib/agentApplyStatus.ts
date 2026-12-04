@@ -136,6 +136,16 @@ export const AGENT_UNVERIFIED_LABEL = "Perlu dicek: kirim belum terkonfirmasi";
 export const AGENT_UNVERIFIED_HINT =
   "Agen sudah menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat. Lamaranmu mungkin sudah terkirim, mungkin juga belum. Cek kotak masuk emailmu atau akunmu di situs lowongan sebelum melamar lagi. Jangan ajukan ulang tanpa mengecek, supaya lamaran tidak terkirim dua kali.";
 
+// STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
+/**
+ * Kirim belum terkonfirmasi karena portal menampilkan verifikasi keamanan (CAPTCHA) sesudah tombol kirim ditekan
+ * (`submit_check.verdict` = captcha_blocked, kartu Ajaib Workable). Applify tidak bisa membuktikan lamarannya diterima atau
+ * tertahan di verifikasi itu (catatan worker menulis "mungkin sudah terkirim"), jadi kalimatnya tidak menebak. Yang ditambahkan
+ * hanya jalan keluarnya: pengguna yang menemukan lamarannya belum terkirim bisa menyelesaikan verifikasinya sendiri di situs.
+ */
+export const AGENT_UNVERIFIED_CAPTCHA_HINT =
+  "Agen sudah menekan tombol kirim, lalu portal menampilkan verifikasi keamanan (CAPTCHA). Lamaranmu bisa saja sudah terkirim, bisa juga tertahan di verifikasi itu, dan Applify tidak bisa memastikannya. Cek kotak masuk emailmu atau akunmu di situs lowongan dulu. Bila belum terkirim, buka formulir lowongan dan kirim sendiri (verifikasinya kamu selesaikan sendiri), atau pilih Belum terkirim, ulangi.";
+
 export const AGENT_PRIOR_UNVERIFIED_LABEL = "Perlu dicek: kirim sebelumnya belum terkonfirmasi";
 export const AGENT_PRIOR_UNVERIFIED_HINT =
   "Percobaan kirim sebelumnya belum terkonfirmasi, jadi agen tidak menekan kirim lagi. Cek kotak masuk emailmu atau akunmu di situs lowongan. Bila lamaran belum terkirim, kirim sendiri di situs lowongan.";
@@ -334,7 +344,8 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
     return { label: AGENT_SENT_LABEL, hint: parts.join(" "), tone: "sent", suggestEmail: false };
   }
   if (status === "submit_unverified") {
-    return { label: AGENT_UNVERIFIED_LABEL, hint: AGENT_UNVERIFIED_HINT, tone: "unverified", suggestEmail: false };
+    const hint = facts.submit_check_verdict === "captcha_blocked" ? AGENT_UNVERIFIED_CAPTCHA_HINT : AGENT_UNVERIFIED_HINT;
+    return { label: AGENT_UNVERIFIED_LABEL, hint, tone: "unverified", suggestEmail: false };
   }
   if (status === "incomplete" && (reason === "validation_failed" || facts.submit_check_verdict === "validation_error")) {
     return { label: AGENT_VALIDATION_LABEL, hint: AGENT_VALIDATION_HINT, tone: "manual", suggestEmail: true };

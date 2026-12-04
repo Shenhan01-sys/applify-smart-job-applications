@@ -1,0 +1,53 @@
+{
+  "_comment": "UAT-016 bagian (c). Empat kartu /approvals production yang menumpuk di 'Perlu dicek, kirim belum terkonfirmasi' (SELECT baca saja, 4 Des 2026): baris approval_requests, automation_queue, approval_submit_claims, application_logs, dan jobs yang membentuk kartunya. Hanya kolom yang dibaca layar; id pengguna, tangkapan layar, isian, CV, dan catatan panjang worker dibuang. Semua persetujuan berstatus approved, sudah kedaluwarsa sejak 30 November, dan klaim kirimnya 'submitted' karena ada log submit_unverified.",
+  "queried_at": "2026-12-04T03:00:00Z",
+  "cards": [
+    {
+      "name": "Ajaib, Backend Engineer - Money (Workable, worker, CAPTCHA sesudah kirim)",
+      "approval": { "id": "05c5819c-b172-4d50-8e13-c7c6678eacd1", "status": "approved", "apply_channel": "worker", "platform": "off_portal_caption", "company": "Ajaib Group", "job_title": "Backend Engineer - Money", "created_at": "2026-11-29T19:40:58.963633Z", "expires_at": "2026-11-30T19:40:50.669Z" },
+      "job": { "platform_source": "off_portal_caption", "external_url": "https://apply.workable.com/ajaib/j/5E5FADBEA0/" },
+      "queue": [{ "id": "fdf4833a-c20b-4494-bc78-66fc50e29788", "job_type": "apply", "status": "completed", "created_at": "2026-11-29T19:46:30.494921Z", "processed_at": "2026-11-29T19:46:31.734007Z", "heartbeat_at": null, "retry_count": 0, "error_message": null }],
+      "claim": { "channel": "worker", "created_at": "2026-11-29T19:47:39.052876Z", "state": "submitted" },
+      "logs": [
+        { "status": "submit_unverified", "created_at": "2026-11-29T19:47:57.631237Z", "details": { "reason": null, "queue_job_id": "fdf4833a-c20b-4494-bc78-66fc50e29788", "approval_request_id": "05c5819c-b172-4d50-8e13-c7c6678eacd1", "submit_clicked": true, "captcha_after_submit": true, "fields_filled": 10, "application_status": "ready", "remaining_required": [], "submit_check": { "polls": 15, "verdict": "captcha_blocked", "url_changed": false, "control_present": false, "confirmation_phrase": null, "validation_messages": 0 } } }
+      ]
+    },
+    {
+      "name": "Ajaia, Junior AI Engineer (Workable, ekstensi)",
+      "approval": { "id": "ea22461f-704f-4ef7-800e-e7bfea329a3d", "status": "approved", "apply_channel": "extension", "platform": "off_portal_caption", "company": "Ajaia", "job_title": "Junior AI Engineer", "created_at": "2026-11-29T01:48:00.263133Z", "expires_at": "2026-11-30T01:47:45.27Z" },
+      "job": { "platform_source": "off_portal_caption", "external_url": "https://apply.workable.com/ajaia/j/E67B131489/" },
+      "queue": [
+        { "id": "1bc2b32d-bec6-4fc7-9c5f-03e36db88b2f", "job_type": "extension_apply", "status": "completed", "created_at": "2026-11-29T01:49:49.015548Z", "processed_at": "2026-11-29T01:50:41.379311Z", "heartbeat_at": null, "retry_count": 0, "error_message": null },
+        { "id": "7e49fcec-e738-4b8e-8ecd-c65e26ab9200", "job_type": "apply", "status": "completed", "created_at": "2026-11-29T01:48:42.211305Z", "processed_at": "2026-11-29T01:48:43.422637Z", "heartbeat_at": null, "retry_count": 0, "error_message": null }
+      ],
+      "claim": { "channel": "extension", "created_at": "2026-11-29T06:34:01.633207Z", "state": "submitted" },
+      "logs": [
+        { "status": "submit_unverified", "created_at": "2026-11-29T06:34:09.553681Z", "details": { "channel": "extension", "reason": null, "approval_request_id": "ea22461f-704f-4ef7-800e-e7bfea329a3d", "submit_clicked": true, "fields_filled": 9, "application_status": "ready", "remaining_required": [], "late_expired": false, "submit_check": { "verdict": "uncertain", "url_changed": false, "control_present": null, "confirmation_phrase": null, "validation_messages": 0 } } }
+      ]
+    },
+    {
+      "name": "Techconnect.id, AI Platform Engineer (Workable, worker)",
+      "approval": { "id": "3f584ba3-77ed-4d51-81b6-75ac480905a8", "status": "approved", "apply_channel": "worker", "platform": "off_portal_caption", "company": "Techconnect.id", "job_title": "AI Platform Engineer", "created_at": "2026-11-29T01:04:50.90955Z", "expires_at": "2026-11-30T01:04:36.319Z" },
+      "job": { "platform_source": "off_portal_caption", "external_url": "https://apply.workable.com/techconnect/j/FC0E026A69/" },
+      "queue": [{ "id": "17f95267-08b9-4bc1-b08e-6ae7ce623f07", "job_type": "apply", "status": "completed", "created_at": "2026-11-29T01:34:03.289352Z", "processed_at": "2026-11-29T01:34:04.457264Z", "heartbeat_at": null, "retry_count": 0, "error_message": null }],
+      "claim": { "channel": "worker", "created_at": "2026-11-29T01:35:43.398405Z", "state": "submitted" },
+      "logs": [
+        { "status": "submit_unverified", "created_at": "2026-11-29T01:36:04.602453Z", "details": { "reason": null, "queue_job_id": "17f95267-08b9-4bc1-b08e-6ae7ce623f07", "approval_request_id": "3f584ba3-77ed-4d51-81b6-75ac480905a8", "submit_clicked": true, "fields_filled": 20, "application_status": "ready", "remaining_required": [], "submit_check": { "polls": 15, "verdict": "uncertain", "url_changed": false, "control_present": true, "confirmation_phrase": null, "validation_messages": 0 } } }
+      ]
+    },
+    {
+      "name": "Amar Bank, Senior Product Designer (Lever, ekstensi)",
+      "approval": { "id": "a5907670-3c03-4b0f-bde1-4a253a77ef06", "status": "approved", "apply_channel": "extension", "platform": "lever", "company": "Amar Bank", "job_title": "Senior Product Designer", "created_at": "2026-11-29T01:10:40.102146Z", "expires_at": "2026-11-30T01:10:14.506Z" },
+      "job": { "platform_source": "lever", "external_url": "https://jobs.lever.co/amarbank/2d581907-e2a0-477a-b219-d0eb5b41a089/apply" },
+      "queue": [
+        { "id": "911321bb-29ff-49ef-89dc-c2766fb9d5d1", "job_type": "extension_apply", "status": "completed", "created_at": "2026-11-29T01:12:22.445888Z", "processed_at": "2026-11-29T01:12:41.335828Z", "heartbeat_at": null, "retry_count": 0, "error_message": null },
+        { "id": "114a60de-a521-401d-81a2-882a04f6c9c3", "job_type": "extension_apply", "status": "completed", "created_at": "2026-11-29T01:13:34.663534Z", "processed_at": "2026-11-29T01:13:41.375459Z", "heartbeat_at": null, "retry_count": 0, "error_message": null },
+        { "id": "dd64b0a4-4cbb-4ced-a590-724f096f5edf", "job_type": "apply", "status": "completed", "created_at": "2026-11-29T01:10:55.956359Z", "processed_at": "2026-11-29T01:10:56.562314Z", "heartbeat_at": null, "retry_count": 0, "error_message": null }
+      ],
+      "claim": { "channel": "extension", "created_at": "2026-11-29T06:37:48.145635Z", "state": "submitted" },
+      "logs": [
+        { "status": "submit_unverified", "created_at": "2026-11-29T06:37:55.709452Z", "details": { "channel": "extension", "reason": null, "approval_request_id": "a5907670-3c03-4b0f-bde1-4a253a77ef06", "submit_clicked": true, "fields_filled": 19, "application_status": "ready", "remaining_required": [], "late_expired": false, "submit_check": { "verdict": "uncertain", "url_changed": false, "control_present": null, "confirmation_phrase": null, "validation_messages": 0 } } }
+      ]
+    }
+  ]
+}

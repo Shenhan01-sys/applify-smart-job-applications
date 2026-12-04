@@ -355,7 +355,7 @@ test("langkah pasang di Pengaturan: Hubungkan dulu, salin tempel hanya bila ekst
 test("kartu persetujuan: tombol sambung ulang di tempat memuat ulang status lewat onExtensionReconnected; tanpa pindah halaman", () => {
   const approvals = read("../src/routes/approvals.tsx");
   assert.match(approvals, /onExtensionReconnected=\{handleExtensionReconnected\}/);
-  assert.match(approvals, /const handleExtensionReconnected = \(\) => \{\s*if \(isMockMode\(\)\) return;\s*loadEmailApplyData\(history\)\.then\(applyLoadedData\)/);
+  assert.match(approvals, /const handleExtensionReconnected = \(\) => \{\s*startBurst\(\);\s*if \(isMockMode\(\)\) return;\s*loadEmailApplyData\(history\)\.then\(applyLoadedData\)/);
   const card = read("../src/components/AgentApplyStatus.tsx");
   assert.match(card, /onReconnected=\{\(\) => \{\s*setReconnected\(true\);\s*onExtensionReconnected\?\.\(\);/);
   assert.match(card, /data-testid="extension-reconnect-done"/);

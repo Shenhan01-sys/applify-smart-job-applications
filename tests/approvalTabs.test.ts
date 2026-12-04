@@ -320,10 +320,12 @@ test("kabel: halaman Persetujuan membagi tab lewat splitApprovalTabs dan memasan
   const page = read("../src/routes/approvals.tsx");
   assert.match(page, /import \{[^}]*\bpendingBreakdown\b[^}]*\bsplitApprovalTabs\b[^}]*\} from "@\/lib\/approvalTabs"/);
   assert.match(page, /data-testid="pending-breakdown"/);
-  assert.match(page, /splitApprovalTabs\(\[\.\.\.pendingApprovals, \.\.\.history\]/);
+  // BL-023: persetujuan yang statusnya belum terbaca (bacaan pertama) ditahan dulu, jadi daftar yang dibagi disaring heldIds.
+  assert.match(page, /const allApprovals = \[\.\.\.pendingApprovals, \.\.\.history\];/);
+  assert.match(page, /splitApprovalTabs\(allApprovals\.filter\(\(a\) => !heldIds\.has\(a\.id\)\)/);
   assert.match(page, /activeTab === 'pending' \? tabs\.pending : tabs\.history/);
-  assert.match(page, /count: tabs\.pending\.length/);
-  assert.match(page, /count: tabs\.history\.length/);
+  assert.match(page, /count: heldIds\.size > 0 \? '…' : tabs\.pending\.length/);
+  assert.match(page, /count: heldIds\.size > 0 \? '…' : tabs\.history\.length/);
   assert.match(page, /\{placement\.label\}/);
   assert.match(page, /placement\.stage === 'review'/);
   // kartu agen tidak lagi terkunci pada tab Riwayat

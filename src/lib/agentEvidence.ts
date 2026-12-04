@@ -1,6 +1,7 @@
 import { newestRow } from "./formGaps.ts";
 import { isAutoCheckedConsentQuestion } from "./consentAutoCheck.ts";
 import { parseQuestions, type PendingQuestion } from "./formQuestions.ts";
+import { isUploadRestrictionText } from "./uploadRestriction.ts";
 
 /**
  * Bukti dari agen pengisi formulir: isian yang diisi, tangkapan layar, hasil pemeriksaan tombol kirim.
@@ -308,7 +309,9 @@ function cleanRemaining(value: unknown): string[] {
   const out: string[] = [];
   for (const item of value) {
     const label = cleanText(item, 400);
-    if (!label || seen.has(label)) continue;
+    // STATUS UAT-027: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat027UploadHelperQuestion.test.ts) | E2E BELUM
+    // Petunjuk batas unggahan ("10MB size limit") bukan kolom wajib: log lama mencatatnya di remaining_required juga.
+    if (!label || seen.has(label) || isUploadRestrictionText(label)) continue;
     seen.add(label);
     out.push(label);
     if (out.length >= 20) break;
@@ -350,6 +353,13 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
   const rawPending = cleanCount(details.questions_pending);
   const questionsPending = rawPending === null ? null : Math.max(0, rawPending - hiddenConsents);
   const parsedQuestions = mergeSecretSkips(parseQuestions(shownQuestions), fromExtension ? details.secret_skipped : null);
+  // STATUS UAT-027: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat027UploadHelperQuestion.test.ts) | E2E BELUM
+  // Log percobaan LAMA masih memuat petunjuk batas unggahan ("10MB size limit") sebagai pertanyaan wajib, dan kartu menolak jalan ulang
+  // sampai pengguna mengarang jawabannya. Teks itu dibuang saat dibaca (aturan sama dengan perencana backend: uploadRestriction.ts),
+  // dan jumlah tertunda dikurangi sebanyak itu. Pertanyaan asli tidak tersentuh.
+  const answerableQuestions = parsedQuestions.filter((q) => !isUploadRestrictionText(q.label));
+  const hiddenUploadHints = parsedQuestions.length - answerableQuestions.length;
+  const pendingAfterHints = questionsPending === null ? null : Math.max(0, questionsPending - hiddenUploadHints);
   return {
     log_status: cleanText(row.status, 40),
     submit_check_verdict: check ? cleanText(check.verdict, 40) : null,
@@ -364,8 +374,8 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     ...(fromExtension && cleanHandoffKind(details.handoff_kind) ? { handoff_kind: cleanHandoffKind(details.handoff_kind) } : {}),
     submit_blocked: cleanText(details.submit_blocked, 40),
     remaining_required: cleanRemaining(details.remaining_required),
-    questions: parsedQuestions,
-    ...(questionsPending !== null ? { questions_pending: questionsPending } : {}),
+    questions: answerableQuestions,
+    ...(pendingAfterHints !== null ? { questions_pending: pendingAfterHints } : {}),
     fields_filled: cleanCount(details.fields_filled),
     filled_fields: cleanFilledFields(details.filled_fields),
     screenshots: cleanScreenshots(details.screenshots),

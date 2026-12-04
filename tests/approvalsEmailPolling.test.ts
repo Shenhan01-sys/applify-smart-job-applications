@@ -19,12 +19,15 @@ test("isEmailApplyActive: true hanya untuk status pending dan processing", () =>
   assert.equal(isEmailApplyActive(undefined), false);
 });
 
-test("approvals.tsx menyertakan emailData.jobs (isEmailApplyActive) sebagai pemicu interval polling", () => {
+test("approvals.tsx menyegarkan terus (UAT-024), dan data yang disegarkan memuat tugas email_apply, jadi kartu email tetap pindah tanpa muat ulang", () => {
+  // Dulu polling hanya jalan bila ada tugas email atau agen aktif (pollingActive). Kini halaman menyegarkan daftar dan status bersama
+  // secara berkala (lib/approvalsRefresh.ts), jadi tugas email yang aktif ikut terbaca tanpa pemicu khusus.
   const src = readFileSync(new URL("../src/routes/approvals.tsx", import.meta.url), "utf8");
-  assert.match(src, /import \{ isEmailApplyActive \} from "@\/lib\/emailApply"/);
-  assert.match(src, /Object\.values\(emailData\.jobs\)/);
-  assert.match(src, /isEmailApplyActive/);
-  assert.match(src, /pollingActive\s*=\s*agentActive\s*\|\|\s*emailActive/);
-  assert.match(src, /if \(!pollingActive \|\| isMockMode\(\)\) return;/);
-  assert.match(src, /\[pollingActive, awaitingCode, history\]/);
+  assert.doesNotMatch(src, /pollingActive/);
+  assert.match(src, /if \(isMockMode\(\)\) return;\s*let stopped = false;/);
+  assert.match(src, /const data = await loadEmailApplyData\(hist as unknown as ApprovalRequest\[\]\);/);
+  assert.match(src, /applyLoadedData\(data\);/);
+  const service = readFileSync(new URL("../src/services/emailApplyService.ts", import.meta.url), "utf8");
+  assert.match(service, /\.eq\("job_type", "email_apply"\)/);
+  assert.match(service, /data\.jobs\[id\]/);
 });
