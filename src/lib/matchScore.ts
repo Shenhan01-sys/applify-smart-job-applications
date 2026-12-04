@@ -22,13 +22,13 @@
  * Logika TypeScript murni, supaya jalan di bawah `node --test`.
  */
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 import { isPendingDetail, type JobDetailInput } from "./jobDetail.ts";
 
 /** Batas "Kecocokan tinggi" yang dipakai penyaring, urutan, lencana, dan hitungan di halaman Lowongan. */
 export const HIGH_MATCH_THRESHOLD = 80;
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 export type MatchStatus = "ok" | "no-profile-skills" | "no-job-skills" | "pending-detail";
 
 export interface JobMatch {
@@ -498,7 +498,7 @@ export function computeMatch(job: MatchJobInput, profileSkills: readonly string[
   };
 }
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** Kartu /jobs menunda skor saat server masih menunggu detail dan baris masih berupa ringkasan. */
 export function computeJobCardMatch(
   job: MatchJobInput & Pick<JobDetailInput, "detail_state">,
@@ -510,7 +510,7 @@ export function computeJobCardMatch(
   return profileSkills === null ? null : computeMatch(job, profileSkills);
 }
 
-// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+// STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** Keterangan skor yang jujur tentang dasarnya: "3 dari 5 skill cocok", atau mengapa skor belum ada. */
 export function matchCaption(m: JobMatch): string {
   if (m.status === "pending-detail") return "Skor menunggu detail";

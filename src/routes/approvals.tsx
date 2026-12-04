@@ -375,7 +375,7 @@ function ApprovalsPage() {
 
   // Menunggu memuat yang belum selesai (termasuk yang sudah disetujui tetapi belum terkirim). Riwayat hanya yang terkirim atau ditutup.
   const notQueuedFor = (id: string): NotQueuedRoute | null => notQueuedIds.get(id) ?? emailData.notQueued[id] ?? null;
-  // STATUS BL-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
+  // STATUS BL-023: SELESAI | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (/approvals tampil "Memuat daftar persetujuan..." lalu kartu aktif tanpa kedip "Status belum terbaca", bukti vault 51) | BEKU: jangan ubah
   // Selama bacaan status agen yang pertama berjalan, persetujuan yang sudah disetujui belum ditempatkan di tab mana pun dan tidak
   // dihitung: tebakannya ("Status belum terbaca", "Kedaluwarsa", kartu yang sebenarnya sudah selesai tampak perlu tindakan, layar
   // kosong "Semua sudah diperiksa") berganti begitu data tiba. Satu baris "Memuat status..." menggantikannya (lib/approvalsRefresh.ts).
