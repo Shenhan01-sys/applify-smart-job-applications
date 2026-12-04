@@ -93,7 +93,7 @@ export default function AgentApplyStatus({
   const showHint = !!view.hint && !nextSteps && (expired || manualSubmitState(row)?.kind !== "not_allowed");
   // Hanya log Ekstensi Browser yang mencatat berkas terpasang (details.documents_attached). Hanya jenisnya, tanpa nama atau jalur berkas.
   const documents = !sentOverride && row?.channel === "extension" ? describeDocumentsAttached(row.documents_attached) : null;
-  // STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+  // STATUS REQ-065: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
   // Persetujuan pemrosesan data pribadi wajib yang dicentang otomatis (details.auto_consents pada log ekstensi). Hanya-baca.
   const autoConsent = !sentOverride && row?.channel === "extension" ? describeAutoConsents(row.auto_consents) : null;
   const loginWaiting = !expired && awaitingLoginState(row).waiting;

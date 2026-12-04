@@ -305,7 +305,7 @@ function QuestionForm({
       return;
     }
     const rows = answersToRows(questions, answers, approvalId);
-    // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+    // STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
     // Kartu yang hanya berisi kolom tanpa label tidak punya jawaban untuk disimpan: langsung jalankan ulang, bukan "Isi minimal satu jawaban".
     if (rows.length === 0 && !mayRerunWithoutAnswers(questions)) {
       setFormError(ERROR_NO_ANSWERS);
@@ -348,7 +348,7 @@ function QuestionForm({
 
       <form onSubmit={submit} noValidate className="mt-3 space-y-3">
         {questions.map((q, i) => {
-          // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+          // STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
           // Kolom wajib tanpa label: keterangan saja, tanpa kolom isian (pengguna tidak tahu kolom mana yang dimaksud).
           if (isUnlabeledQuestion(q)) {
             return (

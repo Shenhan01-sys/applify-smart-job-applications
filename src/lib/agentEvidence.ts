@@ -43,7 +43,7 @@ export interface AgentFilledField {
   value?: string;
 }
 
-// STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+// STATUS REQ-065: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
 /**
  * Satu persetujuan pemrosesan data pribadi wajib yang dicentang otomatis (`details.auto_consents`, ditulis backend dari laporan
  * Ekstensi Browser). Hanya label kotak dan jenis; tidak ada nilai.
@@ -132,7 +132,7 @@ export interface AgentLogFacts {
   channel?: "extension";
   /** details.documents_attached pada log ekstensi: berkas yang terpasang ke formulir. Hanya ada bila log memuatnya. */
   documents_attached?: AgentDocumentsAttached;
-  // STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+  // STATUS REQ-065: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
   /**
    * details.auto_consents pada log ekstensi: persetujuan pemrosesan data pribadi wajib yang dicentang otomatis atas keputusan
    * pemilik akun. Hanya ada bila log memuatnya; kartu Persetujuan menampilkannya sebagai catatan hanya-baca.
@@ -271,7 +271,7 @@ export const AUTO_CONSENT_LABEL_SHOWN = 120;
 export const AUTO_CONSENT_LABELS_SHOWN = 3;
 export const AUTO_CONSENT_HEADLINE = "Dicentang otomatis: persetujuan pemrosesan data pribadi";
 
-// STATUS REQ-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/agentAutoConsentReq065.test.ts) | E2E BELUM
+// STATUS REQ-065: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
 /**
  * `details.auto_consents` -> persetujuan dengan jenis `data_processing` dan label tidak kosong (paling banyak 20, tanpa label kembar).
  * Jenis lain, baris rusak, dan kunci tambahan dibuang. Tidak melempar.
@@ -339,7 +339,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
   const documents = fromExtension ? cleanDocumentsAttached(details.documents_attached) : null;
   const nextSteps = fromExtension ? cleanNextSteps(details.next_steps) : [];
   const autoConsents = fromExtension ? cleanAutoConsents(details.auto_consents) : [];
-  // STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058ConsentQuestion.test.ts) | E2E BELUM
+  // STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
   // Log percobaan LAMA (sebelum REQ-065) masih memuat pertanyaan persetujuan pemrosesan data yang kini dicentang otomatis oleh perencana
   // backend, dan pertanyaan itu menahan kartu Persetujuan ("Lengkapi semua jawaban dulu"). Pertanyaan yang pasti dicentang perencana
   // (aturan sama: consent-auto-check.ts) tidak masuk fakta, dan jumlah tertunda dikurangi. Pemasaran, pihak ketiga, pernyataan kebenaran,

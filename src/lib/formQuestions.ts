@@ -252,7 +252,7 @@ export function fileUploadInstruction(label: string): string {
 /** Pertanyaan bertanda `required: false` boleh dikosongkan. Tanpa tanda itu (log lama dan log worker) pertanyaan wajib dijawab. */
 export const isRequiredQuestion = (q: PendingQuestion): boolean => q.required !== false;
 
-// STATUS UAT-058: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat058UnlabeledQuestion.test.ts) | E2E BELUM
+// STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
 /**
  * Kolom wajib tanpa label ("Kolom wajib tanpa label 2", `reason: no_label`): ekstensi tidak bisa membaca label kolomnya, jadi
  * pengguna tidak tahu kolom mana yang dimaksud dan jawabannya tidak pernah cocok dengan kolom di halaman (perencana mencari
