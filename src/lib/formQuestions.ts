@@ -160,6 +160,9 @@ function isFileUploadQuestion(label: string, options: readonly string[] | undefi
   return list.every((o) => FILE_OPTION_RE.test(o)) && (FILE_LABEL_RE.test(label) || list.every((o) => FILE_LABEL_RE.test(o)));
 }
 
+/** Label cadangan perencana backend untuk kolom wajib yang labelnya tidak terbaca (services/extension-planner.ts). */
+const UNLABELED_LABEL_RE = /^Kolom wajib tanpa label \d+$/i;
+
 /**
  * `details` satu baris application_logs (atau langsung daftar pertanyaannya) -> pertanyaan yang bisa dijawab.
  * Butir tanpa kunci atau label dibuang, jenis tak dikenal dianggap teks, kunci kembar hanya dipakai sekali,
@@ -195,7 +198,12 @@ export function parseQuestions(details: unknown): PendingQuestion[] {
       ...(options ? { options } : {}),
       ...(typeof item.required === "boolean" ? { required: item.required } : {}),
       ...(context ? { context } : {}),
-      ...(item.reason === "no_label" ? { reason: "no_label" as const } : {}),
+      // STATUS UAT-027: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat027UploadHelperQuestion.test.ts) | E2E BELUM
+      // Label "Kolom wajib tanpa label N" hanya dibuat perencana untuk kolom yang labelnya tidak terbaca. Log lama mencatat sebagian
+      // kolom itu dengan reason "free_text" (kontrol pencarian teks, bukti dari ekstensi), dan kartu lalu meminta jawaban untuk kolom yang
+      // tidak bisa ditunjuk pengguna. Reason itu bersama labelnya diperlakukan sama dengan reason "no_label" (UAT-058). Label saja tanpa
+      // reason tetap dianggap kolom biasa, seperti keputusan UAT-058 (tidak ada bukti dari ekstensi).
+      ...(item.reason === "no_label" || (item.reason === "free_text" && UNLABELED_LABEL_RE.test(label)) ? { reason: "no_label" as const } : {}),
     });
     if (out.length >= MAX_QUESTIONS) break;
   }

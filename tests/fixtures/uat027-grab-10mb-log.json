@@ -1,0 +1,41 @@
+{
+  "_comment": "UAT-027. Dua baris asli application_logs (SELECT baca saja, 4 Des 2026) dari percobaan Ekstensi Browser pada SmartRecruiters Grab, sebelum UAT-034 menghentikan perencana menanyakan petunjuk unggahan. Hanya bentuk details yang diperlukan; id pengguna, tangkapan layar, URL, isian, dan log aksi dibuang. Petunjuk batas unggahan dibaca sebagai kolom wajib dan ikut tercatat di remaining_required.",
+  "logs": [
+    {
+      "source": { "table": "application_logs", "log_id_prefix": "e29930d1", "created_at": "2026-12-03T04:44:22Z", "action": "apply", "status": "incomplete" },
+      "status": "incomplete",
+      "created_at": "2026-12-03T04:44:22.338635Z",
+      "details": {
+        "channel": "extension",
+        "reason": "partly_filled",
+        "questions_pending": 2,
+        "questions": [
+          { "key": "10mb size limit", "kind": "text", "label": "10MB size limit", "required": true },
+          { "key": "kolom wajib tanpa label 1", "kind": "text", "label": "Kolom wajib tanpa label 1", "reason": "free_text", "required": true }
+        ],
+        "remaining_required": ["10MB size limit", "Kolom wajib tanpa label 1"],
+        "application_status": "ready",
+        "submit_clicked": false,
+        "approval_request_id": "6f08702d-bd2d-4613-8d9a-3ecc56f9914a"
+      }
+    },
+    {
+      "source": { "table": "application_logs", "log_id_prefix": "d3590a10", "created_at": "2026-12-03T06:35:49Z", "action": "apply", "status": "incomplete" },
+      "status": "incomplete",
+      "created_at": "2026-12-03T06:35:49.353801Z",
+      "details": {
+        "channel": "extension",
+        "reason": "partly_filled",
+        "questions_pending": 2,
+        "questions": [
+          { "key": "10mb size limit", "kind": "text", "label": "10MB size limit", "required": true },
+          { "key": "kolom wajib tanpa label 1", "kind": "text", "label": "Kolom wajib tanpa label 1", "reason": "free_text", "required": true }
+        ],
+        "remaining_required": ["10MB size limit", "Kolom wajib tanpa label 1"],
+        "application_status": "ready",
+        "submit_clicked": false,
+        "approval_request_id": "f4bc70ba-e27a-4045-bb33-2d227716b156"
+      }
+    }
+  ]
+}
