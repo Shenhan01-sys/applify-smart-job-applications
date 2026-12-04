@@ -1,0 +1,61 @@
+{
+  "source": "Baris jobs production dan detail Dealls tanggal 4 Desember 2026, fixture backend BL-005 pada commit fe828ed. Detail dihasilkan oleh enrichJob menggunakan rekaman halaman asli.",
+  "jobs": [
+    {
+      "summary": {
+        "id": "aded6fa4-4fb7-4072-86b7-8182bda8b710",
+        "title": "Software Quality Assurance Engineer",
+        "company": "Dexa Group",
+        "location": "Tangerang Selatan, Indonesia",
+        "type": "full-time",
+        "workplace_type": "on-site",
+        "external_url": "https://dealls.com/loker/software-quality-assurance-engineer-4~dexa-group",
+        "platform_source": "dealls",
+        "status": "active",
+        "created_at": "2026-12-02 14:53:58.240019+00",
+        "description": "Software Quality Assurance Engineer — Dexa Group (Tangerang Selatan)",
+        "requirements": [
+          "QA Automation"
+        ]
+      },
+      "detail": {
+        "description": "Deskripsi Pekerjaan\n• Make test plan/test scenario for web and mobile apps\n• Run test cases (Manual) according to the test plan\n• Bug finding and update test result document\n• Ensure a good user experience when using the apps\n• Review content and language in apps\n• Work closely with development team to guide them on the findings to improve quality\n• Collaborate with other function in team\nKualifikasi\n• Bachelor’s degree in Software/Information engineering, Information system, Comp science, IT related\n• Strong knowledge with programming language and algorithm (PHP, CSS, Javascript, MySQL database, Java)\n• Strong knowledge of Software QA Methodologies (manual and automation) with tool and processes (black box and white box)\n• Strong knowledge with Front end and back end product, web and mobile technology\n• Familiar with Product Development Cycle\n• Excellent logical and analytical thinking, have curiosity and desire to learn, detailed oriented\n• Placement: Bintaro, South Tangerang",
+        "requirements": [
+          "Bachelor’s degree in Software/Information engineering, Information system, Comp science, IT related",
+          "Strong knowledge with programming language and algorithm (PHP, CSS, Javascript, MySQL database, Java)",
+          "Strong knowledge of Software QA Methodologies (manual and automation) with tool and processes (black box and white box)",
+          "Strong knowledge with Front end and back end product, web and mobile technology",
+          "Familiar with Product Development Cycle",
+          "Excellent logical and analytical thinking, have curiosity and desire to learn, detailed oriented",
+          "Placement: Bintaro, South Tangerang"
+        ]
+      }
+    },
+    {
+      "summary": {
+        "id": "43b70532-8b3d-49df-859e-2f792dbe6373",
+        "title": "Associate Data Analyst",
+        "company": "BitHealth",
+        "location": "Tangerang, Indonesia",
+        "type": "full-time",
+        "workplace_type": "hybrid",
+        "external_url": "https://dealls.com/loker/data-analyst-92~bithealth",
+        "platform_source": "dealls",
+        "status": "active",
+        "created_at": "2026-11-19 15:04:09.736665+00",
+        "description": "Associate Data Analyst — BitHealth (Tangerang)",
+        "requirements": []
+      },
+      "detail": {
+        "description": "Deskripsi Pekerjaan\n• Analyze and interpret complex datasets to generate actionable business insights.\n• Develop and maintain dashboards and reports for data-driven decision-making.\n• Perform data cleaning, transformation, and validation to ensure accuracy.\n• Optimize SQL queries and database performance for efficient data retrieval.\n• Work with cross-functional teams to understand business needs and translate them into data solutions.\nKualifikasi\n• Experience in data analysis, reporting, and business intelligence.\n• Strong understanding of data analytics concepts, data visualization, and statistical analysis.\n• Proficiency in SQL (BigQuery, PostgreSQL, SQLServer).\n• Experience with data visualization tools (Power BI, Looker, Super Set).\n• Familiarity with cloud platforms (GCP/AWS).",
+        "requirements": [
+          "Experience in data analysis, reporting, and business intelligence.",
+          "Strong understanding of data analytics concepts, data visualization, and statistical analysis.",
+          "Proficiency in SQL (BigQuery, PostgreSQL, SQLServer).",
+          "Experience with data visualization tools (Power BI, Looker, Super Set).",
+          "Familiarity with cloud platforms (GCP/AWS)."
+        ]
+      }
+    }
+  ]
+}

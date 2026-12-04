@@ -22,7 +22,11 @@ export const DETAIL_MIN_DESCRIPTION_LENGTH = 600;
 
 export const GLINTS_DETAIL_NOTE = "Glints tidak mengizinkan detail diambil otomatis. Buka lowongan di Glints untuk deskripsi lengkap.";
 
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+export type JobDetailState = "pending" | "complete" | "unavailable";
+
 export interface JobDetailInput {
+  detail_state?: JobDetailState | null;
   platform_source?: unknown;
   description?: unknown;
   requirements?: unknown;
@@ -64,11 +68,24 @@ export function isProvisionalMatch(job: Pick<JobDetailInput, "description">): bo
   return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH;
 }
 
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
+/** Kriteria ringkasan untuk penanda pending, selaras dengan detail yang diharapkan backend. */
+export function isPendingDetail(job: JobDetailInput): boolean {
+  if (job.detail_state !== "pending") return false;
+  if (isProvisionalMatch(job) || !Array.isArray(job.requirements)) return true;
+  return !job.requirements.some((item) => {
+    if (typeof item !== "string") return false;
+    const requirement = item.trim();
+    return requirement.length > 30 || requirement.split(/\s+/).length > 3;
+  });
+}
+
 export const PROVISIONAL_MATCH_NOTE = "Perkiraan: teks lowongan masih pendek, jadi persennya bisa berubah setelah detail lengkap dibuka.";
 
+// STATUS BL-005: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E BELUM
 /** True bila detail layak diambil dari server: sumbernya didukung dan isinya masih ringkasan. */
 export function needsDetail(job: JobDetailInput): boolean {
-  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) && isThinDetail(job);
+  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) && (isThinDetail(job) || isPendingDetail(job));
 }
 
 /**
