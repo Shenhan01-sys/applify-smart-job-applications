@@ -53,10 +53,12 @@ test("skillGaps dari model: string, objek {skill}, duplikat, kosong, dan bentuk 
 
 // ---- kabel antarmuka ----
 
-test("kolom jobs yang tidak ada di schema.sql tidak lagi diasumsikan ada oleh kartu lowongan", () => {
+test("kolom jsonb opsional jobs tidak diasumsikan selalu terisi oleh kartu lowongan", () => {
+  // BL-010 menyamakan schema.sql dengan production (skill_matches, skill_gaps, salary_benchmark ada sebagai jsonb default),
+  // namun kartu lowongan tetap wajib memperlakukannya sebagai opsional/aman-null tanpa angka karangan.
   const sql = read("../../database/schema.sql");
   const jobs = /create table if not exists public\.jobs \(([\s\S]*?)\n\);/.exec(sql)![1];
-  for (const col of ["skill_matches", "skill_gaps", "salary_benchmark"]) assert.doesNotMatch(jobs, new RegExp(`\\n\\s{2}${col}\\s`), col);
+  for (const col of ["skill_matches", "skill_gaps", "salary_benchmark"]) assert.match(jobs, new RegExp(`\\n\\s{2}${col}\\s`), col);
   const card = read("../src/components/JobCard.tsx");
   assert.doesNotMatch(card, /job\.skill_matches\.find/);
   assert.doesNotMatch(card, /job\.skill_gaps\.(length|map)/);
