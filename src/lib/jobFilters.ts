@@ -10,6 +10,7 @@
 
 import { HIGH_MATCH_THRESHOLD, NO_PROFILE_SKILLS_TEXT } from "./matchScore.ts";
 import type { SearchHint } from "./searchHints.ts";
+import { platformLabel } from "./platforms.ts";
 
 /** Hostnames that point at a test or local machine rather than a company. */
 function isTestHost(hostname: string): boolean {
@@ -699,4 +700,55 @@ export function jobsEmptyState(input: JobsEmptyInput): JobsEmptyState {
   }
 
   return { title: GENERIC_EMPTY_TITLE, text: GENERIC_EMPTY_TEXT, action: null };
+}
+
+// ---- Penyaring situs sumber (UAT-037) --------------------------------------------------------------------------------
+
+// STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+/** Nilai pilihan "Semua situs" pada penyaring Situs di halaman Lowongan. */
+export const SOURCE_FILTER_ALL = "all";
+
+export interface SourceOption {
+  /** Nilai `jobs.platform_source`, huruf kecil. */
+  source: string;
+  /** Nama tampilan, sama dengan label "Sumber" di kartu (lib/platforms.ts). */
+  label: string;
+  count: number;
+}
+
+const sourceKey = (value: unknown): string => (typeof value === "string" ? value.trim().toLowerCase() : "");
+
+/**
+ * Pilihan penyaring Situs: hanya sumber yang ada di `jobs` yang diberikan, dengan jumlahnya. Urutan: terbanyak dulu,
+ * lalu menurut nama. `selected` yang tidak ada di `jobs` (mis. pencarian diganti) tetap dimuat dengan jumlah 0, supaya
+ * pilihan pengguna tetap terlihat dan bisa dilepas lewat "Semua situs". Lowongan tanpa sumber tidak punya pilihan sendiri.
+ */
+export function jobSourceOptions(jobs: ReadonlyArray<{ platform_source?: unknown }>, selected: string = SOURCE_FILTER_ALL): SourceOption[] {
+  const counts = new Map<string, number>();
+  for (const job of jobs) {
+    const key = sourceKey(job.platform_source);
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (selected !== SOURCE_FILTER_ALL && !counts.has(selected)) counts.set(selected, 0);
+  return [...counts]
+    .map(([source, count]) => ({ source, label: platformLabel(source), count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "id"));
+}
+
+/** Apakah lowongan ini berasal dari situs yang dipilih. "all" meloloskan semuanya, termasuk yang tanpa sumber. */
+export function matchesSourceFilter(job: { platform_source?: unknown }, source: string): boolean {
+  return source === SOURCE_FILTER_ALL || sourceKey(job.platform_source) === source;
+}
+
+/**
+ * Teks keadaan kosong bila penyaring Situs-lah yang mengosongkan daftar: ada lowongan yang lolos penyaring dan
+ * pencarian lain (`candidateCount`), tetapi tidak satu pun dari situs yang dipilih. null = bukan karena penyaring Situs.
+ */
+export function sourceFilterEmptyState(input: { source: string; candidateCount: number; shownCount: number }): { title: string; text: string } | null {
+  if (input.source === SOURCE_FILTER_ALL || input.candidateCount === 0 || input.shownCount > 0) return null;
+  const label = platformLabel(input.source);
+  return {
+    title: `Belum ada lowongan dari ${label}`,
+    text: `Dari ${input.candidateCount} lowongan yang cocok dengan penyaring dan pencarian lain, tidak ada yang bersumber dari ${label}. Pilih "Semua situs" pada penyaring Situs untuk melihat semuanya.`,
+  };
 }

@@ -35,6 +35,10 @@ import {
   dismissExtensionBanner,
   JOBS_PAGE_LIMIT,
   SCANNER_BUTTON_LABEL,
+  SOURCE_FILTER_ALL,
+  jobSourceOptions,
+  matchesSourceFilter,
+  sourceFilterEmptyState,
 } from "@/lib/jobFilters";
 import {
   HIGH_MATCH_THRESHOLD,
@@ -92,6 +96,9 @@ function JobsPage() {
   const [searchQuery, setSearchQuery] = useState(cari ?? "");
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [hideRiskyJobs, setHideRiskyJobs] = useState(false);
+  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // Penyaring Situs (portal sumber), dijalankan di klien atas lowongan yang termuat: pilihan dan jumlahnya diambil dari data itu.
+  const [sourceFilter, setSourceFilter] = useState<string>(SOURCE_FILTER_ALL);
 
   useEffect(() => {
     if (cari !== undefined) setSearchQuery(cari);
@@ -368,7 +375,10 @@ function JobsPage() {
   const skillsReady = profileSkills !== null;
   const profileHasSkills = skillsReady ? hasUsableSkills(profileSkills) : null;
 
-  const filteredJobs = jobs.filter((job) => {
+  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // Lowongan yang lolos semua penyaring dan pencarian KECUALI penyaring Situs. Jumlah per situs dihitung dari sini,
+  // jadi angka di pilihan Situs sama dengan jumlah kartu yang tampil sesudah memilihnya.
+  const preSourceJobs = jobs.filter((job) => {
     if (hideRiskyJobs && isHighRiskJob(job)) return false;
     const matchesSearch = matchesJobSearch(job, searchQuery);
 
@@ -382,6 +392,8 @@ function JobsPage() {
 
     return matchesSearch && matchesFilter;
   });
+  const sourceOptions = jobSourceOptions(preSourceJobs, sourceFilter);
+  const filteredJobs = preSourceJobs.filter((job) => matchesSourceFilter(job, sourceFilter));
   // Urutan kartu menggabungkan skor skill jujur dengan sinyal judul, lokasi, dan kebaruan (47.3 P1-04);
   // lencana persen di kartu tetap menampilkan rasio irisan skill murni dari computeMatch.
   const orderScoreOf = (job: JobData): number | null => {
@@ -409,7 +421,7 @@ function JobsPage() {
 
   // Keadaan kosong khusus tiap penyaring: menyebut berapa lowongan yang dimuat dan dicari, lalu apa yang bisa dicoba.
   const loadedScores = jobs.map(scoreOf).filter((s): s is number => s !== null);
-  const emptyState = jobsEmptyState({
+  const baseEmptyState = jobsEmptyState({
     scanFoundNothing: scanResult?.total === 0,
     scanHints: scanResult?.hints,
     filter: activeFilter,
@@ -422,6 +434,10 @@ function JobsPage() {
     scoredCount: loadedScores.length,
     topScore: loadedScores.length > 0 ? Math.max(...loadedScores) : null,
   });
+  // STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E BELUM
+  // Bila penyaring Situs yang mengosongkan daftar, teks kosongnya menyebut situs itu (bukan saran umum).
+  const sourceEmpty = sourceFilterEmptyState({ source: sourceFilter, candidateCount: preSourceJobs.length, shownCount: shownJobs.length });
+  const emptyState = sourceEmpty ? { ...baseEmptyState, ...sourceEmpty, action: null } : baseEmptyState;
   // Kartu hanya disembunyikan bila ada hasil pencarian sebelumnya (scanResult): daftar biasa tetap bisa dibaca selama
   // pencarian pertama berjalan, seperti sebelumnya.
   const hideStaleList = scanning && scanResult !== null;
@@ -553,6 +569,28 @@ function JobsPage() {
               {filter.label}
             </button>
           ))}
+          {/* STATUS UAT-037: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts, tests/e2e/jobs-source-filter-uat037.spec.ts) | E2E BELUM */}
+          <div className="inline-flex min-h-11 items-center gap-2">
+            <label htmlFor="filter-source" className="text-sm font-medium text-muted-foreground">
+              Situs
+            </label>
+            <select
+              id="filter-source"
+              data-testid="filter-source"
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className={`min-h-11 max-w-[14rem] rounded-full border-2 bg-white px-4 py-2 text-base md:text-sm transition focus:outline-none focus:border-[#0A5BE0] ${
+                sourceFilter === SOURCE_FILTER_ALL ? "border-[#999999] text-foreground" : "border-[#0A5BE0] text-[#0A5BE0] font-semibold"
+              }`}
+            >
+              <option value={SOURCE_FILTER_ALL}>{`Semua situs (${preSourceJobs.length})`}</option>
+              {sourceOptions.map((option) => (
+                <option key={option.source} value={option.source}>
+                  {`${option.label} (${option.count})`}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             type="button"
             onClick={() => setHideRiskyJobs((prev) => !prev)}
