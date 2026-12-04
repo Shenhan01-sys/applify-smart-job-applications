@@ -9,6 +9,7 @@
  */
 
 import { HIGH_MATCH_THRESHOLD, NO_PROFILE_SKILLS_TEXT } from "./matchScore.ts";
+import type { SearchHint } from "./searchHints.ts";
 
 /** Hostnames that point at a test or local machine rather than a company. */
 function isTestHost(hostname: string): boolean {
@@ -120,6 +121,8 @@ export const SCAN_URL_CHUNK = 40;
 export interface ScanResultJob {
   apply_url?: unknown;
   url?: unknown;
+  /** Hanya terisi bila lokasi pencarian "any": false = di luar Indonesia dan bukan remote yang bisa diambil dari Indonesia. */
+  location_eligible?: unknown;
 }
 
 // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
@@ -139,6 +142,36 @@ export function scanResultUrls(groups: ReadonlyArray<{ jobs?: ReadonlyArray<Scan
     }
   }
   return [...new Set([...primary, ...fallback])].slice(0, SCAN_URL_MAX);
+}
+
+// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+/**
+ * Urutan hasil pencarian dari backend: alamat lowongan -> posisi (0 = paling atas). `jobs` harus berurutan seperti jawaban
+ * backend (`data.jobs`, sudah diurutkan menurut kecocokan kata kunci), bukan per kelompok sumber. Kedua alamat tiap lowongan
+ * (yang disimpan backend dan cadangannya) dipetakan ke posisi yang sama. Dulu hasilnya hanya himpunan alamat, sehingga halaman
+ * Lowongan mengurutkan ulang menurut skill profil dan mengabaikan kata kunci yang diketik ("QA intern", UAT-022).
+ */
+export function scanResultOrder(jobs: ReadonlyArray<ScanResultJob>): Map<string, number> {
+  const order = new Map<string, number>();
+  jobs.forEach((job, i) => {
+    for (const u of [job.apply_url, job.url]) {
+      if (typeof u === "string" && /^https?:\/\//i.test(u) && !order.has(u)) order.set(u, i);
+    }
+  });
+  return order;
+}
+
+// STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+/** Alamat lowongan yang berlokasi di luar Indonesia (location_eligible === false), untuk lencana "Di luar Indonesia" di kartu. */
+export function scanOutsideIndonesiaUrls(jobs: ReadonlyArray<ScanResultJob>): Set<string> {
+  const out = new Set<string>();
+  for (const job of jobs) {
+    if (job.location_eligible !== false) continue;
+    for (const u of [job.apply_url, job.url]) {
+      if (typeof u === "string" && /^https?:\/\//i.test(u)) out.add(u);
+    }
+  }
+  return out;
 }
 
 export function chunkList<T>(list: readonly T[], size: number): T[][] {
@@ -487,6 +520,8 @@ export function workplaceQueryFilter(filter: string): string | null {
 export interface JobsEmptyInput {
   /** True bila "Cari Sekarang" terakhir selesai tanpa satu pun lowongan (UAT-039). Daftar kosong karena itu, bukan karena penyaring. */
   scanFoundNothing?: boolean;
+  /** Petunjuk dari backend untuk pencarian terakhir (hints). Bila ada, dipakai menggantikan saran lokasi bawaan di bawah. */
+  scanHints?: readonly SearchHint[];
   /** Kunci penyaring aktif: all, remote, hybrid, onsite, high-match, saved. */
   filter: string;
   searchQuery: string;
@@ -507,6 +542,8 @@ export interface JobsEmptyState {
   text: string;
   /** Tombol di bawah teks: ke Profil, atau membuka pemindai lowongan. */
   action: "profile" | "scanner" | null;
+  /** Petunjuk backend yang ditampilkan di bawah teks (hanya ada pada pencarian tanpa hasil). Kunci ini tidak ada bila kosong. */
+  hints?: SearchHint[];
 }
 
 const WORKPLACE_COPY: Record<string, { title: string; label: string }> = {
@@ -589,6 +626,18 @@ export const GENERIC_EMPTY_TEXT = "Coba ubah penyaring atau kata kunci pencarian
 export function jobsEmptyState(input: JobsEmptyInput): JobsEmptyState {
   // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
   if (input.scanFoundNothing && input.loadedCount === 0) {
+    // STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM
+    // Petunjuk backend menyebut sebabnya (mis. lowongan cocok tetapi di luar Indonesia) dan saran lokasinya, jadi saran
+    // "ubah atau kosongkan kota" di bawah tidak dipakai: mengosongkan kota hanya mengembalikan bawaan Indonesia dan remote.
+    const hints = [...(input.scanHints ?? [])];
+    if (hints.length > 0) {
+      return {
+        title: "Pencarian terakhir tidak menemukan lowongan",
+        text: `Coba kata kunci lain atau pilih lebih banyak situs lowongan. Pilih "Tampilkan semua lowongan" untuk kembali ke daftar biasa.`,
+        action: null,
+        hints,
+      };
+    }
     return {
       title: "Pencarian terakhir tidak menemukan lowongan",
       text: `Coba kata kunci lain, ubah atau kosongkan kota, atau pilih lebih banyak situs lowongan. Pilih "Tampilkan semua lowongan" untuk kembali ke daftar biasa.`,
