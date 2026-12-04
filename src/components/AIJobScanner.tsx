@@ -24,6 +24,7 @@ import { loadSearchReadiness } from '@/services/searchReadinessService'
 import { LOCATION_LABEL, LOCATION_PLACEHOLDER, locationHint, noResultLocationTip } from '@/lib/searchLocation'
 import { scanOutsideIndonesiaUrls, scanResultOrder, scanResultUrls } from '@/lib/jobFilters'
 import type { SearchHint } from '@/lib/searchHints'
+import { SCAN_KEYWORDS_CHANGE_NOTE, scanKeywordsLine, scanKeywordsSource, type ScanKeywordsSource } from '@/lib/scanKeywords'
 
 /**
  * Hasil pencarian untuk halaman Lowongan: URL lowongan yang disimpan backend dan jumlah lowongan yang ditemukan.
@@ -99,6 +100,12 @@ export function AIJobScanner({
   const [savedLocation, setSavedLocation] = useState('')
   // Petunjuk backend untuk pencarian terakhir (hanya ada bila hasil sedikit). Dikosongkan tiap pencarian dimulai.
   const [hints, setHints] = useState<SearchHint[]>([])
+  // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+  // Kata kunci yang dipakai pencarian terakhir (query.keywords dari backend) dan asalnya. Dikosongkan tiap pencarian dimulai;
+  // tetap null bila backend tidak mengirim `query` (jawaban lama, gagal, atau dibatalkan), sehingga barisnya tidak tampil.
+  const [usedKeywords, setUsedKeywords] = useState<{ keywords: string; source: ScanKeywordsSource } | null>(null)
+  // Ada kata kunci tersimpan di Pengaturan Agen: menentukan asal kata kunci bila kolom kata kunci kosong.
+  const [savedKeywords, setSavedKeywords] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -106,6 +113,7 @@ export function AIJobScanner({
       if (!alive) return
       setInputMissing(readiness.inputMissing)
       setSavedLocation(readiness.savedLocation)
+      setSavedKeywords(readiness.savedKeywords)
     })
     return () => {
       alive = false
@@ -154,6 +162,7 @@ export function AIJobScanner({
     setProgress(0)
     setStages([])
     setHints([])
+    setUsedKeywords(null)
 
     try {
       // Stage 1: Initialize
@@ -185,6 +194,9 @@ export function AIJobScanner({
       }
       const { groups: searchResults, jobs: orderedJobs, hints: searchHints, total, stats, failed } = searched
       setHints(searchHints)
+      // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+      // Asal dihitung dari isian saat pencarian dimulai (kw), bukan dari kolom sekarang, yang bisa diubah pengguna sesudahnya.
+      setUsedKeywords(searched.query ? { keywords: searched.query.keywords, source: scanKeywordsSource(kw !== '', savedKeywords) } : null)
       // STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM
       // Lokasi ikut membatasi hasil (bawaan Indonesia dan remote), jadi hasil kosong menyebut cara melonggarkannya.
       // STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
@@ -460,6 +472,21 @@ export function AIJobScanner({
               ))}
             </div>
           </div>
+
+          {/* STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM */}
+          {/* Kata kunci yang dipakai pencarian ini. Teks polos (React meloloskan karakter khusus). Saran mengisi kolom hanya bila bukan ketikan pengguna. */}
+          {!isScanning && usedKeywords && (
+            <div className="space-y-0.5 text-sm text-[#333333]">
+              <p data-testid="scan-keywords" className="break-words">
+                {scanKeywordsLine(usedKeywords.source, usedKeywords.keywords)}
+              </p>
+              {usedKeywords.source !== 'typed' && (
+                <p data-testid="scan-keywords-note" className="text-xs text-muted-foreground">
+                  {SCAN_KEYWORDS_CHANGE_NOTE}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah */}
           {/* Petunjuk dari backend saat hasil sedikit: kalimatnya sudah siap tampil, jadi ditampilkan apa adanya. */}

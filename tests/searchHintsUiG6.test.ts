@@ -155,7 +155,8 @@ test("useJobSearch.searchJobs meneruskan hints dan daftar lowongan berurutan, ju
   const hook = read("../src/hooks/useAutomation.ts");
   assert.match(hook, /import \{ normalizeSearchHints, type SearchHint \} from '@\/lib\/searchHints'/);
   assert.match(hook, /const hints = normalizeSearchHints\(data\?\.hints\)/);
-  assert.match(hook, /return \{ groups, jobs: jobs\.length > 0 \? jobs : groups\.flatMap\(\(g\) => g\.jobs\), hints, total, stats: sourceStats \}/);
+  // UAT-063 (4 Des 2026): return jawaban sukses kini berakhir `stats: sourceStats, query }`; `query` dites di tests/scanKeywordsUat063.test.ts.
+  assert.match(hook, /return \{ groups, jobs: jobs\.length > 0 \? jobs : groups\.flatMap\(\(g\) => g\.jobs\), hints, total, stats: sourceStats(?:, query)? \}/);
   assert.equal((hook.match(/jobs: \[\], hints: \[\]/g) ?? []).length, 2, "dibatalkan dan gagal");
 });
 

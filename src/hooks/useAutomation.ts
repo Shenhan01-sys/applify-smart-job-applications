@@ -3,6 +3,7 @@ import { automationApi, type AutomationSettings } from '@/services/automationApi
 import { toast } from 'sonner'
 import { describeApiError, parseApiError } from '@/lib/apiErrors'
 import { normalizeSearchHints, type SearchHint } from '@/lib/searchHints'
+import { normalizeSearchQuery, type SearchQueryUsed } from '@/lib/scanKeywords'
 
 // Satu definisi saja, di services/automationApi.ts.
 export type { AutomationSettings }
@@ -78,7 +79,7 @@ export function useJobSearch() {
       platforms?: string[]
     },
     options?: { signal?: AbortSignal },
-  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; jobs: any[]; hints: SearchHint[]; total: number; stats: JobSearchSourceStat[]; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => {
+  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; jobs: any[]; hints: SearchHint[]; total: number; stats: JobSearchSourceStat[]; query: SearchQueryUsed | null; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => {
     try {
       setLoading(true)
       const data: any = await automationApi.searchJobs(params, options)
@@ -97,19 +98,23 @@ export function useJobSearch() {
       const total = Number(data?.total ?? data?.total_jobs ?? jobs.length) || 0
       const sourceStats: JobSearchSourceStat[] = Array.isArray(data?.stats) ? data.stats : []
       const hints = normalizeSearchHints(data?.hints)
+      // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+      // `query` = { keywords, location, platforms } dari backend: kata kunci yang benar-benar dipakai (objek, bukan string).
+      // Ikut di tipe hasil searchJobs dan di ketiga return-nya (null pada jawaban gagal dan dibatalkan).
+      const query = normalizeSearchQuery(data?.query)
       setResults(groups)
       setStats(sourceStats)
       setTotalJobs(total)
-      return { groups, jobs: jobs.length > 0 ? jobs : groups.flatMap((g) => g.jobs), hints, total, stats: sourceStats }
+      return { groups, jobs: jobs.length > 0 ? jobs : groups.flatMap((g) => g.jobs), hints, total, stats: sourceStats, query }
     } catch (error: any) {
       if (error?.name === 'AbortError' || options?.signal?.aborted) {
-        return { groups: [], jobs: [], hints: [], total: 0, stats: [], cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' }
+        return { groups: [], jobs: [], hints: [], total: 0, stats: [], query: null, cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' }
       }
       const message = describeApiError(error, 'Gagal mencari lowongan.')
       toast.error(message)
       // failed membedakan "permintaan gagal" dari "pencarian jalan tetapi hasilnya nol". message dan code membiarkan
       // pemanggil menampilkan penyebabnya (misalnya keywords_required) alih-alih kalimat umum tentang koneksi.
-      return { groups: [], jobs: [], hints: [], total: 0, stats: [], failed: true, message, code: parseApiError(error).code }
+      return { groups: [], jobs: [], hints: [], total: 0, stats: [], query: null, failed: true, message, code: parseApiError(error).code }
     } finally {
       setLoading(false)
     }
