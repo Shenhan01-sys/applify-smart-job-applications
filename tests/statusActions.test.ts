@@ -291,12 +291,19 @@ test("kartu ekstensi lama: jawaban persetujuan tersimpan (kunci terikat persetuj
   assert.ok(stuck.includes("confirm_sent") && stuck.includes("close"), `UAT 2 Des 2026: ${JSON.stringify(stuck)}`);
 });
 
-test("kartu worker dengan jawaban tersimpan: aturan lama tidak berubah", () => {
+// STATUS UAT-067: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/uat067WorkerAnsweredKeys.test.ts, tests/statusActions.test.ts) | E2E BELUM
+// Dulu tes ini mengunci perilaku keliru: log worker dengan semua pertanyaan sudah terjawab (kartu "Isi sendiri di halaman lowongan",
+// tanpa kolom jawaban) tetap menahan hasOwnForm sehingga "Lanjutkan di ekstensi" dan "Coba lagi" hilang (UAT-067). Sekarang answeredKeys
+// berlaku untuk kedua kanal; tanpa answeredKeys (jawaban belum tersimpan) aturan lama tetap: kolom jawaban miliknya sendiri.
+test("kartu worker dengan jawaban tersimpan: answeredKeys menutup pertanyaan, jadi Lanjutkan di ekstensi dan Coba lagi muncul (UAT-067)", () => {
   const row = staleExtensionReadyRow({ channel: null, jobType: "apply" });
   const key = row.questions![0].key;
   const got = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse", answeredKeys: new Set([key]) });
-  assert.ok(!got.includes("continue_extension") && !got.includes("rerun"), JSON.stringify(got));
-  assert.ok(got.includes("confirm_sent") && got.includes("close"), `UAT 2 Des 2026: ${JSON.stringify(got)}`);
+  assert.ok(got.includes("continue_extension") && got.includes("rerun"), JSON.stringify(got));
+  assert.ok(got.includes("close"), `Tutup hilang: ${JSON.stringify(got)}`);
+  const unknown = panelActions({ stage: "needs_action", approvalStatus: "approved", row, jobUrl: URL_OK, platform: "greenhouse" });
+  assert.ok(!unknown.includes("continue_extension") && !unknown.includes("rerun"), `tanpa answeredKeys aturan lama: ${JSON.stringify(unknown)}`);
+  assert.ok(unknown.includes("confirm_sent") && unknown.includes("close"), `UAT 2 Des 2026: ${JSON.stringify(unknown)}`);
 });
 
 // ---- Riwayat: terkirim, diganti, ditutup ------------------------------------------------------------

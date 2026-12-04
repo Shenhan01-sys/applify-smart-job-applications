@@ -114,15 +114,17 @@ export interface PanelInput {
   answeredKeys?: ReadonlySet<string> | null;
 }
 
+// STATUS UAT-067: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/uat067WorkerAnsweredKeys.test.ts) | E2E BELUM
 /**
- * Pertanyaan yang masih punya kolom jawaban di kartu. Pada log Ekstensi Browser, pertanyaan yang jawabannya sudah
- * tersimpan tetapi tetap tidak terisi (AgentQuestions menampilkannya sebagai "Isi sendiri di halaman lowongan", tanpa
- * kolom) tidak dihitung: kartu tidak lagi menunggu jawaban, jadi panel wajib memberi jalan keluar. Log worker tetap
- * memakai semua pertanyaan.
+ * Pertanyaan yang masih punya kolom jawaban di kartu: pertanyaan yang jawabannya sudah tersimpan tetapi tetap tidak
+ * terisi (AgentQuestions menampilkannya sebagai "Isi sendiri di halaman lowongan", tanpa kolom; AgentQuestions.tsx
+ * `partitionAnswered`) tidak dihitung: kartu tidak lagi menunggu jawaban, jadi panel wajib memberi jalan keluar.
+ * Berlaku untuk log Ekstensi Browser MAUPUN log worker, sama dengan formulirnya (UAT-067: dulu hanya ekstensi, sehingga log worker
+ * dengan semua pertanyaan terjawab tetap menahan hasOwnForm dan menyembunyikan "Lanjutkan di ekstensi" dan "Coba lagi").
  */
 export function questionsWithOwnForm(row: AgentApplyRow | null | undefined, answeredKeys?: ReadonlySet<string> | null) {
   const all = questionsToAnswer(row);
-  if (row?.channel !== "extension" || !answeredKeys || answeredKeys.size === 0) return all;
+  if (!answeredKeys || answeredKeys.size === 0) return all;
   return all.filter((q) => !answeredKeys.has(q.key));
 }
 

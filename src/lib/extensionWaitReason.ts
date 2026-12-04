@@ -127,8 +127,7 @@ export function readExtensionAckAt(userId?: string | null): number | null {
  * Tugas pending yang jatuh temponya terlewat sejauh ini belum disentuh ekstensi mana pun. Dulu 5 menit; insiden
  * 3 Des 2026 (Lever Insider One): tugas diam 10 menit sementara responden awam tidak tahu apa yang salah. Sekarang
  * satu menit, sama dengan periode poll ekstensi: ekstensi yang hidup dan tersambung mengambil tugas dalam satu putaran,
- * dan tombol Hubungkan ulang juga memicu poll langsung. (Ambang backend `services/extension-wait-reason.ts` tetap 5 menit:
- * itu untuk jawaban API, bukan kartu ini.)
+ * dan tombol Hubungkan ulang juga memicu poll langsung. Ambang backend `services/extension-wait-reason.ts` disamakan ke 60 detik (REQ-056, 5 Des 2026); jaga keduanya tetap sama.
  */
 export const NO_EXTENSION_SEEN_AFTER_MS = 60 * 1000;
 

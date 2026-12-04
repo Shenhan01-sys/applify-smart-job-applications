@@ -80,7 +80,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
 
   // Log Ekstensi Browser lama (sebelum kirim otomatis) yang pertanyaannya sudah dijawab tetapi tidak bisa diisi:
   // AgentQuestions tidak lagi menampilkan kolom jawaban, jadi panel memberi "Lanjutkan di ekstensi" dan "Tutup".
-  const checkAnswered = stage === "needs_action" && approvalStatus === "approved" && row?.channel === "extension" && !isAgentApplyActive(row) && questionsToAnswer(row).length > 0;
+  // STATUS UAT-067: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/uat067WorkerAnsweredKeys.test.ts) | E2E BELUM
+  // Log worker juga: AgentQuestions menyembunyikan kolom jawaban untuk pertanyaan yang sudah terjawab di kedua kanal.
+  const checkAnswered = stage === "needs_action" && approvalStatus === "approved" && !isAgentApplyActive(row) && questionsToAnswer(row).length > 0;
   const saved = useSavedAnswers(checkAnswered, `${approvalId}|${row?.logged_at ?? ""}`);
   const answeredKeys = checkAnswered ? answeredButStillAsked(questionsToAnswer(row), saved.rows, { approvalId, ranAt: row?.logged_at }) : null;
 
