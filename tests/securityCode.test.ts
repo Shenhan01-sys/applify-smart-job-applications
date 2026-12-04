@@ -341,7 +341,9 @@ test("Persetujuan: kolom kode tampil di bawah status agen dan di atas pertanyaan
   assert.ok(status > 0 && code > status && questions > code && email > questions);
   assert.match(page, /\{approved && !expired && !isSent && \(\s*<AgentSecurityCode/);
   assert.match(page, /pollIntervalMs\(agentRows\) === CODE_POLL_MS/);
-  assert.match(page, /awaitingCode \? CODE_POLL_MS : AGENT_POLL_MS/);
+  // UAT-024: jeda dihitung lib/approvalsRefresh.ts (5 detik saat menunggu kode atau di jendela cepat, selain itu 15 detik).
+  assert.match(page, /nextRefreshDelayMs\(\{ awaitingCode: awaitingCodeRef\.current, burst: Date\.now\(\) < burstUntil\.current \}\)/);
+  assert.match(read("../src/lib/approvalsRefresh.ts"), /input\.awaitingCode \|\| input\.burst \? CODE_POLL_MS : AGENT_POLL_MS/);
   assert.doesNotMatch(page, /15_000/);
   // sesudah kode diterima: baca status agen sekarang juga
   assert.match(page, /const handleCodeSent = \(\) => \{[\s\S]*loadEmailApplyData\(history\)\.then\(applyLoadedData\)/);

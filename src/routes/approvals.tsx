@@ -13,12 +13,20 @@ import AgentManualSubmit from "@/components/AgentManualSubmit";
 import AgentRunCard from "@/components/AgentRunCard";
 import OutcomeActions, { type OutcomeChange } from "@/components/OutcomeActions";
 import LockedClaimBanner from "@/components/LockedClaimBanner";
-import { isAgentApplyActive } from "@/lib/agentApplyStatus";
 import { keepAgentRowsWhenUnreadable } from "@/lib/agentApplyRows";
 import { applyOutcomeLocally } from "@/lib/outcomeLocal";
-import { isEmailApplyActive } from "@/lib/emailApply";
 import { pendingEmptyState } from "@/lib/approvalsEmpty";
-import { AGENT_POLL_MS, CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
+import { CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
+import {
+  BURST_WINDOW_MS,
+  STATUS_LOADING_NOTE,
+  createLoadSequencer,
+  heldApprovalIds,
+  keepListIfSame,
+  nextRefreshDelayMs,
+  shouldRefreshOnReturn,
+  statusLoadingCountText,
+} from "@/lib/approvalsRefresh";
 import { emptyEmailApplyData, loadEmailApplyData, type EmailApplyData } from "@/services/emailApplyService";
 import { platformLabel } from "@/lib/platforms";
 import { APPROVAL_HISTORY_LIMIT, isAgedUnverified, pendingBreakdown, placementContextFromData, splitApprovalTabs, type ApprovalStage } from "@/lib/approvalTabs";
@@ -127,44 +135,100 @@ function ApprovalsPage() {
     loadData();
   }, []);
 
-  // While the agent or an email_apply job is still running on an approved application, refresh its status every
-  // 15 s, or every 5 s while the agent waits for the security code (E2E-03: ikut polling tugas email_apply).
+  // STATUS UAT-024: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
+  // Halaman disegarkan sendiri: daftar persetujuan dan status agen dibaca ulang bersama (lib/approvalsRefresh.ts), dengan jeda 15 detik,
+  // 5 detik saat menunggu kode keamanan, dan 5 detik selama 45 detik sesudah halaman dibuka atau sesudah pengguna bertindak. Tab yang
+  // tidak terlihat berhenti, dan kembali ke tab membaca ulang segera. Sebelumnya hanya status agen yang disegarkan, dan hanya bila ada
+  // tugas aktif, jadi kartu baru dan kartu yang baru disetujui menunggu muat ulang manual (UAT-024).
   const agentRows = Object.values(emailData.agent);
-  const emailJobs = Object.values(emailData.jobs);
-  const agentActive = agentRows.some((r) => isAgentApplyActive(r));
-  const emailActive = emailJobs.some((j) => isEmailApplyActive(j));
-  const pollingActive = agentActive || emailActive;
   const awaitingCode = pollIntervalMs(agentRows) === CODE_POLL_MS;
+  const awaitingCodeRef = useRef(false);
+  awaitingCodeRef.current = awaitingCode;
+  const loadingRef = useRef(true);
+  loadingRef.current = loading;
+  const [loadSeq] = useState(createLoadSequencer);
+  const burstUntil = useRef(Date.now() + BURST_WINDOW_MS);
+  const lastRefreshAt = useRef<number | null>(null);
+  const startBurst = () => {
+    burstUntil.current = Date.now() + BURST_WINDOW_MS;
+  };
   useEffect(() => {
-    if (!pollingActive || isMockMode()) return;
-    const t = window.setInterval(() => {
-      loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
-    }, awaitingCode ? CODE_POLL_MS : AGENT_POLL_MS);
-    return () => window.clearInterval(t);
-  }, [pollingActive, awaitingCode, history]);
+    if (isMockMode()) return;
+    let stopped = false;
+    let inFlight = false;
+    let timer: number | undefined;
+    const refresh = async () => {
+      if (stopped || inFlight || loadingRef.current) return;
+      inFlight = true;
+      const token = loadSeq.begin();
+      try {
+        const [pending, hist] = await Promise.all([
+          automationApi.getPendingApprovals(),
+          automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
+        ]);
+        if (stopped || !loadSeq.isCurrent(token)) return;
+        const data = await loadEmailApplyData(hist as unknown as ApprovalRequest[]);
+        // Bacaan yang lebih baru (tindakan pengguna) sudah dimulai: hasil ini lebih lama, jadi dibuang.
+        if (stopped || !loadSeq.isCurrent(token)) return;
+        lastRefreshAt.current = Date.now();
+        setLoadError("");
+        setPendingApprovals((prev) => keepListIfSame(prev, pending as unknown as ApprovalRequest[]) as ApprovalRequest[]);
+        setHistory((prev) => keepListIfSame(prev, hist as unknown as ApprovalRequest[]) as ApprovalRequest[]);
+        applyLoadedData(data);
+      } catch {
+        // Bacaan latar yang gagal tidak mengganggu layar: data terakhir tetap dipakai dan bacaan berikutnya mencoba lagi.
+        // Bacaan pertama yang hasilnya sudah dibuang lalu gagal juga tidak boleh menahan kartu di "Memuat status..." selamanya.
+        setEmailData((d) => (d.agentLoading ? { ...d, agentLoading: false } : d));
+      } finally {
+        inFlight = false;
+      }
+    };
+    const schedule = () => {
+      timer = window.setTimeout(async () => {
+        if (document.visibilityState === "visible") await refresh();
+        if (!stopped) schedule();
+      }, nextRefreshDelayMs({ awaitingCode: awaitingCodeRef.current, burst: Date.now() < burstUntil.current }));
+    };
+    const onReturn = () => {
+      if (document.visibilityState === "visible" && shouldRefreshOnReturn(lastRefreshAt.current, Date.now())) void refresh();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
+  }, [loadSeq]);
 
   // Sesudah backend menerima kode keamanan: baca status agen sekarang juga, tanpa menunggu putaran berikutnya.
   const handleCodeSent = () => {
+    startBurst();
     if (isMockMode()) return;
     loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
   };
 
   // UAT-048: sesudah tombol Hubungkan ulang ekstensi berhasil, baca status tugas sekarang juga (alasan menunggu hilang dari kartu).
   const handleExtensionReconnected = () => {
+    startBurst();
     if (isMockMode()) return;
     loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
   };
 
   // Sesudah pengguna menjawab pertanyaan agen dan backend menerima tugas ulang: tandai tugasnya menunggu
-  // (supaya status berubah dan polling 15 detik jalan), lalu baca status sebenarnya dari database.
+  // (supaya status berubah dan polling jalan), lalu baca status sebenarnya dari database.
   const handleAgentRerun = (approvalId: string) => {
+    startBurst();
     // queue_created_at null: awal tugas baru belum terbaca, jadi log lama tidak dianggap lebih baru dan formulir pertanyaan tetap tersembunyi.
     setEmailData((d) => ({ ...d, agent: { ...d.agent, [approvalId]: { ...d.agent[approvalId], status: 'pending', error_message: null, queue_created_at: null, heartbeat_at: null, queue_updated_at: null } } }));
   };
 
   // Sesudah pengguna mengizinkan Ekstensi Browser dan backend mengantre tugasnya: tandai menunggu ekstensi (status berubah,
-  // polling 15 detik jalan), lalu baca status sebenarnya dari database.
+  // polling jalan), lalu baca status sebenarnya dari database.
   const handleConsentGranted = (approvalId: string) => {
+    startBurst();
     setConsentIds((ids) => {
       if (!ids.has(approvalId)) return ids;
       const next = new Set(ids);
@@ -180,6 +244,9 @@ function ApprovalsPage() {
     // quiet: muat ulang tanpa layar "Memuat", untuk tombol Muat ulang status dan sesudah tindakan di kartu.
     if (!opts.quiet) setLoading(true);
     setLoadError("");
+    // STATUS UAT-024: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
+    // Bacaan ini yang terbaru: bacaan latar yang masih berjalan dibuang hasilnya (lib/approvalsRefresh.ts), dan sebaliknya.
+    const token = loadSeq.begin();
     try {
       if (isMockMode()) {
         setPendingApprovals(mockApprovals as unknown as ApprovalRequest[]);
@@ -192,10 +259,15 @@ function ApprovalsPage() {
         automationApi.getPendingApprovals(),
         automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
       ]);
+      // Bacaan yang lebih baru sudah dimulai (bacaan latar atau tindakan pengguna): hasil ini lebih lama.
+      if (!loadSeq.isCurrent(token)) return;
       setPendingApprovals(pending as unknown as ApprovalRequest[]);
       setHistory(hist as unknown as ApprovalRequest[]);
+      lastRefreshAt.current = Date.now();
       // Best effort: without it the email action just stays disabled with an explanation.
-      loadEmailApplyData(hist as unknown as ApprovalRequest[]).then(applyLoadedData).catch((err) => {
+      loadEmailApplyData(hist as unknown as ApprovalRequest[]).then((data) => {
+        if (loadSeq.isCurrent(token)) applyLoadedData(data);
+      }).catch((err) => {
         // Data lama tetap dipakai: layar kosong lebih menyesatkan daripada status yang sedikit tertinggal.
         console.warn('[approvals] email action data unavailable:', err);
         // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
@@ -203,12 +275,16 @@ function ApprovalsPage() {
         setEmailData((d) => (d.agentLoading ? { ...d, agentLoading: false } : d));
       });
     } catch (error) {
+      // Bacaan yang sudah dikalahkan bacaan lebih baru tidak boleh mengosongkan daftar atau menampilkan galat.
+      if (!loadSeq.isCurrent(token)) return;
       // Tanpa data contoh: galat ditampilkan di halaman dengan tombol "Coba lagi".
       setPendingApprovals([]);
       setHistory([]);
       setLoadError(describeApiError(error, 'Daftar persetujuan belum bisa dimuat.'));
     } finally {
-      setLoading(false);
+      // Hanya bacaan terbaru yang mengakhiri layar "Memuat". Bacaan yang dikalahkan (misalnya pemuatan ganda saat pengembangan)
+      // membiarkan layar tetap memuat, supaya tautan periksa (?periksa=) tidak dibaca dari daftar yang masih kosong.
+      if (loadSeq.isCurrent(token)) setLoading(false);
     }
   };
 
@@ -232,6 +308,7 @@ function ApprovalsPage() {
   }, [reviewSearch.periksa, loading, pendingApprovals]);
 
   const handleApproved = (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => {
+    startBurst();
     const approvedId = selectedRequest?.id;
     setModalOpen(false);
     setSelectedRequest(null);
@@ -249,6 +326,7 @@ function ApprovalsPage() {
 
   // Sesudah tindakan di kartu (lib/outcomeActions.ts): backend sudah menulis, jadi baca ulang daftarnya.
   const handleOutcomeChanged = async (approvalId: string, change: OutcomeChange) => {
+    startBurst();
     if (change === "rerun") handleAgentRerun(approvalId);
     if (change === "continue_extension") handleConsentGranted(approvalId);
     // "Belum terkirim, ulangi" membuat persetujuan baru di tab Menunggu: tunjukkan langsung.
@@ -297,7 +375,13 @@ function ApprovalsPage() {
 
   // Menunggu memuat yang belum selesai (termasuk yang sudah disetujui tetapi belum terkirim). Riwayat hanya yang terkirim atau ditutup.
   const notQueuedFor = (id: string): NotQueuedRoute | null => notQueuedIds.get(id) ?? emailData.notQueued[id] ?? null;
-  const tabs = splitApprovalTabs([...pendingApprovals, ...history], (a) =>
+  // STATUS BL-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
+  // Selama bacaan status agen yang pertama berjalan, persetujuan yang sudah disetujui belum ditempatkan di tab mana pun dan tidak
+  // dihitung: tebakannya ("Status belum terbaca", "Kedaluwarsa", kartu yang sebenarnya sudah selesai tampak perlu tindakan, layar
+  // kosong "Semua sudah diperiksa") berganti begitu data tiba. Satu baris "Memuat status..." menggantikannya (lib/approvalsRefresh.ts).
+  const allApprovals = [...pendingApprovals, ...history];
+  const heldIds = heldApprovalIds(allApprovals, emailData);
+  const tabs = splitApprovalTabs(allApprovals.filter((a) => !heldIds.has(a.id)), (a) =>
     placementContextFromData(emailData, a.id, { consentRequired: consentIds.has(a.id), notQueued: notQueuedIds.get(a.id) }),
   );
   const displayApprovals = activeTab === 'pending' ? tabs.pending : tabs.history;
@@ -315,8 +399,8 @@ function ApprovalsPage() {
       {/* Tabs */}
       <div className="flex gap-2 mb-6">
         {[
-          { key: 'pending' as const, label: 'Menunggu', icon: ShieldCheck, count: tabs.pending.length },
-          { key: 'history' as const, label: 'Riwayat', icon: History, count: tabs.history.length },
+          { key: 'pending' as const, label: 'Menunggu', icon: ShieldCheck, count: heldIds.size > 0 ? '…' : tabs.pending.length },
+          { key: 'history' as const, label: 'Riwayat', icon: History, count: heldIds.size > 0 ? '…' : tabs.history.length },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -341,7 +425,15 @@ function ApprovalsPage() {
       </div>
 
       {/* Rincian tab Menunggu: angka yang sama dengan hitungan di Beranda, ditambah yang sudah disetujui tetapi belum selesai */}
-      {activeTab === 'pending' && pendingParts.total > 0 && (
+      {heldIds.size > 0 && (
+        <div role="status" aria-live="polite" data-testid="approvals-status-loading" className="mb-4 flex items-center gap-2 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5 text-xs text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+          <span className="font-medium text-foreground">{STATUS_LOADING_NOTE}</span>
+          <span>{statusLoadingCountText(heldIds.size)}</span>
+        </div>
+      )}
+
+      {activeTab === 'pending' && pendingParts.total > 0 && heldIds.size === 0 && (
         <p data-testid="pending-breakdown" className="mb-4 text-xs text-muted-foreground">
           {pendingParts.review} menunggu keputusanmu
           {pendingParts.inProgress > 0 ? `, ${pendingParts.inProgress} sudah disetujui tetapi belum selesai (diproses agen atau butuh tindakanmu).` : '.'}
@@ -351,7 +443,7 @@ function ApprovalsPage() {
 
       {/* Content */}
       <div key={tabKey} className={direction === 'next' ? 'animate-slide-right' : 'animate-slide-left'}>
-      {displayApprovals.length === 0 ? (
+      {displayApprovals.length === 0 && heldIds.size > 0 ? null : displayApprovals.length === 0 ? (
         <div className="text-center py-16 rounded-2xl border-2 border-dashed border-black/[8%]">
           {activeTab === 'pending' ? (() => {
             // Belum pernah ada persetujuan: bukan "semua sudah diperiksa", karena belum ada yang diperiksa.

@@ -362,6 +362,9 @@ test("tugas basi tetap aktif untuk polling halaman Persetujuan, tetapi tidak lag
   assert.equal(isAgentApplyActive(stale), true, "polling approvals.tsx terus jalan: ekstensi yang hidup lagi langsung terbaca");
   assert.equal(isAgentApplyBusy(stale, UAT_NOW), false);
   assert.equal(isAgentApplyBusy({ ...stale, heartbeat_at: uatIso(UAT_NOW - 1_000) }, UAT_NOW), true);
+  // UAT-024: halaman tidak lagi menggantungkan polling pada tugas aktif; ia menyegarkan terus (lib/approvalsRefresh.ts), jadi ekstensi
+  // yang hidup lagi terbaca paling lama 15 detik kemudian, juga untuk tugas basi.
   const page = read("../src/routes/approvals.tsx");
-  assert.match(page, /const agentActive = agentRows\.some\(\(r\) => isAgentApplyActive\(r\)\);/);
+  assert.match(page, /nextRefreshDelayMs\(\{ awaitingCode: awaitingCodeRef\.current/);
+  assert.doesNotMatch(page, /pollingActive/);
 });
