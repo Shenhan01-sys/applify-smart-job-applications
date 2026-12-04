@@ -6,7 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { describeApiError } from '@/lib/apiErrors'
-import { appendScanStage, settleScanStages, type ScanStage } from '@/lib/scanStages'
+import {
+  appendScanStage,
+  finalScanProgress,
+  SCAN_PROGRESS_SEARCHED,
+  SCAN_PROGRESS_STARTED,
+  settleScanStages,
+  type ScanStage,
+} from '@/lib/scanStages'
 import {
   SEARCH_INPUT_HINT_PROFILE_LINK,
   SEARCH_INPUT_HINT_SETTINGS_LINK,
@@ -53,7 +60,16 @@ const PLATFORM_HINTS: Record<string, string> = {}
 const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecruiters', 'workable', 'breezy', 'teamtailor', 'manatal']
 
 
-export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) => void }) {
+// STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+// onScanningChange memberi tahu halaman Lowongan kapan pencarian mulai dan berakhir (selesai, gagal, atau dibatalkan),
+// supaya kartu hasil pencarian sebelumnya disembunyikan selama pencarian baru berjalan.
+export function AIJobScanner({
+  onComplete,
+  onScanningChange,
+}: {
+  onComplete: (found: ScanFound) => void
+  onScanningChange?: (scanning: boolean) => void
+}) {
   const [isScanning, setIsScanning] = useState(false)
   const [progress, setProgress] = useState(0)
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(DEFAULT_PLATFORMS)
@@ -123,13 +139,14 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
     abortRef.current = controller
 
     setIsScanning(true)
+    onScanningChange?.(true)
     setProgress(0)
     setStages([])
 
     try {
       // Stage 1: Initialize
       addStage(`Menghubungi ${selectedPlatforms.length} situs lowongan...`, 'info')
-      setProgress(20)
+      setProgress(SCAN_PROGRESS_STARTED)
 
       // Stage 2: Search
       addStage('Mencari lowongan...', 'info')
@@ -151,7 +168,7 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
       }
       if (searched.cancelled) {
         settleStage('Pencarian dibatalkan.', 'info')
-        setProgress(0)
+        setProgress(finalScanProgress('cancelled'))
         return
       }
       const { groups: searchResults, total, stats, failed } = searched
@@ -159,7 +176,7 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
       // Lokasi ikut membatasi hasil (bawaan Indonesia dan remote), jadi hasil kosong menyebut cara melonggarkannya.
       const locationTip = ' Coba pilih lebih banyak situs lowongan.' + noResultLocationTip(loc, savedLocation)
 
-      setProgress(60)
+      setProgress(SCAN_PROGRESS_SEARCHED)
 
       // Ringkasan per sumber dari backend (jumlah lolos filter / error)
       const unresponsive = stats.filter((s) => s.errors.length > 0 && s.afterFilter === 0).map((s) => s.platform)
@@ -171,12 +188,15 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
         // Penyebab sudah ditampilkan sebagai toast oleh useJobSearch; jangan menulis "tidak ada lowongan" untuk permintaan yang gagal.
         if (searched.code === 'keywords_required') setInputMissing(true)
         settleStage(searched.message ?? 'Pencarian gagal. Periksa koneksi lalu coba lagi.', 'error')
+        setProgress(finalScanProgress('failed'))
         setIsScanning(false)
         return
       }
 
       if (total === 0) {
         settleStage('Pencarian selesai, tetapi tidak ada lowongan yang cocok.' + locationTip, 'error')
+        // Bilah ikut penuh: pencarian sudah selesai. Dulu tertahan di 60% (UAT-059).
+        setProgress(finalScanProgress('empty'))
         // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
         // Daftar di bawah ikut dikosongkan: dulu kartu dari daftar sebelumnya tetap tampil (6 kartu lama pada pencarian "Backend").
         onComplete({ urls: [], total: 0 })
@@ -187,16 +207,18 @@ export function AIJobScanner({ onComplete }: { onComplete: (found: ScanFound) =>
       // Stage 3: tahap yang benar-benar dikerjakan backend (job-aggregation.service.ts)
       addStage(`Menyaring lokasi dan menghapus duplikat dari ${searchResults.length} sumber...`, 'analysis')
       addStage('Mengurutkan berdasarkan kecocokan dengan kata kunci dan skill di profilmu...', 'analysis')
-      setProgress(100)
+      setProgress(finalScanProgress('found'))
       settleStage(`Selesai. ${total} lowongan ditemukan dan diurutkan. Daftar di bawah kini hanya memuat hasil pencarian ini.`, 'success')
       // Panel tidak ditutup otomatis: dulu tertutup satu detik sesudah selesai, sehingga hasilnya hampir tak terbaca.
       onComplete({ urls: scanResultUrls(searchResults), total })
     } catch (error) {
       addStage('Terjadi kesalahan saat mencari lowongan.', 'error')
+      setProgress(finalScanProgress('error'))
       toast.error(describeApiError(error, 'Pencarian lowongan gagal. Coba lagi.'))
     } finally {
       if (abortRef.current === controller) abortRef.current = null
       setIsScanning(false)
+      onScanningChange?.(false)
     }
   }
 

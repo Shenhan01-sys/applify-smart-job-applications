@@ -72,7 +72,8 @@ test("JobCard: tombol ikon punya nama untuk pembaca layar dan target sentuh 44px
 });
 
 test("jobs: subjudul daftar tidak memakai kata tersimpan, yang dipakai saringan Tersimpan (temuan 19)", () => {
-  const src = read("../src/routes/jobs.tsx");
+  // Sejak BL-016 teks subjudul dirakit jobsPageSubtitle di lib/jobFilters.ts.
+  const src = read("../src/routes/jobs.tsx") + read("../src/lib/jobFilters.ts");
   assert.match(src, /lowongan ditemukan dari sumber yang didukung/);
   assert.doesNotMatch(src, /lowongan tersimpan dari sumber/);
 });

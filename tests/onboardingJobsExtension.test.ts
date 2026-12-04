@@ -104,7 +104,7 @@ test("ON-13: simpan dan baca status tutup banner ekstensi dengan try/catch yang 
 test("ON-13: halaman Lowongan menyembunyikan [UJI] dan ATS publik dari pengguna biasa, sementara pencarian manual [UJI] tetap jalan", () => {
   const jobsSrc = stripComments(read("../src/routes/jobs.tsx"));
   assert.doesNotMatch(jobsSrc, /\[UJI\]|ATS publik/);
-  assert.match(jobsSrc, /!loading && hasPortalJobs && !extensionBannerDismissed/);
+  assert.match(jobsSrc, /!loading && !hideStaleList && hasPortalJobs && !extensionBannerDismissed/);
   assert.match(jobsSrc, /data-testid="jobs-extension-banner"/);
   assert.match(jobsSrc, /aria-label="Tutup panduan ekstensi"/);
   assert.match(jobsSrc, /to="\/settings"[\s\S]*?hash="ekstensi"/);

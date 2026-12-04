@@ -15,10 +15,11 @@ test("scanResultUrls: ambil apply_url dan url http(s) apa adanya, tanpa duplikat
     { jobs: [{ url: "javascript:alert(1)" }, { url: "" }, { apply_url: null }, { url: 42 }] },
     { jobs: null },
   ]);
+  // Sejak UAT-059 alamat yang disimpan backend (apply_url || url) didahulukan, alamat cadangan di belakangnya.
   assert.deepEqual(urls, [
     "https://boards.greenhouse.io/a/jobs/1#app",
-    "https://boards.greenhouse.io/a/jobs/1",
     "https://dealls.com/loker/x",
+    "https://boards.greenhouse.io/a/jobs/1",
   ]);
 });
 
@@ -47,7 +48,7 @@ test("Lowongan: daftar sesudah Cari Sekarang hanya memuat hasil pencarian itu, d
   // Mode biasa tetap memakai saringan umur tayang dan batas 200.
   assert.match(jobs, /buildQuery\(\)\.or\(freshJobsFilter\(\)\)\.order\("created_at", \{ ascending: false \}\)\.limit\(JOBS_PAGE_LIMIT\)/);
   assert.match(jobs, /\}, \[searchQuery, activeFilter, scanResult\]\);/);
-  assert.match(jobs, /scanResultSubtitle\(jobs\.length, scanResult\.total\)/);
+  assert.match(jobs, /scanTotal: scanResult \? scanResult\.total : null,\s*loadedCount: jobs\.length,\s*shownCount: shownJobs\.length/);
   assert.match(jobs, /onClick=\{\(\) => setScanResult\(null\)\}[\s\S]{0,200}Tampilkan semua lowongan/);
   const scanner = read("../src/components/AIJobScanner.tsx");
   assert.match(scanner, /onComplete\(\{ urls: scanResultUrls\(searchResults\), total \}\)/);
@@ -62,7 +63,7 @@ test("UAT-039: pencarian tanpa hasil memberi tahu halaman Lowongan (total 0) dan
   const scanner = read("../src/components/AIJobScanner.tsx");
   assert.match(
     scanner,
-    /if \(total === 0\) \{[\s\S]{0,400}onComplete\(\{ urls: \[\], total: 0 \}\)[\s\S]{0,80}return/,
+    /if \(total === 0\) \{[\s\S]{0,700}onComplete\(\{ urls: \[\], total: 0 \}\)[\s\S]{0,160}return/,
   );
   // Pencarian yang gagal (galat jaringan atau kata kunci kosong) tidak mengosongkan daftar.
   assert.match(scanner, /if \(failed\) \{[\s\S]{0,500}return\s*\}[\s\S]{0,200}if \(total === 0\)/);

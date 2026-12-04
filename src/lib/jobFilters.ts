@@ -122,16 +122,23 @@ export interface ScanResultJob {
   url?: unknown;
 }
 
+// STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+// Alamat yang disimpan backend (`apply_url || url`) didahulukan untuk semua lowongan, baru alamat cadangannya.
+// Dulu tiap lowongan memakai dua alamat, sehingga batas SCAN_URL_MAX terpotong di tengah daftar dan kartu
+// sumber yang urutannya paling belakang (Breezy, Teamtailor, Manatal) hilang lebih dulu dari hitungan di kartu situs.
 export function scanResultUrls(groups: ReadonlyArray<{ jobs?: ReadonlyArray<ScanResultJob> | null }>): string[] {
-  const out = new Set<string>();
+  const isHttp = (u: unknown): u is string => typeof u === "string" && /^https?:\/\//i.test(u);
+  const primary = new Set<string>();
+  const fallback = new Set<string>();
   for (const group of groups) {
     for (const job of group.jobs ?? []) {
-      for (const u of [job.apply_url, job.url]) {
-        if (typeof u === "string" && /^https?:\/\//i.test(u)) out.add(u);
-      }
+      const stored = typeof job.apply_url === "string" && job.apply_url ? job.apply_url : job.url;
+      const other = stored === job.apply_url ? job.url : job.apply_url;
+      if (isHttp(stored)) primary.add(stored);
+      if (isHttp(other)) fallback.add(other);
     }
   }
-  return [...out].slice(0, SCAN_URL_MAX);
+  return [...new Set([...primary, ...fallback])].slice(0, SCAN_URL_MAX);
 }
 
 export function chunkList<T>(list: readonly T[], size: number): T[][] {
@@ -144,7 +151,122 @@ export function chunkList<T>(list: readonly T[], size: number): T[][] {
 export function scanResultSubtitle(shown: number, total: number): string {
   if (total === 0) return "Pencarian terakhir tidak menemukan lowongan.";
   if (shown >= total) return `Menampilkan ${shown} lowongan dari pencarian terakhir.`;
-  return `Menampilkan ${shown} dari ${total} lowongan pencarian terakhir. Sisanya tersaring oleh penyaring aktif, sudah tidak aktif, atau gagal disimpan.`;
+  return `Menampilkan ${shown} dari ${total} lowongan pencarian terakhir. Sisanya tersaring oleh penyaring aktif, kembar dengan lowongan lain, sudah tidak aktif, atau gagal disimpan.`;
+}
+
+/** Bidang lowongan yang dipakai untuk mengenali kartu kembar. Semuanya opsional supaya baris sebagian tetap aman. */
+export interface DedupeJobFields {
+  id?: unknown;
+  external_url?: unknown;
+  company?: unknown;
+  title?: unknown;
+  location?: unknown;
+  description?: unknown;
+}
+
+const squash = (v: unknown): string => (typeof v === "string" ? v.toLowerCase().replace(/\s+/g, " ").trim() : "");
+
+/** Alamat tanpa spasi tepi, tanpa fragmen (#app) dan tanpa garis miring penutup. Parameter kueri dipertahankan: token Greenhouse membedakan lowongan. */
+function normalizedJobUrl(url: unknown): string {
+  if (typeof url !== "string") return "";
+  return url.trim().replace(/#.*$/, "").replace(/\/+$/, "");
+}
+
+/** Sidik jari teks (FNV-1a 32 bit + panjang) supaya kunci tidak memuat seluruh deskripsi. */
+function textFingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `${text.length}:${h.toString(16)}`;
+}
+
+/**
+ * Kunci isi: perusahaan, judul, lokasi, dan deskripsi yang sama persis. Perusahaan seperti Instacart memasang satu
+ * lowongan di Greenhouse dengan beberapa token (requisition) berbeda, jadi alamat dan id berbeda tetapi kartunya sama
+ * persis. Tanpa deskripsi kuncinya tidak dibuat, karena dua lowongan tanpa isi tidak bisa dibuktikan sama.
+ */
+function jobContentKey(job: DedupeJobFields): string | null {
+  const company = squash(job.company);
+  const title = squash(job.title);
+  const description = squash(job.description);
+  if (!company || !title || !description) return null;
+  return `${company}|${title}|${squash(job.location)}|${textFingerprint(description)}`;
+}
+
+/**
+ * Buang lowongan kembar dari daftar yang akan digambar: id yang sama, alamat (external_url) yang sama, atau isi yang
+ * sama persis (lihat jobContentKey). Yang pertama dipertahankan dan urutan tidak berubah.
+ */
+// STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+export function dedupeJobs<T extends DedupeJobFields>(jobs: readonly T[]): T[] {
+  const ids = new Set<string>();
+  const urls = new Set<string>();
+  const contents = new Set<string>();
+  const out: T[] = [];
+  for (const job of jobs) {
+    const id = typeof job.id === "string" || typeof job.id === "number" ? String(job.id) : "";
+    const url = normalizedJobUrl(job.external_url);
+    const content = jobContentKey(job);
+    if ((id && ids.has(id)) || (url && urls.has(url)) || (content && contents.has(content))) continue;
+    if (id) ids.add(id);
+    if (url) urls.add(url);
+    if (content) contents.add(content);
+    out.push(job);
+  }
+  return out;
+}
+
+export interface JobsSubtitleInput {
+  loading: boolean;
+  /** Pencarian "Cari lowongan baru" sedang berjalan. */
+  scanning: boolean;
+  /** Jumlah lowongan yang ditemukan pencarian terakhir. null = daftar biasa, bukan hasil pencarian. */
+  scanTotal: number | null;
+  /** Lowongan yang termuat dari server sesudah lowongan kembar dibuang. */
+  loadedCount: number;
+  /** Kartu yang benar-benar tergambar, sesudah penyaring dan kotak cari di klien. */
+  shownCount: number;
+  /** Server mengembalikan satu halaman penuh (JOBS_PAGE_LIMIT baris), jadi mungkin masih ada lowongan lain. */
+  pageFull: boolean;
+  searchQuery: string;
+}
+
+/**
+ * Subjudul halaman Lowongan. Angkanya selalu jumlah kartu yang tergambar (shownCount), bukan jumlah baris yang
+ * termuat: dulu subjudul menulis 100 lowongan padahal 97 kartu yang tampil (BL-016).
+ */
+// STATUS BL-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+export function jobsPageSubtitle(i: JobsSubtitleInput): string {
+  if (i.loading) return "Memuat lowongan...";
+  if (i.scanning) return "Mencari lowongan baru. Hasil pencarian sebelumnya disembunyikan sampai pencarian ini selesai.";
+  if (i.scanTotal !== null) return scanResultSubtitle(i.shownCount, i.scanTotal);
+  if (i.loadedCount === 0) return jobsEmptySubtitle(i.searchQuery);
+  if (i.shownCount === 0) return `Tidak ada lowongan yang cocok dengan penyaring dari ${i.loadedCount} lowongan yang dimuat.`;
+  const partial = i.shownCount < i.loadedCount;
+  if (i.pageFull) {
+    return partial
+      ? `Menampilkan ${i.shownCount} dari ${i.loadedCount} lowongan terbaru yang dimuat. Pakai kotak cari untuk menemukan yang lain.`
+      : `Menampilkan ${i.shownCount} lowongan terbaru. Pakai kotak cari untuk menemukan yang lain.`;
+  }
+  return partial
+    ? `Menampilkan ${i.shownCount} dari ${i.loadedCount} lowongan yang dimuat.`
+    : `${i.shownCount} lowongan ditemukan dari sumber yang didukung`;
+}
+
+export type JobsListView = "scanning" | "loading" | "error" | "list" | "empty";
+
+/**
+ * Isi area daftar halaman Lowongan. Selama pencarian baru berjalan, kartu hasil pencarian sebelumnya tidak boleh
+ * tampil (UAT-059): yang tampil keadaan "mencari", bukan daftar lama yang terlihat seperti hasil pencarian ini.
+ */
+// STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
+export function jobsListView(i: { loading: boolean; scanning: boolean; fetching: boolean; hasError: boolean; shownCount: number }): JobsListView {
+  if (i.scanning) return "scanning";
+  if (i.loading || (i.fetching && i.shownCount === 0)) return "loading";
+  if (i.hasError) return "error";
+  return i.shownCount > 0 ? "list" : "empty";
 }
 
 /** Saringan `or` PostgREST: tayang sejak freshSinceDate, atau tanpa tanggal tayang (tidak dibuang hanya karena itu). */
