@@ -51,7 +51,8 @@ test("temuan 32: draf baru membuat lencana kuota di halaman Lowongan dibaca ulan
 
   const jobs = read("../src/routes/jobs.tsx");
   assert.match(jobs, /const \{ quota: draftQuota, reload: reloadQuota \} = useSubscription\(\);/);
-  assert.match(jobs, /onDraftCreated=\{reloadQuota\}/);
+  // UAT-023: sesudah draf dibuat, kuota dan penanda sudah dilamar sama-sama dibaca ulang
+  assert.match(jobs, /onDraftCreated=\{\(\) => \{ reloadQuota\(\); reloadApplied\(\); \}\}/);
   assert.match(jobs, /\$\{draftQuota\.remaining\} draf AI tersisa bulan ini/);
 });
 
@@ -62,7 +63,7 @@ test("temuan 30: jendela draf menyaring Skill yang Disorot dengan skill profil d
   assert.match(jobs, /profileSkillList\(await profileService\.getSkillSource\(userId\)\)/);
   assert.match(jobs, /<AIApplyModal[^>]*?profileSkills=\{profileSkills\}/s);
   assert.match(modal, /profileSkills\?: readonly string\[\] \| null;/);
-  assert.match(modal, /match = null, profileSkills = null, onClose/);
+  assert.match(modal, /match = null, profileSkills = null, applied, onClose/);
   // daftar yang tampil dihitung saat render dari isi mentah draf, dengan skill profil
   assert.match(modal, /highlightedSkills\(rawSkills, profileSkills\)/);
   // ketiga jalur yang mengisi draf (draf lama, draf baru, tulis ulang) menyimpan isi mentahnya

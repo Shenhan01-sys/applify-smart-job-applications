@@ -56,8 +56,10 @@ test("JobCard: kartu closed menampilkan catatan dan tombol lamar dimatikan; kart
   assert.match(src, /if \(showProgress\) setDetail\(\{ phase: "loading" \}\)/);
   assert.match(src, /merged && isClosedJob\(merged\)\) \{\s*onJobUpdated\?\.\(merged\)/);
   assert.match(src, /\{closed && \(\s*<p role="alert"[^>]*>\s*\{CLOSED_JOB_NOTE\}/);
-  assert.match(src, /disabled=\{closed\}/);
-  assert.match(src, /closed \? JOB_LABELS\.card\.closed : JOB_LABELS\.card\.apply/);
+  // UAT-023: tombol juga mati bila lowongan atau perusahaan sudah dilamar (tests/appliedStatus.test.ts); closed tetap mematikannya
+  assert.match(src, /const applyBlocked = closed \|\| appliedInfo\.applyDisabled;/);
+  assert.match(src, /disabled=\{applyBlocked\}/);
+  assert.match(src, /closed \? JOB_LABELS\.card\.closed : appliedInfo\.applyLabel \?\? JOB_LABELS\.card\.apply/);
 });
 
 // ---- needsDetail ----
