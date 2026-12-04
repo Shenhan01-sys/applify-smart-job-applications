@@ -54,12 +54,13 @@ export const greenCareerService = {
         { id: "g2", title: "Renewable Energy Engineer", company: "PLN Icon Plus", location: "Bandung", company_insight: { green_score: 88, summary: "Transisi energi (EBT)." }, match_score: 79 },
       ];
     }
+    // STATUS BL-006: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/bl006GlobalJobScore.test.ts, tests/edgeClaimGuard.test.ts) | E2E BELUM
     const { data, error } = await supabase
       .from("jobs")
       .select("*")
       .eq("is_green", true)
       .eq("status", "active")
-      .order("match_score", { ascending: false });
+      .order("created_at", { ascending: false });
     if (error) throw error;
     // Penandaan is_green lama berasal dari tebakan model atas nama perusahaan (temuan 26, 21 November 2026): peran
     // yang judul dan deskripsinya tidak memuat istilah lingkungan tidak ditampilkan di sini (lib/greenEvidence.ts).
