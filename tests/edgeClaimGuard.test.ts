@@ -47,6 +47,13 @@ const COINBASE = { jobTitle: "Software Engineer Intern", jobDescription: "Build 
 const facts = (over: Record<string, unknown> = {}) =>
   computeExperienceFacts(HANS_ROLES, { now: NOW, ...COINBASE, ...over } as Parameters<typeof computeExperienceFacts>[1]);
 
+test("UAT-064: prompt separates declared total and technical experience", () => {
+  const block = experiencePromptBlock({ ...facts({ declaredYears: 3 }), verifiedDurations: { totalYears: 3, relevantYears: 1.3 } });
+  assert.match(block, /total work experience 3\.0 years/);
+  assert.match(block, /technical experience 1\.3 years/);
+  assert.doesNotMatch(block, /only duration you may state/);
+});
+
 const knowledge = (claimMonths: number): ClaimKnowledge => ({
   claimMonths,
   titles: ["Web 3 Developer", ...HANS_ROLES.map((r) => r.role_title), "Software Engineer Intern"],

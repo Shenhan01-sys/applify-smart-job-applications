@@ -290,7 +290,10 @@ Deno.serve(async (req: Request) => {
     // STATUS UAT-025: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuards.test.ts) | E2E BELUM
     // Fakta untuk penjaga klaim: bahasa dengan tingkat, IPK, dan tahun penghargaan. Prompt memuat pendidikan (dulu tidak, sehingga
     // strategi menulis "IPK dan status mahasiswa tidak ada di profil") dan bahasa dengan tingkatnya.
+    // STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E BELUM
     const claimFacts = buildClaimFacts({ skills, education, achievements: achievementRows });
+    claimFacts.experience = buildClaimFacts({ workExperiences: work }).experience;
+    if (claimFacts.experience) experience.verifiedDurations = claimFacts.experience;
     const claimBlock = [
       ...languagePromptLines(claimFacts.languages),
       ...(educationPromptLines(education).length ? ["Education:", ...educationPromptLines(education)] : []),
@@ -301,7 +304,8 @@ Deno.serve(async (req: Request) => {
     const achievementSection = achievementLines.length ? `\n${achievementPromptSection(achievementLines)}` : "";
     const achievementRule = achievementLines.length ? `\n- ${ACHIEVEMENT_GROUNDING_RULE}` : "";
     // BL-017: aturan angka tunggal yang sama dengan jawaban formulir (backend), hanya bila pengguna mengisi angka pengalaman.
-    const figureRule = experience.basis === "declared" && experience.declaredYears !== null ? `\n- ${experienceFigureRule(experience.declaredYears)}` : "";
+    // STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E BELUM
+    const figureRule = experience.basis === "declared" && experience.declaredYears !== null ? `\n- ${claimFacts.experience ? `Total work experience is ${experience.declaredYears} years; technical experience is separate and must use the technical figure below.` : experienceFigureRule(experience.declaredYears)}` : "";
 
     // Language: Bahasa Indonesia by default; English only when the posting is clearly English (or asked for).
     // Hanya bagian awal deskripsi yang dipakai, agar boilerplate panjang tidak membalik bahasa lowongan Indonesia.

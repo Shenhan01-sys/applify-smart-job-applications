@@ -132,7 +132,8 @@ test("index.ts memasang satu angka: pengaturan dan profil masuk computeExperienc
   assert.match(src, /from\("user_automation_settings"\)\.select\("years_of_experience"\)/);
   assert.match(src, /settingsYears: automation\?\.years_of_experience,\s*declaredYears: profile\?\.experience_years/);
   assert.match(src, /import \{ experienceFigureRule \} from "\.\.\/_shared\/experience-figure\.ts"/);
-  assert.match(src, /const figureRule = experience\.basis === "declared" && experience\.declaredYears !== null \? `\\n- \$\{experienceFigureRule\(experience\.declaredYears\)\}` : ""/);
+  assert.match(src, /claimFacts\.experience \?/);
+  assert.match(src, /technical experience is separate/);
   assert.match(src, /\$\{achievementRule\}\$\{figureRule\}/);
   assert.match(src, /\.\.\.\(experience\.basis === "declared" \? \{ exactMonths: experience\.claimMonths \} : \{\}\)/);
 });

@@ -30,6 +30,7 @@ export interface WorkRowLike {
 }
 
 export interface ExperienceFacts {
+  verifiedDurations?: { totalYears: number; relevantYears: number }
   /** Gabungan semua peran bertanggal, dalam bulan penuh (peran yang bertumpuk dihitung sekali). */
   totalMonths: number
   technicalMonths: number
@@ -222,16 +223,19 @@ export function monthsLabelId(months: number): string {
  * Aturan tambahan untuk prompt surat: lama pengalaman, jabatan, perusahaan, dan fakta pribadi. Bahasa Inggris karena
  * prompt model berbahasa Inggris. Dipasang di samping GROUNDING_RULES.
  */
+// STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts) | E2E BELUM
 export const EXPERIENCE_CLAIM_RULES = [
-  'Never write a number of years or months of experience, anywhere in the letter, except the verified figure given under VERIFIED EXPERIENCE. If that figure is 0 or small, do not state a duration at all: describe the roles, projects and skills instead.',
+  'Never write a number of years or months of experience except the verified figures under VERIFIED EXPERIENCE. Use the total only for total work, and the technical figure for technical work. If the relevant figure is 0 or small, describe roles, projects and skills without a duration.',
   'Write a job title or a company name only if it appears under "Current title" or "Recent experience" or "VERIFIED EXPERIENCE", exactly as written there. Never shorten, translate, upgrade or rename a title (for example "Web 3 Developer" is not "Web Developer" or "Senior Web Developer"), and never move a title to another company.',
   'Never invent a certificate, a licence, a rank, or an achievement figure (percentages, counts, users, revenue). Use only what the candidate data lists.',
   'Never state personal facts that are not in the candidate data: citizenship, visa or work authorisation, relatives of officials, previous employment at the target company, how you found the job, notice period, salary expectation, or availability for an internship duration. The candidate answers those himself or herself.',
 ]
 
 /** Blok fakta pengalaman untuk prompt. Selalu ada, termasuk saat angkanya 0, supaya model tidak mengisi sendiri. */
+// STATUS UAT-064: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat064-claim-guards.test.ts, tests/integration/uat064-claims.test.ts) | E2E BELUM
 export function experiencePromptBlock(f: ExperienceFacts): string {
   const roles = (list: string[]) => (list.length ? list.join('; ') : 'none')
+  if (f.verifiedDurations) return `VERIFIED EXPERIENCE: total work experience ${(f.declaredYears ?? f.verifiedDurations.totalYears).toFixed(1)} years; technical experience ${f.verifiedDurations.relevantYears.toFixed(1)} years. Attribute technical experience only to technical roles.`
   // STATUS BL-017: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/edgeClaimGuard.test.ts, tests/experienceFigure.test.ts) | E2E BELUM
   // Angka isian pengguna ada: hanya angka itu yang boleh muncul. Lama per jabatan sengaja tidak dicantumkan, supaya model tidak
   // punya angka lain untuk dikutip (surat Artra menulis "16 months (1 year 4 months)" dari hitungan peran teknis).
