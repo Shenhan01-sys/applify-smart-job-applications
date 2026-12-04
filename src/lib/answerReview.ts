@@ -14,7 +14,7 @@ export function rejectReasonHint(showRejectForm: boolean, reason: string): strin
 }
 
 export type ConfidenceLevel = "high" | "medium" | "low";
-// STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+// STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
 // "user": jawaban yang ditulis atau disunting pengguna sendiri di kartu persetujuan.
 export type AnswerSource = "rule" | "profile" | "ai" | "default" | "user";
 
@@ -103,7 +103,7 @@ export function normalizeAnswers(raw: unknown): ApprovalAnswer[] {
   return out;
 }
 
-// STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+// STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
 /** Batas panjang jawaban yang disunting; sama dengan batas di backend (PATCH /api/approvals/:id/answers). */
 export const MAX_ANSWER_EDIT_LENGTH = 4000;
 

@@ -258,7 +258,7 @@ function ApprovalsPage() {
     await loadData({ quiet: true });
   };
 
-  // STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+  // STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
   // Sesudah satu jawaban formulir disunting: daftar dan persetujuan yang sedang dibuka memakai jawaban terbaru, jadi membuka
   // Periksa lagi menampilkan teks yang tersimpan, bukan salinan lama.
   const handleAnswersChanged = (approvalId: string, answers: unknown) => {

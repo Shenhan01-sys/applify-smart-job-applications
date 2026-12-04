@@ -152,7 +152,7 @@ export default function ApprovalReviewModal({
     ? { value: Math.round(minutesLeft / 60), unit: 'jam' }
     : { value: minutesLeft, unit: 'menit' }
   const edited = editedCoverLetter !== (request.cover_letter || '')
-  // STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM
+  // STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
   // Jawaban formulir yang bisa disunting: salinan lokal dari request.answers, diganti daftar terbaru dari server sesudah simpan.
   const [answersRaw, setAnswersRaw] = useState<unknown>(request.answers)
   const [editingQuestion, setEditingQuestion] = useState<string | null>(null)
@@ -478,7 +478,7 @@ export default function ApprovalReviewModal({
                               Perlu dicek
                             </span>
                           )}
-                          {/* STATUS UAT-062: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerEdit.test.ts, tests/e2e/approvals-uat062.spec.ts) | E2E BELUM */}
+                          {/* STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah */}
                           {canEditAnswer(answer, editableQuestions) && editingQuestion !== answer.question && (
                             <button
                               type="button"
