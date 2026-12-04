@@ -117,7 +117,7 @@ function JobsPage() {
   const [heldScores, setHeldScores] = useState<Map<string, number | null>>(new Map());
   // Kuota draf AI bulan ini dibaca dari database (get_quota_status). null = belum diketahui, jadi tidak ditampilkan.
   const { quota: draftQuota, reload: reloadQuota } = useSubscription();
-  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Penanda sudah dilamar per lowongan (POST /api/jobs/applied-status, satu panggilan untuk seluruh daftar). Kunci = daftar id,
   // jadi detail yang dilengkapi server (mengganti baris dengan id sama) tidak memicu panggilan ulang.
   const [applied, setApplied] = useState<AppliedStatusMap>({});

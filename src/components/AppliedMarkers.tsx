@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Building2, CheckCircle2, Clock } from "lucide-react";
 import type { AppliedBadge, AppliedView } from "@/lib/appliedStatus";
 
-// STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+// STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
 /**
  * Penanda "sudah dilamar" pada kartu lowongan dan di jendela Lamar dengan AI (UAT-023, REQ-038).
  * Teks dan keadaan dihitung di lib/appliedStatus.ts dari jawaban server; komponen ini hanya menggambarnya.

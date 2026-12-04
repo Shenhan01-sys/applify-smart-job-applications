@@ -162,7 +162,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   const profileOk = profileCheck.state === "ok";
   // An unknown quota does not block: the Edge Function enforces the limit and answers 429 when it is used up.
   const quotaExhausted = quota !== null && quota.remaining <= 0;
-  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Lowongan atau perusahaan yang sudah dilamar (aturan penjaga di server): draf baru tidak dibuat, jadi kuota tidak terbuang.
   const appliedInfo = appliedView(applied);
   const canApply = !quotaExhausted && profileOk && !appliedInfo.applyDisabled;

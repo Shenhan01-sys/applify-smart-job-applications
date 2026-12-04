@@ -515,7 +515,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   const detailLoading = detail.phase === "loading";
   const thinDetail = isThinDetail(job);
   const closed = isClosedJob(job);
-  // STATUS UAT-023: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
+  // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Penanda sudah dilamar dan keadaan tombol berasal dari aturan penjaga lamaran ganda di server (tidak ada aturan perusahaan di klien).
   const appliedInfo = appliedView(applied);
   const applyBlocked = closed || appliedInfo.applyDisabled;
