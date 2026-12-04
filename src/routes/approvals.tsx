@@ -21,7 +21,8 @@ import { pendingEmptyState } from "@/lib/approvalsEmpty";
 import { AGENT_POLL_MS, CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
 import { emptyEmailApplyData, loadEmailApplyData, type EmailApplyData } from "@/services/emailApplyService";
 import { platformLabel } from "@/lib/platforms";
-import { APPROVAL_HISTORY_LIMIT, pendingBreakdown, placementContextFromData, splitApprovalTabs, type ApprovalStage } from "@/lib/approvalTabs";
+import { APPROVAL_HISTORY_LIMIT, isAgedUnverified, pendingBreakdown, placementContextFromData, splitApprovalTabs, type ApprovalStage } from "@/lib/approvalTabs";
+import { approvalExpiryNote } from "@/lib/approvalExpiry";
 import type { NotQueuedRoute } from "@/lib/approveOutcome";
 import { describeApiError } from "@/lib/apiErrors";
 import { ErrorState } from "@/components/ErrorState";
@@ -386,7 +387,11 @@ function ApprovalsPage() {
             const StatusIcon = config.icon;
             const approved = request.status === 'approved';
             // Masa berlaku habis: tanpa pertanyaan, unggahan, kode, atau tombol lanjut. Hanya penjelasan dan ajukan lagi.
-            const expired = approved && placement.stage === 'expired';
+            // STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
+            // Kecuali kirim belum terkonfirmasi yang sudah lama: hasilnya tidak pasti, jadi kartu tetap berbicara soal itu
+            // (bukan "agen tidak mengirim apa pun" dan bukan ajak ajukan lagi) dengan tiga tindakannya.
+            const agedUnverified = approved && isAgedUnverified(placement, emailData.agent[request.id]);
+            const expired = approved && placement.stage === 'expired' && !agedUnverified;
             // Sudah tercatat terkirim: percobaan agen yang lebih lama tidak boleh lagi meminta jawaban, kode, atau langkah.
             const isSent = placement.stage === 'sent';
             // Bacaan status agen yang pertama masih berjalan: kartu disetujui menunggu, tanpa tombol dan tanpa ringkasan agen (UAT-055).
@@ -415,10 +420,10 @@ function ApprovalsPage() {
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">{request.company}</p>
                     <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground flex-wrap">
-                      {(placement.tab === 'pending' || placement.stage === 'expired') && (
-                        <span className="inline-flex items-center gap-1">
+                      {(placement.tab === 'pending' || placement.stage === 'expired') && approvalExpiryNote(request.expires_at) && (
+                        <span className="inline-flex items-center gap-1" data-testid="approval-expiry-note">
                           <Clock className="h-3 w-3" />
-                          Berlaku sampai {new Date(request.expires_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          {approvalExpiryNote(request.expires_at)}
                         </span>
                       )}
                       {placement.tab === 'history' && request.reviewed_at && (

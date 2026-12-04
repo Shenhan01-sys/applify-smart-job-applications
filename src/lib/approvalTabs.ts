@@ -79,6 +79,18 @@ export const STATUS_LOADING_LABEL = "Memuat status...";
 /** Masa berlaku habis dan status agen tidak terbaca: ditutup dari Menunggu, tetapi tidak diklaim "belum terkirim". */
 export const EXPIRED_UNKNOWN_LABEL = "Masa berlaku habis, status belum terbaca";
 
+// STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
+/**
+ * Kirim belum terkonfirmasi yang sudah lama (persetujuannya kedaluwarsa lebih dari 3 hari, bukan tepat 3 hari). Kartu seperti ini sengaja tidak langsung
+ * ditutup saat kedaluwarsa (Hans, 26 November 2026: kartu Binance tetap di Menunggu dengan tiga tindakan, karena lamarannya mungkin
+ * sudah terkirim dan pengguna yang memutuskan). Tetapi kartu yang tidak pernah diputuskan tidak boleh menumpuk selamanya sebagai
+ * "perlu dicek" di Menunggu dan di banner Beranda (UAT-016: empat kartu Workable dan Lever dari 29 November masih di sana pada
+ * 4 Desember). Sesudah batas ini kartu pindah ke Riwayat dengan tiga tindakan yang sama (Sudah terkirim, Belum terkirim ulangi,
+ * Buka formulir lowongan, Tutup), tanpa teks "agen tidak mengirim apa pun": hasilnya tetap tidak pasti.
+ */
+export const UNVERIFIED_AGE_OUT_MS = 3 * 24 * 60 * 60 * 1000;
+export const EXPIRED_UNVERIFIED_LABEL = "Kedaluwarsa, kirim belum terkonfirmasi";
+
 /** Tahap yang masuk tab Riwayat. Selain ini, persetujuan ada di tab Menunggu. */
 const HISTORY_STAGES: ReadonlySet<ApprovalStage> = new Set(["sent", "rejected", "expired", "replaced", "closed"]);
 
@@ -197,7 +209,8 @@ const isEmailJobActive = (job: EmailQueueRow | null | undefined) => job?.status 
  *         terkonfirmasi atau tidak ada percobaan terbuka (pertanyaan tertunda ikut ditutup)
  *     4. menunggu kode, login, jawaban, atau izin               -> Menunggu, "Perlu tindakanmu"
  *     5. tugas agen atau email masih antre atau berjalan        -> Menunggu, "Sedang diproses"
- *     6. kirim belum terkonfirmasi atau klaim terkunci          -> Menunggu, "Perlu dicek, kirim belum terkonfirmasi"
+ *     6. kirim belum terkonfirmasi atau klaim terkunci          -> Menunggu, "Perlu dicek, kirim belum terkonfirmasi";
+ *        log submit_unverified dan masa berlaku habis > 3 hari     -> Riwayat, "Kedaluwarsa, kirim belum terkonfirmasi" (tiga tindakan tetap)
  *     7. agen berhenti dan butuh tindakan (login, CAPTCHA, isian wajib kosong, dilewati, dan sejenisnya)
  *                                                               -> Menunggu, "Perlu tindakanmu"
  *     8. email tidak terkirim karena mode uji                   -> Menunggu, "Belum dikirim (mode uji)"
@@ -255,6 +268,22 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
     return view.tone === "failed" || ctx.emailJob?.status === "failed" ? place("expired", FAILED_CLOSED_LABEL) : place("expired", EXPIRED_NOT_SENT_LABEL);
   }
 
+  // STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
+  // Kirim belum terkonfirmasi yang persetujuannya sudah kedaluwarsa lebih dari UNVERIFIED_AGE_OUT_MS: pindah ke Riwayat, tindakan tetap.
+  // Klaim terkunci (locked_stuck) punya jalan pulih sendiri di LockedClaimBanner dan tidak ikut.
+  const expiresMs = approval?.expires_at ? Date.parse(approval.expires_at) : NaN;
+  if (
+    row?.log_status === "submit_unverified" &&
+    view.tone === "unverified" &&
+    row.claim_state !== "locked_stuck" &&
+    Number.isFinite(expiresMs) &&
+    now - expiresMs > UNVERIFIED_AGE_OUT_MS &&
+    !isAgentApplyBusy(row, now) &&
+    !isEmailJobActive(ctx.emailJob)
+  ) {
+    return place("expired", EXPIRED_UNVERIFIED_LABEL);
+  }
+
   const waitingForUser =
     ctx.consentRequired === true ||
     awaitingCodeState(row, now).waiting ||
@@ -275,6 +304,11 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
   if (ctx.notQueued === "manual") return place("fill_yourself");
   if (ctx.notQueued === "email_direct") return place("send_by_email");
   return place("not_started");
+}
+
+/** Kartu Riwayat "Kedaluwarsa, kirim belum terkonfirmasi": hasil kirimnya tidak pasti, jadi bukan kartu "agen tidak mengirim apa pun". */
+export function isAgedUnverified(placement: ApprovalPlacement, row: { log_status?: string | null } | null | undefined): boolean {
+  return placement.stage === "expired" && placement.label === EXPIRED_UNVERIFIED_LABEL && row?.log_status === "submit_unverified";
 }
 
 export interface PlacedApproval<T> {

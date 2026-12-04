@@ -287,15 +287,20 @@ export function allStagesHaveAction(): boolean {
 }
 
 /** Teks pengantar tiga pilihan, menurut keadaannya. */
-export const OUTCOME_INTRO: Record<"unverified" | "needs_code" | "expired" | "outside", string> = {
+export const OUTCOME_INTRO: Record<"unverified" | "unverified_captcha" | "unverified_old" | "needs_code" | "expired" | "outside", string> = {
   unverified: "Agen menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
+  // STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
+  unverified_captcha: "Agen menekan tombol kirim, lalu portal menampilkan verifikasi keamanan (CAPTCHA). Lamaranmu bisa saja sudah terkirim, bisa juga tertahan di verifikasi itu. Cek emailmu atau akunmu di situs lowongan, lalu pilih. Bila belum terkirim, buka formulir lowongan dan kirim sendiri, atau pilih Belum terkirim, ulangi.",
+  unverified_old: "Masa berlaku persetujuan ini sudah habis. Agen sempat menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat, jadi lamaranmu mungkin sudah terkirim, mungkin juga belum. Cek emailmu atau akunmu di situs lowongan, lalu pilih supaya kartu ini selesai.",
   needs_code: "Situs meminta kode keamanan dan kodenya tidak sampai ke agen. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
   expired: "Masa berlaku persetujuan ini habis dan Applify tidak punya bukti lamaran terkirim. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
   outside: "Lowongan ini dilamar di luar Applify, jadi Applify tidak bisa melihat hasilnya. Setelah kamu melamar, beri tahu Applify.",
 };
 
 export function outcomeIntroKind(stage: ApprovalStage, row: AgentApplyRow | null | undefined): keyof typeof OUTCOME_INTRO {
-  if (stage === "unverified") return "unverified";
+  if (stage === "unverified") return row?.submit_check_verdict === "captcha_blocked" ? "unverified_captcha" : "unverified";
+  // Kartu kirim-belum-terkonfirmasi yang sudah kedaluwarsa lama (approvalTabs.ts, UNVERIFIED_AGE_OUT_MS): hasilnya tetap tidak pasti.
+  if (stage === "expired" && row?.log_status === "submit_unverified") return "unverified_old";
   if (stage === "needs_action" && isCodeTimeout(row)) return "needs_code";
   if (stage === "expired") return "expired";
   return "outside";
