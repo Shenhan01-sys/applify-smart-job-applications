@@ -427,7 +427,7 @@ const DETAIL_SETTLED_REASONS = new Set(["sudah lengkap", "tidak ada data baru"])
 type DetailState ={ phase: "idle" } | { phase: "loading" } | { phase: "failed"; note: string };
 type BenchmarkState = { phase: "idle" } | { phase: "loading" } | { phase: "ready"; data: SalaryBenchmarkResult } | { phase: "unavailable" };
 
-export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, onApply, onJobUpdated, applied, detailAttempts = DETAIL_ATTEMPTS_FALLBACK }: {
+export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, onApply, onJobUpdated, applied, outsideIndonesia, detailAttempts = DETAIL_ATTEMPTS_FALLBACK }: {
   job: JobData;
   /** Per-user match (lib/matchScore.ts); null while it is being worked out or when the profile could not be read. */
   match: JobMatch | null;
@@ -440,6 +440,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   onJobUpdated?: (job: JobData) => void;
   /** Penanda sudah dilamar dari server (lib/appliedStatus.ts); kosong = belum ada penanda atau belum dimuat. */
   applied?: JobAppliedStatus;
+  /** UAT-022: true bila backend menandai lowongan ini di luar Indonesia (location_eligible === false) pada pencarian "any". */
+  outsideIndonesia?: boolean;
   /** Page-level set of job ids whose detail was already requested, so a collapsed and re-opened card never asks twice. */
   detailAttempts?: Set<string>;
 }) {
@@ -575,6 +577,12 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                 <MapPin className="h-3.5 w-3.5" />
                 {job.location}
               </span>
+              {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
+              {outsideIndonesia && (
+                <span data-testid="outside-indonesia-badge" className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                  Di luar Indonesia
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
                 <Briefcase className="h-3.5 w-3.5" />
                 {jobTypeLabel(job.type)}

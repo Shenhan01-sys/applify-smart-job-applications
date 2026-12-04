@@ -52,7 +52,8 @@ test("kolom tidak lagi bertanda opsional tanpa penjelasan: label, placeholder, d
   assert.match(scanner, /data-testid="scanner-location-hint"/);
   assert.match(scanner, /\{locationHint\(savedLocation\)\}/);
   assert.match(scanner, /aria-describedby="scanner-location-hint"/);
-  assert.match(scanner, /const locationTip = ' Coba pilih lebih banyak situs lowongan\.' \+ noResultLocationTip\(loc, savedLocation\)/);
+  // UAT-022: saran lokasi bawaan hanya dipakai bila backend tidak mengirim petunjuk (hints); tanpa petunjuk perilakunya sama seperti dulu.
+  assert.match(scanner, /const locationTip = ' Coba pilih lebih banyak situs lowongan\.' \+ \(searchHints\.length > 0 \? '' : noResultLocationTip\(loc, savedLocation\)\)/);
   assert.match(scanner, /yang cocok\.' \+ locationTip, 'error'\)/);
   // lokasi hanya dikirim bila diisi: kolom kosong diserahkan ke backend (Pengaturan Agen, lalu bawaan Indonesia dan remote)
   assert.match(scanner, /\.\.\.\(loc \? \{ location: loc \} : \{\}\)/);
