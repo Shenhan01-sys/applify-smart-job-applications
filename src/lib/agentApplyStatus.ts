@@ -92,6 +92,9 @@ export function describeHandoffReason(reason: string | null | undefined): string
       return "formulir meminta masuk dengan akun Google";
     case "captcha":
       return "halaman menampilkan CAPTCHA";
+    // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
+    case "worker_failed":
+      return "agen server tidak berhasil menyelesaikan formulir";
     default:
       return "formulir perlu dilanjutkan di Ekstensi Browser";
   }
@@ -305,6 +308,14 @@ function continueInExtensionStep(facts: AgentLogFacts): string {
   return questionsToAnswer(facts).length > 0 ? "Jawab pertanyaan di bawah, lalu lanjutkan di Ekstensi Browser" : "Klik Lanjutkan di ekstensi di bawah";
 }
 
+// STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
+export const AGENT_WORKER_FAILED_HANDOFF_LABEL = "Dialihkan otomatis ke Ekstensi Browser";
+export const AGENT_WORKER_FAILED_HANDOFF_HINT =
+  "Agen server tidak berhasil menyelesaikan formulir, jadi lamaran yang sudah kamu setujui dilanjutkan otomatis di Ekstensi Browser yang sedang tersambung. Biarkan browser tetap terbuka; tidak perlu klik apa pun.";
+export const AGENT_WORKER_FAILED_NOT_CONNECTED_LABEL = "Agen server gagal, Ekstensi Browser belum tersambung";
+export const AGENT_WORKER_FAILED_NOT_CONNECTED_HINT =
+  "Agen server tidak berhasil menyelesaikan formulir, dan Ekstensi Browser kamu tidak terlihat tersambung, jadi lamaran belum terkirim. Buka browser dengan Ekstensi Applify lalu klik Lanjutkan di ekstensi, atau isi sendiri di halaman lowongan lalu tekan Sudah terkirim.";
+
 /**
  * CAPTCHA menahan agen dan tugas ekstensi tidak diantre (worker hanya menandai `extension_handoff` bila tugasnya benar-benar
  * masuk antrean). Tidak ada tab ekstensi yang menunggu, jadi kalimat ini menyebut dua jalan yang selalu bisa ditempuh. Kartu
@@ -330,6 +341,22 @@ export const CAPTCHA_EXTENSION_HINT =
 export function describeLogOutcome(facts: AgentLogFacts | null | undefined): AgentApplyView | null {
   if (!facts) return null;
   const { log_status: status, reason, submit_blocked: blocked } = facts;
+  // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
+  // Agen server gagal menyelesaikan formulir yang sudah disetujui (REQ-056). Dialihkan otomatis ke ekstensi bila tersambung; bila tidak,
+  // kartu menjelaskan dan tetap menawarkan Lanjutkan di ekstensi dan Sudah terkirim (tanpa status buntu).
+  if ((status === "incomplete" || status === "ready") && facts.handoff_reason === "worker_failed") {
+    if (facts.handoff_skipped === "extension_not_connected") {
+      return {
+        label: AGENT_WORKER_FAILED_NOT_CONNECTED_LABEL,
+        hint: AGENT_WORKER_FAILED_NOT_CONNECTED_HINT,
+        tone: "manual",
+        suggestEmail: false,
+      };
+    }
+    if (facts.extension_handoff === true) {
+      return { label: AGENT_WORKER_FAILED_HANDOFF_LABEL, hint: AGENT_WORKER_FAILED_HANDOFF_HINT, tone: "waiting", suggestEmail: false };
+    }
+  }
   if (status === "success" && facts.manual === true && facts.confirmed_by === "user") {
     return { label: AGENT_USER_CONFIRMED_LABEL, hint: AGENT_USER_CONFIRMED_HINT, tone: "sent", suggestEmail: false };
   }

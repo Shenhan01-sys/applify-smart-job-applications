@@ -146,8 +146,11 @@ export interface AgentLogFacts {
   next_steps?: AgentNextStep[];
   /** details.extension_handoff === true: worker berhenti dan mengalihkan pengisian (mis. Google Forms) ke Ekstensi Browser. */
   extension_handoff?: boolean;
-  /** details.handoff_reason: google_login | file_upload | captcha | missing_required. */
+  /** details.handoff_reason: google_login | file_upload | captcha | missing_required | worker_failed. */
   handoff_reason?: string | null;
+  // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
+  /** details.handoff_skipped: approval_invalid | not_queued | extension_not_connected (worker gagal, ekstensi tidak terlihat). */
+  handoff_skipped?: string | null;
   /**
    * details.auto_submit_code pada log ekstensi dengan reason auto_submit_stopped: kode alasan Ekstensi Browser tidak mengeklik kirim
    * sendiri sesudah mengisi formulir (mis. missing_required_fields, origin_mismatch, switch_off). Kunci ini hanya ada pada log itu.
@@ -389,6 +392,7 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
     ...(nextSteps.length > 0 ? { next_steps: nextSteps } : {}),
     ...(details.extension_handoff === true ? { extension_handoff: true } : {}),
     ...(cleanText(details.handoff_reason, 40) ? { handoff_reason: cleanText(details.handoff_reason, 40) } : {}),
+    ...(cleanText(details.handoff_skipped, 40) ? { handoff_skipped: cleanText(details.handoff_skipped, 40) } : {}),
     // Hanya dari log ekstensi yang berhenti sebelum klik kirim: teks bebas dari ekstensi, dipotong dan hanya dibaca bila reason cocok.
     ...(fromExtension && details.reason === AUTO_SUBMIT_STOPPED_REASON && cleanText(details.auto_submit_message, 300)
       ? {

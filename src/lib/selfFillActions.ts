@@ -14,8 +14,14 @@ import { panelActions, questionsWithOwnForm, type PanelInput, type StatusActionI
 export function canFinishByHand(input: PanelInput): boolean {
   const { stage, row } = input;
   if (stage !== "needs_action" || input.approvalStatus !== "approved" || !row) return false;
-  if (row.channel !== "extension") return false;
   if (isAgentApplyBusy(row, input.now)) return false;
+  // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
+  // Agen server gagal dan ekstensi tidak tersambung: kartu tetap menawarkan "Sudah terkirim" bagi yang mengirim sendiri.
+  if (row.handoff_reason === "worker_failed" && row.handoff_skipped === "extension_not_connected") return true;
+  // STATUS UAT-067: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/uat067WorkerAnsweredKeys.test.ts) | E2E BELUM
+  // Semua pertanyaan terbuka sudah dijawab tetapi tetap tidak terisi: kartu "Isi sendiri di halaman lowongan", juga pada log worker.
+  const onlyAnsweredLeftAny = questionsToAnswer(row).length > 0 && questionsWithOwnForm(row, input.answeredKeys).length === 0;
+  if (row.channel !== "extension") return onlyAnsweredLeftAny;
   const partlyFilled = row.log_status === "incomplete" && row.reason === "partly_filled" && (row.remaining_required?.length ?? 0) > 0;
   // Semua pertanyaan terbuka sudah dijawab sebelum percobaan ini tetapi tetap tidak terisi: tidak ada kolom jawaban lagi.
   const onlyAnsweredLeft = questionsToAnswer(row).length > 0 && questionsWithOwnForm(row, input.answeredKeys).length === 0;
