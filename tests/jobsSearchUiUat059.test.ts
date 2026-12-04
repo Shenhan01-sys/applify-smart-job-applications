@@ -162,7 +162,8 @@ test("Lowongan: kartu lama disembunyikan selama pencarian, tombol panel dikunci,
   assert.match(jobs, /Mencari lowongan baru\.\.\./);
   // Kartu hanya tergambar saat listView === "list": tidak ada jalur lain yang memetakan shownJobs.
   assert.equal((jobs.match(/shownJobs\.map\(/g) ?? []).length, 1);
-  assert.match(jobs, /listView === "list" \? \(\s*<>[\s\S]{0,1200}shownJobs\.map\(/);
+  // Jendela 2400 karakter: sesudah gabungan UAT-023 (4 Des 2026) banner galat penanda "sudah dilamar" ikut berada di cabang ini.
+  assert.match(jobs, /listView === "list" \? \(\s*<>[\s\S]{0,2400}shownJobs\.map\(/);
   // Sesudah pencarian selesai, daftar lama dikosongkan dan ditandai memuat sebelum setScanResult.
   assert.match(jobs, /onComplete=\{\(found\) => \{[\s\S]{0,700}setJobs\(\[\]\);\s*\n\s*setFetching\(true\);[\s\S]{0,900}setScanResult\(found\)/);
   assert.match(jobs, /disabled=\{scanning\}/);
