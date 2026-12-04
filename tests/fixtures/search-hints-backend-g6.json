@@ -1,0 +1,34 @@
+{
+  "_sumber": "Keluaran buildSearchHints (backend/services/job-aggregation.service.ts) yang dijalankan sungguhan pada 4 Desember 2026, dengan statistik penyaringan satu sumber Greenhouse dan lokasi contoh dari baris production. Bentuk elemennya sama dengan SearchHint di jawaban POST /api/automation/search.",
+  "defaultLocation": [
+    {
+      "code": "location_filtered",
+      "count": 3,
+      "samples": ["Taipei,Taiwan", "Hong Kong SAR; Kuala Lumpur, Malaysia", "Remote - USA"],
+      "message": "3 lowongan cocok dengan kata kunci ditemukan, tetapi tidak di Indonesia atau remote yang bisa diambil dari Indonesia (contoh: Taipei,Taiwan / Hong Kong SAR; Kuala Lumpur, Malaysia / Remote - USA). Ketik any di kolom lokasi untuk melihat semuanya."
+    }
+  ],
+  "jakartaLocation": [
+    {
+      "code": "location_filtered",
+      "count": 3,
+      "samples": ["Taipei,Taiwan", "Hong Kong SAR; Kuala Lumpur, Malaysia", "Remote - USA"],
+      "message": "3 lowongan cocok dengan kata kunci ditemukan, tetapi tidak di lokasi \"Jakarta\" (contoh: Taipei,Taiwan / Hong Kong SAR; Kuala Lumpur, Malaysia / Remote - USA). Tambahkan Remote (mis. \"Jakarta, Remote\") atau ketik any di kolom lokasi untuk melihat semuanya."
+    }
+  ],
+  "remoteLocation": [
+    {
+      "code": "location_filtered",
+      "count": 2,
+      "samples": ["Remote - USA", "Remote, Canada"],
+      "message": "2 lowongan cocok dengan kata kunci ditemukan, tetapi tidak di lokasi \"Remote\" (contoh: Remote - USA / Remote, Canada). Ketik any di kolom lokasi untuk melihat semuanya."
+    }
+  ],
+  "noTitleMatch": [
+    {
+      "code": "keywords_no_title_match",
+      "count": 40,
+      "message": "Sumber mengirim 40 lowongan, tetapi tidak satu pun cocok dengan \"qa\". Coba kata jabatan yang lebih umum, misalnya satu nama jabatan saja."
+    }
+  ]
+}
