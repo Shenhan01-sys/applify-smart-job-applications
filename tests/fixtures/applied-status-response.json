@@ -48,7 +48,7 @@
         "approval_id": "30000000-0000-4000-8000-000000000002",
         "expires_at": "2026-12-04T17:42:45.495Z"
       },
-      "blocks_apply": true,
+      "blocks_apply": false,
       "guard_applies": true
     },
     "10000000-0000-4000-8000-000000000003": {
@@ -62,7 +62,7 @@
         "application_id": "20000000-0000-4000-8000-000000000001"
       },
       "in_progress": null,
-      "blocks_apply": true,
+      "blocks_apply": false,
       "guard_applies": true
     },
     "10000000-0000-4000-8000-000000000004": {
@@ -90,7 +90,7 @@
         "application_id": "20000000-0000-4000-8000-000000000004"
       },
       "in_progress": null,
-      "blocks_apply": true,
+      "blocks_apply": false,
       "guard_applies": true
     },
     "10000000-0000-4000-8000-000000000006": {
@@ -137,7 +137,7 @@
         "approval_id": null,
         "expires_at": null
       },
-      "blocks_apply": true,
+      "blocks_apply": false,
       "guard_applies": true
     },
     "10000000-0000-4000-8000-000000000009": {

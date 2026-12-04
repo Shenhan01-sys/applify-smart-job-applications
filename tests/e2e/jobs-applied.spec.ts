@@ -55,25 +55,26 @@ test.describe("Lowongan: penanda sudah dilamar", () => {
     await expect(c.getByTestId("apply-disabled-reason")).toContainText("tidak mengirim dua kali ke lowongan yang sama");
   });
 
-  test("perusahaan sama, nama berbeda penulisan: Cermati vs Cermati.com", async ({ app, backend }) => {
+  test("perusahaan sama posisi berbeda (UAT-065, Cermati vs Cermati.com): lencana info tampil, tombol tetap aktif", async ({ app, backend }) => {
     seed(backend);
     await app.goto("/jobs");
     const c = card(app, "Backend Engineer");
     await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke Cermati pada 4 Desember 2026");
     await expect(c.getByTestId("applied-badge-company")).toContainText("Lowongan yang dilamar: Software Engineer In Test Automation Testing (junior- senior level) di Cermati.com.");
-    await expect(c.getByTestId("job-apply-button")).toBeDisabled();
-    await expect(c.getByTestId("job-apply-button")).toHaveText("Perusahaan sudah dilamar");
-    await expect(c.getByTestId("apply-disabled-reason")).toContainText("satu lamaran per perusahaan");
+    await expect(c.getByTestId("applied-warning")).toContainText("Selama posisinya berbeda, kamu tetap boleh melamar");
+    await expect(c.getByTestId("job-apply-button")).toBeEnabled();
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Lamar dengan AI");
   });
 
-  test("persetujuan menunggu di perusahaan yang sudah dilamar: tautan status ke /approvals", async ({ app, backend }) => {
+  test("persetujuan menunggu di perusahaan sama posisi berbeda (UAT-065): tautan status ke /approvals, tombol aktif Lanjutkan lamaran", async ({ app, backend }) => {
     seed(backend);
     await app.goto("/jobs");
     const c = card(app, "Senior Product Owner - Amar Bank Digital");
     await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke amarbank pada 29 November 2026");
     await expect(c.getByTestId("applied-badge-progress")).toContainText("Menunggu persetujuanmu");
     await expect(c.getByTestId("applied-link-progress")).toHaveAttribute("href", "/approvals");
-    await expect(c.getByTestId("job-apply-button")).toBeDisabled();
+    await expect(c.getByTestId("job-apply-button")).toBeEnabled();
+    await expect(c.getByTestId("job-apply-button")).toHaveText("Lanjutkan lamaran");
   });
 
   test("hanya draf: lencana dengan tautan ke Lamaran Saya, tombol tetap aktif dan berganti jadi Lanjutkan lamaran", async ({ app, backend }) => {
@@ -86,12 +87,12 @@ test.describe("Lowongan: penanda sudah dilamar", () => {
     await expect(c.getByTestId("job-apply-button")).toHaveText("Lanjutkan lamaran");
   });
 
-  test("kanal manual: penanda tampil sebagai peringatan, tombol tidak dinonaktifkan (penjaga tidak dipasang di jalur itu)", async ({ app, backend }) => {
+  test("kanal manual: penanda tampil sebagai info posisi lain, tombol tetap aktif", async ({ app, backend }) => {
     seed(backend);
     await app.goto("/jobs");
     const c = card(app, "Product Analyst");
     await expect(c.getByTestId("applied-badge-company")).toContainText("Sudah melamar ke GoTo pada 29 November 2026");
-    await expect(c.getByTestId("applied-warning")).toContainText("Applify tidak menolaknya otomatis");
+    await expect(c.getByTestId("applied-warning")).toContainText("Selama posisinya berbeda, kamu tetap boleh melamar");
     await expect(c.getByTestId("job-apply-button")).toBeEnabled();
     await expect(c.getByTestId("job-apply-button")).toHaveText("Lamar dengan AI");
   });
