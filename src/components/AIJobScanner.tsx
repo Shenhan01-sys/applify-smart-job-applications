@@ -100,7 +100,7 @@ export function AIJobScanner({
   const [savedLocation, setSavedLocation] = useState('')
   // Petunjuk backend untuk pencarian terakhir (hanya ada bila hasil sedikit). Dikosongkan tiap pencarian dimulai.
   const [hints, setHints] = useState<SearchHint[]>([])
-  // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+  // STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah
   // Kata kunci yang dipakai pencarian terakhir (query.keywords dari backend) dan asalnya. Dikosongkan tiap pencarian dimulai;
   // tetap null bila backend tidak mengirim `query` (jawaban lama, gagal, atau dibatalkan), sehingga barisnya tidak tampil.
   const [usedKeywords, setUsedKeywords] = useState<{ keywords: string; source: ScanKeywordsSource } | null>(null)
@@ -194,7 +194,7 @@ export function AIJobScanner({
       }
       const { groups: searchResults, jobs: orderedJobs, hints: searchHints, total, stats, failed } = searched
       setHints(searchHints)
-      // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+      // STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah
       // Asal dihitung dari isian saat pencarian dimulai (kw), bukan dari kolom sekarang, yang bisa diubah pengguna sesudahnya.
       setUsedKeywords(searched.query ? { keywords: searched.query.keywords, source: scanKeywordsSource(kw !== '', savedKeywords) } : null)
       // STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM
@@ -473,7 +473,7 @@ export function AIJobScanner({
             </div>
           </div>
 
-          {/* STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM */}
+          {/* STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah */}
           {/* Kata kunci yang dipakai pencarian ini. Teks polos (React meloloskan karakter khusus). Saran mengisi kolom hanya bila bukan ketikan pengguna. */}
           {!isScanning && usedKeywords && (
             <div className="space-y-0.5 text-sm text-[#333333]">

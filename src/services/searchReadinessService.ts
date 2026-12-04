@@ -33,7 +33,7 @@ export async function loadSearchReadiness(): Promise<SearchReadiness> {
       supabase.from("profiles").select("current_title").eq("id", user.id).maybeSingle(),
     ]);
     const savedLocation = typeof settings?.search_location === "string" ? settings.search_location.trim() : "";
-    // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+    // STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah
     const savedKeywords = hasSavedKeywords(settings?.search_keywords);
     if (profile.error) return { inputMissing: false, savedLocation, savedKeywords };
     return {

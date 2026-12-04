@@ -98,7 +98,7 @@ export function useJobSearch() {
       const total = Number(data?.total ?? data?.total_jobs ?? jobs.length) || 0
       const sourceStats: JobSearchSourceStat[] = Array.isArray(data?.stats) ? data.stats : []
       const hints = normalizeSearchHints(data?.hints)
-      // STATUS UAT-063: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E BELUM
+      // STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah
       // `query` = { keywords, location, platforms } dari backend: kata kunci yang benar-benar dipakai (objek, bukan string).
       // Ikut di tipe hasil searchJobs dan di ketiga return-nya (null pada jawaban gagal dan dibatalkan).
       const query = normalizeSearchQuery(data?.query)
