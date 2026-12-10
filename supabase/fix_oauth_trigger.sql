@@ -1,26 +1,27 @@
 -- ============================================
 -- 1. LIHAT SEMUA TRIGGER DI auth.users
 -- ============================================
-SELECT 
-  tgname AS trigger_name,
-  tgrelid::regclass AS table_name,
-  proname AS function_name,
-  tgtype,
-  CASE 
-    WHEN tgtype & 2 > 0 THEN 'BEFORE'
-    WHEN tgtype & 64 > 0 THEN 'INSTEAD OF'
-    ELSE 'AFTER'
-  END AS timing,
-  CASE 
-    WHEN tgtype & 4 > 0 THEN 'INSERT'
-    WHEN tgtype & 8 > 0 THEN 'DELETE'
-    WHEN tgtype & 16 > 0 THEN 'UPDATE'
-    ELSE 'UNKNOWN'
-  END AS event
-FROM pg_trigger t
-JOIN pg_proc p ON t.tgfoid = p.oid
-WHERE tgrelid = 'auth.users'::regclass
-  AND NOT tgisinternal;
+-- Pemeriksaan 1 (hanya membaca): daftar trigger pada tabel auth.users beserta fungsi, waktu, dan peristiwanya.
+SELECT -- query diagnosis, tidak mengubah data
+  tgname AS trigger_name, -- nama trigger
+  tgrelid::regclass AS table_name, -- tabel tempat trigger dipasang (regclass = nama tabel dari id internal)
+  proname AS function_name, -- nama fungsi yang dijalankan trigger
+  tgtype, -- tgtype: bitmask mentah yang diurai di dua CASE di bawah
+  CASE -- CASE pertama: kapan trigger jalan
+    WHEN tgtype & 2 > 0 THEN 'BEFORE' -- bit 2: sebelum kejadian
+    WHEN tgtype & 64 > 0 THEN 'INSTEAD OF' -- bit 64: menggantikan kejadian (INSTEAD OF)
+    ELSE 'AFTER' -- selain itu: sesudah kejadian
+  END AS timing, -- nama kolom hasil timing
+  CASE -- CASE kedua: kejadian apa yang memicu
+    WHEN tgtype & 4 > 0 THEN 'INSERT' -- bit 4: INSERT
+    WHEN tgtype & 8 > 0 THEN 'DELETE' -- bit 8: DELETE
+    WHEN tgtype & 16 > 0 THEN 'UPDATE' -- bit 16: UPDATE
+    ELSE 'UNKNOWN' -- selain itu: tidak dikenal
+  END AS event -- nama kolom hasil event
+FROM pg_trigger t -- pg_trigger = katalog sistem Postgres berisi semua trigger
+JOIN pg_proc p ON t.tgfoid = p.oid -- digabung dengan pg_proc (katalog fungsi) lewat id fungsi
+WHERE tgrelid = 'auth.users'::regclass -- hanya trigger milik tabel auth.users
+  AND NOT tgisinternal; -- buang trigger internal milik sistem
 
 -- ============================================
 -- 2. LIHAT SOURCE CODE FUNCTION TRIGGER
@@ -28,51 +29,55 @@ WHERE tgrelid = 'auth.users'::regclass
 -- Ganti nama_function dengan nama function yang muncul di query #1
 -- Contoh: SELECT pg_get_functiondef('public.handle_new_user'::regproc);
 -- Atau jalankan ini untuk lihat semua function di schema public:
-SELECT 
-  p.proname AS function_name,
-  pg_get_functiondef(p.oid) AS function_source
-FROM pg_proc p
-JOIN pg_namespace n ON p.pronamespace = n.oid
-WHERE n.nspname = 'public'
-  AND p.proname IN (
-    SELECT proname 
-    FROM pg_trigger t 
-    JOIN pg_proc p ON t.tgfoid = p.oid 
-    WHERE tgrelid = 'auth.users'::regclass
+-- Pemeriksaan 2 (hanya membaca): isi kode fungsi trigger milik schema public.
+SELECT -- query diagnosis, tidak mengubah data
+  p.proname AS function_name, -- nama fungsi
+  pg_get_functiondef(p.oid) AS function_source -- teks lengkap definisi fungsi (CREATE FUNCTION ...)
+FROM pg_proc p -- pg_proc: katalog fungsi
+JOIN pg_namespace n ON p.pronamespace = n.oid -- digabung dengan pg_namespace untuk mengetahui schema fungsi
+WHERE n.nspname = 'public' -- hanya fungsi di schema public
+  AND p.proname IN ( -- dan hanya yang namanya muncul di subquery trigger berikut
+    SELECT proname -- subquery: nama fungsi yang dipakai trigger
+    FROM pg_trigger t -- dari katalog trigger
+    JOIN pg_proc p ON t.tgfoid = p.oid -- digabung dengan katalog fungsi
+    WHERE tgrelid = 'auth.users'::regclass -- hanya trigger pada auth.users
   );
 
 -- ============================================
 -- 3. CEK TABEL profiles ADA ATAU TIDAK
 -- ============================================
-SELECT 
-  table_name,
-  column_name,
-  data_type,
-  is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'public'
-  AND table_name = 'profiles'
-ORDER BY ordinal_position;
+-- Pemeriksaan 3 (hanya membaca): kolom tabel profiles beserta tipenya.
+SELECT -- query diagnosis
+  table_name, -- nama tabel
+  column_name, -- nama kolom
+  data_type, -- tipe data kolom
+  is_nullable -- apakah kolom boleh NULL
+FROM information_schema.columns -- information_schema.columns = katalog standar SQL berisi semua kolom
+WHERE table_schema = 'public' -- hanya schema public
+  AND table_name = 'profiles' -- hanya tabel profiles
+ORDER BY ordinal_position; -- urut sesuai posisi kolom dalam tabel
 
 -- ============================================
 -- 4. CEK RLS (ROW LEVEL SECURITY) DI profiles
 -- ============================================
-SELECT 
-  tablename,
-  rowsecurity
-FROM pg_tables
-WHERE schemaname = 'public' AND tablename = 'profiles';
+-- Pemeriksaan 4 (hanya membaca): apakah Row Level Security aktif pada profiles.
+SELECT -- query diagnosis
+  tablename, -- nama tabel
+  rowsecurity -- rowsecurity true bila RLS aktif
+FROM pg_tables -- pg_tables = katalog tabel
+WHERE schemaname = 'public' AND tablename = 'profiles'; -- hanya tabel profiles di schema public
 
 -- Cek RLS policies
-SELECT 
-  polname AS policy_name,
-  polcmd AS command,
-  polpermissive AS permissive,
-  polroles::regtype[] AS roles,
-  polqual::text AS using_expression,
-  polwithcheck::text AS with_check_expression
-FROM pg_policy
-WHERE polrelid = 'public.profiles'::regclass;
+-- Daftar kebijakan RLS pada profiles.
+SELECT -- query diagnosis
+  polname AS policy_name, -- nama kebijakan
+  polcmd AS command, -- perintah yang diatur (SELECT, INSERT, dst. dalam kode huruf)
+  polpermissive AS permissive, -- permissive atau restrictive
+  polroles::regtype[] AS roles, -- peran (role) yang terkena
+  polqual::text AS using_expression, -- ekspresi USING: baris mana yang boleh dilihat atau diubah
+  polwithcheck::text AS with_check_expression -- ekspresi WITH CHECK: nilai apa yang boleh ditulis
+FROM pg_policy -- pg_policy = katalog kebijakan RLS
+WHERE polrelid = 'public.profiles'::regclass; -- hanya kebijakan milik tabel profiles
 
 -- ============================================
 -- 5. SOLUSI: DROP TRIGGER YANG ERROR (JIKA PERLU)

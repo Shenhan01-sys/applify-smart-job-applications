@@ -25,27 +25,49 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8"
 // ---------------------------------------------------------------------------------------------
 
 export const DOCUMENT_VECTORS: Array<[string, string, Array<"transcript" | "portfolio">]> = [
+  // Kelompok pertama (sampai baris "upper case" dan sesudahnya): teks yang MEMANG meminta dokumen. Contoh ini meminta keduanya.
   ["id: CV, transkrip nilai, portofolio", "Mohon lampirkan CV, transkrip nilai, dan portofolio Anda.", ["transcript", "portfolio"]],
+  // Bahasa Inggris, hanya portofolio; resume tidak dihitung karena CV selalu dilampirkan.
   ["en: resume and portfolio", "Please attach your resume and a portfolio of recent work.", ["portfolio"]],
+  // Transkrip akademik.
   ["en: academic transcript", "Send your CV and academic transcript to hr@contoh.test", ["transcript"]],
+  // Transkrip nilai dalam bahasa Indonesia.
   ["id: transkrip nilai terakhir", "Kirim CV beserta transkrip nilai terakhir.", ["transcript"]],
+  // Istilah kampus Indonesia untuk transkrip.
   ["id: Kartu Hasil Studi", "Kartu Hasil Studi wajib dilampirkan.", ["transcript"]],
+  // Singkatannya.
   ["id: KHS", "Lampirkan KHS terbaru", ["transcript"]],
+  // Sebutan lain: rekap nilai.
   ["id: rekap nilai", "Sertakan rekap nilai semester terakhir", ["transcript"]],
+  // Bahasa Inggris: academic records.
   ["en: academic records", "Include your academic records", ["transcript"]],
+  // "Work samples" sama artinya dengan portofolio.
   ["en: work samples", "Work samples are a plus", ["portfolio"]],
+  // "Contoh karya" juga portofolio.
   ["id: contoh karya", "Sertakan contoh karya desain Anda", ["portfolio"]],
+  // Huruf besar semua tetap dikenali.
   ["upper case", "TRANSCRIPT AND PORTFOLIO REQUIRED", ["transcript", "portfolio"]],
+  // Urutan hasil selalu transkrip lalu portofolio, tidak mengikuti urutan di teks.
   ["fixed order whatever the text order", "Portofolio dulu, lalu transkrip.", ["transcript", "portfolio"]],
+  // Ada dua arti "portfolio" dalam satu kalimat; arti dokumen tetap terdeteksi.
   ["portfolio of designs next to portfolio management", "Portfolio management experience and a portfolio of designs", ["portfolio"]],
+  // Mulai kelompok jebakan: hasilnya harus kosong. Pertama, teks kosong.
   ["empty text", "", []],
+  // Lowongan biasa yang hanya meminta CV.
   ["nothing asked", "Kami mencari Backend Engineer dengan pengalaman Node.js. Kirim CV ke hr@contoh.test.", []],
+  // "Portfolio Manager" adalah nama jabatan.
   ["Portfolio Manager is a job title, not a request", "Portfolio Manager at an investment fund", []],
+  // Portofolio investasi bukan dokumen lamaran.
   ["investment portfolio", "You will manage an investment portfolio and its risk.", []],
+  // Manajemen portofolio kredit juga bukan.
   ["manajemen portofolio", "Pengalaman manajemen portofolio kredit", []],
+  // Kata "transcription" mirip "transcript" tetapi artinya pekerjaan mengetik rekaman.
   ["transcription is not a transcript", "Audio transcription specialist, fast typing", []],
+  // Sama untuk "transkripsi".
   ["transkripsi is not a transcript", "Staf transkripsi rapat dan notulen", []],
+  // Kata "nilai" saja tidak berarti transkrip nilai.
   ["nilai alone is not a transcript", "Kami menjunjung nilai-nilai perusahaan dan memberi nilai tambah.", []],
+  // Ijazah dan sertifikat tidak disimpan aplikasi, jadi tidak dilaporkan.
   ["kinds the project does not store", "Lampirkan ijazah dan sertifikat keahlian (certificate).", []],
 ];
 

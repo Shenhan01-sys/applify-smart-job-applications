@@ -77,56 +77,56 @@ export const ANTHROPIC_VERSION = "2023-06-01";
 // (dan menyamakan salinan backend, kalau tidak tes paritas gagal).
 export const BYOK_PRESETS: ByokPreset[] = [
   // Preset OpenAI: format OpenAI, pengguna mengisi nama modelnya sendiri.
-  {
-    id: "openai",
-    format: "openai",
-    url: "https://api.openai.com/v1/chat/completions",
+  { // awal satu objek preset
+    id: "openai", // nama penyedia (openai) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://api.openai.com/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
     // Belum ada model OpenAI yang diuji Applify, jadi pengguna mengisi nama model sendiri.
-    defaultModels: [],
-    verified: true,
+    defaultModels: [], // kosong: pengguna wajib mengisi nama model sendiri
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset Anthropic: Messages API (format sendiri) dengan dua model Claude bawaan.
-  {
-    id: "anthropic",
-    format: "anthropic",
-    url: "https://api.anthropic.com/v1/messages",
-    defaultModels: ["claude-sonnet-5-5", "claude-haiku-5-5"],
-    verified: true,
+  { // awal satu objek preset
+    id: "anthropic", // nama penyedia (anthropic) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "anthropic", // format API: Messages API Anthropic (header x-api-key dan anthropic-version)
+    url: "https://api.anthropic.com/v1/messages", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["claude-sonnet-5-5", "claude-haiku-5-5"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset Google Gemini lewat endpoint yang kompatibel OpenAI.
-  {
-    id: "gemini",
-    format: "openai",
-    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    defaultModels: ["gemini-3.5-flash-lite", "gemini-4-hydrogen"],
-    verified: true,
+  { // awal satu objek preset
+    id: "gemini", // nama penyedia (gemini) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["gemini-3.5-flash-lite", "gemini-4-hydrogen"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset OpenRouter: gerbang ke banyak model.
-  {
-    id: "openrouter",
-    format: "openai",
-    url: "https://openrouter.ai/api/v1/chat/completions",
-    defaultModels: ["deepseek/deepseek-v4-pro", "google/gemma-4-31b-it:free"],
-    verified: true,
+  { // awal satu objek preset
+    id: "openrouter", // nama penyedia (openrouter) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://openrouter.ai/api/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["deepseek/deepseek-v4-pro", "google/gemma-4-31b-it:free"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Penyedia pihak ketiga yang kompatibel OpenAI (Hans, 23 Nov 2026). Endpoint internasional dicek di dokumen
   // resmi masing-masing pada 2026-11-23. Model bawaan diambil dari daftar model di dokumen itu, belum diuji
   // dengan prompt generate-application sungguhan.
   // Preset DeepSeek.
-  {
-    id: "deepseek",
-    format: "openai",
-    url: "https://api.deepseek.com/chat/completions",
-    defaultModels: ["deepseek-v4-pro", "deepseek-flash"],
-    verified: true,
+  { // awal satu objek preset
+    id: "deepseek", // nama penyedia (deepseek) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://api.deepseek.com/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["deepseek-v4-pro", "deepseek-flash"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset Moonshot (model Kimi).
-  {
-    id: "moonshot",
-    format: "openai",
-    url: "https://api.moonshot.ai/v1/chat/completions",
-    defaultModels: ["kimi-k3.1-pro", "kimi-k3"],
-    verified: true,
+  { // awal satu objek preset
+    id: "moonshot", // nama penyedia (moonshot) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://api.moonshot.ai/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["kimi-k3.1-pro", "kimi-k3"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // GLM dan Qwen belum punya cara murah yang terdokumentasi untuk memvalidasi key, jadi belum dibuka. Modelnya
   // bisa dipakai lewat Numes, CrowLLM, atau OpenRouter.
@@ -135,30 +135,30 @@ export const BYOK_PRESETS: ByokPreset[] = [
   // Preset Qwen: belum dibuka, alasan sama.
   { id: "qwen", format: "openai", url: "", defaultModels: [], verified: false },
   // Preset MiMo (endpoint api.xiaomimimo.com).
-  {
-    id: "mimo",
-    format: "openai",
-    url: "https://api.xiaomimimo.com/v1/chat/completions",
-    defaultModels: ["mimo-v2.6-flash", "mimo-v2.6-pro"],
-    verified: true,
+  { // awal satu objek preset
+    id: "mimo", // nama penyedia (mimo) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://api.xiaomimimo.com/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
+    defaultModels: ["mimo-v2.6-flash", "mimo-v2.6-pro"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset Numes (pasar model) dengan dua model gratis.
-  {
-    id: "numes",
-    format: "openai",
-    url: "https://api.numes.ai/api/v1/chat/completions",
+  { // awal satu objek preset
+    id: "numes", // nama penyedia (numes) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://api.numes.ai/api/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
     // Dua model gratis yang sudah dipakai rantai Free Applify (providers.ts).
-    defaultModels: ["z-ai/glm-5.3-flash:free", "deepseek/deepseek-v4.1-flash:free"],
-    verified: true,
+    defaultModels: ["z-ai/glm-5.3-flash:free", "deepseek/deepseek-v4.1-flash:free"], // daftar model bawaan bila pengguna tidak memilih
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
   // Preset CrowLLM: katalog besar, pengguna memilih modelnya.
-  {
-    id: "crowllm",
-    format: "openai",
-    url: "https://crowllm.com/v1/chat/completions",
+  { // awal satu objek preset
+    id: "crowllm", // nama penyedia (crowllm) yang dipilih pengguna dan disimpan di tabel kunci
+    format: "openai", // format API: gaya OpenAI chat completions (Authorization Bearer)
+    url: "https://crowllm.com/v1/chat/completions", // endpoint chat tetap (https), tidak pernah berasal dari pengguna
     // Katalognya besar dan berubah, jadi pengguna memilih model sendiri.
-    defaultModels: [],
-    verified: true,
+    defaultModels: [], // kosong: pengguna wajib mengisi nama model sendiri
+    verified: true, // sudah terlihat di dokumen resmi: boleh dipakai
   },
 ];
 
