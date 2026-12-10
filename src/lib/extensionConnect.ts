@@ -69,7 +69,9 @@ export const EXTENSION_GUIDE_LINK_LABEL = "Baca panduan pasang ekstensi";
 export const EXTENSION_DOWNLOAD_HREF = "/downloads/applify-extension-uat.zip";
 export const EXTENSION_DOWNLOAD_FILENAME = "applify-extension-uat.zip"; // nama berkas unduhan
 export const EXTENSION_DOWNLOAD_VERSION = "0.1.39"; // versi paket ekstensi untuk UAT
-export const EXTENSION_DOWNLOAD_SHA256 = "eb3b46abe6148111fb653c9a04ddacd263604c1ee852b2ba957970d2cc5c66c5"; // checksum SHA-256 paket (untuk verifikasi unduhan)
+// STATUS UAT-068: DIPERBAIKI 2026-12-10 | unit+integrasi LOLOS (tests/extensionConnect.test.ts) | E2E BELUM
+// Sebelumnya konstanta masih SHA zip lama (eb3b46ab...), padahal zip 0.1.39 sudah dibangun ulang 5 Des; tes zip gagal.
+export const EXTENSION_DOWNLOAD_SHA256 = "a018fbc9efb46f08515126feee6504aa88db8a66d260d76d0ee3bfbbed6899e0"; // checksum SHA-256 paket (untuk verifikasi unduhan)
 export const EXTENSION_DOWNLOAD_LABEL = "Unduh ekstensi (zip)"; // label tombol unduh
 /** ID tetap dari `key` di manifest paket UAT, sama di semua laptop. */
 export const EXTENSION_UAT_ID = "ikojbhmbbaignmlkcdailnbnekneplkj";

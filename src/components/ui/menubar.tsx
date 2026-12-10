@@ -239,7 +239,8 @@ const MenubarShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanE
     />
   );
 };
-MenubarShortcut.displayname = "MenubarShortcut"; // Temuan: ditulis displayname (n kecil), jadi React tidak memakainya; bawaan templat, kode tidak diubah.
+// STATUS UAT-069: DIPERBAIKI 2026-12-10 | unit+integrasi LOLOS (tsc, tes penuh frontend) | E2E BELUM
+MenubarShortcut.displayName = "MenubarShortcut"; // Nama komponen di React DevTools dan pesan galat. Dulu tertulis displayname (n kecil) dari templat shadcn, sehingga React mengabaikannya.
 
 export { // Daftar ekspor: komponen di file ini diimpor halaman lain dari "@/components/ui/menubar".
   Menubar, // Ekspor Menubar dari file ini.
