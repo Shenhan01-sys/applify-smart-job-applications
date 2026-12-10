@@ -23,6 +23,7 @@ function Calendar({ // Fungsi komponen Calendar (deklarasi biasa, bukan forwardR
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen DayPicker; atribut: showOutsideDays; className digabung lewat cn(); captionLayout; formatters; classNames.
+    // showOutsideDays (bawaan true) menampilkan tanggal bulan sebelah; captionLayout memilih judul berupa teks atau dropdown; formatters mengubah nama bulan; classNames dan components mengganti gaya serta elemen bawaan react-day-picker.
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
@@ -156,6 +157,7 @@ function CalendarDayButton({ // Fungsi komponen CalendarDayButton (deklarasi bia
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Button; atribut: ref diteruskan dari forwardRef; variant = pilihan varian gaya; size = pilihan ukuran; data-day; data-selected-single; data-range-start; data-range-end; data-range-middle; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // atribut data-* menandai keadaan tanggal (terpilih tunggal, awal, akhir, atau tengah rentang) supaya selector CSS di className bisa mewarnainya; data-day menyimpan tanggal sebagai teks.
     <Button
       ref={ref}
       variant="ghost"

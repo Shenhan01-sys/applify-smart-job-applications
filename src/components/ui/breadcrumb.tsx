@@ -64,6 +64,7 @@ BreadcrumbLink.displayName = "BreadcrumbLink"; // Nama tampilan BreadcrumbLink u
 const BreadcrumbPage = React.forwardRef<HTMLSpanElement, React.ComponentPropsWithoutRef<"span">>( // Komponen BreadcrumbPage dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <span>; atribut: ref diteruskan dari forwardRef; role; aria-disabled; aria-current; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // role="link" dan aria-disabled="true" membuat teks dibaca sebagai tautan yang tidak bisa diklik; aria-current="page" menandai halaman yang sedang dibuka.
     <span
       ref={ref}
       role="link"
@@ -78,12 +79,14 @@ BreadcrumbPage.displayName = "BreadcrumbPage"; // Nama tampilan BreadcrumbPage u
 
 const BreadcrumbSeparator = ({ children, className, ...props }: React.ComponentProps<"li">) => ( // Fungsi BreadcrumbSeparator didefinisikan sebagai arrow function.
   // Elemen HTML <li>; atribut: role; aria-hidden; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // role="presentation" dan aria-hidden="true": pemisah hanya hiasan, jadi dilewati pembaca layar.
   <li
     role="presentation"
     aria-hidden="true"
     className={cn("[&>svg]:w-3.5 [&>svg]:h-3.5", className)}
     {...props}
   >
+    {/* ?? : pakai children bila diberikan, kalau null/undefined pakai ikon panah kanan. */}
     {children ?? <ChevronRight />}
   </li>
 );
@@ -91,6 +94,7 @@ BreadcrumbSeparator.displayName = "BreadcrumbSeparator"; // Nama tampilan Breadc
 
 const BreadcrumbEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => ( // BreadcrumbEllipsis: komponen fungsi biasa (tanpa forwardRef karena tidak butuh ref); className digabung lewat cn() dan sisa props diteruskan.
   // Elemen HTML <span>; atribut: role; aria-hidden; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // role="presentation" dan aria-hidden="true": tanda titik-titik hanya hiasan bagi pembaca layar.
   <span
     role="presentation"
     aria-hidden="true"

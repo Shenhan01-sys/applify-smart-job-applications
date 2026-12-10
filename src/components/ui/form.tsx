@@ -103,6 +103,7 @@ const FormLabel = React.forwardRef< // Komponen FormLabel dibungkus forwardRef a
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Label; atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); htmlFor; sisa props pemanggil disebar ke elemen.
+    // htmlFor = id kolom isian, jadi mengklik label memfokuskan kolom itu; teks menjadi merah bila ada error.
     <Label
       ref={ref}
       className={cn(error && "text-destructive", className)}
@@ -121,6 +122,7 @@ const FormControl = React.forwardRef< // Komponen FormControl dibungkus forwardR
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Slot; atribut: ref diteruskan dari forwardRef; id = penanda elemen; aria-describedby; aria-invalid; sisa props pemanggil disebar ke elemen.
+    // id menyambungkan kolom dengan label; aria-describedby menunjuk teks bantuan (ditambah pesan galat bila ada error); aria-invalid true bila validasi gagal. Slot menempelkan semua ini ke elemen anak.
     <Slot
       ref={ref}
       id={formItemId}
@@ -140,6 +142,7 @@ const FormDescription = React.forwardRef< // Komponen FormDescription dibungkus 
 
   return ( // Kembalikan JSX komponen.
     // Elemen HTML <p>; atribut: ref diteruskan dari forwardRef; id = penanda elemen; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // id dipakai oleh aria-describedby kolom isian untuk menunjuk teks bantuan ini.
     <p
       ref={ref}
       id={formDescriptionId}
@@ -163,6 +166,7 @@ const FormMessage = React.forwardRef< // Komponen FormMessage dibungkus forwardR
 
   return ( // Kembalikan JSX komponen.
     // Elemen HTML <p>; atribut: ref diteruskan dari forwardRef; id = penanda elemen; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // id dipakai oleh aria-describedby kolom isian untuk menunjuk pesan galat ini.
     <p
       ref={ref}
       id={formMessageId}

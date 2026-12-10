@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"; // cn() menggabungkan kelas Tailwind (clsx + t
 const Drawer = ({ // Fungsi Drawer didefinisikan sebagai arrow function.
   shouldScaleBackground = true, // Parameter shouldScaleBackground dengan nilai bawaan true bila pemanggil tidak mengisinya.
   ...props // Sisa props (...props) dikumpulkan dan diteruskan ke elemen.
-}: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
+}: React.ComponentProps<typeof DrawerPrimitive.Root>) => ( // Tipe props = semua props bawaan Drawer.Root dari pustaka vaul.
   <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} /> // Merender bagian Root dari Radix (DrawerPrimitive); atribut: tanpa atribut tambahan.
 );
 Drawer.displayName = "Drawer"; // Nama tampilan Drawer untuk React DevTools dan pesan galat.
@@ -42,6 +42,7 @@ const DrawerContent = React.forwardRef< // Komponen DrawerContent dibungkus forw
   React.ElementRef<typeof DrawerPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, ...props }, ref) => ( // Fungsi render menerima className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender laci di body.
   <DrawerPortal>
     {/* Elemen <DrawerOverlay/> dalam satu baris. */}
     <DrawerOverlay />

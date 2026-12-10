@@ -34,6 +34,7 @@ const DialogContent = React.forwardRef< // Komponen DialogContent dibungkus forw
   React.ElementRef<typeof DialogPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, ...props }, ref) => ( // Fungsi render menerima className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender dialog di body.
   <DialogPortal>
     {/* Elemen <DialogOverlay/> dalam satu baris. */}
     <DialogOverlay />

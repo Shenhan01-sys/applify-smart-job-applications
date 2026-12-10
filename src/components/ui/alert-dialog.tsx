@@ -38,6 +38,7 @@ const AlertDialogContent = React.forwardRef< // Komponen AlertDialogContent dibu
   React.ElementRef<typeof AlertDialogPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender dialog di body supaya menutupi seluruh halaman.
   <AlertDialogPortal>
     {/* Elemen <AlertDialogOverlay/> dalam satu baris. */}
     <AlertDialogOverlay />
@@ -107,6 +108,7 @@ const AlertDialogCancel = React.forwardRef< // Komponen AlertDialogCancel dibung
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Cancel> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Cancel dari Radix (AlertDialogPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // buttonVariants outline memberi gaya tombol bergaris tepi untuk Batal; mt-2 sm:mt-0 memberi jarak atas hanya di layar sempit.
   <AlertDialogPrimitive.Cancel
     ref={ref}
     className={cn(buttonVariants({ variant: "outline" }), "mt-2 sm:mt-0", className)}

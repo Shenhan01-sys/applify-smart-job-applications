@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"; // cn() menggabungkan kelas Tailwind (clsx + t
 
 const alertVariants = cva( // Fungsi varian dibuat dengan cva: argumen pertama = kelas dasar semua varian, argumen kedua = objek konfigurasi varian.
   "relative w-full rounded-lg border px-4 py-3 text-sm [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground [&>svg~*]:pl-7", // Kelas Tailwind: posisi dan lapisan, ukuran, jarak, warna dan tepi, tipografi, dan lainnya.
-  {
+  { // defaultVariants: varian yang dipakai bila pemanggil tidak memilih.
     variants: { // variants: kunci = nama prop (misal variant, size), nilainya peta pilihan -> kelas Tailwind.
       variant: { // Prop variant: daftar pilihan nilai beserta kelasnya.
         default: "bg-background text-foreground", // Pilihan default: warna dan tepi.
@@ -37,6 +37,7 @@ Alert.displayName = "Alert"; // Nama tampilan Alert untuk React DevTools dan pes
 
 const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>( // Komponen AlertTitle dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
+    // <h5> = judul peringatan.
     <h5
       ref={ref}
       className={cn("mb-1 font-medium leading-none tracking-tight", className)}

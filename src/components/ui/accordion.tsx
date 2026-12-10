@@ -51,6 +51,7 @@ const AccordionContent = React.forwardRef< // Komponen AccordionContent dibungku
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, ...props }, ref) => ( // Fungsi render menerima className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Content dari Radix (AccordionPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // data-[state=...] dipasang Radix: kelas animasi turun saat panel dibuka dan naik saat ditutup.
   <AccordionPrimitive.Content
     ref={ref}
     className="overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"

@@ -29,7 +29,7 @@ const DropdownMenuSubTrigger = React.forwardRef< // Komponen DropdownMenuSubTrig
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent data-[state=open]:bg-accent [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0", // Kelas Tailwind: tata letak flex atau grid, ukuran, jarak, warna dan tepi, tipografi, dan lainnya.
-      inset && "pl-8",
+      inset && "pl-8", // inset: ruang kiri agar sejajar dengan butir berikon.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}
@@ -62,8 +62,10 @@ const DropdownMenuContent = React.forwardRef< // Komponen DropdownMenuContent di
   React.ElementRef<typeof DropdownMenuPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, sideOffset = 4, ...props }, ref) => ( // Fungsi render menerima className, sideOffset = 4, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender menu di body.
   <DropdownMenuPrimitive.Portal>
     {/* Merender bagian Content dari Radix (DropdownMenuPrimitive); atribut: ref diteruskan dari forwardRef; sideOffset = jarak (px) dari elemen pemicu; className digabung lewat cn(); sisa props pemanggil disebar ke elemen. */}
+    {/* sideOffset = jarak panel menu dari tombol pemicu dalam piksel (bawaan 4). */}
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
@@ -89,7 +91,7 @@ const DropdownMenuItem = React.forwardRef< // Komponen DropdownMenuItem dibungku
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0", // Kelas Tailwind: posisi dan lapisan, tata letak flex atau grid, ukuran, jarak, warna dan tepi, dan lainnya.
-      inset && "pl-8",
+      inset && "pl-8", // inset: ruang kiri tambahan.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}
@@ -102,6 +104,7 @@ const DropdownMenuCheckboxItem = React.forwardRef< // Komponen DropdownMenuCheck
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, checked, ...props }, ref) => ( // Fungsi render menerima className, children, checked, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian CheckboxItem dari Radix (DropdownMenuPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); checked = status centang; sisa props pemanggil disebar ke elemen.
+  // checked diteruskan ke Radix: true, false, atau "indeterminate"; tanda centang tampil sesuai nilai ini.
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
@@ -113,6 +116,7 @@ const DropdownMenuCheckboxItem = React.forwardRef< // Komponen DropdownMenuCheck
   >
     {/* Elemen HTML <span>; atribut: tanpa atribut tambahan. */}
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      {/* ItemIndicator hanya tampil bila dicentang. */}
       <DropdownMenuPrimitive.ItemIndicator>
         {/* Elemen <Check/> dalam satu baris; kelas: ukuran. */}
         <Check className="h-4 w-4" />
@@ -139,6 +143,7 @@ const DropdownMenuRadioItem = React.forwardRef< // Komponen DropdownMenuRadioIte
   >
     {/* Elemen HTML <span>; atribut: tanpa atribut tambahan. */}
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      {/* ItemIndicator hanya tampil bila pilihan radio terpilih. */}
       <DropdownMenuPrimitive.ItemIndicator>
         {/* Elemen <Circle/> dalam satu baris; kelas: ukuran. */}
         <Circle className="h-2 w-2 fill-current" />

@@ -51,7 +51,7 @@ const Carousel = React.forwardRef< // Komponen Carousel dibungkus forwardRef aga
   React.HTMLAttributes<HTMLDivElement> & CarouselProps // Pewarisan tipe: props HTML bawaan elemen ditambah props khusus komponen.
 >(({ orientation = "horizontal", opts, setApi, plugins, className, children, ...props }, ref) => { // Fungsi render menerima orientation = "horizontal", opts, setApi, plugins, className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   const [carouselRef, api] = useEmblaCarousel( // useEmblaCarousel: hook embla; mengembalikan ref untuk elemen viewport dan objek api
-    {
+    { // Argumen pertama useEmblaCarousel: objek opsi gabungan.
       ...opts, // sebar opsi dari pemanggil ke embla
       axis: orientation === "horizontal" ? "x" : "y", // Properti axis = orientation === "horizontal" ? "x" : "y".
     },
@@ -113,6 +113,7 @@ const Carousel = React.forwardRef< // Komponen Carousel dibungkus forwardRef aga
   }, [api, onSelect]); // Dependency array: blok di atas diulang bila salah satu nilai di dalam [ ] berubah.
 
   return ( // Kembalikan JSX komponen.
+    // value berisi semua yang dibagikan ke anak lewat context: ref wadah geser, api Embla, opsi, arah, fungsi geser, dan status boleh geser. Arah memakai prop orientation, atau ditebak dari opts.axis.
     <CarouselContext.Provider
       value={{
         carouselRef, // Nilai carouselRef (ditulis dengan nama yang sama sebagai properti atau parameter).
@@ -126,6 +127,7 @@ const Carousel = React.forwardRef< // Komponen Carousel dibungkus forwardRef aga
       }}
     >
       {/* Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; onKeyDownCapture; className digabung lewat cn(); role; aria-roledescription; sisa props pemanggil disebar ke elemen. */}
+      {/* onKeyDownCapture menangkap tombol panah sebelum anak memprosesnya; role="region" dan aria-roledescription="carousel" membuat pembaca layar menyebutnya carousel. */}
       <div
         ref={ref}
         onKeyDownCapture={handleKeyDown}
@@ -171,6 +173,7 @@ const CarouselItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; role; aria-roledescription; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // role="group" dan aria-roledescription="slide" membuat pembaca layar menyebut tiap isi sebagai slide.
       <div
         ref={ref}
         role="group"
@@ -193,6 +196,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
 
     return ( // Kembalikan JSX komponen.
       // Elemen komponen Button; atribut: ref diteruskan dari forwardRef; variant = pilihan varian gaya; size = pilihan ukuran; className digabung lewat cn(); disabled = menonaktifkan kontrol; onClick = penangan klik; sisa props pemanggil disebar ke elemen.
+      // disabled saat tidak bisa geser ke belakang (!canScrollPrev); onClick = scrollPrev menggeser satu slide ke belakang; variant dan size diteruskan ke Button.
       <Button
         ref={ref}
         variant={variant}
@@ -224,6 +228,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
 
     return ( // Kembalikan JSX komponen.
       // Elemen komponen Button; atribut: ref diteruskan dari forwardRef; variant = pilihan varian gaya; size = pilihan ukuran; className digabung lewat cn(); disabled = menonaktifkan kontrol; onClick = penangan klik; sisa props pemanggil disebar ke elemen.
+      // disabled saat tidak bisa geser ke depan (!canScrollNext); onClick = scrollNext menggeser satu slide ke depan; variant dan size diteruskan ke Button.
       <Button
         ref={ref}
         variant={variant}

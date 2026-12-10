@@ -79,7 +79,7 @@ CommandList.displayName = CommandPrimitive.List.displayName; // Nama tampilan Co
 const CommandEmpty = React.forwardRef< // Komponen CommandEmpty dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   React.ElementRef<typeof CommandPrimitive.Empty>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Empty> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
->((props, ref) => (
+>((props, ref) => ( // forwardRef: props berisi props pemanggil, ref diteruskan ke elemen daftar.
   <CommandPrimitive.Empty ref={ref} className="py-6 text-center text-sm" {...props} /> // Merender bagian Empty dari Radix (CommandPrimitive); atribut: tanpa atribut tambahan.
 ));
 
