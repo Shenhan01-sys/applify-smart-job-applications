@@ -123,6 +123,7 @@ import {
   shouldRefreshOnReturn,
   // statusLoadingCountText: kalimat jumlah kartu yang statusnya sedang dimuat.
   statusLoadingCountText,
+// Semua nama di atas adalah fungsi bantu untuk penyegaran berkala, dari src/lib/approvalsRefresh.
 } from "@/lib/approvalsRefresh";
 // loadEmailApplyData = membaca data pelengkap kartu langsung dari Supabase; emptyEmailApplyData = nilai awal (sedang memuat).
 import { emptyEmailApplyData, loadEmailApplyData, type EmailApplyData } from "@/services/emailApplyService";
@@ -147,6 +148,7 @@ import {
   ShieldCheck, History, ChevronRight, Clock, CheckCircle2,
   // Ikon: silang bulat, tanda seru bulat, spinner, percikan; `type LucideIcon` = tipe komponen ikon.
   XCircle, AlertCircle, Loader2, Sparkles, type LucideIcon
+// Ikon dari pustaka lucide-react; LucideIcon adalah tipenya.
 } from "lucide-react";
 // loginSearchWithRedirect = menyusun `?redirect=<alamat asal>` agar sesudah login pengguna kembali ke halaman ini.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
@@ -343,6 +345,7 @@ function ApprovalsPage() {
   useEffect(() => {
     // Panggil loadData (didefinisikan di bawah; aman karena efek baru jalan sesudah halaman digambar).
     loadData();
+  // Dependensi [] = muat data sekali saat halaman dibuka, seperti query di controller index(). Kalau array dihapus, data dimuat ulang sesudah setiap render tanpa henti.
   }, []);
 
     // POLLING (penyegaran otomatis), efek di bawah: jeda dan aturannya ada di lib/approvalsRefresh.ts. Variabel ref
@@ -380,6 +383,7 @@ function ApprovalsPage() {
     // pembersih (return) yang menghentikan semuanya saat halaman ditutup. Di mode demo efek tidak jalan.
   useEffect(() => {
     // Mode demo tidak punya backend, jadi tidak ada polling.
+    // Mode demo tidak perlu menyegarkan data.
     if (isMockMode()) return;
     let stopped = false;
     // inFlight: true selama satu pembacaan berjalan, mencegah dua pembacaan bertumpuk.
@@ -399,7 +403,10 @@ function ApprovalsPage() {
                 // Promise.all menjalankan dua panggilan backend BERSAMAAN dan menunggu keduanya selesai (lebih cepat daripada berurutan).
         const [pending, hist] = await Promise.all([
           // Panggilan 1: daftar persetujuan menunggu (GET /api/approvals/pending, lewat src/services/automationApi.ts).
+          // Promise.all menjalankan dua permintaan sekaligus dan menunggu keduanya. Permintaan 1: daftar yang menunggu persetujuan.
           automationApi.getPendingApprovals(),
+          // Permintaan 2: riwayat persetujuan, dibatasi jumlahnya.
+          // Cara lain yang hasilnya sama: dua await berurutan (lebih lambat). Setara Laravel: dua query where status = pending dan where status != pending.
           automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
         ]);
         // Bila sudah berhenti atau ada bacaan lebih baru, buang hasil ini.
@@ -418,12 +425,15 @@ function ApprovalsPage() {
         // Sama untuk riwayat.
         setHistory((prev) => keepListIfSame(prev, hist as unknown as ApprovalRequest[]) as ApprovalRequest[]);
         // Simpan data pelengkap kartu.
+        // Terapkan data tambahan (status agen, email, Gmail) ke state.
         applyLoadedData(data);
+      // Penyegaran latar yang gagal sengaja diam: data lama tetap tampil.
       } catch {
         // Bacaan latar yang gagal tidak mengganggu layar: data terakhir tetap dipakai dan bacaan berikutnya mencoba lagi.
         // Bacaan pertama yang hasilnya sudah dibuang lalu gagal juga tidak boleh menahan kartu di "Memuat status..." selamanya.
         // Hentikan status "memuat" pada agen. Bila `agentLoading` true, salin state dengan agentLoading false; selain itu biarkan.
         setEmailData((d) => (d.agentLoading ? { ...d, agentLoading: false } : d));
+      // finally: apa pun hasilnya, buka kunci agar putaran berikutnya boleh jalan.
       } finally {
         // Lepas penanda pembacaan berjalan apa pun hasilnya.
         inFlight = false;
@@ -437,7 +447,9 @@ function ApprovalsPage() {
         // Baca hanya bila tab sedang terlihat.
         if (document.visibilityState === "visible") await refresh();
         // Bila belum berhenti, jadwalkan lagi (timer berantai).
+        // Jadwalkan putaran berikutnya selama halaman masih terbuka. Pola ini disebut polling: bertanya ke server berkala, karena tidak memakai websocket.
         if (!stopped) schedule();
+      // Jarak waktu lebih pendek saat menunggu kode keamanan atau sesudah ada aksi pengguna.
       }, nextRefreshDelayMs({ awaitingCode: awaitingCodeRef.current, burst: Date.now() < burstUntil.current }));
     };
         // Saat pengguna kembali ke tab atau jendela, baca ulang segera bila bacaan terakhir sudah cukup lama.
@@ -461,14 +473,16 @@ function ApprovalsPage() {
       // Lepas pendengar visibilitychange.
       document.removeEventListener("visibilitychange", onReturn);
       // Lepas pendengar focus.
+      // Pembersih: lepas pendengar kejadian saat halaman ditutup, supaya tidak menumpuk.
       window.removeEventListener("focus", onReturn);
     };
+  // Dependensi [loadSeq]: objek ini tidak pernah berganti, jadi efek praktis jalan sekali.
   }, [loadSeq]);
 
   // Sesudah backend menerima kode keamanan: baca status agen sekarang juga, tanpa menunggu putaran berikutnya.
   // handleCodeSent: dipanggil komponen kode keamanan sesudah backend menerima kode.
   const handleCodeSent = () => {
-    startBurst();
+    startBurst();  // percepat penyegaran berkala sebentar, karena status akan segera berubah
     // Mode demo: tidak ada yang dibaca.
     if (isMockMode()) return;
     // Baca ulang status agen sekarang. `.catch(() => {})` mengabaikan galat karena polling berikutnya mencoba lagi.
@@ -487,7 +501,7 @@ function ApprovalsPage() {
   // (supaya status berubah dan polling jalan), lalu baca status sebenarnya dari database.
   // handleAgentRerun: dipanggil sesudah pengguna menjawab dan tugas diulang; `approvalId` = persetujuan yang dikerjakan ulang.
   const handleAgentRerun = (approvalId: string) => {
-    startBurst();
+    startBurst();  // percepat penyegaran berkala sebentar, karena status akan segera berubah
     // queue_created_at null: awal tugas baru belum terbaca, jadi log lama tidak dianggap lebih baru dan formulir pertanyaan tetap tersembunyi.
     // Ubah baris agen persetujuan itu menjadi pending dan kosongkan galat serta penanda waktu. Spread `...d` menyalin state lama, hanya `agent` yang diganti.
     setEmailData((d) => ({ ...d, agent: { ...d.agent, [approvalId]: { ...d.agent[approvalId], status: 'pending', error_message: null, queue_created_at: null, heartbeat_at: null, queue_updated_at: null } } }));
@@ -497,7 +511,7 @@ function ApprovalsPage() {
   // polling jalan), lalu baca status sebenarnya dari database.
   // handleConsentGranted: dipanggil sesudah izin ekstensi diberikan dan backend mengantre tugas.
   const handleConsentGranted = (approvalId: string) => {
-    startBurst();
+    startBurst();  // percepat penyegaran berkala sebentar, karena status akan segera berubah
     // Hapus id dari daftar persetujuan yang masih menunggu izin.
     setConsentIds((ids) => {
       // Bila id tidak ada di Set, kembalikan Set yang sama (React tidak menggambar ulang).
@@ -552,6 +566,7 @@ function ApprovalsPage() {
             // Dua panggilan HTTP paralel. `limit` membatasi jumlah baris riwayat (APPROVAL_HISTORY_LIMIT).
       const [pending, hist] = await Promise.all([
         // Panggilan 1: persetujuan menunggu dari backend.
+        // Ambil yang menunggu persetujuan.
         automationApi.getPendingApprovals(),
         automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
       ]);
@@ -567,7 +582,9 @@ function ApprovalsPage() {
       // Best effort: without it the email action just stays disabled with an explanation.
       loadEmailApplyData(hist as unknown as ApprovalRequest[]).then((data) => {
         // Simpan data pelengkap hanya bila bacaan ini masih yang terbaru.
+        // Terapkan hanya bila ini masih pemuatan terbaru.
         if (loadSeq.isCurrent(token)) applyLoadedData(data);
+      // Data tambahan gagal dimuat: daftar utama tetap tampil.
       }).catch((err) => {
         // Data lama tetap dipakai: layar kosong lebih menyesatkan daripada status yang sedikit tertinggal.
         // Catat peringatan di console developer; halaman tetap jalan.
@@ -577,6 +594,7 @@ function ApprovalsPage() {
         // Hentikan status memuat pada kartu agen.
         setEmailData((d) => (d.agentLoading ? { ...d, agentLoading: false } : d));
       });
+    // Galat memuat daftar utama.
     } catch (error) {
       // Bacaan yang sudah dikalahkan bacaan lebih baru tidak boleh mengosongkan daftar atau menampilkan galat.
       if (!loadSeq.isCurrent(token)) return;
@@ -587,6 +605,7 @@ function ApprovalsPage() {
       setHistory([]);
       // Simpan pesan galat ramah pengguna (describeApiError mengubah galat HTTP menjadi kalimat Indonesia).
       setLoadError(describeApiError(error, 'Daftar persetujuan belum bisa dimuat.'));
+    // finally: matikan layar memuat.
     } finally {
       // Hanya bacaan terbaru yang mengakhiri layar "Memuat". Bacaan yang dikalahkan (misalnya pemuatan ganda saat pengembangan)
       // membiarkan layar tetap memuat, supaya tautan periksa (?periksa=) tidak dibaca dari daftar yang masih kosong.
@@ -634,7 +653,7 @@ function ApprovalsPage() {
     // kasus khusus (izin ekstensi atau tidak diantre), lalu memuat ulang daftar.
   // handleApproved: dipanggil modal sesudah Setujui berhasil. `result?` boleh tidak ada; `consentRequired` dan `notQueued` memberi tahu kasus khusus.
   const handleApproved = (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => {
-    startBurst();
+    startBurst();  // percepat penyegaran berkala sebentar, karena status akan segera berubah
     // Simpan id persetujuan yang baru disetujui (`?.` aman bila tidak ada yang dipilih).
     const approvedId = selectedRequest?.id;
     // Tutup modal.
@@ -662,7 +681,7 @@ function ApprovalsPage() {
   // Sesudah tindakan di kartu (lib/outcomeActions.ts): backend sudah menulis, jadi baca ulang daftarnya.
   // handleOutcomeChanged: dipanggil kartu sesudah pengguna memilih hasil; `change` = jenis hasil (rerun, continue_extension, retry_fresh, dan sebagainya).
   const handleOutcomeChanged = async (approvalId: string, change: OutcomeChange) => {
-    startBurst();
+    startBurst();  // percepat penyegaran berkala sebentar, karena status akan segera berubah
     // Hasil "rerun": tandai tugas agen menunggu lagi.
     if (change === "rerun") handleAgentRerun(approvalId);
     // Hasil "continue_extension": tandai menunggu ekstensi.
@@ -721,6 +740,7 @@ function ApprovalsPage() {
   if (loadError) {
     // Layar galat: kerangka halaman dengan judul dan komponen galat.
     return (
+      // AppShell = kerangka halaman dengan menu navigasi.
       <AppShell>
         {/* Kepala halaman. */}
         <header className="mb-6">
@@ -776,6 +796,7 @@ function ApprovalsPage() {
         <h1 className="text-2xl md:text-3xl font-bold">Persetujuan Lamaran</h1>
         {/* Kalimat penjelas: tidak ada lamaran terkirim sebelum disetujui. */}
         <p className="text-muted-foreground text-sm mt-1">
+          {/* Janji utama halaman: tidak ada pengiriman tanpa persetujuan (gerbang human-in-the-loop). Penjagaan sebenarnya ada di backend dan database, bukan hanya di tampilan ini. */}
           Periksa draf lamaran yang disiapkan AI. Tidak ada lamaran yang dikirim sebelum kamu menyetujuinya di sini.
         </p>
       </header>
@@ -789,6 +810,7 @@ function ApprovalsPage() {
           { key: 'pending' as const, label: 'Menunggu', icon: ShieldCheck, count: heldIds.size > 0 ? '…' : tabs.pending.length },
           // Tab Riwayat: ikon riwayat dan hitungannya.
           { key: 'history' as const, label: 'Riwayat', icon: History, count: heldIds.size > 0 ? '…' : tabs.history.length },
+        // map menggambar satu tombol per tab.
         ].map((tab) => {
           // Ambil komponen ikon dari objek tab (huruf besar wajib agar JSX mengenalinya sebagai komponen).
           const Icon = tab.icon;
@@ -798,12 +820,19 @@ function ApprovalsPage() {
           return (
             // Tombol tab: onClick memanggil handleTabChange(tab.key); kelas warnanya berubah menurut isActive.
             <button
+              // key unik per tab.
               key={tab.key}
+              // Klik mengganti tab aktif.
               onClick={() => handleTabChange(tab.key)}
+              // Awal kelas tampilan.
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
+                // Bila tab ini aktif:
                 isActive
+                  // biru.
                   ? 'bg-[#0A5BE0] text-white shadow-lg shadow-[#0A5BE0]/20'
+                  // Bila tidak: abu-abu.
                   : 'bg-black/[4%] text-muted-foreground border-2 border-black/[8%] hover:bg-black/[7%]'
+              // Akhir template string.
               }`}
             >
               {/* Ikon tab. */}
@@ -812,6 +841,7 @@ function ApprovalsPage() {
               {tab.label}
               {/* Lencana angka di samping nama tab; warnanya berubah menurut isActive. */}
               <span className={`text-xs px-1.5 py-0.5 rounded-full ${isActive ? 'bg-white/20' : 'bg-black/[6%]'}`}>
+                {/* Jumlah item pada tab itu. */}
                 {tab.count}
               </span>
             </button>
@@ -875,9 +905,11 @@ function ApprovalsPage() {
                 {/* Isi penjelasan layar kosong. */}
                 <p className="text-sm text-muted-foreground max-w-md mx-auto">{empty.body}</p>
                 {/* Tautan ke /jobs (halaman cari lowongan). */}
+                {/* Ajakan menuju halaman Lowongan saat belum ada yang perlu disetujui. */}
                 <Link to="/jobs" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition">Cari lowongan</Link>
               </>
             );
+          // Cabang berikutnya bila tab bukan "menunggu" kosong.
           })() : (
             // Layar kosong tab Riwayat.
             <>
@@ -890,11 +922,13 @@ function ApprovalsPage() {
               <h3 className="text-lg font-semibold mb-2">Belum ada riwayat</h3>
               {/* Penjelasan layar kosong Riwayat. */}
               <p className="text-sm text-muted-foreground">
+                {/* Penjelasan isi tab Riwayat saat masih kosong. */}
                 Lamaran yang sudah terkirim, kamu tolak, kamu tutup, atau kedaluwarsa akan muncul di sini.
               </p>
             </>
           )}
         </div>
+      // Bila daftar tidak kosong: gambar kartunya.
       ) : (
         // Daftar kartu persetujuan dengan jarak antarkartu.
         <div className="space-y-3">
@@ -922,13 +956,17 @@ function ApprovalsPage() {
             const sentVia = isSent
               // Cabang dalam: manual bila ada di himpunan manual; email bila aksi terkirimnya email_apply; selain itu agen.
               ? (emailData.manual.has(request.id) ? 'manual' as const : emailData.sentAction[request.id] === 'email_apply' ? 'email' as const : 'agent' as const)
+              // Tentukan lamaran terkirim lewat jalur apa: ditandai manual, lewat email, atau oleh agen.
               : null;
             // Gambar satu kartu.
             return (
               // Kartu satu persetujuan. `key={request.id}` agar React melacak kartu; `style` memberi animasi muncul bertahap (jeda i * 0.05 detik).
               <div
+                // key unik per kartu.
                 key={request.id}
+                // Kelas tampilan kartu.
                 className="rounded-2xl border-2 border-[#999999] bg-white p-4 hover:border-[#0A5BE0]/40 hover:shadow-md transition-all duration-200 group"
+                // Animasi muncul bertahap: kartu ke-i ditunda i kali 0,05 detik.
                 style={{ animation: `fadeInUp 0.35s ease-out ${i * 0.05}s both` }}
               >
                 {/* Baris atas kartu: kolom kiri berisi info, kolom kanan tombol Periksa. */}
@@ -1012,10 +1050,15 @@ function ApprovalsPage() {
                     {/* Kirim manual: syaratnya sama. */}
                     {approved && !expired && !isSent && (
                       <AgentManualSubmit
+                        // id persetujuan.
                         approvalId={request.id}
+                        // Data percobaan agen.
                         row={emailData.agent[request.id]}
+                        // Tautan lowongan.
                         jobUrl={emailData.jobUrls[request.id]}
+                        // Cover letter yang disetujui, untuk disalin.
                         coverLetter={request.cover_letter ?? null}
+                        // Dipanggil bila pengguna menjalankan agen lagi.
                         onRerun={handleAgentRerun}
                       />
                     )}
@@ -1026,13 +1069,21 @@ function ApprovalsPage() {
                     )}
                     {/* Tombol hasil akhir, disembunyikan selama status masih dimuat. */}
                     {!statusLoading && <OutcomeActions
+                      // id persetujuan.
                       approvalId={request.id}
+                      // Tahap kartu menentukan tombol yang ditawarkan.
                       stage={placement.stage}
+                      // Status persetujuan.
                       approvalStatus={request.status}
+                      // Data percobaan agen.
                       row={emailData.agent[request.id]}
+                      // Tautan lowongan.
                       jobUrl={emailData.jobUrls[request.id]}
+                      // Nama portal.
                       platform={request.platform}
+                      // Dipanggil sesudah pengguna menandai hasil.
                       onChanged={(change) => handleOutcomeChanged(request.id, change)}
+                      // Pindah ke tab Menunggu.
                       onShowPending={() => handleTabChange("pending")}
                     />}
                     {/* Panel email: IIFE (fungsi yang langsung dipanggil) supaya bisa menghitung variabel lokal sebelum JSX. */}
@@ -1055,17 +1106,29 @@ function ApprovalsPage() {
                       return (
                         // EmailApplyPanel: kirim lamaran lewat email; props memberi data Gmail, lowongan, saran, mode uji, dan alasan blokir.
                         <EmailApplyPanel
+                          // Data persetujuan.
                           approval={request}
+                          // Apakah Gmail sudah terhubung.
                           gmailConnected={emailData.gmail}
+                          // Alamat Gmail yang dipakai.
                           gmailEmail={emailData.gmailEmail}
+                          // Apakah persetujuan ini sudah pernah dipakai untuk mengirim (mencegah kirim dua kali).
                           used={emailData.used.has(request.id)}
+                          // Status tugas pengiriman email.
                           job={emailData.jobs[request.id]}
+                          // Saran alamat tujuan.
                           suggestions={emailData.suggestions[request.id]}
+                          // Mode uji: email tidak ke perusahaan asli.
                           testMode={emailData.testMode.has(request.id)}
+                          // Rencana lampiran.
                           plan={emailData.attachmentPlans[request.id]}
+                          // Lampiran yang sudah terkirim.
                           sent={emailData.sentAttachments[request.id]}
+                          // Alasan bila jalur agen menghalangi pengiriman email.
                           agentBlockedReason={blockedByAgent}
+                          // Dipanggil saat email masuk antrean.
                           onQueued={(id) =>
+                            // Perbarui state agar kartu langsung menampilkan "menunggu" tanpa memuat ulang. `...d` menyalin isi lama, lalu satu kunci diganti.
                             setEmailData((d) => ({ ...d, jobs: { ...d.jobs, [id]: { status: 'pending', error_message: null } } }))
                           }
                         />
@@ -1076,9 +1139,12 @@ function ApprovalsPage() {
                   {placement.stage === 'review' && (
                     // Tombol Periksa: onClick memanggil handleReview(request).
                     <button
+                      // Klik membuka jendela tinjau untuk persetujuan ini.
                       onClick={() => handleReview(request)}
+                      // Kelas tampilan.
                       className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition inline-flex items-center gap-1.5 shrink-0 group-hover:shadow-md hover:-translate-y-0.5"
                     >
+                      {/* Teks tombol. */}
                       Periksa <ChevronRight className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
@@ -1094,15 +1160,24 @@ function ApprovalsPage() {
       {selectedRequest && (
         // ApprovalReviewModal: `open` memakai modalOpen; onClose menutup modal; onApproved, onRejected, onAnswersChanged memanggil fungsi di atas.
         <ApprovalReviewModal
+          // Persetujuan yang sedang ditinjau.
           request={selectedRequest as any}
+          // Tautan lowongannya.
           jobUrl={emailData.jobUrls[selectedRequest.id]}
+          // Jendela terbuka atau tidak.
           open={modalOpen}
+          // Dipanggil saat jendela ditutup:
           onClose={() => {
+            // tutup jendela,
             setModalOpen(false);
+            // dan lupakan pilihan.
             setSelectedRequest(null);
           }}
+          // Dipanggil sesudah pengguna menekan Setujui di dalam jendela. Inilah gerbang persetujuan manusia.
           onApproved={handleApproved}
+          // Dipanggil sesudah pengguna menolak.
           onRejected={handleRejected}
+          // Dipanggil saat jawaban formulir diubah.
           onAnswersChanged={handleAnswersChanged}
         />
       )}
