@@ -49,14 +49,20 @@ import { HELP_EXTENSION, HELP_EXTENSION_NOTES, HELP_EXTENSION_STEPS } from "@/co
 // Konstanta paket zip ekstensi: alamat unduhan (HREF), nama berkas, label tombol, dan nomor versi uji. Semuanya
 // dipusatkan di extensionConnect.ts supaya halaman Bantuan, kartu ekstensi, dan tes memakai nilai yang sama.
 import {
+  // Nama berkas zip saat diunduh.
   EXTENSION_DOWNLOAD_FILENAME,
+  // Alamat unduhan.
   EXTENSION_DOWNLOAD_HREF,
+  // Teks tombol unduh.
   EXTENSION_DOWNLOAD_LABEL,
+  // Nomor versi ekstensi.
   EXTENSION_DOWNLOAD_VERSION,
+// Semuanya dari src/lib/extensionConnect.
 } from "@/lib/extensionConnect";
 // Tiga komponen anak. Masing-masing membaca daftar dari helpContent.ts: HelpSteps = daftar bernomor lima langkah,
 // HelpGlossary = glosarium istilah (daftar lipat), HelpFaq = tanya jawab (daftar lipat).
 import { HelpSteps } from "@/components/help/HelpSteps";
+// Komponen daftar istilah.
 import { HelpGlossary } from "@/components/help/HelpGlossary";
 // Komponen HelpFaq menampilkan tanya jawab (daftar lipat) dari helpContent.ts.
 import { HelpFaq } from "@/components/help/HelpFaq";
@@ -114,6 +120,7 @@ function BantuanPage() {
       <main className="mx-auto w-full max-w-2xl">
         {/* Tautan kembali ke beranda ("/"). */}
         <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
+          {/* Ikon panah dan teks tautan kembali. */}
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke beranda
         </Link>
 
@@ -121,6 +128,7 @@ function BantuanPage() {
         <h1 className="mt-4 text-3xl font-bold">Bantuan Applify</h1>
         {/* Kalimat pengantar. */}
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {/* Pengantar halaman; halaman ini publik, tanpa wajib login. */}
           Halaman ini menjelaskan alur lamaran dan istilah yang muncul di aplikasi. Bisa dibuka sebelum atau sesudah masuk akun.
         </p>
 
@@ -128,6 +136,7 @@ function BantuanPage() {
         <section id="cara-kerja" className="mt-8">
           {/* Judul bagian dengan ikon. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
+            {/* Judul bagian cara kerja. */}
             <ListChecks className="h-5 w-5 text-primary" aria-hidden="true" /> Cara kerja lima langkah
           </h2>
           {/* Komponen daftar lima langkah (isi dari helpContent.ts). */}
@@ -138,6 +147,7 @@ function BantuanPage() {
         <section id="ekstensi" className="mt-8">
           {/* Judul bagian ekstensi diambil dari data konten. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
+            {/* Judul bagian ekstensi, teksnya dari data bantuan. */}
             <Puzzle className="h-5 w-5 text-primary" aria-hidden="true" /> {HELP_EXTENSION.title}
           </h2>
           {/* Tiga paragraf pengantar ekstensi. */}
@@ -164,6 +174,7 @@ function BantuanPage() {
             {HELP_EXTENSION_STEPS.map((step) => (
               // Item daftar; `key` unik agar React melacak elemennya.
               <li key={step.title}>
+                {/* Judul dan rincian satu langkah pemasangan. */}
                 <span className="font-semibold">{step.title}.</span> {step.detail}
                 {/*
                   Langkah ini menyediakan tombol unduh zip bila tipe tautannya "download".
@@ -175,11 +186,16 @@ function BantuanPage() {
                   <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     {/* Tautan unduhan: `href` menunjuk berkas zip statis dan atribut `download` membuat peramban menyimpan berkas, bukan membukanya. */}
                     <a
+                      // Alamat berkas zip.
                       href={EXTENSION_DOWNLOAD_HREF}
+                      // Atribut download membuat browser mengunduh, bukan membuka.
                       download={EXTENSION_DOWNLOAD_FILENAME}
+                      // Penanda untuk tes.
                       data-testid="help-extension-download"
+                      // Kelas tampilan.
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
                     >
+                      {/* Ikon dan teks unduh. */}
                       <Download className="h-4 w-4" aria-hidden="true" /> {EXTENSION_DOWNLOAD_LABEL}
                     </a>
                     {/* Keterangan nomor versi paket uji. */}
@@ -189,11 +205,16 @@ function BantuanPage() {
                 {/* Langkah ini menautkan ke Pengaturan bila tipe tautannya "settings". */}
                 {step.link === "settings" && (
                   // Fragment kosong <>: pembungkus tanpa elemen HTML tambahan.
+                  // Fragment: potongan kalimat tambahan.
                   <>
+                    {/* Spasi. */}
                     {" "}
+                    {/* Pengantar tautan. */}
                     Langsung ke{" "}
                     {/* Tautan ke /settings#ekstensi (kartu ekstensi di halaman Pengaturan). */}
+                    {/* Tautan ke Pengaturan, langsung ke bagian ekstensi. */}
                     <Link to="/settings" hash="ekstensi" className="text-primary underline underline-offset-2">
+                      {/* Teks tautan. */}
                       bagian Ekstensi Browser di Pengaturan
                     </Link>
                     .
@@ -219,6 +240,7 @@ function BantuanPage() {
         <section id="glosarium" className="mt-8">
           {/* Judul bagian glosarium. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
+            {/* Judul glosarium. */}
             <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" /> Glosarium singkat
           </h2>
           {/* Komponen glosarium (daftar lipat istilah). */}
@@ -229,6 +251,7 @@ function BantuanPage() {
         <section id="faq" className="mt-8">
           {/* Judul bagian tanya jawab. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
+            {/* Judul bagian penyebab lamaran belum terkirim. */}
             <CircleHelp className="h-5 w-5 text-primary" aria-hidden="true" /> Kenapa lamaran belum terkirim
           </h2>
           {/* Komponen tanya jawab (daftar lipat). */}
@@ -237,6 +260,7 @@ function BantuanPage() {
 
         {/* Kalimat penutup yang mengarahkan kendala lain ke formulir UAT. */}
         <p className="mt-8 text-sm text-muted-foreground">
+          {/* Cara melapor bila ada kendala saat uji coba. */}
           Butuh bantuan lain? Tulis kendala yang kamu temui di kolom kendala formulir UAT. Peneliti membacanya tanpa data diri.
         </p>
       </main>

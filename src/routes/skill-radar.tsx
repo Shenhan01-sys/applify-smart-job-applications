@@ -84,15 +84,25 @@ import { isMockMode } from "@/lib/appConfig";
 //   UNMATCHED_SECTION_*   : judul dan teks bagian "skill di luar enam bidang";
 //   SkillAxis, UserSkillRow : tipe (import `type` dihapus saat build; hanya untuk pemeriksaan TypeScript).
 import {
+  // Menyusun angka enam bidang dari daftar skill.
   buildRadarData,
+  // Membuat kalimat ringkas grafik untuk pembaca layar.
   describeRadar,
+  // Mencari bidang yang selisihnya besar dari patokan.
   findGaps,
+  // Mencari skill yang tidak masuk bidang mana pun.
   unmatchedSkillLabels,
+  // Data skill contoh untuk mode demo.
   DEMO_SKILLS,
+  // Teks penjelas bagian skill di luar bidang.
   UNMATCHED_SECTION_TEXT,
+  // Judul bagian itu.
   UNMATCHED_SECTION_TITLE,
+  // Tipe satu sumbu grafik.
   type SkillAxis,
+  // Tipe satu baris skill dari database.
   type UserSkillRow,
+// Semuanya dari src/lib/skillRadar.
 } from "@/lib/skillRadar";
 // loginSearchWithRedirect = bangun query ?redirect=<alamat sekarang> untuk /login, setelah divalidasi supaya tidak
 // bisa dipakai untuk open redirect.
@@ -184,7 +194,9 @@ const polyPath = (data: SkillAxis[], key: "userLevel" | "marketDemand" | null, c
     // Ubah nilai menjadi koordinat kanvas.
     const { x, y } = coord(val, i, data.length);
     // Perintah path SVG: "M" (pindah) untuk titik pertama dan "L" (garis) untuk titik berikutnya.
+    // Perintah gambar SVG: titik pertama memakai M (pindah pena), berikutnya L (tarik garis).
     return `${i === 0 ? "M" : "L"} ${x},${y}`;
+  // Gabungkan semua titik, lalu Z menutup bentuk menjadi poligon.
   }).join(" ") + " Z";
 
 /**
@@ -259,18 +271,24 @@ function SkillPage() {
        * Baca skill milik pengguna. Padanan SQL: `SELECT name, category, proficiency_level FROM user_skills WHERE user_id = :userId`. Padanan Eloquent: `UserSkill::where('user_id', $userId)->get(['name','category','proficiency_level'])`.
        * Kalau diubah: bila `.eq("user_id", user.id)` dihapus, kueri bergantung seluruhnya pada RLS database untuk membatasi baris; tanpa RLS pengguna melihat skill semua orang.
        */
+      // SQL: SELECT name, category, proficiency_level FROM user_skills WHERE user_id = :uid;
+      // Eloquent: UserSkill::where('user_id', auth()->id())->get(['name','category','proficiency_level']);
+      // Cara lain yang hasilnya sama: memakai profileService yang sudah membaca tabel yang sama. Kalau .eq dihapus, RLS di database tetap hanya mengembalikan skill milik pengguna.
       const { data, error: dbError } = await supabase.from("user_skills").select("name, category, proficiency_level").eq("user_id", user.id);
       // Ada galat dari Supabase: lempar ke `catch`.
       if (dbError) throw dbError;
       // Simpan hasil (larik kosong bila null).
       setSkills((data as UserSkillRow[]) || []);
     } catch (e) {
+      // Galat database ditangkap di sini.
       // Ubah galat menjadi pesan Indonesia.
       setError(describeError(e, "Skill kamu belum bisa dimuat."));
     } finally {
       // Matikan penanda memuat.
+      // finally: spinner dimatikan apa pun hasilnya.
       setLoading(false);
     }
+  // Dependensi [user?.id] pada useCallback: fungsi muat dibuat ulang hanya bila pengguna berganti. Kalau array dikosongkan, fungsi mengingat user yang masih kosong dan skill tidak pernah termuat.
   }, [user?.id]);
 
   // Efek pemuatan: dependensi `[load]` -> jalan saat halaman muncul dan saat `load` berubah (id pengguna berganti).
@@ -298,6 +316,7 @@ function SkillPage() {
   // Selama membaca data: tampilkan spinner di dalam AppShell (role="status" memberi tahu pembaca layar).
   // Selama memuat tampilkan pemutar di dalam kerangka halaman.
   if (loading) {
+    // Selagi memuat: kembalikan spinner di dalam kerangka halaman.
     return <AppShell><div role="status" className="flex items-center justify-center h-[60vh]"><Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-label="Memuat" /></div></AppShell>;
   }
 
@@ -314,6 +333,7 @@ function SkillPage() {
   //                          tampil dulu); lalu UnmatchedSkills (tidak tampil di mode demo).
   // `{kondisi && <elemen />}` = gambar elemen hanya bila kondisi benar.
   return (
+    // Kerangka halaman dengan menu.
     <AppShell>
       {/* Kepala halaman: judul dan penjelasan. */}
       <header className="mb-6">
@@ -327,6 +347,7 @@ function SkillPage() {
       {error ? (
         // Keadaan galat: kotak galat dengan tombol coba lagi (`onRetry` memanggil `load`).
         <ErrorState title="Peta skill belum bisa dimuat" message={error} onRetry={load} />
+      // Bila tidak ada galat tetapi data grafik kosong:
       ) : data.length === 0 ? (
         // Keadaan data kosong: kartu putus-putus oranye.
         <div className="rounded-2xl border-2 border-dashed border-[#D9741A]/55 bg-[#D9741A]/[10%] p-6 text-center">
@@ -334,36 +355,48 @@ function SkillPage() {
           <AlertTriangle className="mx-auto h-6 w-6 text-[#D9741A]" aria-hidden="true" />
           {/* Judul sesuai status: "empty" (belum ada skill) atau "unmatched" (ada skill tetapi tidak cocok). */}
           <h2 className="mt-2 text-lg font-bold">
+            {/* Judul berbeda: belum ada skill, atau skill ada tetapi tidak cocok. */}
             {built.status === "empty" ? "Skill-mu belum ada di profil" : "Skill-mu belum cocok dengan enam bidang di peta ini"}
           </h2>
           {/* Kalimat penjelasan sesuai status. */}
           <p className="mx-auto mt-1 max-w-md text-sm text-foreground/80">
+            {/* Penjelasan mengikuti keadaan. */}
             {built.status === "empty"
+              // Untuk profil tanpa skill.
               ? "Tambahkan skill di Profil Saya, lalu peta ini akan terisi dari data kamu sendiri."
+              // Untuk skill di luar bidang teknologi.
               : "Peta ini dibuat untuk bidang teknologi dan membaca nama skill seperti React, Node, Figma, Docker, SQL, atau Scrum. Bila bidangmu di luar itu, skill-mu tetap tersimpan di profil dan dipakai untuk melamar. Hanya petanya yang belum bisa menggambarkannya."}
           </p>
           {/* Tautan ke /profile untuk menambah skill. */}
           <Link to="/profile" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A5BE0] px-6 text-sm font-semibold text-white hover:opacity-90">
+            {/* Tombol menuju Profil. */}
             Buka Profil Saya
           </Link>
           {/* Skill yang ada di profil tetap terlihat, jadi halaman tidak kosong walau tidak ada yang cocok dengan enam bidang. */}
           {built.status === "unmatched" && <UnmatchedSkills skills={built.unmatched} className="mt-6 text-left" />}
         </div>
+      // Bila ada data: tampilkan grafik dan rincian.
       ) : (
         // Keadaan ada data: fragment kosong <> pembungkus.
         <>
           {/* Catatan mode demo hanya saat `demo` benar. */}
           {demo && (
+            // Peringatan mode demo.
             <div role="note" className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-dashed border-[#D9741A]/55 bg-[#D9741A]/[10%] p-4">
+              {/* Ikon. */}
               <AlertTriangle className="h-5 w-5 text-[#D9741A] shrink-0" aria-hidden="true" />
+              {/* Teks: angka hanya contoh. */}
               <p className="text-sm text-foreground/80">Mode demo: angka di bawah adalah contoh, bukan datamu.</p>
             </div>
           )}
 
           {/* Kotak info bahwa garis putus-putus hanya patokan perkiraan. */}
           <div className="mb-6 flex items-start gap-3 rounded-2xl border-2 border-neutral-200 bg-neutral-50 p-4">
+            {/* Ikon info. */}
             <Info className="mt-0.5 h-5 w-5 shrink-0 text-neutral-500" aria-hidden="true" />
+            {/* Paragraf kejujuran data. */}
             <p className="text-sm text-neutral-700">
+              {/* Patokan adalah angka tetap perkiraan, bukan data pasar. Penting dijawab jujur bila ditanya penguji. */}
               Garis putus-putus adalah patokan perkiraan yang tetap untuk tiap bidang. Angkanya tidak dihitung dari data lowongan atau survei pasar, jadi pakai sebagai gambaran kasar saja.
             </p>
           </div>
@@ -409,14 +442,19 @@ function UnmatchedSkills({ skills, className = "" }: { skills: UserSkillRow[]; c
   const labels = unmatchedSkillLabels(skills);
   // Tidak ada: tidak menggambar apa pun (`null`).
   if (labels.length === 0) return null;
+  // Kembalikan bagian daftar skill.
   return (
     // Bagian skill di luar enam bidang (`aria-labelledby` menghubungkan ke judul).
     <section aria-labelledby="skill-luar-bidang" className={`rounded-2xl border-2 border-neutral-200 bg-white p-5 ${className}`}>
+      {/* Judul. */}
       <h2 id="skill-luar-bidang" className="text-lg font-bold">{UNMATCHED_SECTION_TITLE}</h2>
+      {/* Penjelasan. */}
       <p className="mt-1 text-sm text-neutral-700">{UNMATCHED_SECTION_TEXT}</p>
+      {/* Daftar berupa label. */}
       <ul className="mt-3 flex flex-wrap gap-2" aria-label={UNMATCHED_SECTION_TITLE}>
         {/* Satu <li> untuk tiap nama skill. */}
         {labels.map((label) => (
+          // Satu label per skill.
           <li key={label} className="rounded-full border-2 border-neutral-200 bg-neutral-50 px-3 py-1 text-sm font-medium text-neutral-800">{label}</li>
         ))}
       </ul>
@@ -472,14 +510,19 @@ function RadarScene({ data }: { data: SkillAxis[] }) {
         <div className="w-full h-full animate-srFloat">
           {/* Kanvas SVG radar (`role="img"` dan `aria-label` memberi ringkasan teks untuk pembaca layar). */}
           <svg
+            // Ukuran bidang gambar.
             viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}
+            // Dianggap satu gambar oleh pembaca layar.
             role="img"
+            // Uraian isi grafik sebagai teks.
             aria-label={`Grafik radar skill. ${describeRadar(data)}.`}
+            // Kelas tampilan.
             className="w-full h-full relative z-20 overflow-visible"
           >
             {/* jaring laba-laba */}
             {/* Jaring laba-laba: lima poligon pada level 20, 40, 60, 80, dan 100. */}
             {[20, 40, 60, 80, 100].map((level) => (
+              // Satu cincin per tingkat (20 sampai 100 persen).
               <path key={level} d={polyPath(data, null, level)} fill="none" stroke={level === 100 ? "#d4d4d4" : "#e5e5e5"} strokeWidth={level === 100 ? 1.5 : 1} strokeDasharray={level !== 100 ? "4 4" : "none"} />
             ))}
             {/* jari-jari */}
@@ -497,7 +540,9 @@ function RadarScene({ data }: { data: SkillAxis[] }) {
               // Lewati bidang yang selisihnya 10 poin atau kurang.
               if (s.marketDemand <= s.userLevel + 10) return null;
               // Koordinat titik patokan (`m`) dan titik skill pengguna (`u`).
+              // Titik patokan untuk bidang ini.
               const m = coord(s.marketDemand, i, data.length), u = coord(s.userLevel, i, data.length);
+              // Garis oranye yang menunjukkan selisih antara skill pengguna dan patokan.
               return <line key={`gap-${i}`} x1={u.x} y1={u.y} x2={m.x} y2={m.y} stroke="#D9741A" strokeWidth="2.5" strokeLinecap="round" className="opacity-0 animate-srFadeIn" style={{ animationDelay: `${i * 200 + 500}ms` }} />;
             })}
             {/* titik dan label */}
@@ -548,6 +593,7 @@ function RadarScene({ data }: { data: SkillAxis[] }) {
 /** Angka tiap bidang dalam bentuk tabel: dibaca pembaca layar dan membantu siapa pun yang sulit membaca grafik. */
 // Komponen tabel angka; menerima data bidang.
 function RadarTable({ data }: { data: SkillAxis[] }) {
+  // Tabel versi teks dari grafik yang sama.
   return (
     // Elemen <details>: lipat dan buka bawaan peramban tanpa JavaScript.
     <details className="mt-4 w-full max-w-md rounded-xl border-2 border-neutral-200 bg-white p-3">
@@ -558,10 +604,15 @@ function RadarTable({ data }: { data: SkillAxis[] }) {
         {/* Keterangan tabel untuk pembaca layar saja. */}
         <caption className="sr-only">Skill kamu dan patokan perkiraan per bidang, dalam persen</caption>
         {/* Kepala tabel. */}
+        {/* Kepala tabel. */}
         <thead>
+          {/* Baris judul. */}
           <tr className="text-left text-neutral-600">
+            {/* Kolom bidang. */}
             <th scope="col" className="py-1 pr-2 font-semibold">Bidang</th>
+            {/* Kolom nilai pengguna. */}
             <th scope="col" className="py-1 pr-2 font-semibold">Skill kamu</th>
+            {/* Kolom patokan. */}
             <th scope="col" className="py-1 font-semibold">Patokan</th>
           </tr>
         </thead>
@@ -572,12 +623,17 @@ function RadarTable({ data }: { data: SkillAxis[] }) {
             // Baris bidang; `key` memakai id bidang.
             <tr key={d.id} className="border-t border-neutral-100">
               {/* Sel nama bidang beserta skill yang cocok. */}
+              {/* Nama bidang sebagai judul baris. */}
               <th scope="row" className="py-1.5 pr-2 text-left font-medium align-top">
+                {/* Teks nama. */}
                 <span>{d.name}</span>
                 {/* Daftar skill yang terbaca hanya bila ada. */}
                 {d.matchedSkills && d.matchedSkills.length > 0 && (
+                  // Rincian skill yang dihitung.
                   <span className="block text-xs font-normal text-neutral-500">
+                    {/* Jumlah dan nama skill. */}
                     dari {d.matchedSkills.length} skill: {d.matchedSkills.join(", ")}
+                    {/* Peringatan bila baru satu skill. */}
                     {d.matchedSkills.length === 1 ? " (baru 1 skill, belum mencerminkan seluruh bidang)" : ""}
                   </span>
                 )}
@@ -603,11 +659,17 @@ function RadarTable({ data }: { data: SkillAxis[] }) {
  * Kalau diubah: mengganti kunci (misalnya "UI/UX") tanpa mengganti nama di AXES membuat saran jatuh ke teks cadangan.
  */
 const AXIS_GUIDANCE: Record<string, string> = {
+  // Saran untuk bidang Frontend. Saran ini teks tetap, bukan dari AI.
   Frontend: "Perkuat React/TypeScript, aksesibilitas UI, atau manajemen state lewat proyek antarmuka nyata lalu tambahkan di profil.",
+  // Backend.
   Backend: "Latih perancangan API, autentikasi, serta basis data server lewat layanan kecil lalu catat skill-nya di profil.",
+  // UI/UX.
   "UI/UX": "Tambahkan pengalaman riset pengguna, wireframe, atau desain sistem di Figma agar posisi produk lebih kuat.",
+  // Cloud/DevOps.
   "Cloud/DevOps": "Bangun alur deploy otomatis, kontainer Docker, atau pengelolaan cloud sederhana sebagai bukti praktik.",
+  // Data/AI.
   "Data/AI": "Perdalam kueri SQL, olah data, atau integrasi model AI terstruktur lewat studi kasus portofolio.",
+  // Soft skill.
   "Agile/Soft": "Tonjolkan pengalaman kolaborasi tim, kepemimpinan proyek, atau presentasi kerja pada profil dan pencapaianmu.",
 };
 
@@ -629,6 +691,7 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
   // Daftar bidang tertinggal terurut dari selisih terbesar (fungsi murni `findGaps`).
   const gaps = findGaps(data);
 
+  // Kembalikan daftar kartu selisih.
   return (
     // Pembungkus kolom wawasan.
     <div className="w-full flex flex-col gap-6">
@@ -636,14 +699,17 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
       <div className="opacity-0 animate-srSlideUp" style={{ animationDelay: "300ms" }}>
         {/* Lencana "Selisih dengan patokan". */}
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-100 border-2 border-[#D9741A]/45 text-[#9a4a0a] text-xs font-bold shadow-sm mb-3">
+          {/* Label bagian. */}
           <Activity className="w-3.5 h-3.5" aria-hidden="true" /> Selisih dengan patokan
         </div>
         {/* Judul: jumlah bidang yang perlu diperkuat atau pesan bahwa skill sudah di atas patokan. */}
         <h2 className="font-display text-2xl md:text-3xl font-bold text-neutral-900 leading-tight">
+          {/* Judul menyebut jumlah bidang yang perlu diperkuat. */}
           {gaps.length > 0 ? `${gaps.length} bidang perlu diperkuat` : "Skill-mu sudah di atas patokan"}
         </h2>
         {/* Penjelasan bahwa selisih lebih dari 10 poin hanya petunjuk, bukan penilaian resmi. */}
         <p className="font-sans text-sm text-neutral-600 mt-2 leading-relaxed">
+          {/* Ambang selisih 10 poin. */}
           Bidang berikut punya selisih lebih dari 10 poin dari patokan perkiraan. Selisih ini hanya petunjuk, bukan penilaian resmi.
         </p>
       </div>
@@ -653,7 +719,9 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
         {/* Satu kartu untuk tiap bidang tertinggal. */}
         {gaps.map((gap, index) => {
           // Selisih poin (patokan dikurangi skill).
+          // Selisih = patokan dikurangi nilai pengguna.
           const diff = gap.marketDemand - gap.userLevel;
+          // Kembalikan satu kartu.
           return (
             // Kartu satu bidang.
             <div key={gap.id} className="bg-white border-2 border-neutral-300 rounded-[1.5rem] p-5 shadow-sm opacity-0 animate-srSlideUp" style={{ animationDelay: `${500 + index * 200}ms` }}>
@@ -661,23 +729,32 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
               <h3 className="font-display font-bold text-neutral-900 text-lg">{gap.name}</h3>
               {/* Teks angka skill dan patokan. */}
               <p className="mt-1 text-sm text-neutral-600">
+                {/* Nilai pengguna. */}
                 Skill kamu <span className="font-mono font-bold text-neutral-800">{gap.userLevel}%</span>, patokan{" "}
+                {/* Nilai patokan. */}
                 <span className="font-mono font-bold text-neutral-800">{gap.marketDemand}%</span>.{" "}
+                {/* Selisihnya. */}
                 <span className="font-bold text-[#B45A0E]">Selisih {diff} poin</span>
               </p>
               {/* Daftar skill yang terbaca hanya bila ada. */}
               {gap.matchedSkills && gap.matchedSkills.length > 0 && (
                 <p className="mt-1 text-xs text-neutral-500">
+                  {/* Skill yang terbaca untuk bidang ini. */}
                   Terbaca dari {gap.matchedSkills.length} skill di profil: {gap.matchedSkills.join(", ")}
+                  {/* Catatan bila hanya satu. */}
                   {gap.matchedSkills.length === 1 ? " (baru 1 skill)" : ""}
                 </p>
               )}
               {/* Baris saran belajar dan tautan. */}
               <div className="mt-4 pt-4 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* Baris saran. */}
                 <div className="flex items-center gap-3">
+                  {/* Kotak ikon. */}
                   <div className="w-10 h-10 bg-blue-50 text-[#0A5BE0] rounded-xl flex items-center justify-center shrink-0">
+                    {/* Ikon buku. */}
                     <BookOpen className="w-5 h-5" aria-hidden="true" />
                   </div>
+                  {/* Teks saran dari AXIS_GUIDANCE. */}
                   <p className="text-sm text-neutral-700">
                     {/* Saran dari kamus `AXIS_GUIDANCE` per nama bidang; teks umum bila bidangnya tidak ada. */}
                     {AXIS_GUIDANCE[gap.name] ?? "Pelajari bidang ini lewat proyek latihan pilihanmu, lalu catat hasilnya di profil."}
@@ -685,6 +762,7 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
                 </div>
                 {/* Tautan ke /profile untuk menambah skill. */}
                 <Link to="/profile" className="shrink-0 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-[#0A5BE0] hover:underline">
+                  {/* Tautan menambah skill. */}
                   Tambah skill di Profil <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
               </div>
@@ -693,6 +771,7 @@ function ActionableInsights({ data }: { data: SkillAxis[] }) {
         })}
         {/* Bila tidak ada bidang tertinggal tampilkan pesan positif. */}
         {gaps.length === 0 && (
+          // Pesan bila tidak ada selisih.
           <div className="glass rounded-3xl p-6 text-center text-sm text-[#146B3D] font-medium">Skill-mu sudah berada di atas patokan perkiraan di semua bidang.</div>
         )}
       </div>
