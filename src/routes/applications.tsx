@@ -137,6 +137,7 @@ import {
   groupForBoard,
   // isNeedsCheckApplication: apakah lamaran ini berstatus Perlu dicek.
   isNeedsCheckApplication,
+// Fungsi penanda lamaran yang perlu diperiksa manual, dari src/lib/needsCheck.
 } from "@/lib/needsCheck";
 // questionsToAnswer = daftar pertanyaan wajib yang belum bisa dijawab agen.
 import { questionsToAnswer } from "@/lib/formQuestions";
@@ -150,6 +151,7 @@ import {
   nextStatusAfterFollowUpSent,
   // showFollowUpDoneBadge: apakah lencana "sudah ditindaklanjuti" perlu tampil.
   showFollowUpDoneBadge,
+// Fungsi dan teks pengingat tindak lanjut, dari src/lib/followUp.
 } from "@/lib/followUp";
 // Aturan kirim manual: apakah ditandai terkirim manual, keadaan tombol manual, dan pembersih URL lowongan.
 import { isManualSent, manualSubmitState, safeJobUrl } from "@/lib/manualSubmit";
@@ -187,6 +189,7 @@ import {
   dragEndMove,
   // dropIntoSubmittedBlocked: true bila kartu tidak boleh dijatuhkan ke Terkirim.
   dropIntoSubmittedBlocked,
+// Aturan seret-lepas papan (kolom mana yang boleh dituju), dari src/lib/boardDnd.
 } from "@/lib/boardDnd";
 // Ikon dari pustaka lucide-react.
 import {
@@ -222,6 +225,7 @@ import {
   ShieldCheck,
   // ChevronDown: ikon panah bawah.
   ChevronDown,
+// Semua ikon di atas dari pustaka lucide-react.
 } from "lucide-react";
 // loginSearchWithRedirect = menyusun `?redirect=<alamat asal>` agar sesudah login pengguna kembali ke halaman ini.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
@@ -300,6 +304,7 @@ function FormGapBadge({ gaps }: { gaps: FormGaps }) {
 // Lencana bila agen tidak berhasil mengisi satu isian pun (halaman mungkin meminta masuk): lamaran belum
 // terkirim, pengguna mengisi sendiri di situs lowongan. Dasarnya log percobaan terbaru (reason no_fields_filled).
 function FillYourselfBadge() {
+  // Komponen tanpa props: selalu menggambar lencana yang sama.
   return (
     // Lencana kuning; `title` jadi tooltip.
     <span title={NO_FIELDS_FILLED_TEXT} className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-1 text-xs font-medium text-[#92400E]">
@@ -317,11 +322,15 @@ function FillYourselfBadge() {
 // Lencana "Perlu dicek": situs lowongan meminta kode keamanan lewat email dan kodenya tidak sampai ke agen (lib/needsCheck.ts).
 // Kartunya berstatus ready di database dan ditampilkan di kolom Perlu tindak lanjut.
 function NeedsCheckBadge() {
+  // Komponen tanpa props untuk lencana "perlu dicek".
   return (
     // Lencana kuning; data-testid hanya untuk tes otomatis; title = tooltip penjelasan.
     <span
+      // Penanda untuk tes otomatis.
       data-testid="needs-check-badge"
+      // Teks yang muncul saat lencana disorot.
       title={NEEDS_CHECK_INTRO}
+      // Kelas tampilan.
       className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-1 text-xs font-medium text-[#92400E]"
     >
       {/* Ikon tanda seru. */}
@@ -398,11 +407,17 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
             <div className="mt-2">
               {/* Lencana berwarna: hijau untuk Tawaran, biru untuk Wawancara, merah untuk lainnya. */}
               <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                // Warna lencana dipilih menurut hasil: Tawaran hijau.
                 outcome === "Tawaran"
+                  // hijau
                   ? "bg-green-100 text-green-800"
+                  // Wawancara biru keunguan.
                   : outcome === "Wawancara"
+                    // biru
                     ? "bg-[#EEF2FF] text-[#3730A3]"
+                    // sisanya (Ditolak) merah.
                     : "bg-red-100 text-red-800"
+              // Akhir template string kelas.
               }`}>
                 {/* Teks hasil. */}
                 {outcome}
@@ -433,7 +448,9 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
             // Lencana: kuning bila sudah jatuh tempo, biru bila belum; ikon menyesuaikan.
             <div
               className={`mt-2 text-xs px-2 py-1 rounded-full inline-flex items-center gap-1 ${
+                // Warna menurut jenis pengingat: kuning bila sudah jatuh tempo, biru bila masih nanti.
                 followUp.kind === "due" ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#EEF2FF] text-[#3730A3]"
+              // Akhir template string kelas.
               }`}
             >
               {/* Ikon seru bila jatuh tempo, ikon jam bila belum. */}
@@ -454,12 +471,14 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
           )}
         </div>
         <button
+          // Bukan tombol kirim form.
           type="button"
           // Tombol ini bukan bagian dari seretan: tekan mouse, sentuhan, dan keyboard di sini tidak boleh memulai drag.
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           onClick={onOpen}
+          // Kelas tampilan tombol.
           className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0A5BE0]/[6%] text-xs font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/[12%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
         >
           Lihat detail
@@ -474,6 +493,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
  * dikenali sebagai tujuan; `isOver` true saat kartu berada di atasnya (kolom diberi garis biru). `children` = kartu-kartunya.
  */
 function DroppableColumn({ status, apps, children }: {
+  // Props bertipe: status kolom, daftar lamaran di kolom itu, dan children (kartu yang digambar di dalamnya, setara isi slot di Blade).
   status: string; apps: AIApplicationData[]; children: React.ReactNode;
 }) {
   // useDroppable: menandai kolom ini sebagai tempat menjatuhkan kartu; isOver = true bila kartu sedang di atasnya.
@@ -486,11 +506,17 @@ function DroppableColumn({ status, apps, children }: {
     // Tinggi kolom dibatasi tinggi layar; kepala kolom tetap terlihat dan hanya daftar kartunya yang digulir.
     // Kolom papan: ref dari useDroppable; aria-label menyebut nama kolom dan jumlah lamaran; border berubah biru saat isOver.
     <div
+      // ref dari pustaka seret-lepas: mendaftarkan elemen ini sebagai tempat menjatuhkan kartu.
       ref={setNodeRef}
+      // Dibaca sebagai satu kelompok oleh pembaca layar.
       role="group"
+      // Nama kelompok: label kolom dan jumlah lamaran.
       aria-label={`Kolom ${applicationStatusLabel(status)}, ${apps.length} lamaran`}
+      // Kelas dasar kolom, ditambah warna sesuai keadaan.
       className={`${BOARD_COLUMN_CLASS} ${
+        // Disorot biru saat ada kartu di atasnya, abu-abu bila tidak.
         isOver ? 'border-[#0A5BE0] bg-[#0A5BE0]/5' : 'border-black/[8%] bg-black/[2.5%]'
+      // Akhir template string.
       }`}
     >
       {/* Kepala kolom. */}
@@ -524,8 +550,11 @@ function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSki
   return (
     // Seluruh baris adalah satu tombol; onClick membuka jendela detail.
     <button
+      // Bukan tombol kirim form.
       type="button"
+      // Klik baris membuka jendela detail.
       onClick={onOpen}
+      // Kelas tampilan.
       className="w-full min-h-11 rounded-xl border-2 border-[#999999] bg-white p-4 flex items-center gap-4 text-left hover:border-[#0A5BE0] transition"
     >
       {/* Kotak ikon. */}
@@ -670,6 +699,7 @@ export function AppsPage() {
     // = fungsi async yang langsung dipanggil (efek tidak boleh async langsung). `alive` = penanda pembatalan; fungsi
     // pembersih (return) menurunkannya saat komponen ditutup agar jawaban yang terlambat tidak dipakai.
   useEffect(() => {
+    // Mode demo tidak membaca database.
     if (isMockMode()) return;
     // alive: penanda masih terpasang; jadi false saat halaman ditutup sehingga jawaban terlambat tidak disimpan.
     let alive = true;
@@ -685,6 +715,7 @@ export function AppsPage() {
         const skills = profileSkillList(await profileService.getSkillSource(user.id));
         // Simpan hanya bila halaman masih terpasang.
         if (alive) setProfileSkills(skills);
+      // Galat tidak ditampilkan ke pengguna, hanya dicatat; halaman tetap jalan tanpa saringan skill.
       } catch (err) {
         console.warn("Skill profil belum bisa dimuat untuk menyaring Skill yang Disorot:", err);
       }
@@ -694,6 +725,7 @@ export function AppsPage() {
       // Turunkan penanda supaya jawaban terlambat dibuang.
       alive = false;
     };
+  // Dependensi [] kosong = jalan SEKALI saat halaman dibuka, mirip query di method controller index(). Kalau diubah: menghapus array membuatnya jalan sesudah setiap render, sehingga profil dibaca terus-menerus.
   }, []);
 
     // Efek: setiap kali lamaran yang dibuka (selectedId) atau statusnya berubah, cek apakah draf itu sudah menunggu
@@ -735,6 +767,7 @@ export function AppsPage() {
       // Turunkan penanda alive.
       alive = false;
     };
+  // Dependensi [selectedId, selectedStatus]: periksa ulang tiap kali lamaran lain dibuka atau statusnya berubah. Kalau array dikosongkan, tombol persetujuan menampilkan keadaan lamaran yang pertama saja.
   }, [selectedId, selectedStatus]);
 
     // Efek: saat jendela detail dibuka, baca riwayat persetujuan (maksimal 100) dan simpan id yang masih berlaku. Gagal = null (tidak menyembunyikan tautan).
@@ -765,6 +798,7 @@ export function AppsPage() {
       // Turunkan penanda alive.
       alive = false;
     };
+  // Dependensi [selectedId]: baca ulang tiap membuka lamaran lain.
   }, [selectedId]);
 
     /**
@@ -862,8 +896,12 @@ export function AppsPage() {
         return;
       }
       // Tanpa data contoh: akun nyata yang belum punya lamaran melihat state kosong, bukan lamaran palsu.
+      // SQL: SELECT a.*, j.* FROM ai_applications a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.user_id = :uid ORDER BY a.created_at DESC;
+      // Eloquent: AiApplication::with('job')->where('user_id', auth()->id())->latest()->get(); (query-nya ada di src/services/aiApplicationService.ts)
+      // Cara lain yang hasilnya sama: dua query terpisah (lamaran, lalu lowongan berdasarkan daftar id) digabung di JavaScript. Kalau diubah: tanpa saringan user_id, aturan RLS di database tetap hanya mengembalikan baris milik pengguna itu.
       setApplications(await aiApplicationService.getApplications());
     } catch (err) {
+      // Rincian galat hanya untuk developer di console.
       console.error("Error loading applications:", err);
       // Kosongkan daftar.
       setApplications([]);
@@ -873,12 +911,14 @@ export function AppsPage() {
       // Matikan layar Memuat apa pun hasilnya.
       setLoading(false);
     }
+  // Dependensi [] pada useCallback: fungsi ini dibuat sekali dan identitasnya tetap, sehingga aman dipakai di dependensi useEffect.
   }, []);
 
     // Muat daftar sekali saat halaman dibuka (efek berjalan lagi hanya bila loadApplications berubah, yang tidak terjadi).
   useEffect(() => {
     // Muat lamaran sekali saat halaman dibuka.
     loadApplications();
+  // Kalau diubah: menghapus array dependensi di sini membuat daftar dimuat ulang tanpa henti.
   }, [loadApplications]);
 
     // reloadAfterApply (di bawah): dipanggil QueuePanel saat tugas apply selesai. Memuat ulang daftar tanpa layar Memuat,
@@ -972,6 +1012,7 @@ export function AppsPage() {
       // Turunkan penanda alive.
       alive = false;
     };
+  // Dependensi [agentJobKey, applyReloads]: baca ulang bila daftar lowongan yang ditampilkan berubah atau agen baru selesai bekerja (penghitung applyReloads naik).
   }, [agentJobKey, applyReloads]);
 
     // Turunan dari `attempts` (di-memoize) untuk panel antrean, lalu `perApplication` = percobaan dan fakta per LAMARAN (bukan
@@ -1067,7 +1108,7 @@ export function AppsPage() {
     // Mode demo: tidak ada penyimpanan.
     if (isMockMode()) return;
     // Simpan status baru ke database.
-    aiApplicationService.updateStatus(appId, targetStatus).then(() => {
+    aiApplicationService.updateStatus(appId, targetStatus).then(() => {  // SQL: UPDATE ai_applications SET status = :status, updated_at = now() WHERE id = :id; Eloquent: $app->update(['status' => $status]);
       // Toast sukses.
       toast.success(`Status diubah menjadi "${applicationStatusLabel(targetStatus)}".`);
     }).catch((err) => {
@@ -1079,6 +1120,7 @@ export function AppsPage() {
       // Toast galat dan beri tahu kartu dikembalikan.
       toast.error(describeError(err, "Status belum tersimpan, jadi kartu dikembalikan ke kolom semula. Coba lagi."));
     });
+  // Dependensi [applications]: fungsi dibuat ulang saat daftar berubah supaya selalu membaca status terbaru. Kalau array dikosongkan, `current` dicari di daftar lama (kosong) dan pemindahan tidak bekerja.
   }, [applications]);
 
     // handleDragStart : mengingat kartu yang sedang diseret agar DragOverlay bisa menggambar bayangannya.
@@ -1087,6 +1129,7 @@ export function AppsPage() {
     const app = applications.find(a => a.id === event.active.id);
     // Simpan supaya DragOverlay bisa menggambar bayangannya.
     if (app) setActiveDragApp(app);
+  // Dependensi [applications] supaya kartu dicari di daftar terbaru.
   }, [applications]);
 
     // handleDragEnd : kartu dilepas. `dragEndMove(event)` menerjemahkan hasil seretan menjadi { appId, status } atau null (dijatuhkan di luar kolom).
@@ -1128,8 +1171,11 @@ export function AppsPage() {
   const filteredApps = useMemo(() => {
     // Saringan Siap dikirim dan Perlu tindak lanjut mengikuti kolom papan, jadi kartu "Perlu dicek" ikut Perlu tindak lanjut.
     const byBoardColumn = statusFilter === "ready" || statusFilter === NEEDS_CHECK_BOARD_COLUMN;
+    // filterApplications menyaring daftar di browser menurut kata cari dan status. Setara ->where(...) di query Laravel, tetapi tanpa ke server.
     const rows = filterApplications(applications, { query: searchQuery, status: byBoardColumn ? "all" : statusFilter });
+    // Bila bukan saringan kolom papan, hasil itu sudah cukup.
     if (!byBoardColumn) return rows;
+    // Saringan kolom papan: ambil yang kolomnya sama. filter = menyisakan elemen yang syaratnya benar. Cara lain: perulangan for dengan push ke array baru.
     return rows.filter((a) => boardColumnOf(a.status, needsCheckFor(a)) === statusFilter);
     // needsCheckFor membaca attempts dan agentFacts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1141,6 +1187,7 @@ export function AppsPage() {
   useEffect(() => {
     // Salin catatan lamaran yang dibuka ke kotak ketik (kosong bila belum ada).
     setNoteDraft(selectedApp?.company_response ?? "");
+  // Dependensi: salin ulang isi catatan ke kotak saat lamaran lain dibuka atau catatannya berubah. Kalau array dikosongkan, kotak catatan masih memuat teks lamaran sebelumnya.
   }, [selectedApp?.id, selectedApp?.company_response]);
 
     // handleSaveCompanyResponse : menyimpan hasil dan catatan (mis. tag "Wawancara" + teks). Memanggil `updateCompanyResponse`,
@@ -1160,6 +1207,7 @@ export function AppsPage() {
       const nextAt = updated?.response_received_at ?? (nextResponse ? new Date().toISOString() : undefined);
       // Perbarui lamaran itu di daftar (map membuat larik baru).
       setApplications((prev) =>
+        // map menghasilkan daftar baru: hanya lamaran yang diedit diganti salinannya (`...a` menyalin semua field lain). Setara memperbarui satu model dalam collection.
         prev.map((a) => (a.id === selectedApp.id ? { ...a, company_response: nextResponse, response_received_at: nextAt } : a)),
       );
       // Perbarui juga jendela detail.
@@ -1167,7 +1215,7 @@ export function AppsPage() {
       // Toast sukses; teks beda bila catatan dikosongkan.
       toast.success(nextResponse ? "Hasil dan catatan lamaran tersimpan." : "Catatan lamaran dibersihkan.");
     } catch (err) {
-      // Catat galat di console developer.
+      // Catat galat di console developer.  // galat dicatat, lalu pengguna diberi tahu lewat toast di bawah
       console.error("Gagal menyimpan catatan lamaran:", err);
       // Toast galat ramah pengguna.
       toast.error("Catatan lamaran belum tersimpan. Coba lagi.");
@@ -1287,6 +1335,7 @@ export function AppsPage() {
                 {/* Jumlah yang perlu tindak lanjut (bila ada) dan jumlah yang sudah dibalas. */}
                 {stats.followUp > 0 && <> · {stats.followUp} perlu tindak lanjut</>} · {stats.responded} sudah dibalas
               </>
+            // Bila belum ada lamaran, tampil ajakan.
             ) : "Belum ada lamaran. Mulai dari halaman Lowongan."}
           </p>
         </div>
@@ -1294,13 +1343,21 @@ export function AppsPage() {
         <div className="flex gap-2" role="group" aria-label="Pilih tampilan">
           {/* Tombol Papan: onClick memanggil handleViewChange("kanban"); disembunyikan di layar sempit; aria-pressed menandai aktif. */}
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Klik pindah ke tampilan papan (kanban).
             onClick={() => handleViewChange("kanban")}
+            // Menandai tombol yang sedang aktif.
             aria-pressed={view === "kanban"}
+            // Disembunyikan di layar ponsel (md ke atas saja).
             className={`hidden md:inline-flex min-h-11 px-3 rounded-lg items-center gap-2 text-sm border-2 transition ${
+              // Bila papan aktif:
               view === "kanban"
+                // gaya biru.
                 ? "bg-[#0A5BE0] text-white border-[#0A5BE0]"
+                // Bila tidak: gaya garis.
                 : "border-[#999999] text-muted-foreground hover:text-foreground"
+            // Akhir template string.
             }`}
           >
             {/* Ikon papan dan tulisan. */}
@@ -1308,13 +1365,21 @@ export function AppsPage() {
           </button>
           {/* Tombol Daftar: onClick memanggil handleViewChange("list"); aria-pressed menandai aktif. */}
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Klik pindah ke tampilan daftar.
             onClick={() => handleViewChange("list")}
+            // Penanda aktif.
             aria-pressed={view === "list"}
+            // Kelas tampilan.
             className={`min-h-11 px-3 rounded-lg inline-flex items-center gap-2 text-sm border-2 transition ${
+              // Bila daftar aktif:
               view === "list"
+                // gaya biru.
                 ? "bg-[#0A5BE0] text-white border-[#0A5BE0]"
+                // Bila tidak: gaya garis.
                 : "border-[#999999] text-muted-foreground hover:text-foreground"
+            // Akhir template string.
             }`}
           >
             {/* Ikon daftar dan tulisan. */}
@@ -1327,6 +1392,7 @@ export function AppsPage() {
       {loadError ? (
         // ErrorState: pesan galat; onRetry memuat ulang.
         <ErrorState title="Daftar lamaran belum bisa dimuat" message={loadError} onRetry={loadApplications} />
+      // Bila tidak ada galat muat, tampilkan isi halaman.
       ) : (
         // Fragmen: pembungkus tanpa elemen HTML tambahan.
         <>
@@ -1340,19 +1406,29 @@ export function AppsPage() {
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 {/* Kotak cari terkontrol: value dari searchQuery, onChange memperbarui state di setiap ketikan. */}
                 <input
+                  // Kotak cari bawaan browser.
                   type="search"
+                  // Nama kotak untuk pembaca layar.
                   aria-label="Cari lamaran"
+                  // Isi mengikuti state searchQuery.
                   value={searchQuery}
+                  // Tiap ketikan disimpan ke state; daftar langsung tersaring tanpa tombol kirim. Setara form GET ?q= di Laravel tetapi tanpa muat ulang.
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  // Teks contoh.
                   placeholder="Cari posisi, perusahaan, atau catatan..."
+                  // Kelas tampilan.
                   className="min-h-11 w-full rounded-xl border-2 border-[#999999] bg-white pl-9 pr-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
                 />
               </div>
               {/* Dropdown filter status terkontrol: value dari statusFilter. */}
               <select
+                // Menu pilihan status.
                 aria-label="Saring status lamaran"
+                // Nilai terpilih dari state.
                 value={statusFilter}
+                // Mengganti pilihan menyimpan ke state dan menyaring ulang.
                 onChange={(e) => setStatusFilter(e.target.value)}
+                // Kelas tampilan.
                 className="min-h-11 rounded-xl border-2 border-[#999999] bg-white px-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
               >
                 {/* Pilihan semua status beserta jumlahnya. */}
@@ -1380,15 +1456,18 @@ export function AppsPage() {
                 <h2 className="text-lg font-semibold mb-2">Belum ada lamaran</h2>
                 {/* Penjelasan layar kosong. */}
                 <p className="text-sm text-muted-foreground mb-6 max-w-md mx-auto">
+                  {/* Penjelasan cara membuat lamaran pertama. */}
                   Pilih lowongan di halaman Lowongan, lalu tekan "Lamar dengan AI". Draf surat lamaran yang dibuat AI
                   akan tersimpan dan muncul di sini.
                 </p>
                 {/* Tautan ke halaman Lowongan. */}
                 <Link to="/jobs" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-6 text-sm font-semibold text-white hover:bg-[#0256d3] transition">
                   {/* Ikon kaca pembesar. */}
+                  {/* Ikon cari pada tautan menuju halaman Lowongan. */}
                   <Search className="h-4 w-4" aria-hidden="true" /> Cari lowongan
                 </Link>
               </div>
+            // Ada lamaran tetapi tidak ada yang cocok saringan:
             ) : filteredApps.length === 0 && hasActiveFilter ? (
               // Layar bila filter tidak menemukan apa pun.
               <div className="text-center py-12 rounded-2xl border-2 border-dashed border-black/[10%] bg-white/60">
@@ -1396,10 +1475,14 @@ export function AppsPage() {
                 <p className="text-sm font-semibold">Tidak ada lamaran yang cocok dengan pencarian atau filter ini.</p>
                 {/* Tombol mengosongkan pencarian dan filter (onClick). */}
                 <button
+                  // Bukan tombol kirim.
                   type="button"
+                  // Klik mengosongkan kata cari dan mengembalikan saringan status ke semua.
                   onClick={() => { setSearchQuery(""); setStatusFilter("all"); }}
+                  // Kelas tampilan.
                   className="mt-3 inline-flex min-h-11 items-center rounded-xl border-2 border-[#0A5BE0]/40 px-4 text-sm font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/5"
                 >
+                  {/* Teks tombol. */}
                   Tampilkan semua lamaran
                 </button>
               </div>
@@ -1409,14 +1492,23 @@ export function AppsPage() {
                 {/* DndContext: pembungkus seret dan lepas; props memasang sensor, deteksi tabrakan, dan penangan mulai dan selesai seret. */}
                 <DndContext
                   sensors={sensors}
+                  // Aturan menentukan kolom mana yang sedang ditimpa kartu.
                   collisionDetection={boardCollisionDetection}
+                  // Dipanggil saat kartu mulai diseret.
                   onDragStart={handleDragStart}
+                  // Dipanggil saat kartu dilepas; di sinilah status diubah dan disimpan.
                   onDragEnd={handleDragEnd}
+                  // Seretan dibatalkan: hilangkan bayangan kartu.
                   onDragCancel={() => setActiveDragApp(null)}
+                  // Pengaturan pembaca layar.
                   accessibility={{
+                    // Petunjuk cara menyeret dengan papan ketik.
                     screenReaderInstructions: { draggable: BOARD_SCREEN_READER_INSTRUCTIONS },
+                    // Kalimat yang dibacakan selama seretan; butuh judul kartu.
                     announcements: boardAnnouncements((id) => {
+                      // find = cari elemen pertama yang id-nya cocok.
                       const card = applications.find((a) => a.id === id);
+                      // Kembalikan judul lowongan kartu itu.
                       return jobDisplay(card ? jobOf(card) : undefined).title;
                     }),
                   }}
@@ -1447,8 +1539,10 @@ export function AppsPage() {
                           {/* Perusahaan. */}
                           <p className="text-xs text-muted-foreground">{jobDisplay(jobOf(activeDragApp)).company}</p>
                         </div>
+                      // Tidak ada kartu diseret: tidak menggambar apa pun.
                       ) : null}
                     </DragOverlay>,
+                    // createPortal menggambar bayangan langsung di body agar tidak terpotong wadah.
                     document.body,
                   )}
                 </DndContext>
@@ -1456,9 +1550,11 @@ export function AppsPage() {
                 {/* Daftar untuk layar sempit. */}
                 <div className="md:hidden space-y-3">
                   {/* Satu baris daftar per lamaran hasil saringan. */}
+                  {/* map menggambar satu baris per lamaran (tampilan daftar), setara @foreach. */}
                   {filteredApps.map((app) => <AppListRow key={app.id} app={app} gaps={formGaps[app.job_id]} fillYourself={fillYourselfFor(app)} needsCheck={needsCheckFor(app)} duplicate={duplicates.get(app.id)} profileSkills={profileSkills} onOpen={() => setSelectedApp(app)} />)}
                 </div>
               </>
+            // Cabang lain dari rantai kondisi di atas.
             ) : (
               // Tampilan daftar (bukan papan).
               <div className="space-y-3">
@@ -1491,10 +1587,14 @@ export function AppsPage() {
           <DialogFooter className="gap-2 sm:gap-2">
             {/* Tombol OK: onClick menutup dialog. */}
             <button
+              // Bukan tombol kirim.
               type="button"
+              // Menutup dialog penjelasan.
               onClick={() => setPendingSubmitted(null)}
+              // Kelas tampilan.
               className="min-h-11 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition"
             >
+              {/* Teks tombol. */}
               {SUBMITTED_BLOCKED_TEXT.ok}
             </button>
           </DialogFooter>
@@ -1528,6 +1628,7 @@ export function AppsPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Lencana status lamaran. */}
                   <span className={`px-3 py-1.5 rounded-full text-sm font-medium ${(statusConfig[selectedApp.status] ?? statusConfig.draft).color}`}>
+                    {/* Label status berbahasa Indonesia. */}
                     {applicationStatusLabel(selectedApp.status)}
                   </span>
                   {/* Lencana "Isi sendiri di situs", hanya bila berlaku. */}
@@ -1536,6 +1637,7 @@ export function AppsPage() {
                   {isApplicationSent(selectedApp) && selectedApp.submitted_at && (
                     // Teks tanggal.
                     <span className="text-xs text-muted-foreground">
+                      {/* Tanggal kirim diformat gaya Indonesia, setara ->format('d/m/Y') di Carbon. */}
                       Dikirim {new Date(selectedApp.submitted_at).toLocaleDateString("id-ID")}
                     </span>
                   )}
@@ -1545,7 +1647,9 @@ export function AppsPage() {
                     <span className="text-muted-foreground">Ubah status</span>
                     {/* Dropdown status: onChange menolak "Terkirim" lewat dialog, selain itu memanggil moveApplication. */}
                     <select
+                      // Nilai menu = status lamaran sekarang.
                       value={selectedApp.status}
+                      // Dijalankan saat pengguna memilih status lain.
                       onChange={(e) => {
                         // target: status yang dipilih.
                         const target = e.target.value as ApplicationStatus;
@@ -1559,12 +1663,14 @@ export function AppsPage() {
                         // Pindahkan status.
                         moveApplication(selectedApp.id, target);
                       }}
+                      // Kelas tampilan.
                       className="min-h-11 rounded-lg border-2 border-[#999999] bg-white px-3 text-base md:text-sm"
                     >
                       {/* .map menggambar satu pilihan per status. */}
                       {APPLICATION_STATUSES.map((s) => (
                         // Satu pilihan; dimatikan bila tidak boleh dipilih (Terkirim, atau follow_up untuk Perlu dicek).
                         <option key={s} value={s} disabled={dropIntoSubmittedBlocked(selectedApp.status, s) || (selectedNeedsCheck && s === NEEDS_CHECK_BOARD_COLUMN)}>
+                          {/* Nama status pada pilihan. Pilihan yang tidak boleh dipilih manual dinonaktifkan lewat atribut disabled. */}
                           {applicationStatusLabel(s)}
                         </option>
                       ))}
@@ -1580,6 +1686,7 @@ export function AppsPage() {
                     <h3 className="text-sm font-semibold flex items-center gap-1.5">
                       {/* Ikon perisai. */}
                       <ShieldCheck className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
+                      {/* Judul bagian persetujuan: gerbang manusia sebelum agen mengirim. */}
                       Persetujuan
                     </h3>
                     {/* Bila sudah menunggu persetujuan tampilkan tautan; kalau tidak tampilkan hasil agen dan tombol ajukan. */}
@@ -1588,10 +1695,12 @@ export function AppsPage() {
                       <>
                         {/* Penjelasan draf sudah menunggu persetujuan. */}
                         <p className="text-sm text-muted-foreground">
+                          {/* Penjelasan: tanpa persetujuan agen tidak mengirim (inti human-in-the-loop). */}
                           Draf ini sudah menunggu persetujuanmu (berlaku {APPROVAL_VALID_TEXT}). Tanpa persetujuan, agen tidak akan mengirim.
                         </p>
                         {/* Tautan ke /approvals. */}
                         <Link
+                          // Menuju halaman Persetujuan.
                           to="/approvals"
                           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white hover:-translate-y-0.5 hover:shadow-lg transition"
                         >
@@ -1600,6 +1709,7 @@ export function AppsPage() {
                           Buka Persetujuan
                         </Link>
                       </>
+                    // Belum ada persetujuan yang menunggu: tampilkan hasil agen dan tombol pengajuan.
                     ) : (
                       // Fragmen: pembungkus tanpa elemen HTML tambahan.
                       <>
@@ -1607,7 +1717,9 @@ export function AppsPage() {
                         {selectedIssue && (
                           // Kotak hasil; kuning bila kirim belum terkonfirmasi.
                           <div
+                            // Penanda untuk tes.
                             data-testid="agent-outcome"
+                            // Warna kuning bila hasil belum terverifikasi, abu-abu selain itu.
                             className={`rounded-xl p-3 text-sm space-y-1 ${selectedIssue.tone === "unverified" ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#F5F5F5]"}`}
                           >
                             {/* Label hasil. */}
@@ -1620,13 +1732,21 @@ export function AppsPage() {
                         {(selectedIssue?.tone === "unverified" || selectedNeedsCheck) && selectedApprovalId && approvalLive && (
                           // OutcomeActions: onChanged menutup jendela, memuat ulang lamaran, dan menaikkan penghitung log.
                           <OutcomeActions
+                            // id persetujuan yang hasilnya mau ditandai.
                             approvalId={selectedApprovalId}
+                            // Tahap menentukan tombol apa yang ditawarkan.
                             stage={selectedNeedsCheck ? "needs_action" : "unverified"}
+                            // Status persetujuannya sudah disetujui.
                             approvalStatus="approved"
+                            // Baris log percobaan agen.
                             row={selectedFacts}
+                            // Tautan lowongan asli.
                             jobUrl={selectedJob?.external_url}
+                            // Nama portal.
                             platform={selectedJob?.platform_source}
+                            // Kelas tambahan.
                             className="mt-0"
+                            // Dipanggil sesudah pengguna menandai hasil, untuk memuat ulang data.
                             onChanged={async () => {
                               // Tutup jendela detail.
                               setSelectedApp(null);
@@ -1641,6 +1761,7 @@ export function AppsPage() {
                         {!approvalLive && (selectedIssue || selectedNeedsCheck || selectedQuestionCount > 0 || selectedAwaitingCode || !!selectedManualState) && (
                           // Kotak catatan.
                           <p data-testid="agent-stale-approval" className="rounded-xl bg-[#F5F5F5] p-3 text-sm">
+                            {/* Peringatan bahwa persetujuan lama sudah tidak berlaku. */}
                             {STALE_APPROVAL_TEXT}
                           </p>
                         )}
@@ -1663,11 +1784,15 @@ export function AppsPage() {
                               {safeJobUrl(selectedJob?.external_url) && (
                                 // Tautan ke formulir lowongan di tab baru.
                                 <a
+                                  // Alamat formulir; safeJobUrl hanya meloloskan alamat web yang aman.
                                   href={safeJobUrl(selectedJob?.external_url) as string}
+                                  // Buka di tab baru; halaman tujuan tidak bisa mengendalikan tab asal (keamanan).
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  // Kelas tampilan.
                                   className="inline-flex min-h-11 items-center rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3]"
                                 >
+                                  {/* Teks tautan buka formulir. */}
                                   {NEEDS_CHECK_OPEN_FORM_LABEL}
                                 </a>
                               )}
@@ -1675,9 +1800,12 @@ export function AppsPage() {
                               {approvalLive && (
                                 // Tautan ke /approvals.
                                 <Link
+                                  // Menuju halaman Persetujuan.
                                   to="/approvals"
+                                  // Kelas tampilan.
                                   className="inline-flex min-h-11 items-center rounded-lg border-2 border-[#92400E]/40 bg-white px-4 text-sm font-semibold text-[#92400E] hover:bg-black/[4%]"
                                 >
+                                  {/* Teks tautan. */}
                                   {NEEDS_CHECK_APPROVALS_LABEL}
                                 </Link>
                               )}
@@ -1688,6 +1816,7 @@ export function AppsPage() {
                         {selectedQuestionCount > 0 && approvalLive && (
                           // Kotak pemberitahuan.
                           <p data-testid="agent-questions-link" className="rounded-xl bg-[#FEF3C7] p-3 text-sm text-[#92400E]">
+                            {/* Jumlah pertanyaan yang menunggu jawaban pengguna; agen tidak mengarang jawaban. */}
                             Agen butuh jawabanmu untuk {selectedQuestionCount} pertanyaan. Jawab di halaman{" "}
                             <Link to="/approvals" className="font-semibold underline underline-offset-4">Persetujuan</Link>.
                           </p>
@@ -1695,6 +1824,7 @@ export function AppsPage() {
                         {/* Pemberitahuan agen menunggu kode keamanan. */}
                         {selectedAwaitingCode && approvalLive && (
                           <p data-testid="agent-code-link" className="rounded-xl bg-[#FEF3C7] p-3 text-sm text-[#92400E]">
+                            {/* Isi pesan. */}
                             Agen menunggu kode keamanan dari emailmu. Masukkan di halaman{" "}
                             <Link to="/approvals" className="font-semibold underline underline-offset-4">Persetujuan</Link>.
                           </p>
@@ -1703,24 +1833,32 @@ export function AppsPage() {
                         {selectedManualState && (
                           // AgentManualSubmit: props memberi id persetujuan (bila berlaku), baris log, dan tautan lowongan.
                           <AgentManualSubmit
+                            // Kelas tambahan.
                             className="mt-0"
+                            // id persetujuan hanya dikirim bila masih berlaku.
                             approvalId={approvalLive ? selectedFacts?.approval_request_id : undefined}
+                            // Data percobaan agen.
                             row={selectedFacts}
+                            // Tautan lowongan.
                             jobUrl={selectedJob?.external_url}
+                            // Minta komponen memuat cover letter untuk disalin.
                             loadCoverLetter
                           />
                         )}
                         {/* Teks keadaan draf; tampil hanya bila tidak ada hasil, kode, atau kirim manual. Isinya dipilih berantai menurut status dan percobaan agen. */}
                         {!selectedIssue && !selectedAwaitingCode && !selectedManualState && <p className="text-sm text-muted-foreground">
+                          {/* Kalimat penjelas keadaan draf, dipilih bertingkat menurut fakta yang ada. */}
                           {selectedFillYourself
                             ? // Agen tidak mengisi satu isian pun: lamaran belum terkirim, jadi jangan menulis bahwa formulir sudah dibuka dan diisi.
                               NO_FIELDS_FILLED_TEXT
+                            // Bila status siap dikirim:
                             : selectedApp.status === "ready"
                               ? (selectedAttempt?.fieldsFilled ?? 0) > 0
                                 ? // Status ready ditulis worker sesudah mengisi sebagian atau seluruh formulir. Teks ini hanya untuk percobaan yang mengisi minimal satu isian (fields_filled > 0).
                                   "Agen sudah mengisi formulir lowongan ini lalu berhenti sebelum tombol kirim, jadi lamaran belum terkirim dan tetap di kolom Siap dikirim. Penyebabnya bisa situs ini belum ada di daftar kirim otomatis, atau ada isian wajib yang kosong. Bila ada data yang kurang, lengkapi dulu lalu ajukan lagi supaya agen mengisi ulang."
                                 : // Ready lewat Ubah status, atau percobaan agen tidak tercatat: tidak ada bukti agen mengisi formulir.
                                   "Draf ini ditandai siap dikirim, tetapi belum ada catatan bahwa agen berhasil mengisi formulirnya. Kirim sendiri di situs lowongan, atau ajukan lagi supaya agen mencoba mengisi formulir."
+                              // Selain itu: draf belum diajukan.
                               : "Draf ini belum diajukan. Tinjau suratnya, lalu ajukan ke persetujuan. Agen tidak mengirim apa pun sebelum kamu menyetujuinya."}
                         </p>}
                         {/* Daftar isian wajib yang masih kosong, hanya bila ada. */}
@@ -1743,13 +1881,17 @@ export function AppsPage() {
                             {personalDataHint(selectedGaps.remaining) && (
                               // Paragraf petunjuk.
                               <p data-testid="personal-data-hint">
+                                {/* Petunjuk data pribadi mana yang kurang. */}
                                 {personalDataHint(selectedGaps.remaining)}{" "}
+                                {/* Tautan ke Pengaturan Agen. */}
                                 <Link to="/automation-settings" className="font-semibold underline underline-offset-4">{PERSONAL_DATA_LINK_LABEL}</Link>
                               </p>
                             )}
                             {/* Paragraf ajakan melengkapi data. */}
                             <p>
+                              {/* Tautan ke profil. */}
                               Lengkapi datanya di <Link to="/profile" className="font-semibold underline underline-offset-4">Profil Saya</Link> atau{" "}
+                              {/* Tautan ke Pengaturan Agen, lalu ajakan mengajukan lagi. */}
                               <Link to="/automation-settings" className="font-semibold underline underline-offset-4">Pengaturan Agen</Link>, lalu ajukan lagi.
                             </p>
                           </div>
@@ -1757,6 +1899,7 @@ export function AppsPage() {
                         {/* Catatan antrean persetujuan belum bisa diperiksa. */}
                         {approvalUi.state === "unknown" && (
                           <p className="text-xs text-[#92400E]">
+                            {/* Pemeriksaan antrean gagal; pengguna tetap boleh mengajukan. */}
                             Antrean persetujuan belum bisa diperiksa. Pengajuan akan memeriksanya lagi dan memberi tahu bila gagal.
                           </p>
                         )}
@@ -1764,21 +1907,28 @@ export function AppsPage() {
                         {approvalError && (
                           // Kotak galat; role alert diumumkan pembaca layar.
                           <div role="alert" id="detail-approval-error" className="rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                            {/* Pesan galat pengajuan. */}
                             {approvalError}
                           </div>
                         )}
                         {/* Tombol ajukan: onClick memanggil handleRequestApproval; mati selama sibuk atau memeriksa. */}
                         <button
+                          // Bukan tombol kirim form.
                           type="button"
+                          // Klik membuat permintaan persetujuan untuk draf ini (belum mengirim lamaran).
                           onClick={() => handleRequestApproval(selectedApp)}
+                          // Mati selagi memproses atau memeriksa, mencegah pengajuan ganda.
                           disabled={approvalBusy || approvalUi.state === "checking"}
+                          // Menghubungkan tombol dengan pesan galat untuk pembaca layar.
                           aria-describedby={approvalError ? "detail-approval-error" : undefined}
+                          // Kelas tampilan.
                           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white hover:-translate-y-0.5 hover:shadow-lg transition disabled:opacity-60 disabled:hover:translate-y-0"
                         >
                           {/* Ikon spinner saat sibuk, ikon perisai saat tidak. */}
                           {approvalBusy || approvalUi.state === "checking" ? (
                             // Spinner berputar.
                             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          // Bila tidak sedang memproses: ikon biasa.
                           ) : (
                             // Ikon perisai.
                             <ShieldCheck className="h-4 w-4 text-[#D2F801]" aria-hidden="true" />
@@ -1825,6 +1975,7 @@ export function AppsPage() {
                           </div>
                         </details>
                       </>
+                    // Selain itu tampilkan bukti seperti biasa.
                     ) : (
                       // AgentEvidence untuk percobaan terbaru.
                       <AgentEvidence screenshots={selectedFacts.screenshots} filledFields={selectedFacts.filled_fields} loggedAt={selectedFacts.logged_at} />
@@ -1838,6 +1989,7 @@ export function AppsPage() {
                   <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">
                     {/* Ikon dokumen. */}
                     <FileText className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
+                    {/* Judul bagian surat lamaran buatan AI. */}
                     Surat Lamaran dari AI
                   </h3>
                   {/* Kotak surat; whitespace-pre-wrap mempertahankan baris baru. */}
@@ -1855,6 +2007,7 @@ export function AppsPage() {
                     <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">
                       {/* Ikon petir. */}
                       <Zap className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
+                      {/* Judul daftar skill yang ditonjolkan AI. */}
                       Skill yang Disorot
                     </h3>
                     {/* Daftar skill. */}
@@ -1863,6 +2016,7 @@ export function AppsPage() {
                       {selectedSkills.map((skill, i) => (
                         // Satu lencana skill.
                         <li key={i} className="text-xs bg-[#0A5BE0]/10 text-[#0A5BE0] px-2.5 py-1 rounded-full font-medium">
+                          {/* Nama skill. Daftar ini sudah disaring agar hanya skill yang benar-benar ada di profil. */}
                           {skill}
                         </li>
                       ))}
@@ -1878,6 +2032,7 @@ export function AppsPage() {
                     <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">
                       {/* Ikon robot. */}
                       <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
+                      {/* Judul catatan strategi dari AI. */}
                       Catatan Strategi AI
                     </h3>
                     {/* Kotak catatan. */}
@@ -1902,9 +2057,13 @@ export function AppsPage() {
                       return (
                         // Tombol hasil: onClick menerapkan tag ke catatan lalu langsung menyimpan; aria-pressed menandai aktif.
                         <button
+                          // key unik per tombol pilihan hasil.
                           key={preset}
+                          // Bukan tombol kirim.
                           type="button"
+                          // Mati selagi menyimpan.
                           disabled={savingNote}
+                          // Klik menyusun catatan baru berlabel hasil tersebut, lalu menyimpannya.
                           onClick={() => {
                             // next: teks catatan dengan tag baru.
                             const next = applyOutcomePreset(noteDraft, preset);
@@ -1913,13 +2072,20 @@ export function AppsPage() {
                             // Simpan ke database.
                             handleSaveCompanyResponse(next);
                           }}
+                          // Menandai pilihan yang aktif.
                           aria-pressed={active}
+                          // Kelas tampilan menurut aktif atau tidak.
                           className={`min-h-11 rounded-lg border-2 px-3 text-xs font-semibold transition ${
+                            // Bila aktif:
                             active
+                              // biru.
                               ? "border-[#0A5BE0] bg-[#0A5BE0] text-white"
+                              // Bila tidak: putih bergaris.
                               : "border-[#999999] bg-white text-foreground hover:border-[#0A5BE0]"
+                          // Akhir template string.
                           }`}
                         >
+                          {/* Nama pilihan hasil. */}
                           {preset}
                         </button>
                       );
@@ -1928,23 +2094,35 @@ export function AppsPage() {
                     {selectedApp.company_response && (
                       // Tombol Bersihkan: onClick mengosongkan kotak dan menyimpan.
                       <button
+                        // Bukan tombol kirim.
                         type="button"
+                        // Mati selagi menyimpan.
                         disabled={savingNote}
+                        // Kosongkan kotak lalu simpan catatan kosong.
                         onClick={() => { setNoteDraft(""); handleSaveCompanyResponse(""); }}
+                        // Kelas tampilan.
                         className="min-h-11 rounded-lg border-2 border-black/15 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
                       >
+                        {/* Teks tombol. */}
                         Bersihkan hasil
                       </button>
                     )}
                   </div>
                   {/* Kotak catatan terkontrol (maksimal 1000 karakter): value dari noteDraft, onChange memperbarui state. */}
                   <textarea
+                    // Dua baris.
                     rows={2}
+                    // Maksimal 1000 karakter.
                     maxLength={1000}
+                    // Nama kotak untuk pembaca layar.
                     aria-label="Catatan pribadi atau balasan perusahaan"
+                    // Isi mengikuti state noteDraft.
                     value={noteDraft}
+                    // Simpan ketikan ke state; belum ke database sampai tombol Simpan ditekan.
                     onChange={(e) => setNoteDraft(e.target.value)}
+                    // Teks contoh.
                     placeholder="Catat jadwal wawancara, alasan penolakan, atau balasan HRD di sini..."
+                    // Kelas tampilan.
                     className="w-full rounded-xl border-2 border-[#999999] bg-white p-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
                   />
                   {/* Baris penjelasan dan tombol simpan. */}
@@ -1953,16 +2131,22 @@ export function AppsPage() {
                     <span className="text-xs text-muted-foreground">
                       {/* Tanggal pembaruan bila ada, kalau tidak teks penjelas. */}
                       {selectedApp.response_received_at
+                        // Bila sudah pernah disimpan, tampilkan tanggalnya.
                         ? `Diperbarui ${new Date(selectedApp.response_received_at).toLocaleDateString("id-ID")}`
+                        // Bila belum, keterangan umum.
                         : "Disimpan di lamaranmu sendiri."}
                     </span>
                     {/* Tombol simpan: mati saat menyimpan atau catatan tidak berubah; onClick menyimpan noteDraft. */}
                     <button
                       type="button"
+                      // Mati bila sedang menyimpan atau isi tidak berubah dibanding yang tersimpan.
                       disabled={savingNote || noteDraft.trim() === (selectedApp.company_response ?? "").trim()}
+                      // Klik menyimpan catatan.
                       onClick={() => handleSaveCompanyResponse(noteDraft)}
+                      // Kelas tampilan.
                       className="min-h-11 rounded-xl bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3] transition disabled:opacity-50"
                     >
+                      {/* Teks tombol berganti selama menyimpan. */}
                       {savingNote ? "Menyimpan..." : "Simpan catatan"}
                     </button>
                   </div>
@@ -1970,7 +2154,9 @@ export function AppsPage() {
 
                 {/* Kotak saran tindak lanjut: tampil untuk status Terkirim atau Perlu tindak lanjut yang punya jadwal dan belum ditandai. */}
                 {(selectedApp.status === "submitted" || selectedApp.status === "follow_up") &&
+                  // hanya bila ada tanggal saran tindak lanjut,
                   selectedApp.follow_up_scheduled &&
+                  // dan pengguna belum menandai sudah menindaklanjuti.
                   !selectedApp.follow_up_sent && (
                   // Kotak saran.
                   <div className="rounded-xl bg-[#FEF3C7] border-2 border-[#FEF3C7] p-4">
@@ -1980,27 +2166,37 @@ export function AppsPage() {
                       <AlertCircle className="h-4 w-4 text-[#92400E]" aria-hidden="true" />
                       {/* Teks judul menurut status. */}
                       <span className="text-sm font-semibold text-[#92400E]">
+                        {/* Judul berbeda bila sudah jatuh tempo. */}
                         {selectedApp.status === "follow_up" ? "Saatnya tindak lanjut" : "Saran tindak lanjut"}
                       </span>
                     </div>
                     {/* Paragraf saran tanggal. */}
                     <p className="text-xs text-[#92400E]">
+                      {/* Kalimat saran. */}
                       Disarankan menghubungi perusahaan sekitar{" "}
+                      {/* Tanggal lengkap dengan nama hari. */}
                       {new Date(selectedApp.follow_up_scheduled).toLocaleDateString("id-ID", {
+                        // Pilihan format: hari, tanggal, bulan.
                         weekday: "long", day: "numeric", month: "long",
                       })}
+                      {/* Penegasan jujur bahwa tidak ada pengingat otomatis. */}
                       . Applify belum mengirim pengingat ke akunmu, jadi catat tanggal ini sendiri. Pesan tindak lanjut
                       kamu kirim sendiri; Applify tidak mengirim email tindak lanjut.
                     </p>
                     {/* Tombol penanda sudah follow-up: onClick memanggil handleFollowUp; hanya mencatat, tidak mengirim email. */}
                     <button
+                      // Bukan tombol kirim.
                       type="button"
+                      // Klik hanya mencatat bahwa pengguna sudah menghubungi perusahaan.
                       onClick={() => handleFollowUp(selectedApp.id)}
+                      // Keterangan saat disorot.
                       title="Hanya mencatat bahwa kamu sudah menghubungi perusahaan. Tidak ada email yang dikirim."
+                      // Kelas tampilan.
                       className="mt-3 min-h-11 px-4 rounded-lg bg-[#92400E] text-white text-sm font-semibold hover:opacity-90 transition inline-flex items-center gap-1.5"
                     >
                       {/* Ikon surat. */}
                       <Mail className="h-4 w-4" aria-hidden="true" />
+                      {/* Ikon surat dan teks tombol. */}
                       Tandai: Sudah Kutindaklanjuti
                     </button>
                   </div>
