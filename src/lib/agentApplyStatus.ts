@@ -1,3 +1,40 @@
+/**
+ * agentApplyStatus.ts : menerjemahkan keadaan teknis tugas pengisian formulir menjadi kartu status yang dibaca pengguna: judul (`label`), kalimat penjelas (`hint`), nada (`tone`), dan apakah email layak ditawarkan sebagai cadangan.
+ *
+ * PERAN
+ * Setelah pengguna menekan Setujui, formulir lowongan diisi oleh agen server (worker Playwright) atau Ekstensi Browser, bukan oleh pengguna. Keadaan mereka tersebar di tiga sumber: baris antrean `automation_queue` (status tugas pending, processing, completed, failed), log percobaan
+ * `application_logs` (status seperti success, ready, incomplete, submit_unverified, awaiting_login, awaiting_code, ditambah `details` berisi reason dan sebagainya), dan klaim penguncian `approval_submit_claims` (kolom `claim_state`).
+ * Satu baris data hasil rakitan (`AgentApplyRow`) dimasukkan ke `describeAgentApply`, yang memutuskan teks dan nada yang tampil. Status antrean "completed" hanya berarti tugasnya selesai, bukan lamaran terkirim; terkirim atau tidak dibaca dari log. Semua fungsi murni:
+ * tidak menyentuh database, jaringan, atau tampilan. Waktu sekarang (`now`) dimasukkan sebagai parameter supaya bisa dites.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Baris data dirakit oleh `src/lib/agentApplyRows.ts` dari kueri Supabase, lalu dibaca di sini.
+ * - Dipakai oleh `src/components/AgentApplyStatus.tsx` (kartu status), `AgentQuestions.tsx`, `AgentSecurityCode.tsx`, `AgentManualSubmit.tsx`, `AgentNextSteps.tsx`, `OutcomeActions.tsx`, `LockedClaimBanner.tsx`, dan modul `outcomeActions.ts`, `staleAttempt.ts`, `dashboardUrgent.ts`,
+ *   `extensionConsent.ts`, `approvalTabs.ts`, `nextStepsGuide.ts`, `manualSubmit.ts`.
+ * - Memakai `statusLabels.ts` (teks status antrean), `agentEvidence.ts` (tipe fakta log), `extensionWaitReason.ts` (alasan ekstensi tertahan), `formQuestions.ts`, `manualSubmit.ts` (`safeJobUrl`), `securityCode.ts`, dan `statusVocabulary.ts`.
+ * - Tes penjaga: `tests/agentApplyStatus.test.ts`, `uat016UnverifiedCards.test.ts`, `uat055ElevenLabsCard.test.ts`, `req056WorkerFallback.test.ts`, `accountHandoffUat045.test.ts`, `autoSubmitStopped.test.ts`, `handoffCard.test.ts`, `cycleHardeningV2.test.ts`, `approveOutcome.test.ts`.
+ *
+ * ANALOGI LARAVEL / MYSQL
+ * Mirip accessor atau presenter di model Laravel, misalnya `getStatusLabelAttribute()`, yang mengubah kombinasi kolom (`status`, `reason`, `claim_state`) menjadi teks tampilan lewat `match(true) { ... }` atau rangkaian `if` berurutan. Urutan pemeriksaan adalah urutan prioritas: kondisi yang lebih atas menang.
+ *
+ * DAFTAR ISI
+ * - Bentuk data: `AgentApplyRow`, `AgentHandoffContext`, `AgentApplyView`, `AgentApplyTone`.
+ * - Teks dan konstanta: kelompok `AGENT_*_LABEL` / `AGENT_*_HINT` (terkirim, belum terkonfirmasi, kedaluwarsa, menunggu kode atau login, dst.).
+ * - Pembantu kecil: `isExternalOauthUrl`, `handoffLabels`, `describeHandoffReason`, `clip`, pembuat hint, `awaitingLoginState`, `resolveLoginTabUrl`, `loginTabInstruction`.
+ * - Keputusan inti: `describeLogOutcome` (dari log), `describeAgentApply` (urutan penuh), `describeSentApproval`, `describeExpiredApproval`, `describeLoadingAgent`, `describeUnreadAgent`.
+ * - Keaktifan dan kebasian: `isAgentApplyActive`, `isExtensionJobStale`, `isAgentApplyBusy`, `logIsNewerThanActiveJob`, `canShowQuestions`.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Dari mana aplikasi tahu lamaran benar-benar terkirim?"
+ *    Jawab: bukan dari status antrean. Log `success` (halaman konfirmasi terdeteksi) menghasilkan "Terkirim"; log `submit_unverified` (tombol kirim ditekan, konfirmasi tidak terlihat) menghasilkan "Perlu dicek"; pernyataan pengguna diberi label sendiri yang menyebut ia bukan bukti dari situs.
+ * 2. "Kenapa ada banyak sekali label yang mirip?"
+ *    Jawab: tiap alasan berhenti menuntut langkah pengguna yang berbeda (selesaikan CAPTCHA, masukkan kode, lengkapi profil portal, kirim sendiri). Teks tidak menebak hasil yang tidak bisa dibuktikan.
+ * 3. "Apa urutan prioritasnya?"
+ *    Jawab: klaim dilepas atau ditutup atau terkunci, lalu tidak ada tugas, lalu tugas dilewati, lalu status antrean. Pada status completed, hasil dari log didahulukan, baru "tidak ada isian terisi", baru teks "berhenti sebelum kirim".
+ * 4. "Bagaimana ekstensi yang macet dikenali?"
+ *    Jawab: tugas ekstensi processing yang denyutnya (heartbeat) lebih tua dari 5 menit dianggap tidak merespons, sehingga kartu memberi tindakan, bukan menunggu selamanya.
+ */
+// Impor dari statusLabels.ts: teks dan pemeriksa status antrean (`QUEUE_NEEDS_MANUAL_LABEL`, `NO_FIELDS_FILLED_TEXT`, `isQueueNeedsManual`, `isQueueSkipped`, `queueStatusHint`). Ekstensi `.ts` ditulis eksplisit supaya modul bisa dijalankan `node --test`.
 import {
   NO_FIELDS_FILLED_TEXT,
   QUEUE_NEEDS_MANUAL_LABEL,
@@ -5,16 +42,27 @@ import {
   isQueueSkipped,
   queueStatusHint,
 } from "./statusLabels.ts";
+// Dari agentEvidence.ts: penanda alasan "kirim otomatis berhenti" dan tipe `AgentLogFacts` (fakta terstruktur dari satu baris log; `type` di dalam kurung kurawal = impor tipe saja, hilang saat kompilasi).
 import { AUTO_SUBMIT_STOPPED_REASON, type AgentLogFacts } from "./agentEvidence.ts";
+// Dari extensionWaitReason.ts: alasan tugas ekstensi tertahan (izin situs belum diberikan, tidak ada ekstensi aktif).
 import { describeExtensionWait, type ExtensionWaitReason } from "./extensionWaitReason.ts";
+// Dari formQuestions.ts: pertanyaan wajib yang masih harus dijawab pengguna di kartu.
 import { questionsToAnswer } from "./formQuestions.ts";
+// Dari manualSubmit.ts: hanya mengizinkan alamat http(s) sebagai tautan (menolak `javascript:` dan sejenisnya).
 import { safeJobUrl } from "./manualSubmit.ts";
+// Dari securityCode.ts: apakah agen sedang menunggu kode keamanan dari email dan berapa detik tersisa.
 import { awaitingCodeState } from "./securityCode.ts";
+// Dari statusVocabulary.ts: istilah status baku yang dipakai bersama di seluruh layar.
 import { STATUS_TERM } from "./statusVocabulary.ts";
 
+// `new Set([...])` = kumpulan nilai unik dengan pencarian cepat lewat `has`. Host-host ini adalah halaman masuk milik pihak ketiga; membukanya langsung tanpa parameter OAuth baru dari halaman lowongan akan ditolak penyedianya.
 /** Host penyedia auth/OAuth eksternal yang butuh parameter OAuth baru dari halaman lowongan agar berfungsi. */
 const EXTERNAL_OAUTH_HOSTS = new Set(["login.seek.com", "auth.seek.com", "accounts.google.com", "login.microsoftonline.com"]);
 
+/**
+ * True bila alamat (setelah dibersihkan `safeJobUrl`) berhost penyedia login eksternal. Langkah: bersihkan alamat; kosong -> false; ambil `hostname` huruf kecil lewat `new URL(...)` di dalam try/catch (alamat rusak melempar galat -> false); cek ke himpunan host.
+ * Efek samping: tidak ada.
+ */
 function isExternalOauthUrl(raw: string | null | undefined): boolean {
   const safe = safeJobUrl(raw);
   if (!safe) return false;
@@ -26,6 +74,10 @@ function isExternalOauthUrl(raw: string | null | undefined): boolean {
 }
 
 /**
+ * Satu baris data status agen untuk satu persetujuan: gabungan kolom antrean (status, job_type, jadwal, heartbeat), fakta log percobaan terbaru (diwarisi dari `AgentLogFacts` lewat `extends`: log_status, reason, questions, awaiting_until, dan seterusnya), serta keadaan klaim penguncian.
+ * Semua bidang opsional karena data dari database tidak dijamin lengkap; `AgentApplyRow` dirakit di agentApplyRows.ts. Padanan Laravel: DTO/resource gabungan dari tiga model.
+ */
+/**
  * Hasil tugas `apply` (agen pengisi formulir) untuk satu persetujuan, dibaca dari automation_queue
  * (payload.approval_request_id) dan log percobaannya (application_logs: status dan details).
  * Kartu persetujuan yang sudah disetujui memakainya agar pengguna melihat apa yang dikerjakan agen sesudah Setujui,
@@ -33,7 +85,9 @@ function isExternalOauthUrl(raw: string | null | undefined): boolean {
  * selesai; apakah lamaran terkirim dibaca dari log (`log_status`, `submit_check_verdict`, dan seterusnya).
  */
 export interface AgentApplyRow extends AgentLogFacts {
+  // automation_queue.status: pending, processing, completed, atau failed (nilai lain dibaca apa adanya).
   status?: string | null;
+  // automation_queue.error_message: pesan galat tugas; juga dipakai mengenali tugas yang dilewati (`isQueueSkipped`).
   error_message?: string | null;
   /** automation_queue.job_type: apply (worker) atau extension_apply (Ekstensi Browser). */
   job_type?: string | null;
@@ -58,6 +112,9 @@ export interface AgentApplyRow extends AgentLogFacts {
   handoff_context?: AgentHandoffContext;
 }
 
+/**
+ * Konteks pengalihan dari worker ke Ekstensi Browser (alasan berhenti dan label isian yang belum terjawab), supaya kartu tetap bisa menjelaskan pertanyaan yang belum terjawab walau log utama sudah milik tugas ekstensi.
+ */
 export interface AgentHandoffContext {
   /** details.reason percobaan worker, misalnya google_forms_missing_required. */
   reason: string | null;
@@ -67,8 +124,15 @@ export interface AgentHandoffContext {
   labels: string[];
 }
 
+// Paling banyak 10 label dibawa, supaya kartu tidak kebanjiran daftar panjang.
 const MAX_HANDOFF_LABELS = 10;
 
+/**
+ * Daftar label isian wajib yang belum terjawab, tanpa duplikat, maksimal 10.
+ *
+ * Langkah: fungsi kecil `add` (closure: fungsi di dalam fungsi yang mengakses `out`) hanya menerima teks tidak kosong yang belum ada dan selama daftar belum penuh; label dari `remaining_required` dimasukkan dulu, lalu label dari `questions` bila berupa array.
+ * Tanda `?.` dan `??` mengamankan data yang null atau hilang. Efek samping: tidak ada.
+ */
 /** Label isian wajib yang belum terjawab pada log: remaining_required dulu, lalu label pertanyaan. Tanpa duplikat. */
 export function handoffLabels(facts: Pick<AgentLogFacts, "remaining_required" | "questions"> | null | undefined): string[] {
   const out: string[] = [];
@@ -81,6 +145,9 @@ export function handoffLabels(facts: Pick<AgentLogFacts, "remaining_required" | 
   return out;
 }
 
+/**
+ * Kalimat alasan agen mengalihkan pengisian ke ekstensi, dari `details.handoff_reason`. `switch/case` = pilih satu cabang menurut nilai; `default` untuk nilai tak dikenal (kalimat umum), jadi alasan baru dari worker tidak membuat layar kosong.
+ */
 /** Kalimat alasan agen mengalihkan pengisian ke ekstensi, menurut details.handoff_reason. */
 export function describeHandoffReason(reason: string | null | undefined): string {
   switch (reason) {
@@ -100,8 +167,15 @@ export function describeHandoffReason(reason: string | null | undefined): string
   }
 }
 
+/**
+ * Nada kartu: "waiting" (menunggu), "working" (sedang bekerja), "ready" (terisi, belum terkirim), "sent" (terkirim), "unverified" (perlu dicek), "manual" (butuh tindakan pengguna), "failed" (gagal), "none" (netral). Komponen kartu memetakannya ke warna dan ikon (lihat `TONE` dan `ToneIcon` di AgentApplyStatus.tsx).
+ * Tipe gabungan literal: hanya salah satu dari delapan string itu yang sah.
+ */
 export type AgentApplyTone = "waiting" | "working" | "ready" | "sent" | "unverified" | "manual" | "failed" | "none";
 
+/**
+ * Hasil akhir yang digambar kartu: `label` (judul pendek), `hint` (kalimat penjelas dan langkah berikutnya), `tone`, `suggestEmail` (tawarkan jalur email), dan `waitReason` opsional (alasan ekstensi tertahan).
+ */
 export interface AgentApplyView {
   label: string;
   hint: string;
@@ -112,9 +186,11 @@ export interface AgentApplyView {
   waitReason?: ExtensionWaitReason;
 }
 
+// Teks untuk persetujuan yang belum punya tugas pengisian formulir; arahkan ke opsi email bila lowongan memintanya.
 export const AGENT_NOT_STARTED_HINT =
   "Persetujuan ini belum punya tugas pengisian formulir oleh agen. Bila lowongan meminta lamaran lewat email, pakai opsi email di bawah.";
 
+// Kelompok teks hasil "terkirim". Teks hanya menyatakan yang bisa dibuktikan: halaman konfirmasi terdeteksi, atau pengguna yang menyatakan. Kalimat tentang email konfirmasi hanya saran memeriksa kotak masuk.
 export const AGENT_SENT_LABEL = "Terkirim";
 export const AGENT_SENT_HINT = "Agen menekan kirim dan halaman konfirmasi terdeteksi.";
 export const AGENT_SENT_EMAIL_NOTE = "Cek juga kotak masuk emailmu: portal lowongan biasanya mengirim email konfirmasi.";
@@ -135,6 +211,7 @@ export const AGENT_USER_CONFIRMED_LABEL = "Terkirim (dikonfirmasi kamu)";
 export const AGENT_USER_CONFIRMED_HINT =
   "Kamu mengonfirmasi lamaran ini sudah terkirim setelah memeriksa email atau portal lowongan. Ini pernyataanmu, bukan konfirmasi dari situs lowongan, jadi Applify tidak punya bukti pengiriman. Agen tidak akan mengirimnya lagi.";
 
+// Kirim belum terkonfirmasi: tombol kirim sudah ditekan tetapi halaman konfirmasi tidak terlihat. Hint sengaja tidak menebak terkirim atau belum, dan melarang mengajukan ulang tanpa cek supaya lamaran tidak terkirim dua kali.
 export const AGENT_UNVERIFIED_LABEL = "Perlu dicek: kirim belum terkonfirmasi";
 export const AGENT_UNVERIFIED_HINT =
   "Agen sudah menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat. Lamaranmu mungkin sudah terkirim, mungkin juga belum. Cek kotak masuk emailmu atau akunmu di situs lowongan sebelum melamar lagi. Jangan ajukan ulang tanpa mengecek, supaya lamaran tidak terkirim dua kali.";
@@ -149,14 +226,17 @@ export const AGENT_UNVERIFIED_HINT =
 export const AGENT_UNVERIFIED_CAPTCHA_HINT =
   "Agen sudah menekan tombol kirim, lalu portal menampilkan verifikasi keamanan (CAPTCHA). Lamaranmu bisa saja sudah terkirim, bisa juga tertahan di verifikasi itu, dan Applify tidak bisa memastikannya. Cek kotak masuk emailmu atau akunmu di situs lowongan dulu. Bila belum terkirim, buka formulir lowongan dan kirim sendiri (verifikasinya kamu selesaikan sendiri), atau pilih Belum terkirim, ulangi.";
 
+// Percobaan sebelumnya belum terkonfirmasi, jadi agen sengaja tidak menekan kirim lagi (pengaman dobel kirim); lihat `submit_blocked: "prior_unverified"` di describeLogOutcome.
 export const AGENT_PRIOR_UNVERIFIED_LABEL = "Perlu dicek: kirim sebelumnya belum terkonfirmasi";
 export const AGENT_PRIOR_UNVERIFIED_HINT =
   "Percobaan kirim sebelumnya belum terkonfirmasi, jadi agen tidak menekan kirim lagi. Cek kotak masuk emailmu atau akunmu di situs lowongan. Bila lamaran belum terkirim, kirim sendiri di situs lowongan.";
 
+// Formulir menolak pengiriman karena validasi (isian kurang atau salah). Tidak ada lamaran terkirim. Label memakai istilah baku `STATUS_TERM.rejectedByForm`.
 export const AGENT_VALIDATION_LABEL = STATUS_TERM.rejectedByForm;
 export const AGENT_VALIDATION_HINT =
   "Formulir menolak pengiriman dan menampilkan pesan validasi. Tidak ada lamaran yang terkirim. Lengkapi data profilmu, lalu ajukan lagi.";
 
+// Isian wajib sebagian belum terisi; label memakai istilah baku `STATUS_TERM.partlyFilled`.
 export const AGENT_PARTIAL_LABEL = STATUS_TERM.partlyFilled;
 
 /**
@@ -168,14 +248,19 @@ export const AGENT_EXPIRED_HINT =
   "Masa berlaku persetujuan ini sudah habis, jadi agen dan ekstensi tidak lagi mengisi atau mengirimnya. Pertanyaan dan langkah lama tidak perlu dikerjakan. Bila lowongan ini masih kamu minati, ajukan lagi dari halaman Lowongan.";
 export const AGENT_EXPIRED_ACTION_LABEL = "Ajukan lagi dari Lowongan";
 
+/**
+ * Tampilan untuk persetujuan yang kedaluwarsa. Nada "manual" karena satu-satunya jalan adalah mengajukan lowongan itu lagi.
+ */
 export function describeExpiredApproval(): AgentApplyView {
   return { label: AGENT_EXPIRED_LABEL, hint: AGENT_EXPIRED_HINT, tone: "manual", suggestEmail: false };
 }
 
+// Agen menunggu kode keamanan dari email. Kartu menampilkan kolom kode (AgentSecurityCode.tsx) dengan hitung mundur dari `awaitingCodeState`.
 export const AGENT_AWAITING_CODE_LABEL = "Menunggu kode keamanan";
 export const AGENT_AWAITING_CODE_HINT =
   "Situs lowongan mengirim kode ke emailmu. Masukkan kodenya di bawah sebelum waktunya habis.";
 
+// Ekstensi menunggu pengguna masuk (login) di tab lowongan; batas tunggu 15 menit. Teks dijaga tes: harus menyebut ekstensi lanjut mengisi dan mengirim sesuai persetujuan.
 export const AGENT_AWAITING_LOGIN_LABEL = "Menunggu login di tab browser";
 export const AGENT_AWAITING_LOGIN_HINT =
   "Ekstensi Browser membuka situs lowongan dan menunggu kamu masuk ke akun pelamar (maks. 15 menit). Selesai login, ekstensi lanjut mengisi formulir lalu mengirimnya sesuai persetujuanmu.";
@@ -201,19 +286,30 @@ export const AGENT_OFF_JOB_PAGE_LABEL = "Tab berpindah dari halaman lowongan";
 export const AGENT_OFF_JOB_PAGE_HINT =
   "Ekstensi menemukan tab berada di beranda portal, bukan di halaman lowongan, dan berhenti tanpa mengisi atau mengirim apa pun. Buka lagi halaman lowongannya, lalu jalankan ulang dari Applify.";
 
+/**
+ * Petunjuk kotak kuning sesuai langkah akun yang diminta portal: `signup` (buat akun), `profile` (lengkapi profil), selain itu masuk (login). Nilai tak dikenal jatuh ke petunjuk login.
+ */
 /** Petunjuk kotak kuning saat ekstensi menunggu pengguna di tab lowongan, sesuai langkah akun yang diminta portal. */
 export function loginTabInstruction(kind: string | null | undefined): string {
   if (kind === "signup") return SIGNUP_TAB_INSTRUCTION;
   if (kind === "profile") return PROFILE_TAB_INSTRUCTION;
   return LOGIN_TAB_INSTRUCTION;
 }
+// Teks tombol cadangan bila tab yang dibuka ekstensi tidak ketemu; pengguna bisa membuka halaman lowongan sendiri.
 export const OPEN_JOB_PAGE_HINT = "Tab itu tidak ketemu? Buka halaman lowongannya sendiri:";
 export const OPEN_JOB_PAGE_LABEL = "Buka halaman lowongan";
 
+// Batas waktu tunggu login (15 menit) habis. Nadanya "manual": pengguna masuk ke akunnya lalu menjalankan ulang.
 export const AGENT_LOGIN_TIMEOUT_LABEL = "Batas waktu login habis (belum terkirim)";
 export const AGENT_LOGIN_TIMEOUT_HINT =
   "Ekstensi Browser menunggu selama 15 menit tanpa login selesai. Masuk ke akunmu di situs lowongan lalu jalankan ulang.";
 
+/**
+ * Apakah agen masih menunggu login pengguna.
+ *
+ * Langkah: tanpa baris atau log bukan `awaiting_login` -> tidak menunggu; bila status antrean sudah bukan pending/processing -> tidak menunggu (tugas sudah berakhir); tanpa `awaiting_until` -> menunggu tanpa batas diketahui; tanggal tidak terbaca (`Date.parse` menghasilkan NaN) -> menunggu tanpa batas; selain itu menunggu selama batasnya belum lewat.
+ * Nilai kembali: `{ waiting, untilMs }`. Parameter `now` bisa diisi tes. Efek samping: tidak ada.
+ */
 export function awaitingLoginState(row: AgentApplyRow | null | undefined, now: number = Date.now()): { waiting: boolean; untilMs: number | null } {
   if (!row || row.log_status !== "awaiting_login") return { waiting: false, untilMs: null };
   if (row.status && row.status !== "pending" && row.status !== "processing") return { waiting: false, untilMs: null };
@@ -223,6 +319,12 @@ export function awaitingLoginState(row: AgentApplyRow | null | undefined, now: n
   return { waiting: ms > now, untilMs: ms };
 }
 
+/**
+ * Memilih tautan tombol cadangan "Buka halaman lowongan".
+ *
+ * Langkah: bersihkan `login_url` dan alamat lowongan dengan `safeJobUrl`; bila login_url berada di host OAuth eksternal, utamakan halaman lowongan asal (sebab membuka URL OAuth tanpa state/nonce baru gagal di penyedia), dengan cadangan login_url; selain itu login_url, lalu alamat lowongan, lalu null.
+ * Operator `??` memilih nilai berikutnya hanya bila yang sebelumnya null atau undefined.
+ */
 /**
  * Tautan aman untuk tombol cadangan "Buka halaman lowongan". Bila login_url berada di host OAuth eksternal (mis. login.seek.com),
  * utamakan halaman lowongan asal (`jobUrl`) karena membuka URL OAuth tanpa state/nonce baru akan gagal di provider.
@@ -236,6 +338,7 @@ export function resolveLoginTabUrl(row: AgentApplyRow | null | undefined, jobUrl
   return safeLogin ?? safeFallback ?? null;
 }
 
+// Keputusan 26 November 2026: situs yang meminta kode keamanan dan kodenya tidak sampai ke agen disebut "Perlu dicek", bukan sekadar "belum terkirim". Kode ditolak tiga kali memakai label terpisah (`code_rejected`).
 // Keputusan Hans 26 November 2026: situs yang meminta kode keamanan berarti "Perlu dicek", bukan sekadar "belum terkirim"
 // (lib/needsCheck.ts). Pelamar bisa membuka email, memasukkan kode di halaman situs lowongan, lalu mengirim sendiri.
 export const AGENT_CODE_TIMEOUT_LABEL = "Perlu dicek: kode tidak dimasukkan";
@@ -246,6 +349,7 @@ export const AGENT_CODE_REJECTED_LABEL = "Perlu dicek: kode ditolak";
 export const AGENT_CODE_REJECTED_HINT =
   "Situs lowongan tidak menerima kode yang dimasukkan ke agen. Buka email untuk kode terbaru, masukkan di halaman situs lowongan lalu kirim sendiri, atau jalankan agen lagi untuk meminta kode baru.";
 
+// Label Google Form dengan pertanyaan wajib tanpa jawaban (reason `google_forms_missing_required`). Hint-nya menyebut pertanyaan yang kosong apa adanya lewat `googleFormsMissingHint`.
 /**
  * Worker berhenti di Google Form karena ada pertanyaan wajib tanpa jawaban dan mengalihkannya ke Ekstensi Browser
  * (reason google_forms_missing_required). Alasannya bukan situs yang belum diizinkan kirim otomatis: teks ini menyebut
@@ -253,12 +357,17 @@ export const AGENT_CODE_REJECTED_HINT =
  */
 export const GOOGLE_FORMS_MISSING_LABEL = "Formulir punya pertanyaan wajib yang belum terjawab";
 
+// Kirim otomatis ekstensi berhenti sebelum klik; teks alasan dari ekstensi dipakai apa adanya, dengan kalimat cadangan di bawah bila kosong.
 /**
  * Ekstensi mengisi formulir sampai siap tetapi kirim otomatisnya berhenti sebelum klik, dan ia menyebut alasannya
  * (log ready dengan reason auto_submit_stopped). Teks dari ekstensi dipakai apa adanya; tanpa teks, kalimat umum.
  */
 export const AGENT_AUTO_SUBMIT_STOPPED_LABEL = "Terisi, kirim otomatis berhenti";
 export const AGENT_AUTO_SUBMIT_STOPPED_FALLBACK = "Ekstensi Browser tidak mengeklik kirim sendiri.";
+/**
+ * Hint "kirim otomatis berhenti". Langkah: ambil `message` bila berupa teks tidak kosong (setelah `trim`), kalau tidak pakai kalimat cadangan; tambahkan titik bila belum berakhir tanda baca (regex `/[.!?]$/`: salah satu dari . ! ? di akhir teks); rangkai dengan petunjuk periksa formulir lalu klik Kirim Sekarang atau Sudah terkirim.
+ * Template string memakai backtick dan `${...}`. Efek samping: tidak ada.
+ */
 export function autoSubmitStoppedHint(message: string | null | undefined): string {
   const text = typeof message === "string" && message.trim() ? message.trim() : AGENT_AUTO_SUBMIT_STOPPED_FALLBACK;
   const reason = /[.!?]$/.test(text) ? text : `${text}.`;
@@ -267,14 +376,21 @@ export function autoSubmitStoppedHint(message: string | null | undefined): strin
   return `Formulir sudah terisi, tetapi lamaran belum terkirim. ${reason} Periksa formulirnya di tab lowongan lalu klik Kirim Sekarang di panel ekstensi. Bila kamu mengirimnya sendiri di situs lowongan, tekan Sudah terkirim.`;
 }
 
+// Batas tampilan daftar label di hint: paling banyak 3 label, tiap label dipotong 70 karakter; sisanya diringkas "dan N lain".
 const MAX_HINT_LABELS = 3;
 const MAX_HINT_LABEL_LENGTH = 70;
 
+/**
+ * Memotong label panjang: bila lebih dari `max`, ambil `max - 1` karakter, buang spasi ekor (`trimEnd`), tambah "…". Label pendek dikembalikan apa adanya.
+ */
 function clip(label: string, max: number): string {
   const text = label.trim();
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
+/**
+ * Kalimat hint untuk Google Form: daftar paling banyak 3 label dipisah "; ", ditambah "dan N pertanyaan lain" bila lebih; tanpa label, daftar dihilangkan. Selalu menyatakan lamaran belum terkirim.
+ */
 function googleFormsMissingHint(labels: readonly string[]): string {
   const shown = labels.slice(0, MAX_HINT_LABELS).map((l) => clip(l, MAX_HINT_LABEL_LENGTH)).join("; ");
   const more = labels.length - MAX_HINT_LABELS;
@@ -282,12 +398,18 @@ function googleFormsMissingHint(labels: readonly string[]): string {
   return `Agen berhenti sebelum kirim karena formulir punya pertanyaan wajib yang belum terjawab${list}. Lamaran belum terkirim. Jawab pertanyaannya di halaman Persetujuan, atau lanjutkan di Ekstensi Browser lalu kirim sendiri.`;
 }
 
+/**
+ * Hint untuk isian wajib yang belum terisi pada log ekstensi: menyaring label berupa teks tidak kosong (`filter`), tampilkan paling banyak 3, dan arahkan menjawab di kartu atau melengkapi di tab lowongan.
+ */
 function extensionPartialHint(remaining: readonly string[] | undefined): string {
   const list = (remaining ?? []).filter((l) => typeof l === "string" && l.trim());
   const shown = list.slice(0, MAX_HINT_LABELS).map((l) => clip(l, MAX_HINT_LABEL_LENGTH)).join("; ");
   const more = list.length - MAX_HINT_LABELS;
   return `Isian wajib yang belum terisi: ${shown}${more > 0 ? `; dan ${more} isian lain` : ""}. Jawab di kartu ini bila tersedia, atau lengkapi langsung di tab lowongan sebelum menekan kirim.`;
 }
+/**
+ * Hint untuk isian wajib yang kosong pada log worker. Tanpa daftar label: kalimat umum. Dengan daftar: label (maks. 3) dan arahan melengkapi data di Profil Saya atau Pengaturan Agen lalu mengajukan lagi.
+ */
 function partialHint(remaining: readonly string[] | undefined): string {
   const list = (remaining ?? []).filter((l) => typeof l === "string" && l.trim());
   if (list.length === 0) {
@@ -299,6 +421,10 @@ function partialHint(remaining: readonly string[] | undefined): string {
 }
 
 /**
+ * Langkah menuju ekstensi untuk hint pengalihan. Nilai kembali: kalimat awal hint, "Jawab pertanyaan di bawah, lalu lanjutkan di Ekstensi Browser" bila masih ada pertanyaan (`questionsToAnswer` tidak kosong), kalau tidak "Klik Lanjutkan di ekstensi di bawah".
+ * Kalau diubah: menunjuk tombol yang tidak terlihat membuat pengguna bingung.
+ */
+/**
  * Langkah menuju ekstensi untuk hint pengalihan. Tombol "Lanjutkan di ekstensi" disembunyikan selama kartu menampilkan
  * formulir pertanyaan (outcomeActions.ts, hasOwnForm), jadi bila masih ada pertanyaan yang harus dijawab, hint menyuruh
  * menjawabnya dulu dan tidak menunjuk tombol yang tidak terlihat. Pertanyaan dibaca dari fakta percobaan itu sendiri
@@ -308,6 +434,7 @@ function continueInExtensionStep(facts: AgentLogFacts): string {
   return questionsToAnswer(facts).length > 0 ? "Jawab pertanyaan di bawah, lalu lanjutkan di Ekstensi Browser" : "Klik Lanjutkan di ekstensi di bawah";
 }
 
+// REQ-056: agen server gagal menyelesaikan formulir yang sudah disetujui. Dua keadaan: dialihkan otomatis ke ekstensi yang tersambung, atau ekstensi tidak tersambung sehingga pengguna diarahkan membuka browser ber-ekstensi atau mengisi sendiri.
 // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
 export const AGENT_WORKER_FAILED_HANDOFF_LABEL = "Dialihkan otomatis ke Ekstensi Browser";
 export const AGENT_WORKER_FAILED_HANDOFF_HINT =
@@ -316,6 +443,7 @@ export const AGENT_WORKER_FAILED_NOT_CONNECTED_LABEL = "Agen server gagal, Ekste
 export const AGENT_WORKER_FAILED_NOT_CONNECTED_HINT =
   "Agen server tidak berhasil menyelesaikan formulir, dan Ekstensi Browser kamu tidak terlihat tersambung, jadi lamaran belum terkirim. Buka browser dengan Ekstensi Applify lalu klik Lanjutkan di ekstensi, atau isi sendiri di halaman lowongan lalu tekan Sudah terkirim.";
 
+// Tiga teks CAPTCHA: (1) agen server tertahan dan tugas ekstensi tidak diantre, (2) ekstensi sendiri tertahan CAPTCHA (di bawah), (3) tertahan tetapi dialihkan ke ekstensi (inline di describeLogOutcome).
 /**
  * CAPTCHA menahan agen dan tugas ekstensi tidak diantre (worker hanya menandai `extension_handoff` bila tugasnya benar-benar
  * masuk antrean). Tidak ada tab ekstensi yang menunggu, jadi kalimat ini menyebut dua jalan yang selalu bisa ditempuh. Kartu
@@ -333,6 +461,19 @@ export const CAPTCHA_EXTENSION_HINT =
   "Portal memasang verifikasi manusia (misalnya Cloudflare) dan lamaran belum terkirim. Selesaikan verifikasinya di tab lowongan yang terbuka, lalu klik Kirim Sekarang di panel ekstensi. Bila kamu mengirim sendiri, tekan Sudah terkirim.";
 
 /**
+ * Hasil percobaan agen menurut log, bila log lebih spesifik daripada "formulir diisi, berhenti sebelum kirim". Nilai kembali: `AgentApplyView` atau null (log tidak punya hasil khusus; pemanggil memakai teks bawaan).
+ *
+ * Langkah (urutan prioritas):
+ * 1. Ambil `log_status` sebagai `status`, `reason`, dan `submit_blocked` sebagai `blocked` (destrukturisasi dengan penggantian nama `{ a: b }`).
+ * 2. Worker gagal dan dialihkan (REQ-056): "tidak tersambung" atau "dialihkan otomatis".
+ * 3. `success`: dikonfirmasi pengguna, ditandai manual, atau terkirim sungguhan (halaman konfirmasi terdeteksi, boleh memuat kutipan tulisan di halaman itu).
+ * 4. `submit_unverified`: perlu dicek (hint khusus bila verifikasi CAPTCHA).
+ * 5. `incomplete`: tiap `reason` (auth_required, profile_incomplete, captcha_blocked, ai_prohibited, already_applied, login_timeout, closed_posting, page_mismatch, external_redirect, file_upload_required, google_forms_missing_required), lalu pengalihan ke ekstensi, lalu isian sebagian.
+ * 6. `ready`: kirim otomatis berhenti, kode tidak dimasukkan atau ditolak, percobaan sebelumnya belum terkonfirmasi, isian wajib tersisa.
+ * Dasarnya kolom terstruktur, bukan pencocokan teks pesan. Efek samping: tidak ada.
+ * Kalau diubah: urutan bukan kosmetik; memindah satu cabang ke atas dapat menutupi cabang lain.
+ */
+/**
  * Hasil percobaan agen menurut log, bila log menjelaskan sesuatu yang lebih spesifik daripada "formulir
  * diisi, berhenti sebelum kirim". null berarti log tidak punya hasil khusus (log lama, atau berhenti karena
  * pengiriman otomatis belum diizinkan). Dasarnya kolom terstruktur (status, reason, submit_blocked), bukan
@@ -340,6 +481,7 @@ export const CAPTCHA_EXTENSION_HINT =
  */
 export function describeLogOutcome(facts: AgentLogFacts | null | undefined): AgentApplyView | null {
   if (!facts) return null;
+  // Destrukturisasi dengan alias: `log_status` jadi variabel `status`, `submit_blocked` jadi `blocked`.
   const { log_status: status, reason, submit_blocked: blocked } = facts;
   // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
   // Agen server gagal menyelesaikan formulir yang sudah disetujui (REQ-056). Dialihkan otomatis ke ekstensi bila tersambung; bila tidak,
@@ -357,12 +499,15 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
       return { label: AGENT_WORKER_FAILED_HANDOFF_LABEL, hint: AGENT_WORKER_FAILED_HANDOFF_HINT, tone: "waiting", suggestEmail: false };
     }
   }
+  // Terkirim menurut pernyataan pengguna (ditulis backend setelah pengguna memeriksa email atau portal). Dicek sebelum "ditandai manual" karena lebih spesifik. Bukan konfirmasi sistem, jadi labelnya jujur soal itu.
   if (status === "success" && facts.manual === true && facts.confirmed_by === "user") {
     return { label: AGENT_USER_CONFIRMED_LABEL, hint: AGENT_USER_CONFIRMED_HINT, tone: "sent", suggestEmail: false };
   }
+  // Log lama: pengguna menandai sendiri sudah terkirim; agen tidak menekan kirim, jadi tidak ada bukti dari situs.
   if (status === "success" && facts.manual === true) {
     return { label: AGENT_MANUAL_SENT_LABEL, hint: AGENT_MANUAL_SENT_HINT, tone: "sent", suggestEmail: false };
   }
+  // Terkirim sungguhan menurut agen: tombol kirim ditekan dan halaman konfirmasi terdeteksi. Kutipan tulisan halaman (bila ada) ditambahkan ke hint.
   if (status === "success") {
     const phrase = facts.confirmation_phrase?.trim();
     const parts = [AGENT_SENT_HINT];
@@ -370,14 +515,18 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
     parts.push(AGENT_SENT_EMAIL_NOTE);
     return { label: AGENT_SENT_LABEL, hint: parts.join(" "), tone: "sent", suggestEmail: false };
   }
+  // Tombol kirim ditekan tetapi konfirmasi tidak terlihat. Bila penyebabnya verifikasi CAPTCHA (`submit_check_verdict` = captcha_blocked) dipakai hint yang menyebut jalan keluarnya.
   if (status === "submit_unverified") {
     const hint = facts.submit_check_verdict === "captcha_blocked" ? AGENT_UNVERIFIED_CAPTCHA_HINT : AGENT_UNVERIFIED_HINT;
     return { label: AGENT_UNVERIFIED_LABEL, hint, tone: "unverified", suggestEmail: false };
   }
+  // Formulir menolak pengiriman dengan pesan validasi: tidak ada lamaran terkirim; email ditawarkan sebagai cadangan.
   if (status === "incomplete" && (reason === "validation_failed" || facts.submit_check_verdict === "validation_error")) {
     return { label: AGENT_VALIDATION_LABEL, hint: AGENT_VALIDATION_HINT, tone: "manual", suggestEmail: true };
   }
+  // Percobaan berhenti sebelum kirim. Tiap `reason` di bawah punya teks sendiri karena langkah pengguna berbeda; urutan cabang = urutan prioritas.
   if (status === "incomplete") {
+    // Portal mewajibkan akun pelamar. Teks dibedakan: ekstensi membuka tab di grup tab Applify (langkah buat akun atau masuk), sedangkan agen server menyuruh membuka lowongan di browser sendiri lalu menjalankan ekstensi.
     if (reason === "auth_required") {
       // Log ekstensi: tab lowongan sudah terbuka di grup tab Applify, jadi "buka di Chrome lalu jalankan ekstensi" menyesatkan.
       if (facts.channel === "extension" && facts.handoff_kind === "signup") {
@@ -404,6 +553,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
     if (reason === "off_job_page") {
       return { label: AGENT_OFF_JOB_PAGE_LABEL, hint: AGENT_OFF_JOB_PAGE_HINT, tone: "manual", suggestEmail: false };
     }
+    // Tertahan CAPTCHA: tiga keadaan. Log ekstensi (selesaikan di tab yang terbuka), agen server dengan tugas ekstensi sudah diantre (`extension_handoff` true), dan agen server tanpa tugas ekstensi (pengguna harus memulai sendiri).
     if (reason === "captcha_blocked") {
       // Log Ekstensi Browser: tab lowongan sudah dibuka ekstensi, jadi "lamar lewat ekstensi" menyesatkan.
       if (facts.channel === "extension") {
@@ -438,6 +588,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    // Perlindungan dobel kirim: lowongan atau perusahaan ini sudah pernah dilamar, jadi agen sengaja tidak mengirim lagi; pengguna menutup persetujuan dan memeriksa halaman Lamaran.
     if (reason === "already_applied") {
       return {
         label: "Sudah pernah dilamar, tidak dikirim lagi",
@@ -462,6 +613,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    // Halaman berpindah ke situs lain sebelum kirim; agen berhenti demi keamanan. Pengguna dapat mencoba lagi.
     if (reason === "page_mismatch") {
       // Contoh nyata 25 November 2026: papan Greenhouse Datadog mengalihkan formulir ke situs perusahaan.
       return {
@@ -479,6 +631,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    // Google Form meminta unggah berkas (perlu login akun Google); hanya bisa diselesaikan di ekstensi di browser pengguna. Langkahnya memakai `continueInExtensionStep`.
     if (reason === "file_upload_required") {
       return {
         label: "Formulir meminta unggah berkas (lanjutkan di ekstensi)",
@@ -495,6 +648,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    // Agen server berhenti dan memindahkan formulir ke Ekstensi Browser (tugas ekstensi sudah diantre). Dicek setelah semua `reason` spesifik di atas.
     if (facts.extension_handoff === true) {
       return {
         label: "Perlu dilanjutkan di Ekstensi Browser",
@@ -503,6 +657,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
         suggestEmail: false,
       };
     }
+    // Ekstensi mengisi sebagian formulir; hint menyebut isian wajib yang masih kosong. `Array.isArray` memastikan daftar benar-benar array sebelum dibaca.
     if (reason === "partly_filled" && Array.isArray(facts.remaining_required) && facts.remaining_required.length > 0) {
       return {
         label: AGENT_PARTIAL_LABEL,
@@ -512,6 +667,7 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
       };
     }
   }
+  // Cabang status `ready` (formulir terisi, belum dikirim). Bila ekstensi menyebut alasan kirim otomatis berhenti, tampilkan alasannya.
   // Ekstensi mengisi formulir sampai `ready` tetapi tidak mengeklik kirim sendiri dan menyebut alasannya (auto_submit_stopped).
   // Nadanya tetap "ready" (Terisi, belum terkirim) supaya tahap dan tombolnya (Coba lagi, Tutup) sama dengan kartu umum.
   if (status === "ready" && reason === AUTO_SUBMIT_STOPPED_REASON && facts.channel === "extension") {
@@ -533,10 +689,16 @@ export function describeLogOutcome(facts: AgentLogFacts | null | undefined): Age
 }
 
 /** Tugas selesai tetapi tidak satu isian pun terisi: dari jumlah isian (0) atau alasan no_fields_filled pada log. */
+/**
+ * Jenis tugas yang dipakai teks: hanya "extension_apply" yang dibedakan, semua selain itu dianggap "apply" (tugas worker).
+ */
 function effectiveQueueJobType(row: AgentApplyRow): string {
   return row.job_type === "extension_apply" ? "extension_apply" : "apply";
 }
 
+/**
+ * True bila tugas selesai tetapi tidak satu isian pun terisi: dari status antrean dan jumlah isian (`isQueueNeedsManual`), atau dari log berstatus incomplete dengan reason `no_fields_filled`. Komentar satu baris di atas `effectiveQueueJobType` (dari penulis sebelumnya) sebenarnya menjelaskan fungsi ini; letaknya tertukar di kode dan komentar lama tidak diubah.
+ */
 function filledNothing(row: AgentApplyRow): boolean {
   return isQueueNeedsManual(row.status, effectiveQueueJobType(row), row.fields_filled) || (row.log_status === "incomplete" && row.reason === "no_fields_filled");
 }
@@ -547,6 +709,9 @@ function filledNothing(row: AgentApplyRow): boolean {
  * sesudah tiga percobaan ekstensi yang terisi sebagian. Status terkirimnya benar; teks percobaan lama yang masih ada di
  * kartu (isian terisi, "Agen butuh jawabanmu") menyesatkan, jadi diganti penjelasan ini.
  */
+/**
+ * Cara lamaran terkirim: "email", "agent", atau "manual". Komentar panjang di atas ini menjelaskan alasan adanya `describeSentApproval`: status terkirimnya benar, tetapi teks percobaan lama yang menyesatkan harus diganti.
+ */
 export type SentVia = "email" | "agent" | "manual";
 export const SENT_VIA_EMAIL_LABEL = "Terkirim lewat email";
 export const SENT_VIA_EMAIL_HINT =
@@ -554,6 +719,10 @@ export const SENT_VIA_EMAIL_HINT =
 export const SENT_STALE_ATTEMPT_HINT =
   "Applify mencatat lamaran ini terkirim. Percobaan agen yang lebih lama dan berhenti sebelum kirim tidak berlaku lagi, jadi pertanyaan dan langkah lamanya tidak perlu dikerjakan.";
 
+/**
+ * Tampilan untuk persetujuan yang sudah tercatat terkirim tetapi percobaan terbarunya berhenti sebelum kirim atau menunggu jawaban.
+ * Langkah: bila `describeAgentApply` sudah bernada "sent", kembalikan null (tidak perlu ditimpa); bila terkirim lewat email, "Terkirim lewat email"; selain itu "Terkirim" dengan catatan percobaan lama tidak berlaku.
+ */
 /** Tampilan untuk persetujuan terkirim; null bila percobaan terbaru memang hasil terkirim (describeAgentApply sudah benar). */
 export function describeSentApproval(row: AgentApplyRow | null | undefined, via: SentVia): AgentApplyView | null {
   if (describeAgentApply(row).tone === "sent") return null;
@@ -561,10 +730,12 @@ export function describeSentApproval(row: AgentApplyRow | null | undefined, via:
   return { label: AGENT_SENT_LABEL, hint: SENT_STALE_ATTEMPT_HINT, tone: "sent", suggestEmail: false };
 }
 
+// Klaim penguncian dilepas karena pengguna membuat persetujuan baru untuk lowongan yang sama, sehingga pengiriman lama tidak dilanjutkan.
 export const AGENT_ABANDONED_LABEL = "Klaim dilepas: persetujuan baru sudah dibuat";
 export const AGENT_ABANDONED_HINT =
   "Kamu memilih membuat persetujuan baru untuk lowongan ini, jadi pengiriman lama tidak dilanjutkan. Tinjau dan setujui permintaan baru di tab Menunggu.";
 
+// Pengguna menutup persetujuan tanpa mengirim; agen tidak menjalankannya lagi.
 export const AGENT_CLOSED_LABEL = "Ditutup";
 export const AGENT_CLOSED_HINT =
   "Kamu menutup persetujuan ini tanpa mengirim lamaran, jadi agen tidak akan menjalankannya lagi. Bila lowongan ini masih kamu minati, ajukan lagi dari halaman Lowongan.";
@@ -576,6 +747,9 @@ export const AGENT_CLOSED_HINT =
 export const AGENT_UNREAD_LABEL = "Status agen belum terbaca";
 export const AGENT_UNREAD_HINT =
   "Status agen belum bisa dibaca saat ini, jadi belum jelas apakah agen sudah berjalan. Tekan Muat ulang status. Tidak ada yang berubah pada lamaranmu.";
+/**
+ * Tampilan saat status agen gagal dibaca (kueri gagal). Bukan "belum dijalankan"; tugas mungkin sudah ada. Nada netral dan tidak ada perubahan pada lamaran.
+ */
 export function describeUnreadAgent(): AgentApplyView {
   return { label: AGENT_UNREAD_LABEL, hint: AGENT_UNREAD_HINT, tone: "none", suggestEmail: false };
 }
@@ -588,11 +762,26 @@ export function describeUnreadAgent(): AgentApplyView {
  */
 export const AGENT_LOADING_LABEL = "Memuat status agen...";
 export const AGENT_LOADING_HINT = "Status agen sedang dibaca. Kartu ini diperbarui sendiri begitu selesai.";
+/**
+ * Tampilan saat status agen baru dibaca pertama kali sesudah halaman terbuka (UAT-055). Membedakannya dari gagal baca mencegah kartu menulis "Status belum terbaca" selama beberapa detik pertama.
+ */
 export function describeLoadingAgent(): AgentApplyView {
   return { label: AGENT_LOADING_LABEL, hint: AGENT_LOADING_HINT, tone: "none", suggestEmail: false };
 }
 
+/**
+ * Keputusan utama: dari satu `AgentApplyRow` menjadi tampilan kartu.
+ *
+ * Langkah (urutan prioritas):
+ * 1. Klaim penguncian: `abandoned` (dilepas karena persetujuan baru), `closed` (ditutup), `locked_stuck` (pengiriman terkunci, perlu pemeriksaan manual). Ketiganya kalah dari log `success`, dan `locked_stuck` juga kalah dari `submit_unverified`, karena log hasil lebih jujur.
+ * 2. Tanpa baris atau tanpa status antrean: "Agen belum dijalankan" (email ditawarkan).
+ * 3. Tugas dilewati (`isQueueSkipped`): "Dilewati".
+ * 4. Menurut status antrean: pending (menunggu agen atau ekstensi, dengan alasan tertahan), processing (menunggu login, menunggu kode, ekstensi tidak merespons, atau sedang mengisi), completed (hasil dari log, lalu "tidak ada isian terisi", lalu "berhenti sebelum kirim"), failed ("Agen gagal", kecuali log sudah mencatat tombol kirim ditekan), status lain apa adanya.
+ * Parameter `now` bisa diisi tes. Efek samping: tidak ada.
+ * Kalau diubah: urutan cabang menentukan siapa yang menang; ubah dengan hati-hati dan jalankan tests/agentApplyStatus.test.ts.
+ */
 export function describeAgentApply(row: AgentApplyRow | null | undefined, now: number = Date.now()): AgentApplyView {
+  // Klaim penguncian dicek paling awal karena menyangkut dobel kirim dan pernyataan pengguna. `row?.claim_state` aman bila `row` null.
   // Pernyataan pengguna mengalahkan kirim yang belum terkonfirmasi; hanya log success yang lebih kuat.
   if (row?.claim_state === "abandoned" && row.log_status !== "success") {
     return { label: AGENT_ABANDONED_LABEL, hint: AGENT_ABANDONED_HINT, tone: "manual", suggestEmail: false };
@@ -600,6 +789,7 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
   if (row?.claim_state === "closed" && row.log_status !== "success") {
     return { label: AGENT_CLOSED_LABEL, hint: AGENT_CLOSED_HINT, tone: "manual", suggestEmail: false };
   }
+  // Klaim terkunci: agen atau ekstensi berhenti sesudah mengunci persetujuan sebelum hasil kirim tercatat. Tidak boleh dikirim ulang tanpa pemeriksaan manual (risiko dobel kirim); nada "unverified". Saluran (`claim_channel`) menentukan sebutan "Ekstensi Browser" atau "Agen".
   if (row?.claim_state === "locked_stuck" && row.log_status !== "success" && row.log_status !== "submit_unverified") {
     const channelLabel = row.claim_channel === "extension" ? "Ekstensi Browser" : "Agen";
     return {
@@ -609,16 +799,21 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
       suggestEmail: false,
     };
   }
+  // Belum ada tugas antrean untuk persetujuan ini.
   if (!row || !row.status) {
     return { label: "Agen belum dijalankan", hint: AGENT_NOT_STARTED_HINT, tone: "none", suggestEmail: true };
   }
+  // Setelah pemeriksaan di atas, `row` pasti ada dan `status` berisi teks.
   const { status, error_message: err } = row;
   const jobType = effectiveQueueJobType(row);
   const filled = row.fields_filled;
+  // Tugas "dilewati": status failed dengan pesan galat "tidak punya tautan" (lowongan tanpa alamat formulir). Bagi pengguna itu bukan kegagalan agen; teksnya dari `queueStatusHint`.
   if (isQueueSkipped(status, err)) {
     return { label: "Dilewati", hint: queueStatusHint(status, jobType, err, filled), tone: "manual", suggestEmail: true };
   }
+  // Cabang menurut status antrean. Variabel `jobType` membedakan tugas worker dan ekstensi di teksnya.
   switch (status) {
+    // Tugas menunggu giliran. Untuk tugas ekstensi, `describeExtensionWait` menambahkan alasan tertahan (izin situs belum diberikan, ekstensi tidak aktif) lewat `waitReason`; operator spread `...(kondisi ? {...} : {})` menambahkan kunci hanya bila ada alasan.
     case "pending": {
       const wait = describeExtensionWait({ ...row, job_type: jobType, status, error_message: err }, now);
       return {
@@ -631,6 +826,7 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
         ...(wait.extension_wait_reason ? { waitReason: wait.extension_wait_reason } : {}),
       };
     }
+    // Tugas sedang berjalan. Urutan: menunggu login (cabang bergantung `handoff_kind` signup/profile/login, atau habis waktu), menunggu kode keamanan, ekstensi tidak merespons (denyut basi), dan terakhir "sedang mengisi".
     case "processing":
       if (row.log_status === "awaiting_login") {
         if (awaitingLoginState(row, now).waiting) {
@@ -659,6 +855,7 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
         tone: "working",
         suggestEmail: false,
       };
+    // Tugas selesai. Hasil dari log didahulukan; bila tak ada dan tidak satu isian pun terisi, "perlu manual"; selain itu "berhenti sebelum kirim" dengan jumlah isian bila diketahui.
     case "completed": {
       const outcome = describeLogOutcome(row);
       if (outcome) return outcome;
@@ -674,6 +871,7 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
         suggestEmail: false,
       };
     }
+    // Tugas gagal. Pengecualian: bila log mencatat tombol kirim sudah ditekan, log lebih jujur daripada "Agen gagal".
     case "failed": {
       // Tombol kirim sudah ditekan sebelum tugas berakhir gagal: lognya lebih jujur daripada "Agen gagal".
       if (row.log_status === "success" || row.log_status === "submit_unverified") {
@@ -682,11 +880,15 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
       }
       return { label: "Agen gagal", hint: queueStatusHint(status, jobType, err, filled), tone: "failed", suggestEmail: true };
     }
+    // Status antrean tak dikenal ditampilkan apa adanya sebagai judul, tanpa hint.
     default:
       return { label: status, hint: "", tone: "none", suggestEmail: true };
   }
 }
 
+/**
+ * Apakah tugas agen masih berjalan: status antrean pending atau processing, atau agen sedang menunggu kode atau login. Dipakai halaman Persetujuan untuk terus memuat ulang status (polling) sampai selesai. Fungsi panah dengan `?.` aman untuk baris yang kosong.
+ */
 /**
  * Tugas agen yang masih berjalan: halaman Persetujuan memuat ulang statusnya secara berkala. Agen yang
  * menunggu kode keamanan atau login ekstensi juga aktif (tugasnya masih processing), supaya muat ulang terus
@@ -695,13 +897,21 @@ export function describeAgentApply(row: AgentApplyRow | null | undefined, now: n
 export const isAgentApplyActive = (row: AgentApplyRow | null | undefined) =>
   row?.status === "pending" || row?.status === "processing" || awaitingCodeState(row).waiting || awaitingLoginState(row).waiting;
 
+// 5 menit dalam milidetik (`5 * 60 * 1000`); sama dengan sapuan backend untuk heartbeat basi.
 /** Tugas ekstensi `processing` tanpa denyut lebih lama daripada ini dianggap tidak merespons (sama dengan sapuan backend: heartbeat basi > 5 menit). */
 export const EXTENSION_STALE_AFTER_MS = 5 * 60 * 1000;
 
+// Teks saat ekstensi tidak melapor lebih dari 5 menit: arahkan membuka ulang tab, mencoba lagi, menandai terkirim, atau menutup persetujuan.
 export const AGENT_EXTENSION_STALE_LABEL = "Ekstensi tidak merespons";
 export const AGENT_EXTENSION_STALE_HINT =
   "Ekstensi Browser tidak melapor lebih dari 5 menit, jadi pengisian mungkin sudah berhenti. Buka ekstensi atau buka ulang tab lowongan yang dibuka ekstensi. Bila tidak berjalan, tekan Coba lagi. Bila kamu sudah mengirim sendiri, tekan Sudah terkirim. Untuk menyelesaikan persetujuan ini tanpa mengirim, tekan Tutup.";
 
+/**
+ * Apakah tugas ekstensi `processing` tidak merespons.
+ *
+ * Langkah: bukan tugas ekstensi yang processing -> false; sedang menunggu login atau kode (boleh diam) -> false; ambil `heartbeat_at` dan `queue_updated_at`, ubah ke milidetik (`Date.parse`, NaN bila bukan teks), buang yang bukan angka (`Number.isFinite`); tanpa penanda -> false (tidak menuduh tanpa bukti); selain itu true bila yang terbaru (`Math.max(...times)`, spread memecah array jadi argumen) lebih tua dari 5 menit.
+ * Efek samping: tidak ada.
+ */
 /**
  * Tugas Ekstensi Browser berstatus `processing` yang penanda aktivitas terakhirnya (heartbeat_at, atau updated_at bila
  * heartbeat kosong; yang terbaru dipakai) lebih tua dari 5 menit. Tanpa penanda terbaca: false, jadi tidak ada tuduhan
@@ -716,10 +926,16 @@ export function isExtensionJobStale(row: AgentApplyRow | null | undefined, now: 
   return now - Math.max(...times) > EXTENSION_STALE_AFTER_MS;
 }
 
+/**
+ * Agen atau ekstensi benar-benar sedang bekerja: aktif dan tidak basi. Tugas basi tetap diperiksa polling, tetapi pengguna boleh bertindak.
+ */
 /** Agen atau ekstensi benar-benar sedang bekerja: tugas aktif dan tidak basi. Tugas basi tetap diperiksa polling, tetapi pengguna boleh bertindak. */
 export const isAgentApplyBusy = (row: AgentApplyRow | null | undefined, now: number = Date.now()) =>
   isAgentApplyActive(row) && !isExtensionJobStale(row, now);
 
+/**
+ * True bila log lebih baru daripada awal tugas antrean aktif (`logged_at` > `queue_created_at`); tanggal tak terbaca atau tidak ada -> false. Artinya log itu hasil tugas yang sedang berjalan.
+ */
 /** Log percobaan lebih baru daripada awal tugas antrean aktif: log itu hasil tugas yang sedang berjalan, bukan sisa percobaan lama. */
 export function logIsNewerThanActiveJob(row: AgentApplyRow | null | undefined): boolean {
   const log = Date.parse(row?.logged_at ?? "");
@@ -727,6 +943,9 @@ export function logIsNewerThanActiveJob(row: AgentApplyRow | null | undefined): 
   return Number.isFinite(log) && Number.isFinite(start) && log > start;
 }
 
+/**
+ * Apakah formulir pertanyaan boleh tampil. True bila agen tidak sibuk (tugas tidak berjalan atau basi) atau log yang membawa pertanyaan lebih baru daripada tugas aktif; selama tugas ulang sedang menjawab, pertanyaan dari percobaan lama disembunyikan.
+ */
 /**
  * Formulir pertanyaan boleh tampil. Selama tugas bekerja, pertanyaan dari percobaan lama disembunyikan karena tugas
  * ulang sedang menjawabnya. Pertanyaan tetap tampil bila tidak ada tugas bekerja, bila tugasnya basi (ekstensi tidak

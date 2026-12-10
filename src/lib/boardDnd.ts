@@ -1,4 +1,42 @@
 /**
+ * boardDnd.ts : logika murni di balik seret-dan-lepas kartu pada papan Kanban "Lamaran Saya".
+ *
+ * PERAN
+ * Papan Lamaran Saya memakai pustaka dnd-kit (drag and drop untuk React). Komponen yang menggambar papan ada di `src/routes/applications.tsx`;
+ * semua keputusan yang tidak butuh React ada di file ini: daftar kolom, ambang seret, menentukan kolom tujuan, melarang pindah ke "Terkirim",
+ * dan teks pengumuman untuk pembaca layar. Karena murni, semuanya bisa dites dengan `node --test`.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Dipakai oleh `src/routes/applications.tsx` (sensor, deteksi tabrakan, hasil seretan, teks pembaca layar, dialog "Status Terkirim diisi oleh Applify").
+ * - `assertClientStatusChangeAllowed` dipanggil oleh `src/services/aiApplicationService.ts` sebelum menulis status ke database.
+ * - Memakai `APPLICATION_STATUS_LABEL` dari `src/lib/statusLabels.ts` untuk nama kolom.
+ * - Tes penjaga: `tests/boardDnd.test.ts` dan `tests/needsCheck.test.ts`.
+ *
+ * ANALOGI LARAVEL / MYSQL
+ * Kolom papan setara nilai kolom `status` pada tabel `ai_applications`; memindahkan kartu = `UPDATE ai_applications SET status = :kolom WHERE id = :kartu`.
+ * File ini bagian "validasi dan aturan"-nya (seperti FormRequest atau Policy), sementara pembaruan basis datanya dikerjakan service.
+ *
+ * DAFTAR ISI
+ * - `BOARD_STATUSES`, `BoardStatus`                  : enam kolom papan dan tipenya.
+ * - `BOARD_MOUSE_CONSTRAINT`, `BOARD_TOUCH_CONSTRAINT`: ambang mulai seret (mouse dan sentuhan).
+ * - `boardStatusOf(data)`                            : kolom dari data sebuah area lepas.
+ * - `BoardDragEndInput`, `dragEndMove(event)`        : hasil akhir seretan (kartu mana ke kolom mana).
+ * - `boardCollisionDetection(args)`                  : memilih kolom tujuan dari posisi penunjuk.
+ * - `dropIntoSubmittedBlocked`, `SUBMITTED_BLOCKED_TEXT`, `assertClientStatusChangeAllowed` : larangan pindah manual ke Terkirim.
+ * - `BOARD_SCREEN_READER_INSTRUCTIONS`, `BOARD_ROLE_DESCRIPTION`, `boardAnnouncements` : teks aksesibilitas berbahasa Indonesia.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa pengguna tidak boleh menyeret kartu ke Terkirim?"
+ *    Jawab: lamaran dijalankan agen di peramban server yang tidak bisa dilihat pengguna. Status Terkirim hanya boleh datang dari bukti
+ *    pengiriman (log agen atau email), jadi pindah manual ke sana diblokir di antarmuka (`dropIntoSubmittedBlocked`) dan di lapisan service
+ *    (`assertClientStatusChangeAllowed`), dua lapis supaya tidak bisa dilewati.
+ * 2. "Kenapa mouse perlu bergeser 8 piksel dan sentuhan perlu ditahan 250 ms?"
+ *    Jawab: supaya klik biasa tidak menjadi seretan dan supaya menggulir halaman dengan jari tidak memindahkan kartu.
+ * 3. "Kenapa kolom tujuan ditentukan dari posisi penunjuk, bukan dari tumpang tindih kartu?"
+ *    Jawab: bawaan dnd-kit memilih kolom yang paling tertimpa kartu; karena overlay kartu pernah bergeser, kartu mendarat di kolom yang salah
+ *    (temuan uji klik 21 November 2026, dijelaskan di komentar lama di atas `RectLike`).
+ */
+/**
  * Logika murni di balik seret kartu pada papan Lamaran Saya (dnd-kit).
  *
  * Sensor: mouse (setelah bergeser 8 piksel, supaya klik biasa tidak jadi seretan), sentuhan (setelah ditahan
@@ -14,28 +52,64 @@
  * Hanya impor relatif, supaya jalan di bawah `node --test` tanpa bundler.
  */
 
+// `APPLICATION_STATUS_LABEL` = kamus kode status -> label Indonesia (mis. "follow_up" -> "Perlu tindak lanjut"). Dipakai untuk menyebut nama kolom di pengumuman pembaca layar.
+// Ekstensi `.ts` ditulis eksplisit supaya file ini jalan di bawah `node --test` tanpa bundler (lihat komentar lama di atas).
 import { APPLICATION_STATUS_LABEL } from "./statusLabels.ts";
 
+/**
+ * Enam kolom papan, dari kiri ke kanan. Urutannya harus sama dengan `APPLICATION_STATUSES` di `src/services/aiApplicationService.ts`.
+ * `as const` membuat array hanya-baca dengan tipe tupel literal, sehingga `BoardStatus` di bawah menjadi gabungan tepat enam teks itu.
+ * Kalau diubah: menambah atau mengurangi status di sini tanpa mengubah service membuat kolom papan dan status database tidak sinkron.
+ */
 /** Kolom papan, urutannya sama dengan APPLICATION_STATUSES di services/aiApplicationService.ts. */
 export const BOARD_STATUSES = ["draft", "ready", "submitted", "follow_up", "responded", "closed"] as const;
+// `typeof BOARD_STATUSES` = tipe array di atas; `[number]` = tipe elemen sembarang indeks, jadi hasilnya union "draft" | "ready" | "submitted" | "follow_up" | "responded" | "closed".
 export type BoardStatus = (typeof BOARD_STATUSES)[number];
 
+/**
+ * Ambang mulai seret untuk mouse (sensor dnd-kit): `{ distance: 8 }` = penunjuk harus bergeser 8 piksel dulu. Kalau diubah: angka 0 membuat setiap klik
+ * (membuka detail kartu) berpotensi dihitung sebagai seretan.
+ */
 /** Mouse: bergeser 8 piksel baru dianggap seretan. */
 export const BOARD_MOUSE_CONSTRAINT = { distance: 8 } as const;
+/**
+ * Ambang sentuhan: ditahan `delay` 250 ms, dengan `tolerance` 8 piksel gerak yang masih dimaafkan selama menahan. Bergeser lebih dulu berarti pengguna sedang
+ * menggulir halaman. Kalau diubah: delay terlalu kecil membuat kartu terangkat saat menggulir.
+ */
 /** Sentuhan: tahan 250 ms tanpa bergeser lebih dari 8 piksel; bergeser lebih dulu berarti menggulir. */
 export const BOARD_TOUCH_CONSTRAINT = { delay: 250, tolerance: 8 } as const;
 
+/**
+ * Membaca status kolom dari `data` sebuah area lepas (droppable).
+ *
+ * Parameter: `data` (`unknown`, bentuk yang dipasang komponen: `{ status }`). Nilai kembali: `BoardStatus`, atau `null` bila bukan kolom papan yang dikenal.
+ * Langkah: bila `data` objek, ambil `status`-nya (type assertion `as { status?: unknown }`); lalu pastikan berupa teks dan termasuk `BOARD_STATUSES`
+ * (`as readonly string[]` melebarkan tipe supaya `.includes(status)` boleh dipanggil dengan teks biasa); selain itu null.
+ * Efek samping: tidak ada.
+ * Kalau diubah: bila pemeriksaan `includes` dihapus, data sembarang bisa dianggap kolom valid.
+ */
 /** Status kolom dari `data` sebuah droppable (`{ status }`); null bila bukan kolom papan yang dikenal. */
 export function boardStatusOf(data: unknown): BoardStatus | null {
   const status = data && typeof data === "object" ? (data as { status?: unknown }).status : undefined;
   return typeof status === "string" && (BOARD_STATUSES as readonly string[]).includes(status) ? (status as BoardStatus) : null;
 }
 
+/**
+ * Bentuk minimal event "seretan berakhir" dari dnd-kit: `active` = kartu yang diseret, `over` = area tempat dilepas (null bila dilepas di luar kolom).
+ */
 export interface BoardDragEndInput {
   active: { id: string | number };
   over: { data: { current?: unknown } } | null;
 }
 
+/**
+ * Menerjemahkan event seretan menjadi satu perintah pindah.
+ *
+ * Nilai kembali: `{ appId, status }` (kartu mana, ke kolom mana) atau `null` bila dilepas di luar kolom atau di atas sesuatu yang bukan kolom.
+ * Efek samping: tidak ada; pemanggil (`applications.tsx`) yang kemudian memanggil service untuk menulis ke database. Pindah ke kolom yang sama diabaikan
+ * pemanggil. `String(event.active.id)` karena id dnd-kit bisa angka atau teks.
+ * Kalau diubah: mengembalikan objek walau `status` null membuat kartu dipindah ke kolom tak dikenal.
+ */
 /**
  * Hasil akhir seretan: kartu mana pindah ke kolom mana. null bila kartu dilepas di luar kolom, atau di atas
  * sesuatu yang bukan kolom. Pindah ke kolom yang sama ditangani pemanggil (moveApplication mengabaikannya).
@@ -54,6 +128,7 @@ export function dragEndMove(event: BoardDragEndInput): { appId: string; status: 
 // persegi overlay (bukan dari penunjuk). Bawaan `rectIntersection` lalu memilih kolom yang salah.
 // Dua perbaikan: overlay dirender di document.body (portal), dan kolom ditentukan dari posisi penunjuk.
 
+// Bentuk persegi dan wadah secukupnya yang dibutuhkan fungsi deteksi tabrakan. Hanya bidang yang dipakai yang dideklarasikan (structural typing), supaya mudah dibuat palsu di tes.
 interface RectLike { left: number; right: number; top: number; bottom: number }
 interface ContainerLike { id: string | number; disabled?: boolean }
 
@@ -64,6 +139,10 @@ export interface BoardCollisionArgs {
   collisionRect: RectLike | null;
 }
 
+/**
+ * Luas irisan dua persegi, 0 bila tidak bersinggungan. Lebar irisan = (batas kanan terkecil) dikurangi (batas kiri terbesar); tinggi irisan dengan cara serupa.
+ * Irisan hanya bernilai bila lebar dan tinggi sama-sama positif.
+ */
 /** Luas irisan dua persegi; 0 bila tidak bersinggungan. */
 function overlapArea(a: RectLike, b: RectLike): number {
   const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
@@ -72,11 +151,25 @@ function overlapArea(a: RectLike, b: RectLike): number {
 }
 
 /**
+ * Deteksi tabrakan khusus papan: menentukan kolom tujuan seretan. Dipasang ke `DndContext` lewat prop `collisionDetection`.
+ *
+ * Parameter: `args` (kolom yang bisa menerima lepas, persegi tiap kolom, koordinat penunjuk, persegi kartu).
+ * Nilai kembali: daftar `{ id }` kolom yang cocok, yang paling cocok di depan (bentuk yang diminta dnd-kit).
+ * Langkah:
+ * 1. Kumpulkan kolom yang punya persegi dan tidak dinonaktifkan.
+ * 2. Mouse atau sentuhan (ada `pointerCoordinates`): kolom yang MEMUAT titik penunjuk. Di sela kolom atau di luar papan: daftar kosong, jadi kartu
+ *    kembali ke tempat semula.
+ * 3. Keyboard (tanpa penunjuk): hitung luas irisan persegi kartu dengan tiap kolom, buang yang 0, urutkan dari terbesar (`sort((a, b) => b.area - a.area)`).
+ * Efek samping: tidak ada.
+ * Kalau diubah: memakai irisan juga untuk mouse mengembalikan bug kartu mendarat di kolom yang salah.
+ */
+/**
  * Kolom tujuan seretan. Mouse dan sentuhan: kolom yang berisi titik penunjuk; di sela kolom atau di luar papan
  * tidak ada tujuan, jadi kartu kembali ke tempat semula. Keyboard (tanpa penunjuk): kolom yang paling tertimpa
  * persegi kartu. Mengembalikan senarai `{ id }` terurut dari yang paling cocok, bentuk yang dipakai dnd-kit.
  */
 export function boardCollisionDetection(args: BoardCollisionArgs): { id: string | number }[] {
+  // Destructuring objek: mengambil empat bidang dari `args` menjadi variabel lokal bernama sama.
   const { droppableContainers, droppableRects, pointerCoordinates, collisionRect } = args;
   const columns: { id: string | number; rect: RectLike }[] = [];
   for (const c of droppableContainers) {
@@ -100,6 +193,14 @@ export function boardCollisionDetection(args: BoardCollisionArgs): { id: string 
 // ---- status "Terkirim" hanya lewat konfirmasi -------------------------------------------------------------
 
 /**
+ * Apakah pemindahan ini diblokir karena tujuannya "Terkirim"?
+ *
+ * Parameter: `fromStatus` (kolom asal, boleh undefined), `toStatus` (kolom tujuan). Nilai kembali: true bila tujuan `submitted` dan asalnya bukan `submitted`.
+ * Pindah keluar dari Terkirim ke kolom lain tetap boleh; menjatuhkan di kolom Terkirim yang sama tidak diblokir.
+ * Efek samping: tidak ada.
+ * Kalau diubah: menghapus fungsi ini dari `applications.tsx` membuat pengguna bisa menandai lamaran terkirim tanpa bukti agen.
+ */
+/**
  * Kartu tidak bisa dipindah ke "Terkirim" oleh pengguna (Hans, 25 November 2026). Sesi agen berjalan di peramban
  * worker yang tidak bisa dibuka pengguna, jadi status Terkirim hanya datang dari log pengiriman agen atau email.
  * Pindah dari "Terkirim" ke kolom lain tetap boleh.
@@ -108,6 +209,10 @@ export function dropIntoSubmittedBlocked(fromStatus: string | undefined, toStatu
   return toStatus === "submitted" && fromStatus !== "submitted";
 }
 
+/**
+ * Teks dialog yang muncul saat pengguna mencoba memindahkan kartu ke Terkirim (`title`, `description`, `ok`). `description` juga dipakai sebagai pesan galat
+ * oleh `assertClientStatusChangeAllowed`.
+ */
 export const SUBMITTED_BLOCKED_TEXT = {
   title: "Status Terkirim diisi oleh Applify",
   description:
@@ -115,6 +220,13 @@ export const SUBMITTED_BLOCKED_TEXT = {
   ok: "Mengerti",
 } as const;
 
+/**
+ * Penjaga tingkat layanan: melempar galat bila kode klien mencoba menulis status `submitted` langsung ke database.
+ *
+ * Parameter: `targetStatus`. Nilai kembali: tidak ada (`void`); bila `targetStatus === "submitted"` melempar `Error` berisi `SUBMITTED_BLOCKED_TEXT.description`.
+ * Efek samping: melempar galat (pemanggil, `aiApplicationService`, tidak melanjutkan penulisan).
+ * Kalau diubah: menghapus penjaga ini membuat blokir hanya ada di antarmuka, sehingga pemanggil lain di browser bisa melewatinya.
+ */
 /**
  * Penjaga tingkat layanan (FE-05): mencegah pemanggil browser menulis status `submitted` secara langsung ke DB
  * maupun memicu notifikasi Telegram/email tanpa bukti pengiriman agen atau email resmi.
@@ -127,16 +239,31 @@ export function assertClientStatusChangeAllowed(targetStatus: string): void {
 
 // ---- teks pembaca layar (bawaan dnd-kit berbahasa Inggris) -------------------------------------------------
 
+/**
+ * Petunjuk untuk pembaca layar (diberikan ke dnd-kit lewat prop `accessibility`). Bawaan dnd-kit berbahasa Inggris, jadi diganti dengan teks Indonesia.
+ */
 export const BOARD_SCREEN_READER_INSTRUCTIONS =
   "Untuk memindahkan kartu, tekan Spasi atau Enter, geser dengan tombol panah, lalu tekan Spasi atau Enter lagi untuk menjatuhkannya di kolom. Tekan Esc untuk membatalkan.";
 
+/**
+ * Deskripsi peran elemen untuk pembaca layar (atribut ARIA `roleDescription`) pada kartu yang bisa diseret.
+ */
 export const BOARD_ROLE_DESCRIPTION = "kartu yang bisa dipindahkan";
 
+// Bentuk event seretan secukupnya untuk pengumuman: kartu aktif, dan area tempat penunjuk berada (boleh kosong).
 interface DragRef {
   active: { id: string | number };
   over?: { id: string | number } | null;
 }
 
+/**
+ * Membuat empat pengumuman pembaca layar (angkat, di atas kolom, jatuh, batal) berbahasa Indonesia.
+ *
+ * Parameter: `titleOf` (fungsi yang memberi judul kartu dari id; disediakan komponen). Nilai kembali: objek berisi `onDragStart`, `onDragOver`,
+ * `onDragEnd`, `onDragCancel`, masing-masing fungsi `event -> teks`.
+ * Langkah: nama kartu dari `titleOf`; nama kolom dari `APPLICATION_STATUS_LABEL` (bila tidak ada, `?? String(id)` memakai id apa adanya).
+ * Efek samping: tidak ada. `??` = pakai nilai kanan bila kiri null/undefined.
+ */
 /** Pengumuman seretan berbahasa Indonesia; `titleOf` memberi judul kartu, label kolom dari statusLabels. */
 export function boardAnnouncements(titleOf: (id: string) => string) {
   const title = (e: DragRef) => titleOf(String(e.active.id));

@@ -88,7 +88,7 @@ export interface FilterableApp {
  * 1. `?? ""` (nullish coalescing) mengganti null/undefined dengan teks kosong; lalu `.trim()` membuang spasi tepi.
  * 2. Teks kosong -> null (tidak ada penanda).
  * 3. Untuk tiap kata di OUTCOME_PRESETS, penanda dianggap ada bila teks (a) sama persis dengan kata itu, atau
- *    (b) diawali "Kata:", atau (c) diawali "Kata -" (tanda hubung), atau (d) diawali "Kata —" (tanda pisah panjang).
+ *    (b) diawali "Kata:", atau (c) diawali "Kata -" (tanda hubung), atau (d) diawali "Kata" lalu spasi dan tanda pisah panjang (em dash).
  * 4. Kembalikan penanda pertama yang cocok; bila tidak ada yang cocok kembalikan null.
  *
  * Kasus tepi: "Wawancaranya besok" TIDAK dianggap penanda karena tidak diikuti ":" atau " -". Huruf besar kecil dibedakan
@@ -136,8 +136,8 @@ export function applyOutcomePreset(currentNote: string | null | undefined, prese
   if (!raw) return preset;
   const existing = extractOutcomeTag(raw);
   if (!existing) return `${preset}: ${raw}`;
-  // Regex /^[:\s—-]+/ : ^ = awal teks; [...] = satu karakter dari kelompok ini (titik dua, spasi, tanda pisah panjang
-  // "—", tanda hubung "-", yang terakhir ditaruh paling belakang agar dibaca sebagai karakter biasa, bukan rentang);
+  // Regex pada baris di bawah : ^ = awal teks; [...] = satu karakter dari kelompok ini (titik dua, spasi, tanda pisah
+  // panjang (em dash), tanda hubung "-", yang terakhir ditaruh paling belakang agar dibaca sebagai karakter biasa, bukan rentang);
   // + = satu atau lebih berturut-turut. Jadi yang dibuang hanya pemisah di depan sisa catatan.
   const rest = raw.slice(existing.length).replace(/^[:\s—-]+/, "").trim();
   return rest ? `${preset}: ${rest}` : preset;
