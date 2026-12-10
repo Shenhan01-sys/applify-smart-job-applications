@@ -1,32 +1,121 @@
+/**
+ * src/routes/applications.tsx : halaman LAMARAN SAYA (URL: /applications). Menampilkan semua draf dan lamaran pengguna
+ * dalam dua tampilan: papan Kanban (kolom per status, kartu bisa diseret) dan daftar. Dari kartu atau baris, pengguna
+ * membuka jendela detail berisi surat lamaran AI, skill yang disorot, catatan strategi, status agen, bukti pengiriman,
+ * tombol ajukan ke persetujuan, serta catatan hasil (wawancara, tawaran, ditolak) dan penanda tindak lanjut.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `applications.tsx` di src/routes otomatis menjadi URL `/applications` (daftar rute dibuat generator ke
+ * src/routeTree.gen.ts, mirip routes/web.php Laravel tetapi tanpa ditulis tangan). `beforeLoad` bertindak seperti
+ * middleware `auth`: tanpa sesi login, pengguna dialihkan ke /login.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Langkah "pantau status" sesudah Lamar dengan AI (src/components/AIApplyModal.tsx) dan Setujui (src/routes/approvals.tsx).
+ * Memanggil:
+ *   - src/services/aiApplicationService.ts : `getApplications`, `updateStatus`, `markFollowUpSent`, `updateCompanyResponse`
+ *     (tabel `ai_applications` lewat Supabase).
+ *   - src/services/formGapService.ts : `getApplyState` membaca log percobaan agen (isian kosong, hasil, bukti).
+ *   - src/services/approvalService.ts : `requestApprovalForDraft` dan `getPendingApprovalFor` (backend Fastify, /api/approvals).
+ *   - src/services/automationApi.ts : `getApprovalHistory` untuk tahu persetujuan mana yang masih berlaku.
+ *   - src/components/QueuePanel.tsx (antrean agen), AgentEvidence, AgentManualSubmit, OutcomeActions (kartu bantu).
+ *   - Banyak fungsi murni di src/lib (dashboardStats, needsCheck, boardDnd, formGaps, applicationAttempts, followUp,
+ *     manualSubmit, staleAttempt, applicationFilters, applicationCards, statusLabels, agentApplyStatus).
+ * Dites oleh: tests/applicationsPage.test.ts, tests/boardDnd.test.ts, tests/gel6ApplicationTracking.test.ts, tests/needsCheck.test.ts
+ * dan lainnya (beberapa membaca file ini sebagai teks, jadi komentar baru tidak boleh memuat pola yang dilarang tes).
+ *
+ * ANALOGI LARAVEL
+ * Satu file = view Blade + Controller kecil. `aiApplicationService.getApplications()` ~ `AiApplication::with('job')->get()`.
+ * Kolom Kanban ~ `groupBy('status')` pada koleksi. State React (useState) ~ properti Livewire: bila berubah, tampilan
+ * digambar ulang tanpa memuat ulang halaman.
+ *
+ * DAFTAR ISI
+ *   - Route, isMockMode, statusConfig, jobOf, ApprovalUi : rute dan konstanta pembantu.
+ *   - FormGapBadge, FillYourselfBadge, NeedsCheckBadge, DuplicateNote : lencana kecil di kartu.
+ *   - DraggableKanbanCard, DroppableColumn : kartu yang bisa diseret dan kolom tujuan (pustaka dnd-kit).
+ *   - AppListRow : baris tampilan daftar.
+ *   - AppsPage : komponen halaman (diekspor). Bagian utamanya:
+ *       loadApplications, reloadAfterApply : memuat daftar.
+ *       efek skill profil, efek persetujuan, efek log agen : data pelengkap.
+ *       moveApplication, handleDragStart, handleDragEnd : memindah status (kartu dipindah dulu, dikembalikan bila gagal).
+ *       handleRequestApproval : mengajukan draf ke antrean persetujuan.
+ *       handleFollowUp, handleSaveCompanyResponse : catatan tindak lanjut dan hasil.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Apa yang terjadi bila kartu diseret ke kolom lain tetapi penyimpanan ke database gagal?
+ *   J: `moveApplication` memakai "optimistic update": kartu dipindah di layar dulu supaya terasa cepat, lalu status
+ *      disimpan. Bila gagal, status dikembalikan ke nilai semula dan toast galat muncul.
+ *   T: Kenapa kolom "Terkirim" tidak bisa dijatuhi kartu secara manual?
+ *   J: Status itu hanya boleh diisi Applify (agen atau email) sebagai bukti nyata terkirim. `dropIntoSubmittedBlocked`
+ *      mencegahnya dan dialog menjelaskan alasannya.
+ *   T: Apakah halaman ini bisa mengirim lamaran?
+ *   J: Tidak. Tombol "Ajukan ke Persetujuan" hanya memasukkan draf ke antrean persetujuan; lamaran baru dikerjakan agen
+ *      sesudah pengguna menyetujuinya di /approvals.
+ *   T: Apa fungsi variabel `alive` pada beberapa useEffect?
+ *   J: Penanda pembatalan. Bila komponen sudah ditutup atau efek dijalankan ulang sebelum jawaban jaringan tiba, hasilnya
+ *      tidak dipakai (mencegah mengubah state yang sudah tidak relevan).
+ */
+
+// createFileRoute = membuat rute berbasis file; redirect = mengalihkan halaman; Link = tautan internal tanpa muat ulang halaman.
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+// Hook React. useState = variabel yang bila berubah menggambar ulang layar; useEffect = kode yang jalan sesudah layar digambar
+// dan saat dependensinya berubah; useCallback = menyimpan fungsi agar identitasnya tetap sama; useMemo = menyimpan hasil
+// hitungan agar tidak diulang bila masukannya sama.
 import { useState, useEffect, useCallback, useMemo } from "react";
+// createPortal = menggambar elemen di luar pohon komponen (di sini ke <body>) supaya posisi `fixed` tidak ikut tergeser animasi induk.
 import { createPortal } from "react-dom";
+// Klien Supabase bersama; di file ini dipakai untuk memeriksa sesi (beforeLoad) dan mengambil pengguna aktif.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman aplikasi (menu samping dan kepala).
 import AppShell from "@/components/app/AppShell";
+// aiApplicationService = akses tabel `ai_applications`; APPLICATION_STATUSES = urutan status kolom papan; tipe data lamaran dan status.
 import { aiApplicationService, APPLICATION_STATUSES, type AIApplicationData, type ApplicationStatus } from "@/services/aiApplicationService";
+// Data lamaran contoh untuk mode demo (VITE_MOCK_MODE).
 import { mockAIApplications } from "@/mocks/mockData";
+// Panel antrean tugas agen di bawah papan.
 import { QueuePanel } from "@/components/QueuePanel";
+// Layar galat dengan tombol Coba lagi.
 import { ErrorState } from "@/components/ErrorState";
+// describeError = mengubah galat menjadi pesan Indonesia yang ramah pengguna.
 import { describeError } from "@/lib/authErrors";
+// Label status berbahasa Indonesia (kode status di database tetap Inggris: draft, ready, submitted, ...).
 import { FILL_YOURSELF_LABEL, NO_FIELDS_FILLED_TEXT, applicationStatusLabel } from "@/lib/statusLabels";
+// canRequestApproval(status) = apakah draf dengan status itu boleh diajukan ke persetujuan.
 import { canRequestApproval } from "@/lib/draftApproval";
+// Hitungan yang SAMA dengan penghitung di Beranda (dashboard), supaya angka kedua layar konsisten.
 import { applicationSentNote, groupByStatus, isApplicationSent, summarizeApplications } from "@/lib/dashboardStats";
+// highlightedSkills = menyaring "Skill yang Disorot" terhadap skill profil; profileSkillList = daftar skill profil.
 import { highlightedSkills, profileSkillList } from "@/lib/matchScore";
+// profileService = akses data profil (dipakai untuk membaca skill profil).
 import { profileService } from "@/services/profileService";
+// Aturan tampilan kartu: mendeteksi lowongan ganda, label urutan, dan nama lowongan yang aman.
 import { duplicateApplications, duplicateLabel, jobDisplay, type DuplicateInfo } from "@/lib/applicationCards";
+// Kelas CSS tinggi kolom papan dan daftar kartu.
 import { BOARD_COLUMN_CLASS, BOARD_LIST_CLASS } from "@/lib/boardLayout";
+// Teks petunjuk data pribadi yang kosong dan label tautan ke Pengaturan Agen.
 import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from "@/lib/personalData";
+// Aturan murni atas log percobaan agen: percobaan per lamaran, isian terisi, apakah perlu diisi sendiri, tugas terkirim.
 import { attemptForApplication, fieldsFilledByQueueJob, needsFillYourself, sentQueueJobIds, type ApplyAttempt, type FormGaps } from "@/lib/formGaps";
+// getApplyState = membaca log percobaan agen dari database untuk daftar lowongan (satu panggilan untuk semuanya).
 import { getApplyState } from "@/services/formGapService";
+// Menampilkan bukti dari agen (tangkapan layar dan isian yang terisi).
 import AgentEvidence from "@/components/AgentEvidence";
+// Tombol dan panel kirim manual bila agen berhenti sebelum Kirim.
 import AgentManualSubmit from "@/components/AgentManualSubmit";
+// Teks dan fungsi masa berlaku persetujuan (liveApprovalIds menyaring persetujuan yang masih berlaku).
 import { APPROVAL_VALID_TEXT, STALE_APPROVAL_TEXT, liveApprovalIds } from "@/lib/approvalExpiry";
+// attemptsForApplications = memisahkan percobaan agen per lamaran (bukan per lowongan) berdasarkan jendela waktu.
 import { attemptsForApplications } from "@/lib/applicationAttempts";
+// Tombol hasil akhir di kartu (sudah terkirim, tutup, ulangi).
 import OutcomeActions from "@/components/OutcomeActions";
+// automationApi = pembungkus panggilan HTTP ke backend Fastify.
 import { automationApi } from "@/services/automationApi";
+// describeLogOutcome = menerjemahkan log percobaan terakhir menjadi label, petunjuk, dan nada (terkirim, belum terverifikasi, dst.).
 import { describeLogOutcome } from "@/lib/agentApplyStatus";
+// Fakta log agen dan pemeriksa apakah ada bukti yang layak ditampilkan.
 import { hasAgentEvidence, type AgentLogFacts } from "@/lib/agentEvidence";
+// Penentu apakah agen menunggu kode keamanan dari email.
 import { awaitingCodeState } from "@/lib/securityCode";
+// Label dan aturan status "Perlu dicek": situs meminta kode keamanan email yang tidak sampai ke agen.
 import {
   NEEDS_CHECK_APPROVALS_LABEL,
   NEEDS_CHECK_BOARD_COLUMN,
@@ -39,20 +128,32 @@ import {
   groupForBoard,
   isNeedsCheckApplication,
 } from "@/lib/needsCheck";
+// questionsToAnswer = daftar pertanyaan wajib yang belum bisa dijawab agen.
 import { questionsToAnswer } from "@/lib/formQuestions";
+// Aturan tindak lanjut: lencana jatuh tempo, status sesudah ditandai, dan lencana "sudah ditindaklanjuti".
 import {
   FOLLOW_UP_DONE_LABEL,
   followUpBadge,
   nextStatusAfterFollowUpSent,
   showFollowUpDoneBadge,
 } from "@/lib/followUp";
+// Aturan kirim manual: apakah ditandai terkirim manual, keadaan tombol manual, dan pembersih URL lowongan.
 import { isManualSent, manualSubmitState, safeJobUrl } from "@/lib/manualSubmit";
+// Catatan untuk percobaan agen lama yang sudah tidak relevan.
 import { STALE_ATTEMPT_TOGGLE_LABEL, staleAttemptNote } from "@/lib/staleAttempt";
+// Pencarian dan penyaringan lamaran, serta tag hasil (Wawancara, Tawaran, dst.) di dalam catatan.
 import { applyOutcomePreset, extractOutcomeTag, filterApplications, OUTCOME_PRESETS, type OutcomePreset } from "@/lib/applicationFilters";
+// approvalService = mengajukan draf ke antrean persetujuan lewat backend; getPendingApprovalFor = apakah draf sudah menunggu.
 import { describeApprovalError, getPendingApprovalFor, requestApprovalForDraft } from "@/services/approvalService";
+// Dialog (jendela modal) gaya shadcn/ui di atas Radix: Esc menutup, fokus terkunci, dibaca pembaca layar.
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// toast dari pustaka sonner = notifikasi kecil di pojok layar.
 import { toast } from "sonner";
+// Pustaka @dnd-kit/core untuk seret dan lepas: DndContext (pembungkus), sensor (mouse, sentuhan, keyboard),
+// useDraggable dan useDroppable (menandai kartu dan kolom), DragOverlay (kartu bayangan yang mengikuti penunjuk).
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent, useDraggable, useDroppable } from "@dnd-kit/core";
+// Konstanta dan fungsi murni papan: ambang seretan, teks aksesibilitas, deteksi tabrakan, hasil seret, dan larangan
+// menjatuhkan kartu ke kolom Terkirim.
 import {
   BOARD_MOUSE_CONSTRAINT,
   BOARD_ROLE_DESCRIPTION,
@@ -64,6 +165,7 @@ import {
   dragEndMove,
   dropIntoSubmittedBlocked,
 } from "@/lib/boardDnd";
+// Ikon dari pustaka lucide-react.
 import {
   LayoutGrid,
   List,
@@ -82,10 +184,17 @@ import {
   ShieldCheck,
   ChevronDown,
 } from "lucide-react";
+// loginSearchWithRedirect = menyusun `?redirect=<alamat asal>` agar sesudah login pengguna kembali ke halaman ini.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 
+// isMockMode : true bila build memakai data demo (VITE_MOCK_MODE="true"). Dibaca saat dipanggil.
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Route : rute `/applications`. `beforeLoad` memeriksa sesi login (kecuali mode demo) dan mengalihkan ke /login bila
+ * tidak ada; `head` mengatur judul tab; `component` = AppsPage (fungsi dideklarasikan di bawah; fungsi biasa "terangkat"
+ * sehingga boleh dipakai sebelum barisnya).
+ */
 export const Route = createFileRoute("/applications")({
   beforeLoad: async ({ location }) => {
     if (isMockMode()) return;
@@ -96,6 +205,7 @@ export const Route = createFileRoute("/applications")({
   component: AppsPage,
 });
 
+// statusConfig (di bawah): peta status -> warna lencana (`color`), warna titik kepala kolom (`dot`), dan ikon.
 // Kode status tetap bahasa Inggris di database; hanya label tampilannya yang Indonesia (statusLabels.ts).
 // `dot`: penanda warna kecil di kepala kolom papan (REQ-049: kepala kolom tidak lagi berupa blok warna penuh).
 const statusConfig: Record<string, { color: string; dot: string; icon: any }> = {
@@ -107,12 +217,16 @@ const statusConfig: Record<string, { color: string; dot: string; icon: any }> = 
   closed: { color: "bg-[#6B6B6B] text-white", dot: "bg-[#A3A3A3]", icon: X },
 };
 
+// jobOf : mengambil data lowongan yang menempel pada satu lamaran (properti `jobs` hasil join `select("*, jobs(*)")` di aiApplicationService.getApplications). Dibaca lewat cast `as any`
+// karena properti itu tidak ada di tipe AIApplicationData.
 const jobOf = (app: AIApplicationData) => (app as any).jobs as { title?: string; company?: string; platform_source?: string | null; external_url?: string | null } | undefined;
 
+// ApprovalUi (di bawah): "discriminated union" keadaan tombol persetujuan di jendela detail: idle, checking, none, pending (membawa id), unknown.
 // Persetujuan untuk draf yang dibuka di jendela detail: belum diperiksa, sedang diperiksa, belum ada, sudah menunggu,
 // atau antreannya tidak bisa diperiksa (tombol tetap ada; pengajuan memeriksa lagi dan melaporkan galatnya sendiri).
 type ApprovalUi = { state: "idle" } | { state: "checking" } | { state: "none" } | { state: "pending"; id: string } | { state: "unknown" };
 
+// FormGapBadge : lencana kuning "Perlu dilengkapi" (jumlah isian wajib yang masih kosong). `sr-only` = teks hanya untuk pembaca layar.
 // Lencana untuk lamaran "Siap dikirim" yang formulirnya masih punya isian wajib kosong (dari log percobaan agen).
 function FormGapBadge({ gaps }: { gaps: FormGaps }) {
   const detail = `${gaps.remaining.length} isian wajib masih kosong`;
@@ -125,6 +239,7 @@ function FormGapBadge({ gaps }: { gaps: FormGaps }) {
   );
 }
 
+// FillYourselfBadge : lencana "Isi sendiri di situs", saat agen tidak berhasil mengisi satu isian pun.
 // Lencana bila agen tidak berhasil mengisi satu isian pun (halaman mungkin meminta masuk): lamaran belum
 // terkirim, pengguna mengisi sendiri di situs lowongan. Dasarnya log percobaan terbaru (reason no_fields_filled).
 function FillYourselfBadge() {
@@ -137,6 +252,7 @@ function FillYourselfBadge() {
   );
 }
 
+// NeedsCheckBadge : lencana "Perlu dicek" (kode keamanan email tidak sampai ke agen).
 // Lencana "Perlu dicek": situs lowongan meminta kode keamanan lewat email dan kodenya tidak sampai ke agen (lib/needsCheck.ts).
 // Kartunya berstatus ready di database dan ditampilkan di kolom Perlu tindak lanjut.
 function NeedsCheckBadge() {
@@ -153,12 +269,21 @@ function NeedsCheckBadge() {
   );
 }
 
+// DuplicateNote : catatan kecil urutan dan waktu bila lowongan yang sama punya lebih dari satu lamaran. Mengembalikan null bila tidak ada info.
 // Baris kecil untuk kartu yang lowongannya muncul lebih dari sekali: urutan dan waktu dibuat (lib/applicationCards.ts).
 function DuplicateNote({ info, className = "" }: { info?: DuplicateInfo; className?: string }) {
   if (!info) return null;
   return <p className={`text-xs text-muted-foreground/80 ${className}`}>{duplicateLabel(info)}</p>;
 }
 
+/**
+ * DraggableKanbanCard : satu kartu lamaran di papan, bisa diseret.
+ * Props : `app` (data lamaran), `gaps` (isian kosong), `fillYourself`, `needsCheck`, `duplicate` (info lowongan ganda),
+ * `onOpen` (membuka jendela detail). Mengembalikan JSX.
+ * `useDraggable` dari dnd-kit memberi `attributes` dan `listeners` (ditempel ke area seret), `setNodeRef` (mengaitkan elemen),
+ * dan `isDragging` (kartu asal dibuat setengah transparan; yang mengikuti penunjuk adalah DragOverlay). Tombol pembuka detail
+ * di kartu menghentikan perambatan kejadian mouse, sentuh, dan keyboard supaya menekannya tidak memulai seretan.
+ */
 function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, onOpen }: { app: AIApplicationData; gaps?: FormGaps; fillYourself?: boolean; needsCheck?: boolean; duplicate?: DuplicateInfo; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: app.id, data: app, attributes: { roleDescription: BOARD_ROLE_DESCRIPTION } });
   // Kartu asal tetap di tempat dan memudar; yang mengikuti penunjuk hanya DragOverlay (tanpa transform di sini).
@@ -247,6 +372,10 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
   );
 }
 
+/**
+ * DroppableColumn : satu kolom status sebagai area tujuan seretan. `useDroppable({ id: status })` membuat kolom ini
+ * dikenali sebagai tujuan; `isOver` true saat kartu berada di atasnya (kolom diberi garis biru). `children` = kartu-kartunya.
+ */
 function DroppableColumn({ status, apps, children }: {
   status: string; apps: AIApplicationData[]; children: React.ReactNode;
 }) {
@@ -278,6 +407,7 @@ function DroppableColumn({ status, apps, children }: {
   );
 }
 
+// AppListRow : satu baris tampilan daftar (juga dipakai di layar sempit sebagai pengganti papan).
 function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSkills, onOpen }: { app: AIApplicationData; gaps?: FormGaps; fillYourself?: boolean; needsCheck?: boolean; duplicate?: DuplicateInfo; profileSkills: readonly string[] | null; onOpen: () => void }) {
   const config = statusConfig[app.status] ?? statusConfig.draft;
   const job = jobOf(app);
@@ -329,7 +459,29 @@ function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSki
   );
 }
 
+/**
+ * AppsPage : komponen halaman /applications (diekspor agar bisa diimpor langsung).
+ *
+ * Tanpa props. Mengembalikan JSX: AppShell berisi judul dan ringkasan angka, pilihan tampilan, kotak cari dan saring,
+ * papan atau daftar, panel antrean agen, dan dua dialog (penjelasan "Terkirim", dan detail lamaran).
+ *
+ * State utama (useState): applications (daftar), loading dan loadError, view ("kanban" atau "list"; di layar sempit
+ * awalnya list), selectedApp (lamaran yang dibuka di jendela detail), searchQuery dan statusFilter, noteDraft (catatan
+ * yang sedang diketik), approvalUi (keadaan tombol persetujuan), formGaps, attempts, agentFacts, logRowsByJob (hasil
+ * percobaan agen), liveApprovals (persetujuan yang masih berlaku), profileSkills.
+ *
+ * Alur kerja:
+ *   1. Saat dibuka, `loadApplications` membaca daftar lamaran dari Supabase.
+ *   2. Efek lain membaca skill profil, log percobaan agen (`getApplyState`), dan persetujuan yang masih berlaku.
+ *   3. Daftar dikelompokkan per status (`groupByStatus`, `groupForBoard`); kartu "Perlu dicek" ikut kolom "Perlu tindak lanjut".
+ *   4. Pengguna dapat mencari, menyaring, menyeret kartu, atau membuka detail untuk mengajukan ke persetujuan dan mencatat hasil.
+ *
+ * Efek samping : membaca dan menulis tabel `ai_applications`, memanggil backend (persetujuan), menampilkan toast.
+ * Kalau diubah: mengganti `groupForBoard` menjadi `groupByStatus` untuk papan membuat kartu "Perlu dicek" muncul di kolom
+ * "Siap dikirim" lagi; menghapus rollback di moveApplication membuat kartu tetap di kolom baru walau penyimpanan gagal.
+ */
 export function AppsPage() {
+    // KELOMPOK STATE (useState): masing-masing pasangan [nilai, pengubah]. Memanggil pengubah menggambar ulang komponen.
   const [applications, setApplications] = useState<AIApplicationData[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -369,6 +521,9 @@ export function AppsPage() {
   // Edge Function) masih memuat skill lowongan yang tidak ada di profil (temuan 30, uji klik 21 November 2026).
   // null = belum dimuat atau gagal dimuat (hanya penyaring frasa yang berlaku); mode demo tidak memakainya.
   const [profileSkills, setProfileSkills] = useState<string[] | null>(null);
+    // Efek: memuat skill profil sekali saat halaman dibuka (array dependensi [] = hanya sekali). Pola `(async () => { ... })()`
+    // = fungsi async yang langsung dipanggil (efek tidak boleh async langsung). `alive` = penanda pembatalan; fungsi
+    // pembersih (return) menurunkannya saat komponen ditutup agar jawaban yang terlambat tidak dipakai.
   useEffect(() => {
     if (isMockMode()) return;
     let alive = true;
@@ -387,6 +542,8 @@ export function AppsPage() {
     };
   }, []);
 
+    // Efek: setiap kali lamaran yang dibuka (selectedId) atau statusnya berubah, cek apakah draf itu sudah menunggu
+    // persetujuan. Hasilnya menentukan isi tombol di jendela detail ("Ajukan..." atau "Buka Persetujuan").
   // Draf yang belum dikirim: periksa apakah sudah menunggu persetujuan, supaya tidak diajukan dua kali.
   const selectedId = selectedApp?.id;
   const selectedStatus = selectedApp?.status;
@@ -411,6 +568,7 @@ export function AppsPage() {
     };
   }, [selectedId, selectedStatus]);
 
+    // Efek: saat jendela detail dibuka, baca riwayat persetujuan (maksimal 100) dan simpan id yang masih berlaku. Gagal = null (tidak menyembunyikan tautan).
   // Persetujuan yang masih berlaku, dibaca saat jendela detail dibuka. Pertanyaan, kode, dan jalankan ulang hanya
   // ditawarkan untuk persetujuan yang masih berlaku; yang kedaluwarsa ada di Riwayat dan tidak bisa dijawab lagi
   // (audit Gemini 26 November 2026: kartu IDEKU mengarah ke Persetujuan padahal persetujuannya sudah kedaluwarsa).
@@ -430,6 +588,13 @@ export function AppsPage() {
     };
   }, [selectedId]);
 
+    /**
+     * handleRequestApproval : mengajukan satu draf ke antrean persetujuan.
+     * Parameter : `app`. Langkah: (1) tandai sibuk dan kosongkan galat; (2) `requestApprovalForDraft` memanggil backend dengan
+     * data lowongan dan surat; (3) status tombol menjadi "pending" dan toast sukses (draf baru, atau sudah ada di antrean);
+     * (4) bila gagal, pesan galat tampil di jendela dan lewat toast; (5) `finally` selalu mematikan tanda sibuk.
+     * Tidak mengirim lamaran sama sekali; lamaran baru jalan sesudah Setujui di /approvals.
+     */
   const handleRequestApproval = async (app: AIApplicationData) => {
     const job = jobOf(app);
     setApprovalBusy(true);
@@ -456,6 +621,7 @@ export function AppsPage() {
     }
   };
 
+    // viewOrder dipakai menentukan arah animasi saat pindah tampilan (papan ke daftar = geser ke kanan).
   const viewOrder: ("kanban" | "list")[] = ["kanban", "list"];
   const handleViewChange = (newView: "kanban" | "list") => {
     const currentIndex = viewOrder.indexOf(view);
@@ -465,6 +631,7 @@ export function AppsPage() {
     setViewKey(k => k + 1);
   };
 
+    // Sensor seret: mouse (mulai setelah bergeser 8 piksel), sentuhan (ditahan 250 ms dulu), dan keyboard. Detail ambang ada di lib/boardDnd.ts.
   // Mouse, sentuhan, dan keyboard (lib/boardDnd.ts). Bukan PointerSensor: seretan jari dibatalkan peramban saat halaman menggulir.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: BOARD_MOUSE_CONSTRAINT }),
@@ -472,6 +639,8 @@ export function AppsPage() {
     useSensor(KeyboardSensor),
   );
 
+    // loadApplications : memuat semua lamaran. `useCallback(..., [])` membuat fungsinya stabil. Di mode demo memakai data contoh.
+    // Galat: daftar dikosongkan dan pesan ditampilkan dengan tombol Coba lagi. `finally` mematikan layar Memuat.
   const loadApplications = useCallback(async () => {
     setLoading(true);
     setLoadError("");
@@ -491,10 +660,13 @@ export function AppsPage() {
     }
   }, []);
 
+    // Muat daftar sekali saat halaman dibuka (efek berjalan lagi hanya bila loadApplications berubah, yang tidak terjadi).
   useEffect(() => {
     loadApplications();
   }, [loadApplications]);
 
+    // reloadAfterApply (di bawah): dipanggil QueuePanel saat tugas apply selesai. Memuat ulang daftar tanpa layar Memuat,
+    // menjaga jendela detail yang terbuka (`find` mencari versi baru lamaran yang sama), dan menaikkan `applyReloads` supaya log dibaca lagi.
   // Tugas apply di antrean baru selesai: worker sudah mengubah lamaran dan menulis log percobaan, padahal daftar
   // ini dimuat sekali saat halaman dibuka. Muat ulang tanpa kerangka pemuatan; bila gagal, daftar yang ada
   // dipertahankan (galatnya hanya dicatat). Pembacaan log ikut diulang lewat applyReloads, dalam satu render
@@ -511,6 +683,9 @@ export function AppsPage() {
     }
   }, []);
 
+    // agentJobKey (di bawah): gabungan id lowongan unik yang diurutkan, dipakai sebagai kunci efek: `new Set` membuang duplikat,
+    // `sort` membuat urutan stabil, `join(",")` menjadikannya satu teks agar perbandingan efek sederhana.
+    // Efek sesudahnya memanggil `getApplyState` (log percobaan agen) setiap kunci atau `applyReloads` berubah, memakai pola `alive` yang sama.
   // Semua lamaran yang punya lowongan: ambil hasil percobaan agen dari log (kekurangan isian, apakah agen tidak
   // mengisi apa pun, dan bukti pengiriman untuk lamaran yang sudah terkirim). Tidak memblokir halaman; bila gagal,
   // lencana, daftar kekurangan, dan bukti tidak tampil dan halaman tetap berfungsi. Lencana dan daftar kekurangan
@@ -551,6 +726,8 @@ export function AppsPage() {
     };
   }, [agentJobKey, applyReloads]);
 
+    // Turunan dari `attempts` (di-memoize) untuk panel antrean, lalu `perApplication` = percobaan dan fakta per LAMARAN (bukan
+    // per lowongan). fillYourselfFor dan needsCheckFor menentukan lencana yang tampil.
   // Id tugas antrean -> isian yang terisi pada percobaan itu, untuk petunjuk tugas apply yang selesai tanpa
   // mengisi apa pun. Hanya percobaan terbaru per lowongan yang dikenal; tugas lama tidak diberi petunjuk khusus.
   // Dihitung dari aturan yang sama dengan lencana kartu (needsFillYourself): label antrean dan lencana tidak bisa berbeda.
@@ -572,6 +749,8 @@ export function AppsPage() {
   // ready; kartunya hanya ditampilkan di kolom Perlu tindak lanjut dan hitungan terkirim tidak berubah.
   const needsCheckFor = (app: AIApplicationData) => isNeedsCheckApplication(app, perApplication[app.id]?.facts, !!attemptOf(app));
 
+    // handleFollowUp : menandai bahwa pengguna sudah menindaklanjuti sendiri (tidak mengirim email). Di mode demo hanya mengubah state lokal;
+    // selain itu memanggil `markFollowUpSent`, memperbarui jendela detail, lalu memuat ulang.
   // "Tandai: Sudah Kutindaklanjuti" hanya mencatat bahwa pengguna sendiri sudah follow-up. Applify tidak
   // mengirim email follow-up. Status `submitted` tetap di kolom Terkirim, dan kartu di `follow_up`
   // dikembalikan ke `submitted` agar tidak lagi masuk hitungan "Perlu tindak lanjut" (UX-P7-02).
@@ -596,6 +775,9 @@ export function AppsPage() {
     }
   };
 
+    // moveApplication : memindah status satu lamaran dengan OPTIMISTIC UPDATE. Langkah: abaikan bila tidak ada atau status sama;
+    // tolak (tampilkan dialog) bila tujuannya Terkirim; ubah di layar dulu; simpan lewat `updateStatus`; bila gagal kembalikan
+    // `previousStatus` dan tampilkan toast galat. `useCallback(..., [applications])`: fungsi dibuat ulang bila daftar berubah.
   // Pindah status (seret kartu atau pilih dari daftar). Kartu dipindah dulu di layar; bila gagal tersimpan,
   // dikembalikan dan pengguna diberi tahu lewat toast.
   const moveApplication = useCallback((appId: string, targetStatus: ApplicationStatus) => {
@@ -619,11 +801,15 @@ export function AppsPage() {
     });
   }, [applications]);
 
+    // handleDragStart : mengingat kartu yang sedang diseret agar DragOverlay bisa menggambar bayangannya.
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const app = applications.find(a => a.id === event.active.id);
     if (app) setActiveDragApp(app);
   }, [applications]);
 
+    // handleDragEnd : kartu dilepas. `dragEndMove(event)` menerjemahkan hasil seretan menjadi { appId, status } atau null (dijatuhkan di luar kolom).
+    // Dua kasus khusus ditolak: kartu "Perlu dicek" ke kolom Perlu tindak lanjut (status aslinya tidak boleh berubah) dan
+    // kartu ke kolom Terkirim. Selain itu `moveApplication` dijalankan.
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     setActiveDragApp(null);
     const move = dragEndMove(event);
@@ -643,10 +829,13 @@ export function AppsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applications, moveApplication, perApplication]);
 
+    // stats : ringkasan angka (total, terkirim, perlu tindak lanjut, sudah dibalas) untuk satu baris di bawah judul.
   // Hitungan yang sama dengan penghitung Beranda (lib/dashboardStats.ts): "Terkirim" mencakup semua lamaran yang sudah
   // dikirim (Terkirim, Perlu tindak lanjut, Sudah dibalas, dan Ditutup yang pernah dikirim), bukan hanya kolom Terkirim.
   const stats = summarizeApplications(applications);
 
+    // filteredApps : daftar sesudah pencarian dan saringan status. Saringan "Siap dikirim" dan "Perlu tindak lanjut" mengikuti
+    // kolom papan (supaya kartu "Perlu dicek" tersaring dengan benar), saringan lain lewat `filterApplications`.
   const filteredApps = useMemo(() => {
     // Saringan Siap dikirim dan Perlu tindak lanjut mengikuti kolom papan, jadi kartu "Perlu dicek" ikut Perlu tindak lanjut.
     const byBoardColumn = statusFilter === "ready" || statusFilter === NEEDS_CHECK_BOARD_COLUMN;
@@ -658,10 +847,13 @@ export function AppsPage() {
   }, [applications, searchQuery, statusFilter, perApplication]);
   const hasActiveFilter = searchQuery.trim() !== "" || statusFilter !== "all";
 
+    // Menyalin catatan lamaran yang dibuka ke kotak ketik setiap lamaran atau isi catatannya berubah.
   useEffect(() => {
     setNoteDraft(selectedApp?.company_response ?? "");
   }, [selectedApp?.id, selectedApp?.company_response]);
 
+    // handleSaveCompanyResponse : menyimpan hasil dan catatan (mis. tag "Wawancara" + teks). Memanggil `updateCompanyResponse`,
+    // memperbarui daftar dan jendela detail secara lokal, lalu toast. `finally` mematikan tanda menyimpan.
   const handleSaveCompanyResponse = async (rawValue: string) => {
     if (!selectedApp) return;
     setSavingNote(true);
@@ -682,6 +874,9 @@ export function AppsPage() {
     }
   };
 
+    // Pengelompokan untuk papan dan daftar. groupedApps = per status apa adanya (angka sama dengan Beranda); displayedGroupedApps =
+    // untuk kolom papan (kartu "Perlu dicek" pindah ke Perlu tindak lanjut; memakai hasil saringan bila ada saringan aktif);
+    // duplicates = peta lamaran -> info lowongan ganda.
   // Same grouping function as the Dashboard counters (lib/dashboardStats.ts), so both screens show the same numbers.
   const groupedApps: Record<ApplicationStatus, AIApplicationData[]> = groupByStatus(applications);
   // Kolom papan: sama dengan groupedApps, kecuali kartu "Perlu dicek" yang ikut ke Perlu tindak lanjut.
@@ -695,6 +890,7 @@ export function AppsPage() {
     [applications],
   );
 
+    // Layar pemuatan awal.
   if (loading) {
     return (
       <AppShell>
@@ -706,6 +902,9 @@ export function AppsPage() {
     );
   }
 
+    // NILAI TURUNAN UNTUK JENDELA DETAIL: dihitung tiap gambar ulang dari lamaran yang dipilih: lowongan, isian kosong, percobaan
+    // agen terakhir, hasilnya (terkirim / masalah / pertanyaan / kode / kirim manual), apakah persetujuannya masih berlaku,
+    // catatan percobaan lama, dan skill yang disorot. Semua keputusan teks dan tombol di jendela detail bersumber dari sini.
   const selectedJob = selectedApp ? jobOf(selectedApp) : undefined;
   const selectedGaps = selectedApp && selectedApp.status === "ready" ? formGaps[selectedApp.job_id] : undefined;
   const selectedAttempt = selectedApp ? attemptOf(selectedApp) : undefined;
@@ -739,6 +938,14 @@ export function AppsPage() {
   });
   const selectedSkills = selectedApp ? highlightedSkills(selectedApp.tailored_skills, profileSkills) : [];
 
+    // STRUKTUR TAMPILAN (JSX di bawah):
+    //   1. Judul "Lamaran Saya" dan satu baris ringkasan angka; tombol pilihan tampilan Papan atau Daftar.
+    //   2. Bila ada galat memuat: ErrorState. Selain itu kotak cari dan saringan status, lalu salah satu dari: keadaan kosong,
+    //      hasil saringan kosong, papan Kanban (kolom per status, DndContext, DragOverlay lewat portal), atau daftar.
+    //   3. QueuePanel (antrean agen) di bawah papan.
+    //   4. Dialog penjelasan "Terkirim tidak bisa dipilih manual".
+    //   5. Dialog detail lamaran: status dan "Ubah status", blok Persetujuan (ajukan, atau tautan ke /approvals), hasil agen,
+    //      bukti pengiriman, surat lamaran, skill yang disorot, catatan strategi AI, hasil dan catatan, dan tindak lanjut.
   return (
     <AppShell>
       <header className="mb-6 flex items-center justify-between flex-wrap gap-3">

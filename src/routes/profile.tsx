@@ -1,10 +1,72 @@
+/**
+ * src/routes/profile.tsx : halaman PROFIL SAYA (URL: /profile). Tempat pengguna mengisi data diri sekali, lalu data
+ * itu dipakai untuk SEMUA lamaran: AI membuat surat dan CV hanya dari fakta di profil ini. Halaman berisi stepper lima
+ * langkah (Profil Dasar, Pengalaman, Pendidikan dan skill dan penghargaan, Preferensi kerja, Periksa), pratinjau CV
+ * di kolom kanan, kartu unggah CV untuk dilampirkan, kartu impor dari PDF (LinkedIn atau CV), dan kartu dokumen tambahan.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `profile.tsx` di src/routes otomatis menjadi URL `/profile` (daftar rute dibuat generator ke
+ * src/routeTree.gen.ts, mirip routes/web.php Laravel tetapi tanpa ditulis tangan). `beforeLoad` bertindak seperti
+ * middleware `auth`; `validateSearch` menyaring query string `?welcome=1` yang dikirim setelah daftar atau masuk
+ * pertama (memicu banner sambutan).
+ *
+ * POSISI DI ALUR APPLIFY
+ * Langkah 2 alur utama (login, lengkapi profil, cari lowongan di /jobs, Lamar dengan AI, setujui di /approvals).
+ * Dipanggil dari: src/routes/login.tsx (tujuan sesudah daftar: /profile?welcome=1), menu aplikasi, dan banyak tautan "lengkapi profil".
+ * Memanggil:
+ *   - src/services/profileService.ts : `getFullProfile` dan create/update/delete pengalaman, pendidikan, skill, penghargaan
+ *     (tabel Supabase; RLS memastikan tiap pengguna hanya melihat barisnya sendiri).
+ *   - klien Supabase langsung untuk `profiles` (upsert profil dasar).
+ *   - src/services/automationApi.ts : `getSettings` dan `updateSettings` (preferensi kerja disimpan di pengaturan agen lewat backend).
+ *   - src/services/resumeService.ts : unggah, buka, hapus CV di Supabase Storage (bucket privat `resumes`).
+ *   - src/components/profile/*.tsx : ProfileEditors (editor tiap bagian), LinkedInImportCard, ProfileDocumentsCard.
+ *   - src/lib/profileForms.ts, profilePreferences.ts, profileWelcome.ts, linkedinImport.ts, resumeUpload.ts, onboarding.ts : logika murni.
+ * Dites oleh: tests/profileForms.test.ts, tests/profileOnboarding.test.ts, tests/linkedinImportWiring.test.ts, dan lainnya
+ * (beberapa membaca file ini sebagai teks, jadi komentar baru tidak boleh memuat pola yang dilarang tes).
+ *
+ * ANALOGI LARAVEL
+ * Satu file = view Blade + beberapa Controller aksi (show, update, store, destroy) yang digabung. Stepper ~ form wizard
+ * multi-langkah. `profileService.xxx()` ~ memanggil model Eloquent (`Profile::updateOrCreate`, `WorkExperience::create`, ...).
+ *
+ * DAFTAR ISI
+ *   - isMockMode, Route, steps, slideInRight : konstanta, rute, daftar langkah, dan keyframes animasi (teks CSS).
+ *   - ProfilePage : komponen halaman (state, pemuatan, simpan, CRUD per bagian, banner sambutan).
+ *   - ResumeCard : kartu unggah, lihat, dan hapus CV (Supabase Storage).
+ *   - Step1Basic : formulir profil dasar. Step4Preferences : preferensi kerja (gaji, tipe kerja, lokasi).
+ *   - FinishedNextSteps : kotak sesudah "Simpan & Selesai". Step5Review : ringkasan untuk diperiksa.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kapan data tersimpan ke database?
+ *   J: Dua cara. Pengalaman, pendidikan, skill, dan penghargaan tersimpan SEGERA saat tombol Simpan di kartunya ditekan
+ *      (satu panggilan per perubahan). Profil dasar dan preferensi tersimpan lewat tombol Simpan atau Simpan dan Selesai
+ *      (`handleSave`). Perubahan yang belum disimpan memicu peringatan sebelum tab ditutup.
+ *   T: Kenapa preferensi tidak disimpan bila gagal dimuat?
+ *   J: Bila gagal dimuat, preferensi di layar kosong. Menyimpannya akan menimpa nilai lama dengan kosong, jadi
+ *      penyimpanan preferensi ditahan sampai pemuatan berhasil (`prefsState`).
+ *   T: Apa fungsi CV yang diunggah?
+ *   J: Dilampirkan agen saat mengisi formulir lowongan. Berkas disimpan di Storage privat; yang dibuka lewat tautan bertanda
+ *      tangan sementara (signed URL, berlaku 60 detik). Hanya PDF yang bisa dibaca otomatis untuk pratinjau profil, dan
+ *      hanya bila pengguna mencentang persetujuan memakai layanan AI.
+ *   T: Apa itu mode demo?
+ *   J: Bila VITE_MOCK_MODE="true", halaman memakai data contoh dan tidak memanggil database atau backend.
+ */
+
+// createFileRoute = membuat rute berbasis file; redirect = mengalihkan halaman; Link = tautan internal tanpa muat ulang halaman.
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+// Klien Supabase bersama (login, tabel, storage). Di sini dipakai untuk memeriksa sesi dan menulis tabel `profiles`.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman aplikasi (menu samping dan kepala).
 import AppShell from "@/components/app/AppShell";
+// Ikon dari pustaka lucide-react.
 import { FileCheck2, ChevronRight, ChevronLeft, Loader2, Save, Briefcase, GraduationCap, Award, Wrench, Target, CheckCircle2, AlertCircle, User, MapPin, Phone, Link2, Mail, Calendar, DollarSign, Clock, Layers, Sparkles, Paperclip, Eye, RefreshCw, Trash2, Upload, Trophy } from "lucide-react";
+// Hook React. useState = variabel yang bila berubah menggambar ulang layar; useEffect = kode sesudah render dan saat
+// dependensi berubah; useCallback = menyimpan fungsi agar identitasnya tetap sama; useRef = kotak penyimpan yang tidak memicu gambar ulang.
 import { useState, useEffect, useCallback, useRef } from "react";
+// useAuth = sesi login saat ini (user dengan id dan email).
 import { useAuth } from "@/contexts/AuthContext";
+// Komponen kotak centang gaya shadcn/ui.
 import { Checkbox } from "@/components/ui/checkbox";
+// Data contoh untuk mode demo (VITE_MOCK_MODE). Pengguna sungguhan memulai dari kosong.
 // Sample profile data is only used in the explicit demo mode (VITE_MOCK_MODE=true). A real user starts empty.
 import {
   mockProfile as mockProfileData,
@@ -14,14 +76,22 @@ import {
   mockAchievements,
   mockUserSkills,
 } from "@/mocks/mockData";
+// profileService = akses data profil: getFullProfile dan operasi tambah, ubah, hapus tiap bagian.
 import { profileService } from "@/services/profileService";
+// automationApi = pembungkus panggilan HTTP ke backend Fastify (di sini untuk membaca dan menyimpan pengaturan agen).
 import { automationApi } from "@/services/automationApi";
+// Layar galat dengan tombol Coba lagi.
 import { ErrorState } from "@/components/ErrorState";
+// describeError / describeApiError = mengubah galat menjadi pesan Indonesia yang ramah pengguna.
 import { describeError } from "@/lib/authErrors";
 import { describeApiError } from "@/lib/apiErrors";
+// Aturan unggah CV: tipe berkas yang diterima, label berkas, dan tipe referensi CV.
 import { RESUME_ACCEPT, resumeFileLabel, type ResumeRef } from "@/lib/resumeUpload";
+// resumeService = unggah, baca, buka (signed URL), dan hapus CV; ResumeError = galat khusus unggahan.
 import { getResume, uploadResume, removeResume, openResume, ResumeError } from "@/services/resumeService";
+// WELCOME_STEPS = daftar langkah di banner sambutan.
 import { WELCOME_STEPS } from "@/lib/onboarding";
+// Aturan banner sambutan dan pengingat: teks, kunci localStorage, pembaca dan penulis penanda, serta penentu mode banner.
 import {
   REMINDER_CLOSE_LABEL,
   REMINDER_DISMISSED_KEY,
@@ -38,6 +108,7 @@ import {
   welcomeMode,
   writeFlag,
 } from "@/lib/profileWelcome";
+// Aturan murni preferensi kerja: nilai awal, pilihan tipe kerja, konversi dari dan ke format pengaturan, validasi, tombol pilihan ganda.
 import {
   EMPTY_PREFERENCES,
   WORK_TYPE_OPTIONS,
@@ -48,10 +119,15 @@ import {
   type PreferencesErrors,
   type PreferencesForm,
 } from "@/lib/profilePreferences";
+// Editor tiap bagian profil (pengalaman, pendidikan, skill, penghargaan): formulir tambah, ubah, hapus.
 import { ExperienceEditor, EducationEditor, SkillsEditor, AchievementEditor } from "@/components/profile/ProfileEditors";
+// Kartu impor profil dari PDF (profil LinkedIn atau CV) lewat backend dan AI; LinkedInImportHandle = antarmuka untuk dipicu dari kartu CV lewat ref.
 import LinkedInImportCard, { type LinkedInImportHandle } from "@/components/profile/LinkedInImportCard";
+// Kartu dokumen tambahan.
 import ProfileDocumentsCard from "@/components/profile/ProfileDocumentsCard";
+// Aturan impor PDF: teks persetujuan AI, petunjuk, penambal profil dasar, dan penentu apakah berkas boleh dibaca otomatis.
 import { AI_CV_CONSENT_TEXT, RESUME_IMPORT_HINT, applyProfilePatch, cvImportEligibility, type CommitResult } from "@/lib/linkedinImport";
+// Aturan murni formulir profil: pembentuk baris `profiles`, pemeriksa kekurangan profil, pengurut daftar, teks kotak "selesai", dan tipe baris.
 import {
   achievementDetails,
   buildProfileRow,
@@ -76,12 +152,21 @@ import {
   type ExperienceRow,
   type SkillRow,
 } from "@/lib/profileForms";
+// toast dari pustaka sonner = notifikasi kecil di pojok layar.
 import { toast } from "sonner";
+// Konversi gaji: numberToText (angka ke teks) dan parseIndonesianSalary (teks berformat Indonesia ke angka).
 import { numberToText, parseIndonesianSalary } from "@/lib/settingsForm";
+// loginSearchWithRedirect = menyusun `?redirect=<alamat asal>` agar sesudah login pengguna kembali ke halaman ini.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 
+// isMockMode : true bila build memakai data demo (VITE_MOCK_MODE="true"). Dibaca saat dipanggil.
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Route : rute `/profile`. `beforeLoad` memeriksa sesi login (kecuali mode demo) dan mengalihkan ke /login bila tidak
+ * ada; `head` mengatur judul tab; `validateSearch` menyaring query string menjadi `{ welcome?: 1 }` (hanya `welcome=1`
+ * yang diterima, selain itu objek kosong); `component` = ProfilePage.
+ */
 export const Route = createFileRoute("/profile")({
   beforeLoad: async ({ location }) => {
     if (isMockMode()) return;
@@ -95,6 +180,7 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
+// steps : lima langkah stepper. `optional: true` berarti langkah boleh dilewati (hanya Preferensi).
 const steps = [
   { id: 1, label: "Profil Dasar", icon: User, optional: false },
   { id: 2, label: "Pengalaman", icon: Briefcase, optional: false },
@@ -103,6 +189,7 @@ const steps = [
   { id: 5, label: "Periksa", icon: CheckCircle2, optional: false },
 ];
 
+// slideInRight : teks CSS berisi keyframes animasi (geser, muncul, denyut), disisipkan ke halaman lewat elemen <style>.
 // Keyframes for smooth animations
 const slideInRight = `
   @keyframes slideInRight {
@@ -128,9 +215,32 @@ const slideInRight = `
   }
 `;
 
+/**
+ * ProfilePage : komponen halaman /profile.
+ *
+ * Tanpa props. Mengembalikan JSX (AppShell berisi banner, kartu CV, kartu impor, stepper di kiri, pratinjau di kanan).
+ *
+ * State utama (useState): step (langkah aktif 1-5), formData (profil dasar), workExps, educations, certs, achievements,
+ * userSkills (daftar dari database), preferences dan prefsState (preferensi kerja dan status pemuatannya), savedFormJson
+ * dan savedPrefsJson (salinan terakhir yang tersimpan, dipakai mendeteksi perubahan), openEditors (editor yang sedang terbuka).
+ *
+ * Alur kerja:
+ *   1. Saat user tersedia, `getFullProfile` memuat semua bagian profil dan `getSettings` memuat preferensi.
+ *   2. Pengguna mengedit; tiap simpan di editor langsung memanggil profileService.
+ *   3. `handleSave` memvalidasi profil dasar dan preferensi, lalu `upsert` ke `profiles` dan `updateSettings` ke backend.
+ *   4. `handleFinish` menyimpan lalu menampilkan kotak langkah lanjut ke /jobs.
+ *   5. Impor PDF memanggil `handleImported`, yang menambal kolom kosong dan memuat ulang daftar.
+ *
+ * Efek samping : menulis tabel profil, memanggil backend, localStorage (banner), pendengar `beforeunload`.
+ * Kalau diubah: menghapus pengecekan `prefsState` pada handleSave membuat preferensi kosong menimpa nilai lama bila
+ * pemuatan gagal; menghapus peringatan beforeunload membuat perubahan yang belum disimpan hilang diam-diam.
+ */
 function ProfilePage() {
+    // `useAuth()` memberi `user` (bisa kosong sebentar saat sesi dibaca). `Route.useSearch()` membaca query string yang sudah disaring (`welcome`).
   const { user } = useAuth();
   const { welcome } = Route.useSearch();
+    // BANNER SAMBUTAN: state di bawah ini mengingat apakah banner sudah dilihat atau ditutup. `useState(() => ...)` = nilai awal
+    // dihitung sekali (bentuk fungsi), di sini membaca localStorage.
   // Banner penuh hanya sekali: status "sudah dilihat" disimpan di localStorage dan ditulis begitu banner tampil.
   const [welcomeSeenAtMount] = useState(() => readFlag(browserStore(), WELCOME_SEEN_KEY));
   const [welcomeOpen, setWelcomeOpen] = useState(true);
@@ -147,6 +257,7 @@ function ProfilePage() {
   // true setelah "Simpan & Selesai" berhasil: menampilkan langkah lanjut (cari lowongan)
   const [finished, setFinished] = useState(false);
   
+    // formData : isian profil dasar (Step1Basic). Semua string kecuali experience_years (angka).
   // Form states
   const [formData, setFormData] = useState({
     full_name: "",
@@ -162,6 +273,7 @@ function ProfilePage() {
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
+    // Daftar tiap bagian profil. Nilai awal fungsi `() => (isMockMode() ? [...contoh] : [])` : contoh hanya di mode demo.
   // Real accounts start empty and fill these from the database; the sample rows are demo mode only.
   const [workExps, setWorkExps] = useState<any[]>(() => (isMockMode() ? [...mockWorkExperiences] : []));
   const [educations, setEducations] = useState<any[]>(() => (isMockMode() ? [...mockEducation] : []));
@@ -181,6 +293,8 @@ function ProfilePage() {
   const [prefErrors, setPrefErrors] = useState<PreferencesErrors>({});
   const [savedFormJson, setSavedFormJson] = useState<string | null>(null);
   const [savedPrefsJson, setSavedPrefsJson] = useState<string | null>(null);
+    // Pelacakan editor yang sedang terbuka (kunci "exp", "edu", "skill", "ach"). `setEditorOpen` tidak membuat objek baru bila nilainya
+    // sama (mencegah gambar ulang berlebih). hasOpenEditor true bila ada editor terbuka; dipakai menahan pindah langkah dan mengaktifkan peringatan tutup tab.
   const [openEditors, setOpenEditors] = useState<Record<string, boolean>>({});
   const setEditorOpen = useCallback((key: string, open: boolean) => {
     setOpenEditors((prev) => (prev[key] === open ? prev : { ...prev, [key]: open }));
@@ -191,6 +305,8 @@ function ProfilePage() {
   const onAchEditing = useCallback((open: boolean) => setEditorOpen("ach", open), [setEditorOpen]);
   const hasOpenEditor = Object.values(openEditors).some(Boolean);
 
+    // loadPreferences : membaca preferensi kerja dari backend (pengaturan agen) lalu mengubahnya ke bentuk formulir. Status "loading",
+    // "ready", atau "failed" menentukan tampilan Step4Preferences dan apakah preferensi boleh disimpan.
   const loadPreferences = useCallback(async () => {
     if (isMockMode()) return;
     setPrefsState("loading");
@@ -207,6 +323,8 @@ function ProfilePage() {
     }
   }, []);
 
+    // Efek pemuatan profil: jalan saat `user` atau `reloadKey` berubah (tombol Coba lagi menaikkan reloadKey). Fungsi dalam
+    // `loadProfile` async karena efek tidak boleh async langsung. Mode demo memakai data contoh. `finally` selalu mematikan layar Memuat.
   useEffect(() => {
     async function loadProfile() {
       if (isMockMode()) {
@@ -258,10 +376,13 @@ function ProfilePage() {
     if (user) loadProfile();
   }, [user, reloadKey]);
 
+    // hasUnsavedChanges : true bila isian sekarang berbeda dari salinan terakhir yang tersimpan (dibandingkan lewat JSON.stringify).
   const hasUnsavedChanges =
     (savedFormJson !== null && JSON.stringify(formData) !== savedFormJson) ||
     (savedPrefsJson !== null && JSON.stringify(preferences) !== savedPrefsJson);
 
+    // Efek peringatan sebelum tab ditutup: pemasang pendengar `beforeunload` hanya selama ada perubahan atau editor terbuka;
+    // fungsi pembersih (return) melepasnya.
   useEffect(() => {
     if (!hasUnsavedChanges && !hasOpenEditor) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -272,10 +393,13 @@ function ProfilePage() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [hasUnsavedChanges, hasOpenEditor]);
 
+    // Memuat preferensi sekali saat user tersedia.
   useEffect(() => {
     if (user) loadPreferences();
   }, [user, loadPreferences]);
 
+    // changeStep : pindah langkah stepper. Ditolak bila langkah sama atau di luar 1-5, atau bila pindah dari langkah 2 atau 3 saat
+    // masih ada formulir item yang terbuka (toast menyuruh menyimpan atau membatalkannya dulu). Mengatur arah animasi dan menyembunyikan kotak "selesai".
   const changeStep = (newStep: number, dir: 'next' | 'prev') => {
     if (newStep === step || newStep < 1 || newStep > steps.length) return;
     if ((step === 2 || step === 3) && hasOpenEditor) {
@@ -288,6 +412,10 @@ function ProfilePage() {
     setFinished(false);
   };
 
+    // handleSave (di bawah): menyimpan profil dasar dan preferensi. Langkah: (1) bangun baris `profiles` lewat buildProfileRow dan
+    // kembali ke langkah 1 bila ada galat; (2) validasi preferensi dan kembali ke langkah 4 bila ada galat; (3) upsert ke `profiles`
+    // (padanan SQL: INSERT ... ON CONFLICT (id) DO UPDATE); (4) simpan preferensi lewat backend hanya bila prefsState "ready";
+    // (5) perbarui salinan tersimpan. Mengembalikan true bila semuanya tersimpan.
   // Menyimpan profil dasar dan preferensi. Mengembalikan true bila semuanya tersimpan.
   const handleSave = async (): Promise<boolean> => {
     const built = buildProfileRow(formData);
@@ -358,10 +486,13 @@ function ProfilePage() {
     return true;
   };
 
+    // handleFinish : tombol "Simpan & Selesai"; bila handleSave sukses, tampilkan kotak langkah lanjut.
   const handleFinish = async () => {
     if (await handleSave()) setFinished(true);
   };
 
+    // handleImported (di bawah): dipanggil kartu impor sesudah pengguna menyetujui impor PDF. Menambal hanya kolom profil dasar yang
+    // kosong; di mode demo menambahkan baris yang dibuat di memori; selain itu memuat ulang semua bagian dari database.
   // Sesudah impor PDF LinkedIn: ambil ulang daftar dari database (mode demo: tambahkan baris yang dibuat di memori)
   // dan isi hanya kolom profil dasar yang masih kosong, supaya ketikan yang belum disimpan tidak tertimpa.
   const handleImported = useCallback(async (result: CommitResult) => {
@@ -388,6 +519,10 @@ function ProfilePage() {
     setUserSkills(full.skills);
   }, [user]);
 
+    // CRUD tiap bagian profil. Pola sama untuk pengalaman, pendidikan, penghargaan, dan skill: fungsi `saveXxx(row, id)` (id null =
+    // tambah baru, selain itu ubah) memanggil profileService, lalu memperbarui daftar lokal (ganti baris lama atau taruh baris
+    // baru di depan) dan memberi toast; `deleteXxx(id)` menghapus lalu menyaring daftar lokal. Di mode demo tidak ada panggilan
+    // database dan id dibuat acak oleh newMockId.
   // ---- Experience / education / skills: each change is saved right away (no "Simpan" needed) ----
   const newMockId = (prefix: string) => `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
@@ -479,11 +614,13 @@ function ProfilePage() {
     toast.success("Skill dihapus.");
   }, []);
 
+    // Menandai banner sambutan sudah dilihat begitu ia tampil (supaya hanya tampil penuh sekali).
   useEffect(() => {
     // Tampil penuh sekali saja: tandai sudah dilihat begitu banner muncul.
     if (welcome === 1 && !welcomeSeenAtMount) writeFlag(browserStore(), WELCOME_SEEN_KEY);
   }, [welcome, welcomeSeenAtMount]);
 
+    // Layar pemuatan awal.
   if (loading) {
     return (
       <AppShell>
@@ -494,6 +631,8 @@ function ProfilePage() {
     );
   }
 
+    // Nilai turunan untuk tampilan: nama tampil (nama lengkap atau bagian email sebelum tanda "at"), kelas animasi, dan kekurangan profil
+    // untuk draf AI (hanya dihitung setelah profil selesai dimuat agar pengingat tidak berkedip).
   const displayName = formData.full_name || user?.email?.split("@")[0] || "User";
   const animClass = direction === 'next' ? 'animate-slide-right' : 'animate-slide-left';
 
@@ -507,6 +646,7 @@ function ProfilePage() {
         experiences: workExps.length,
         education: educations.length,
       }).missing;
+    // bannerMode : "full" (sambutan penuh sekali), "reminder" (pengingat ringkas selama profil belum lengkap), atau tidak tampil.
   const bannerMode = welcomeMode({
     welcomeParam: welcome === 1,
     seen: welcomeSeenAtMount,
@@ -525,6 +665,10 @@ function ProfilePage() {
     setReminderClosed(true);
   };
 
+    // STRUKTUR TAMPILAN (JSX di bawah): kepala halaman dengan penanda "Ada perubahan belum disimpan"; banner sambutan atau
+    // pengingat; ErrorState bila gagal memuat; kartu CV (ResumeCard) dan kartu impor (LinkedInImportCard); dua kolom:
+    // KIRI stepper dan isi langkah (Step1Basic, ExperienceEditor, tiga editor di langkah 3, Step4Preferences, Step5Review)
+    // dengan tombol Kembali, Simpan, Lanjut atau Simpan dan Selesai; KANAN pratinjau CV hidup, kartu CV, dan dokumen tambahan.
   return (
     <AppShell>
       <style>{slideInRight}</style>
@@ -940,10 +1084,20 @@ function ProfilePage() {
   );
 }
 
+// ===== CV UNTUK DILAMPIRKAN: kartu unggah CV (di luar stepper, jadi tampil di semua langkah).
 // ===== CV UNTUK DILAMPIRKAN =====
 
+// ResumeBusy : keadaan sibuk kartu CV: kosong, load, upload, view, atau remove (menentukan tombol yang dinonaktifkan).
 type ResumeBusy = "" | "load" | "upload" | "view" | "remove";
 
+/**
+ * ResumeCard : kartu CV untuk dilampirkan.
+ * Props : `userId`, `onUploaded(file, consented)` (dipanggil sesudah CV tersimpan dan pengguna menyetujui pembacaan AI, untuk memicu impor).
+ * State : resume (CV tersimpan atau null), busy, error, note, aiConsent (centang persetujuan), loadFailed.
+ * Alur: muat CV (`getResume`); pilih berkas -> `uploadResume` (simpan di Storage bucket `resumes` dan path di `profiles.resume_url`) ->
+ * bila PDF dan persetujuan dicentang, serahkan ke kartu impor; lihat -> buka lewat signed URL; hapus -> `removeResume`.
+ * Efek samping : Storage dan tabel `profiles`, toast.
+ */
 // Kartu ini hidup di luar stepper, jadi tampil di semua langkah. Berkasnya disimpan di Storage privat `resumes`
 // dan path-nya di profiles.resume_url (lihat services/resumeService.ts); agen melampirkannya saat mengisi formulir.
 function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file: File, consented: boolean) => void }) {
@@ -958,6 +1112,7 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
+    // Efek memuat CV saat userId atau reloadKey berubah. `cancelled` mencegah hasil terlambat dipakai bila efek sudah dibersihkan.
   useEffect(() => {
     let cancelled = false;
     setBusy("load");
@@ -973,6 +1128,7 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     return () => { cancelled = true; };
   }, [userId, reloadKey]);
 
+    // fail : menampilkan pesan galat di kartu dan lewat toast. ResumeError membawa pesan siap pakai; galat lain diterjemahkan.
   const fail = (err: unknown, fallback: string) => {
     const message = err instanceof ResumeError ? err.message : describeError(err, fallback);
     setError(message);
@@ -982,6 +1138,9 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
   // Input berkas disembunyikan saat CV sudah ada; fokus dipindah ke judul kartu supaya tidak hilang.
   const focusHeading = () => window.setTimeout(() => heading.current?.focus(), 0);
 
+    // onPick : pengguna memilih berkas. `e.target.value = ""` mengosongkan input agar berkas yang sama bisa dipilih lagi. Berkas
+    // diunggah; kegagalan SESUDAH tersimpan (membaca isinya) tidak membatalkan unggahan. Pembacaan AI hanya untuk PDF dan hanya bila
+    // persetujuan dicentang; selain itu muncul catatan netral.
   const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -1011,6 +1170,8 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     }
   };
 
+    // onView : membuka CV di tab baru. Tab dibuka saat klik (sebelum await) supaya Safari tidak memblokirnya sebagai popup; alamatnya
+    // diisi sesudah signed URL jadi; `opener = null` memutus akses halaman CV ke tab Applify.
   const onView = async () => {
     if (!resume) return;
     setError("");
@@ -1031,6 +1192,7 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     }
   };
 
+    // onRemove : menghapus CV dari Storage dan mengosongkan `resume_url`.
   const onRemove = async () => {
     setError("");
     setBusy("remove");
@@ -1046,12 +1208,15 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     }
   };
 
+    // Turunan tampilan: working (sedang sibuk), kelas tombol, showPicker (tampilkan pemilih berkas hanya bila belum ada CV dan pemuatan tidak gagal).
   const working = busy !== "";
   const btnBase = "min-h-11 px-4 rounded-lg border-2 text-sm font-medium inline-flex items-center justify-center gap-2 transition disabled:opacity-60 disabled:cursor-not-allowed";
   const actionBtn = `${btnBase} border-black/[8%] bg-black/[4%] hover:bg-black/[7%]`;
   const showPicker = !resume && !loadFailed;
   const spinner = <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />;
 
+    // STRUKTUR TAMPILAN (JSX di bawah): judul kartu, petunjuk format (PDF, DOC, DOCX, maksimal 5 MB), kotak centang persetujuan AI,
+    // pemilih berkas atau (bila ada CV) nama berkas dengan tombol Lihat, Ganti, Hapus, serta pesan galat dan catatan.
   return (
     <section id="resume-section" aria-labelledby="resume-heading" className="glass rounded-2xl p-5 md:p-6 ring-2 ring-[#0A5BE0]/30">
       <h2 id="resume-heading" ref={heading} tabIndex={-1} className="font-semibold flex flex-wrap items-center gap-2 focus:outline-none">
@@ -1141,11 +1306,17 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
 
 // ===== STEP COMPONENTS =====
 
+/**
+ * Step1Basic : formulir langkah 1 (profil dasar). Props : `formData`, `setFormData`, `errors` (pesan galat per kolom).
+ * Tiap kolom digambar dari daftar `fields` (pendekatan berbasis data: satu loop `map` menggantikan delapan blok input yang
+ * hampir sama). Kolom email hanya-baca (email akun login). Kolom angka (tahun pengalaman) diubah ke bilangan bulat.
+ */
 function Step1Basic({ formData, setFormData, errors }: { 
   formData: any, 
   setFormData: React.Dispatch<React.SetStateAction<any>>,
   errors: Record<string, string>,
 }) {
+    // fields : definisi kolom (kunci data, label, placeholder, ikon, tipe input) yang dipakai loop `fields.map` di bawah.
   const fields = [
     { key: 'full_name', label: 'Nama Lengkap', placeholder: 'Contoh: Rizky Aditya', icon: User, type: 'text' },
     { key: 'current_title', label: TITLE_FIELD_LABEL, placeholder: TITLE_FIELD_PLACEHOLDER, icon: Briefcase, type: 'text' },
@@ -1197,6 +1368,11 @@ function Step1Basic({ formData, setFormData, errors }: {
   );
 }
 
+/**
+ * Step4Preferences : formulir langkah 4 (preferensi kerja): gaji yang diharapkan, gaji saat ini, masa pemberitahuan, tipe pekerjaan,
+ * tipe kerja (onsite, hybrid, remote), dan lokasi. Props : `preferences`, `setPreferences`, `errors`, `onSalaryError`,
+ * `state` ("loading", "ready", "failed"), `loadError`, `onRetry`. Tersimpan lewat ProfilePage.handleSave ke pengaturan agen.
+ */
 function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, state, loadError, onRetry }: {
   preferences: PreferencesForm,
   setPreferences: React.Dispatch<React.SetStateAction<PreferencesForm>>,
@@ -1206,17 +1382,22 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
   loadError: string,
   onRetry: () => void,
 }) {
+    // salaryDrafts : teks yang sedang diketik pengguna untuk dua kolom gaji (mis. "40.000.000"). Disimpan sebagai TEKS terpisah dari angka
+    // di `preferences`, karena teks berformat harus diurai (parseIndonesianSalary) dan bisa salah ketik sementara.
   const [salaryDrafts, setSalaryDrafts] = useState({
     desired_salary: numberToText(preferences.desired_salary),
     current_ctc: numberToText(preferences.current_ctc),
   });
+    // salaryDirty : penanda kolom gaji mana yang sedang diedit pengguna (ref, tidak memicu gambar ulang), agar sinkronisasi dari luar tidak menimpa ketikan.
   const salaryDirty = useRef({ desired_salary: false, current_ctc: false });
+    // Efek: bila nilai angka berubah dari luar (mis. selesai dimuat), perbarui teks kolom, kecuali kolom yang sedang diketik.
   useEffect(() => {
     setSalaryDrafts((current) => ({
       desired_salary: salaryDirty.current.desired_salary ? current.desired_salary : numberToText(preferences.desired_salary),
       current_ctc: salaryDirty.current.current_ctc ? current.current_ctc : numberToText(preferences.current_ctc),
     }));
   }, [preferences.desired_salary, preferences.current_ctc]);
+    // Selama preferensi dimuat tampil spinner; bila gagal dimuat tampil ErrorState dan preferensi tidak ikut disimpan.
   if (state === "loading") {
     return (
       <div className="flex items-center justify-center gap-3 py-10 text-muted-foreground" role="status" aria-live="polite">
@@ -1228,11 +1409,13 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
     return <ErrorState title="Preferensi belum bisa dimuat" message={`${loadError} Preferensi tidak akan ikut disimpan sampai berhasil dimuat, supaya isi lamamu tidak tertimpa kosong.`} onRetry={onRetry} />;
   }
 
+    // numberFields : definisi tiga kolom angka (gaji diharapkan, gaji saat ini, masa pemberitahuan).
   const numberFields: Array<{ key: "desired_salary" | "current_ctc" | "notice_period"; label: string; hint: string; icon: any; prefix: string; step: number }> = [
     { key: 'desired_salary', label: 'Gaji yang diharapkan', hint: 'Dalam rupiah. Angka ini dipakai apa adanya saat agen mengisi kolom gaji di formulir, jadi tulis sesuai yang biasa diminta (misalnya per bulan).', icon: DollarSign, prefix: 'Rp ', step: 500000 },
     { key: 'current_ctc', label: 'Gaji saat ini', hint: 'Boleh dikosongkan. Dipakai bila formulir menanyakannya.', icon: DollarSign, prefix: 'Rp ', step: 500000 },
     { key: 'notice_period', label: 'Masa pemberitahuan (hari)', hint: 'Berapa hari kamu perlu memberi tahu tempat kerja sekarang sebelum pindah. Isi 0 bila bisa langsung.', icon: Clock, prefix: '', step: 1 },
   ];
+    // chip : kelas gaya tombol pilihan (aktif biru, tidak aktif abu).
   const chip = (active: boolean) =>
     `min-h-11 px-4 rounded-lg text-sm font-medium border-2 transition-all duration-200 ${
       active ? 'border-[#0A5BE0] bg-[#0A5BE0] text-white shadow-md' : 'border-black/[8%] bg-black/[4%] text-muted-foreground hover:border-black/[16%]'
@@ -1357,6 +1540,8 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
   );
 }
 
+// (FinishedNextSteps di bawah): kotak status sesudah "Simpan dan Selesai". Bila profil masih kurang sesuatu tampil kuning dengan daftar
+// kekurangan dan tombol kembali memperbaiki; bila lengkap tampil hijau dengan tautan ke /jobs dan /dashboard.
 /**
  * Muncul setelah "Simpan & Selesai" berhasil. Hijau dengan langkah lanjut hanya bila profil lengkap; bila langkah
  * Tinjau menemukan yang kurang (misalnya jabatan), kotaknya kuning dan menyebut yang kurang.
@@ -1400,6 +1585,7 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
   );
 }
 
+// Step5Review (di bawah): ringkasan hanya-baca profil dasar, pengalaman, pendidikan, skill, dan preferensi untuk diperiksa sebelum Simpan dan Selesai.
 function Step5Review({ formData, workExps, educations, userSkills, preferences }: any) {
   return (
     <div className="space-y-5">

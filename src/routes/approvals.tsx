@@ -1,11 +1,86 @@
+/**
+ * src/routes/approvals.tsx : halaman PERSETUJUAN LAMARAN (URL: /approvals). Inilah titik "human-in-the-loop" Applify:
+ * draf lamaran yang disiapkan AI baru boleh dikerjakan agen (worker Playwright di server atau ekstensi browser) setelah
+ * pengguna memeriksa dan menekan Setujui di sini. Sesudah disetujui, halaman yang sama juga memantau apa yang
+ * dilakukan agen: menunggu, bekerja, butuh jawaban, butuh kode keamanan, sudah terkirim, atau gagal.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `approvals.tsx` di folder src/routes otomatis menjadi URL `/approvals` (daftar rute dibuat generator ke
+ * src/routeTree.gen.ts; mirip routes/web.php di Laravel tetapi tanpa ditulis tangan). `createFileRoute("/approvals")`
+ * memberi opsi: `beforeLoad` (seperti middleware `auth`: bila tidak ada sesi login, alihkan ke /login), `head` (judul
+ * tab browser), `validateSearch` (menyaring query string `?periksa=<id>`), dan `component` (fungsi penggambar halaman).
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari (menaut ke /approvals): menu aplikasi (src/lib/navItems.ts dipakai src/components/app/AppShell.tsx), tombol
+ * "Periksa sekarang" di src/components/AIApplyModal.tsx (membuka /approvals?periksa=<id persetujuan>),
+ * src/components/AutomationStatusCard.tsx, src/lib/inAppNotifications.ts, src/routes/settings.tsx, dan src/routes/payment.success.tsx.
+ * Memanggil:
+ *   - src/services/automationApi.ts : `getPendingApprovals` dan `getApprovalHistory` (backend Fastify: GET /api/approvals/pending
+ *     dan riwayatnya; backend yang membaca tabel `approval_requests`).
+ *   - src/services/emailApplyService.ts : `loadEmailApplyData` membaca data pelengkap kartu (status agen dari antrean,
+ *     Gmail, alamat lowongan, dst.) langsung dari Supabase.
+ *   - src/components/ApprovalReviewModal.tsx : layar Periksa (surat, jawaban formulir, Setujui, Tolak).
+ *   - Komponen kartu status: AgentApplyStatus, AgentQuestions, AgentSecurityCode, AgentRunCard, AgentManualSubmit,
+ *     LockedClaimBanner, OutcomeActions, EmailApplyPanel (semuanya di src/components).
+ *   - Logika murni di src/lib: approvalTabs.ts (menempatkan kartu ke tab Menunggu atau Riwayat), approvalsRefresh.ts
+ *     (aturan polling), approvalExpiry.ts, approvalsEmpty.ts, reviewDeepLink.ts, outcomeLocal.ts, securityCode.ts.
+ * Dites oleh: tests/approvalTabs.test.ts, tests/uat024ApprovalsRefresh.test.ts, tests/reviewDeepLink.test.ts, dan
+ * banyak tes lain yang membaca file ini sebagai teks (jadi komentar baru tidak boleh memuat pola yang dilarang tes).
+ *
+ * ANALOGI LARAVEL
+ * Satu file ini = view Blade + Controller kecil yang digabung. State React (useState) ~ properti komponen Livewire:
+ * bila nilainya berubah, tampilan digambar ulang tanpa memuat ulang halaman. `automationApi.xxx()` ~ memanggil API
+ * Controller lewat HTTP. Polling berkala ~ `setInterval` + AJAX yang menyegarkan tabel.
+ *
+ * DAFTAR ISI
+ *   - isMockMode          : true bila build memakai data demo (VITE_MOCK_MODE).
+ *   - Route               : definisi rute /approvals (beforeLoad, head, validateSearch, component).
+ *   - ApprovalRequest     : bentuk satu baris persetujuan yang dipakai halaman ini.
+ *   - STAGE_STYLE         : ikon dan warna lencana tiap tahap kartu.
+ *   - ApprovalsPage       : komponen halaman.
+ *       loadData              : memuat daftar (layar Memuat atau diam-diam).
+ *       efek polling          : menyegarkan daftar dan status agen secara berkala.
+ *       handleReview, handleApproved, handleRejected : membuka layar Periksa dan menutup sesudah Setujui atau Tolak.
+ *       handleOutcomeChanged  : sesudah tombol hasil akhir di kartu (sudah terkirim, tutup, ulangi).
+ *       handleAgentRerun, handleConsentGranted, handleCodeSent, handleExtensionReconnected : sesudah aksi pada kartu agen.
+ *       handleAnswersChanged  : menyinkronkan jawaban yang disunting.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Bagaimana sistem menjamin lamaran tidak terkirim tanpa persetujuan?
+ *   J: Tidak ada kode di halaman ini yang mengirim lamaran. Backend baru memasukkan tugas ke antrean agen saat
+ *      endpoint POST /api/approvals/:id/approve dipanggil oleh tombol Setujui di ApprovalReviewModal. Worker pun baru
+ *      menekan Submit bila server menyalakan ALLOW_REAL_SUBMIT, dan ekstensi menunggu pengguna menekan Kirim Sekarang.
+ *   T: Kenapa halaman memakai polling, bukan realtime Supabase?
+ *   J: Menurut komentar di lib/approvalsRefresh.ts, tabel yang dibutuhkan tidak ada di publikasi realtime production,
+ *      jadi halaman membaca ulang tiap 15 detik (5 detik saat menunggu kode keamanan atau 45 detik sesudah tindakan).
+ *   T: Apa yang terjadi bila dua pembacaan data berlangsung bersamaan?
+ *   J: Tiap pembacaan mengambil nomor urut dari `createLoadSequencer`. Hasil pembacaan yang bukan terbaru dibuang
+ *      (`isCurrent(token)`), sehingga data lama tidak menimpa data baru.
+ *   T: Apa isi parameter ?periksa=?
+ *   J: id persetujuan. Setelah daftar termuat, halaman membuka layar Periksa untuk persetujuan itu sekali saja, lalu
+ *      membersihkan alamat (`navigate` dengan `replace`).
+ */
+
+// createFileRoute = membuat rute berbasis file; redirect = mengalihkan halaman (dilempar dengan `throw`); Link = tautan
+// internal tanpa muat ulang halaman; useNavigate = hook untuk berpindah halaman lewat kode.
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+// findReviewTarget = mencari persetujuan yang cocok dengan id di ?periksa=; validateReviewSearch = menyaring query string.
 import { findReviewTarget, validateReviewSearch } from "@/lib/reviewDeepLink";
+// Hook React. useState = variabel yang bila berubah menggambar ulang layar; useEffect = kode yang jalan sesudah layar
+// digambar (dan saat daftar dependensinya berubah); useRef = kotak penyimpan nilai yang TIDAK memicu gambar ulang.
 import { useState, useEffect, useRef } from "react";
+// Klien Supabase bersama (login, tabel, storage). Di file ini hanya dipakai untuk memeriksa sesi login di beforeLoad.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman aplikasi (menu samping dan kepala), dipakai semua halaman yang butuh login.
 import AppShell from "@/components/app/AppShell";
+// automationApi = pembungkus panggilan HTTP ke backend Fastify (daftar persetujuan, riwayat).
 import { automationApi } from "@/services/automationApi";
+// Layar Periksa: menampilkan surat dan jawaban formulir, tombol Setujui dan Tolak.
 import ApprovalReviewModal from "@/components/ApprovalReviewModal";
+// Panel "Kirim lewat Email" untuk persetujuan yang sudah disetujui.
 import EmailApplyPanel from "@/components/EmailApplyPanel";
+// Komponen kartu agen (semua tampil di dalam satu kartu persetujuan yang sudah disetujui): status agen, pertanyaan yang
+// harus dijawab, kode keamanan, ringkasan jalan agen, kirim manual, tombol hasil akhir, dan banner klaim terkunci.
 import AgentApplyStatus from "@/components/AgentApplyStatus";
 import AgentQuestions from "@/components/AgentQuestions";
 import AgentSecurityCode from "@/components/AgentSecurityCode";
@@ -13,10 +88,14 @@ import AgentManualSubmit from "@/components/AgentManualSubmit";
 import AgentRunCard from "@/components/AgentRunCard";
 import OutcomeActions, { type OutcomeChange } from "@/components/OutcomeActions";
 import LockedClaimBanner from "@/components/LockedClaimBanner";
+// Fungsi murni di src/lib (bisa dites tanpa browser): menjaga baris agen yang sudah terbaca, menerapkan hasil akhir secara
+// lokal, teks daftar kosong, dan jeda polling kode keamanan.
 import { keepAgentRowsWhenUnreadable } from "@/lib/agentApplyRows";
 import { applyOutcomeLocally } from "@/lib/outcomeLocal";
 import { pendingEmptyState } from "@/lib/approvalsEmpty";
 import { CODE_POLL_MS, pollIntervalMs } from "@/lib/securityCode";
+// Aturan polling dari approvalsRefresh.ts: jendela burst, teks memuat, penomor urut bacaan, penahan kartu yang statusnya
+// belum terbaca, pembanding daftar, jeda berikutnya, dan penentu baca ulang saat kembali ke tab.
 import {
   BURST_WINDOW_MS,
   STATUS_LOADING_NOTE,
@@ -27,22 +106,44 @@ import {
   shouldRefreshOnReturn,
   statusLoadingCountText,
 } from "@/lib/approvalsRefresh";
+// loadEmailApplyData = membaca data pelengkap kartu langsung dari Supabase; emptyEmailApplyData = nilai awal (sedang memuat).
 import { emptyEmailApplyData, loadEmailApplyData, type EmailApplyData } from "@/services/emailApplyService";
+// platformLabel = nama platform yang ramah dibaca (mis. "linkedin" menjadi nama tampilan).
 import { platformLabel } from "@/lib/platforms";
+// Dari approvalTabs.ts: splitApprovalTabs memecah semua persetujuan menjadi tab Menunggu dan Riwayat, plus tahap (stage)
+// tiap kartu; pendingBreakdown menghitung rincian tab Menunggu; placementContextFromData merakit konteks penempatan.
 import { APPROVAL_HISTORY_LIMIT, isAgedUnverified, pendingBreakdown, placementContextFromData, splitApprovalTabs, type ApprovalStage } from "@/lib/approvalTabs";
+// Catatan sisa masa berlaku persetujuan (persetujuan kedaluwarsa 24 jam sesudah dibuat).
 import { approvalExpiryNote } from "@/lib/approvalExpiry";
 import type { NotQueuedRoute } from "@/lib/approveOutcome";
+// describeApiError = mengubah galat HTTP menjadi pesan Indonesia yang ramah pengguna.
 import { describeApiError } from "@/lib/apiErrors";
 import { ErrorState } from "@/components/ErrorState";
+// Data contoh untuk mode demo (VITE_MOCK_MODE). Tidak dipakai di build produksi.
 import { mockApprovals, mockApprovalHistory } from "@/mocks/mockData";
+// Ikon dari pustaka lucide-react. `type LucideIcon` hanya tipe (dibuang saat kompilasi).
 import {
   ShieldCheck, History, ChevronRight, Clock, CheckCircle2,
   XCircle, AlertCircle, Loader2, Sparkles, type LucideIcon
 } from "lucide-react";
+// loginSearchWithRedirect = menyusun `?redirect=<alamat asal>` agar sesudah login pengguna kembali ke halaman ini.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 
+/**
+ * isMockMode : true bila build dijalankan dengan VITE_MOCK_MODE="true" (mode demo: data contoh, tanpa backend, tanpa
+ * wajib login). Dibaca saat dipanggil. Kalau diubah: mengembalikan false di mode demo membuat halaman memanggil backend yang tidak ada.
+ */
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Route : rute `/approvals`.
+ *   - beforeLoad : jalan SEBELUM halaman digambar. Di mode demo dilewati. Selain itu `supabase.auth.getSession()` dipanggil;
+ *     tanpa sesi, `throw redirect(...)` memindahkan ke /login dengan parameter redirect (padanan middleware `auth`).
+ *   - head : judul tab browser.
+ *   - validateSearch : `validateReviewSearch` menyaring query string menjadi { periksa?: string }.
+ *   - component : ApprovalsPage.
+ * Kalau diubah: menghapus beforeLoad membuat halaman terbuka tanpa login (data tetap dijaga RLS dan token di backend).
+ */
 export const Route = createFileRoute("/approvals")({
   beforeLoad: async ({ location }) => {
     if (isMockMode()) return;
@@ -55,6 +156,7 @@ export const Route = createFileRoute("/approvals")({
   component: ApprovalsPage,
 });
 
+// ApprovalRequest : bentuk satu baris persetujuan (tabel approval_requests) seperti yang dibaca halaman. Tanda `?` = boleh tidak ada.
 interface ApprovalRequest {
   id: string;
   job_title: string;
@@ -73,14 +175,18 @@ interface ApprovalRequest {
   answers?: unknown;
 }
 
+// StageStyle : pasangan ikon dan kelas warna untuk satu lencana tahap.
 type StageStyle = { icon: LucideIcon; text: string };
 
+// Lima kelas warna Tailwind (utility CSS) untuk lencana: kuning (perlu tindakan), hijau (sukses), merah (gagal), abu, biru.
 const AMBER = 'bg-amber-100 text-amber-800 border-amber-200';
 const GREEN = 'bg-green-100 text-green-800 border-green-200';
 const RED = 'bg-red-100 text-red-800 border-red-200';
 const GRAY = 'bg-gray-100 text-gray-800 border-gray-200';
 const BLUE = 'bg-blue-100 text-blue-800 border-blue-200';
 
+// STAGE_STYLE (di bawah): `Record<ApprovalStage, StageStyle>` memaksa SEMUA tahap di approvalTabs.ts punya gaya; bila tahap
+// baru ditambah di sana dan lupa di sini, kompiler TypeScript menolak.
 /** Ikon dan warna lencana per tahap (lib/approvalTabs.ts). Labelnya datang dari placement.label. */
 const STAGE_STYLE: Record<ApprovalStage, StageStyle> = {
   review:          { icon: Clock,        text: AMBER },
@@ -101,6 +207,29 @@ const STAGE_STYLE: Record<ApprovalStage, StageStyle> = {
   closed:          { icon: XCircle,      text: GRAY },
 };
 
+/**
+ * ApprovalsPage : komponen halaman /approvals.
+ *
+ * Tidak menerima props (halaman rute). Mengembalikan JSX (kerangka AppShell berisi judul, tab, daftar kartu, dan modal).
+ *
+ * State utama:
+ *   - pendingApprovals, history : daftar dari backend. activeTab, tabKey, direction : tab aktif dan arah animasi geser.
+ *   - loading, loadError : status pemuatan. selectedRequest, modalOpen : persetujuan yang sedang diperiksa.
+ *   - emailData : data pelengkap kartu (status agen per persetujuan, Gmail, alamat lowongan, dst.) dari loadEmailApplyData.
+ *   - consentIds, notQueuedIds : ingatan sementara halaman untuk persetujuan yang belum diantre.
+ *
+ * Alur kerja:
+ *   1. Saat halaman dibuka, `loadData()` memuat persetujuan tertunda dan riwayat dari backend, lalu data pelengkap dari Supabase.
+ *   2. Efek polling membaca ulang berkala supaya kartu baru dan perubahan status agen muncul sendiri.
+ *   3. `splitApprovalTabs` menempatkan tiap persetujuan ke tab Menunggu atau Riwayat berdasarkan statusnya dan status agen.
+ *   4. Tombol Periksa membuka ApprovalReviewModal. Setujui memanggil backend (di dalam modal), lalu `handleApproved`
+ *      menutup modal dan memuat ulang.
+ *   5. Kartu yang sudah disetujui menampilkan komponen agen sesuai kebutuhan (status, pertanyaan, kode keamanan, dst.).
+ *
+ * Efek samping : panggilan HTTP ke backend, pembacaan Supabase, timer polling, pengubahan alamat (?periksa=).
+ * Kalau diubah: mengganti `loadData` menjadi tidak menunggu `loadSeq` membuat data lama bisa menimpa data baru;
+ * menghapus filter `heldIds` membuat kartu yang statusnya belum terbaca sempat tampil salah ("Kedaluwarsa", dst.).
+ */
 function ApprovalsPage() {
   const [pendingApprovals, setPendingApprovals] = useState<ApprovalRequest[]>([]);
   const [history, setHistory] = useState<ApprovalRequest[]>([]);
@@ -122,6 +251,7 @@ function ApprovalsPage() {
   // Persetujuan yang jawaban approve-nya queued false (LinkedIn, email langsung). Setelah dimuat ulang, jalurnya dibaca dari data lowongan.
   const [notQueuedIds, setNotQueuedIds] = useState<Map<string, NotQueuedRoute>>(() => new Map());
 
+    // Urutan tab dipakai untuk menentukan arah animasi (geser ke kanan bila pindah ke tab yang lebih kanan).
   const tabOrder: ('pending' | 'history')[] = ['pending', 'history'];
   const handleTabChange = (tab: 'pending' | 'history') => {
     const currentIndex = tabOrder.indexOf(activeTab);
@@ -131,10 +261,14 @@ function ApprovalsPage() {
     setTabKey(k => k + 1);
   };
 
+    // Pemuatan awal sekali saat halaman dibuka (array dependensi kosong [] = hanya sekali setelah gambar pertama).
   useEffect(() => {
     loadData();
   }, []);
 
+    // POLLING (penyegaran otomatis), efek di bawah: jeda dan aturannya ada di lib/approvalsRefresh.ts. Variabel ref
+    // (awaitingCodeRef, loadingRef) menyimpan nilai terbaru untuk dibaca timer tanpa memicu efek berjalan ulang.
+    // Penomor urut bacaan (`loadSeq`) dibuat sekali lewat `useState(createLoadSequencer)` (fungsi pembuat dipanggil sekali).
   // STATUS UAT-024: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
   // Halaman disegarkan sendiri: daftar persetujuan dan status agen dibaca ulang bersama (lib/approvalsRefresh.ts), dengan jeda 15 detik,
   // 5 detik saat menunggu kode keamanan, dan 5 detik selama 45 detik sesudah halaman dibuka atau sesudah pengguna bertindak. Tab yang
@@ -152,16 +286,20 @@ function ApprovalsPage() {
   const startBurst = () => {
     burstUntil.current = Date.now() + BURST_WINDOW_MS;
   };
+    // Efek ini memasang timer berantai (setTimeout yang menjadwalkan dirinya lagi), pendengar kembali ke tab, dan fungsi
+    // pembersih (return) yang menghentikan semuanya saat halaman ditutup. Di mode demo efek tidak jalan.
   useEffect(() => {
     if (isMockMode()) return;
     let stopped = false;
     let inFlight = false;
     let timer: number | undefined;
+        // Satu putaran pembacaan. Dilewati bila sudah berhenti, ada pembacaan lain berjalan (`inFlight`), atau pemuatan awal belum selesai.
     const refresh = async () => {
       if (stopped || inFlight || loadingRef.current) return;
       inFlight = true;
       const token = loadSeq.begin();
       try {
+                // Promise.all menjalankan dua panggilan backend BERSAMAAN dan menunggu keduanya selesai (lebih cepat daripada berurutan).
         const [pending, hist] = await Promise.all([
           automationApi.getPendingApprovals(),
           automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
@@ -172,6 +310,7 @@ function ApprovalsPage() {
         if (stopped || !loadSeq.isCurrent(token)) return;
         lastRefreshAt.current = Date.now();
         setLoadError("");
+                // keepListIfSame mengembalikan daftar LAMA bila isinya sama, supaya React tidak menggambar ulang kartu tanpa perubahan.
         setPendingApprovals((prev) => keepListIfSame(prev, pending as unknown as ApprovalRequest[]) as ApprovalRequest[]);
         setHistory((prev) => keepListIfSame(prev, hist as unknown as ApprovalRequest[]) as ApprovalRequest[]);
         applyLoadedData(data);
@@ -183,12 +322,14 @@ function ApprovalsPage() {
         inFlight = false;
       }
     };
+        // Menjadwalkan putaran berikutnya. Hanya membaca bila tab sedang terlihat (`visibilityState`), lalu menjadwalkan lagi.
     const schedule = () => {
       timer = window.setTimeout(async () => {
         if (document.visibilityState === "visible") await refresh();
         if (!stopped) schedule();
       }, nextRefreshDelayMs({ awaitingCode: awaitingCodeRef.current, burst: Date.now() < burstUntil.current }));
     };
+        // Saat pengguna kembali ke tab atau jendela, baca ulang segera bila bacaan terakhir sudah cukup lama.
     const onReturn = () => {
       if (document.visibilityState === "visible" && shouldRefreshOnReturn(lastRefreshAt.current, Date.now())) void refresh();
     };
@@ -240,6 +381,15 @@ function ApprovalsPage() {
     loadEmailApplyData(history).then(applyLoadedData).catch(() => {});
   };
 
+    /**
+     * loadData : memuat persetujuan tertunda dan riwayat.
+     * Parameter : `opts.quiet` (true = tanpa layar "Memuat", dipakai tombol muat ulang dan sesudah tindakan di kartu).
+     * Langkah: (1) ambil nomor urut bacaan; (2) di mode demo pakai data contoh; (3) panggil backend untuk pending dan riwayat
+     * secara paralel; (4) buang hasil bila sudah ada bacaan yang lebih baru; (5) simpan daftar; (6) muat data pelengkap kartu
+     * di latar belakang (kegagalannya tidak menghentikan halaman); (7) bila galat, kosongkan daftar dan tampilkan pesan
+     * dengan tombol Coba lagi. `finally` memastikan layar Memuat berhenti hanya oleh bacaan terbaru.
+     * Efek samping : mengubah state, memanggil backend dan Supabase.
+     */
   const loadData = async (opts: { quiet?: boolean } = {}) => {
     // quiet: muat ulang tanpa layar "Memuat", untuk tombol Muat ulang status dan sesudah tindakan di kartu.
     if (!opts.quiet) setLoading(true);
@@ -255,6 +405,7 @@ function ApprovalsPage() {
         setLoading(false);
         return;
       }
+            // Dua panggilan HTTP paralel. `limit` membatasi jumlah baris riwayat (APPROVAL_HISTORY_LIMIT).
       const [pending, hist] = await Promise.all([
         automationApi.getPendingApprovals(),
         automationApi.getApprovalHistory({ limit: APPROVAL_HISTORY_LIMIT }),
@@ -288,11 +439,15 @@ function ApprovalsPage() {
     }
   };
 
+    // handleReview : membuka layar Periksa untuk satu persetujuan.
   const handleReview = (request: ApprovalRequest) => {
     setSelectedRequest(request);
     setModalOpen(true);
   };
 
+    // DEEP LINK ?periksa=<id> (di bawah): efek ini berjalan setiap `reviewSearch.periksa`, `loading`, atau `pendingApprovals`
+    // berubah. Setelah daftar termuat ia mencari persetujuannya (findReviewTarget), membuka layar Periksa, lalu mengganti
+    // alamat menjadi /approvals polos. Penjaga `deepLinkHandled` (useRef) membuat ini hanya jalan sekali.
   // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewDeepLink.test.ts, e2e approvals-deeplink.spec) | E2E BELUM
   // Dari tombol "Periksa sekarang" di modal Lamar: buka layar periksa sekali sesudah daftar termuat, lalu bersihkan alamat.
   const reviewSearch = Route.useSearch();
@@ -307,6 +462,8 @@ function ApprovalsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewSearch.periksa, loading, pendingApprovals]);
 
+    // handleApproved : dipanggil modal sesudah Setujui berhasil. Memulai "burst" (polling rapat 45 detik), menutup modal, mencatat
+    // kasus khusus (izin ekstensi atau tidak diantre), lalu memuat ulang daftar.
   const handleApproved = (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => {
     startBurst();
     const approvedId = selectedRequest?.id;
@@ -324,6 +481,7 @@ function ApprovalsPage() {
     loadData(); // the modal already confirmed the approval with a toast
   };
 
+    // handleOutcomeChanged (di bawah): dipanggil kartu sesudah pengguna memilih hasil ("sudah terkirim", "tutup", "ulangi", ...).
   // Sesudah tindakan di kartu (lib/outcomeActions.ts): backend sudah menulis, jadi baca ulang daftarnya.
   const handleOutcomeChanged = async (approvalId: string, change: OutcomeChange) => {
     startBurst();
@@ -337,6 +495,8 @@ function ApprovalsPage() {
     await loadData({ quiet: true });
   };
 
+    // handleAnswersChanged (di bawah): memperbarui jawaban pada daftar dan pada persetujuan yang sedang dibuka tanpa
+    // mengubah objek lama (`map` dan spread `{ ...r, answers }` membuat objek baru, jadi React mendeteksi perubahan).
   // STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
   // Sesudah satu jawaban formulir disunting: daftar dan persetujuan yang sedang dibuka memakai jawaban terbaru, jadi membuka
   // Periksa lagi menampilkan teks yang tersimpan, bukan salinan lama.
@@ -345,12 +505,14 @@ function ApprovalsPage() {
     setSelectedRequest((r) => (r && r.id === approvalId ? { ...r, answers } : r));
   };
 
+    // handleRejected : modal menolak persetujuan; tutup modal dan muat ulang.
   const handleRejected = () => {
     setModalOpen(false);
     setSelectedRequest(null);
     loadData();
   };
 
+    // Layar pemuatan awal: spinner dan teks, tanpa daftar.
   if (loading) {
     return (
       <AppShell>
@@ -362,6 +524,7 @@ function ApprovalsPage() {
     );
   }
 
+    // Layar galat pemuatan: pesan dan tombol Coba lagi (ErrorState memanggil loadData).
   if (loadError) {
     return (
       <AppShell>
@@ -373,6 +536,9 @@ function ApprovalsPage() {
     );
   }
 
+    // MENYUSUN DAFTAR KARTU (render): gabungkan pending dan riwayat; `heldIds` = persetujuan yang disetujui tetapi status agennya
+    // belum terbaca (ditahan, tidak ditempatkan); `splitApprovalTabs` membagi sisanya ke tab Menunggu dan Riwayat berdasarkan
+    // tahap; `displayApprovals` = daftar untuk tab aktif; `pendingParts` = rincian angka untuk tab Menunggu.
   // Menunggu memuat yang belum selesai (termasuk yang sudah disetujui tetapi belum terkirim). Riwayat hanya yang terkirim atau ditutup.
   const notQueuedFor = (id: string): NotQueuedRoute | null => notQueuedIds.get(id) ?? emailData.notQueued[id] ?? null;
   // STATUS BL-023: SELESAI | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (/approvals tampil "Memuat daftar persetujuan..." lalu kartu aktif tanpa kedip "Status belum terbaca", bukti vault 51) | BEKU: jangan ubah
@@ -387,6 +553,17 @@ function ApprovalsPage() {
   const displayApprovals = activeTab === 'pending' ? tabs.pending : tabs.history;
   const pendingParts = pendingBreakdown(tabs);
 
+    // STRUKTUR TAMPILAN (JSX di bawah):
+    //   1. AppShell membungkus semuanya (menu samping + kepala halaman).
+    //   2. Judul dan kalimat penjelas bahwa tidak ada lamaran dikirim sebelum disetujui.
+    //   3. Dua tombol tab (Menunggu, Riwayat) dengan hitungan; selama status agen belum terbaca hitungan memakai tanda "...".
+    //   4. Baris "Memuat status..." (bila ada kartu ditahan) dan rincian jumlah tab Menunggu.
+    //   5. Daftar kartu persetujuan, atau teks kosong (belum ada persetujuan, semua sudah diperiksa, belum ada riwayat).
+    //      Tiap kartu: judul, lencana tahap (STAGE_STYLE), platform, catatan masa berlaku, lalu komponen agen
+    //      (AgentApplyStatus, AgentSecurityCode, AgentQuestions, AgentRunCard, AgentManualSubmit, LockedClaimBanner,
+    //      OutcomeActions, EmailApplyPanel) yang tampil sesuai status; tombol Periksa hanya pada tahap "review".
+    //   6. ApprovalReviewModal bila ada persetujuan yang dipilih.
+    // Animasi geser tab memakai `key={tabKey}` supaya React membuat ulang bagian itu setiap ganti tab.
   return (
     <AppShell>
       <header className="mb-6">
@@ -475,6 +652,7 @@ function ApprovalsPage() {
       ) : (
         <div className="space-y-3">
           {displayApprovals.map(({ item: request, placement }, i) => {
+                        // Per kartu: `placement` (dari splitApprovalTabs) berisi tahap, label, dan tab; boolean di bawah menentukan komponen mana yang tampil.
             const config = STAGE_STYLE[placement.stage];
             const StatusIcon = config.icon;
             const approved = request.status === 'approved';
@@ -629,4 +807,5 @@ function ApprovalsPage() {
   );
 }
 
+// Ekspor bawaan (default) komponen halaman, tambahan selain ekspor bernama `Route` di atas.
 export default ApprovalsPage;

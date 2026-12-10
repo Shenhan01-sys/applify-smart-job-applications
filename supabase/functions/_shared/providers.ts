@@ -1,3 +1,55 @@
+/**
+ * supabase/functions/_shared/providers.ts : DAFTAR dan ATURAN pemakaian penyedia model AI (OpenRouter, Gemini,
+ * Anthropic, Numes, OpenAI) untuk Edge Function. File ini menjawab empat pertanyaan: model apa saja yang dicoba
+ * dan dalam urutan apa (rantai model), ke URL mana tiap model dipanggil dan dengan header apa, bagaimana satu
+ * panggilan chat dikirim (`postChat`), dan berapa lama tiap panggilan boleh berlangsung (anggaran waktu).
+ *
+ * PERAN FILE
+ * Setiap entri rantai ditulis "<penyedia>:<model>" atau langsung slug OpenRouter. `resolveModel` mengubah satu
+ * entri menjadi tujuan panggilan (URL, header, nama model) bila kunci penyedianya tersedia; entri tanpa kunci
+ * dilewati supaya rantai tetap jalan walau hanya sebagian kunci terpasang. Semua penyedia memakai format "chat
+ * completions" yang sama, jadi pemanggil cukup mengganti URL, kunci, dan nama model. File ini BEKU (sudah lolos
+ * uji), jadi hanya komentar yang boleh ditambah.
+ *
+ * KONTEKS: EDGE FUNCTION DAN DENO
+ * Edge Function = fungsi server kecil milik Supabase yang berjalan di runtime Deno. Folder `_shared` berisi kode
+ * bersama antar fungsi. File ini TypeScript murni tanpa API Deno (kunci diberikan dari luar), sehingga bisa
+ * dites dengan `node --test`.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil oleh: supabase/functions/generate-application/index.ts (membangun rantai Free dan Pro, memanggil
+ * `postChat` dan `chatBody`, memakai konstanta batas waktu), supabase/functions/green-career-assessment/index.ts
+ * lewat supabase/functions/_shared/chat-chain.ts, dan supabase/functions/_shared/byok.ts (`chatBody`,
+ * `CLAUDE_MIN_MAX_TOKENS`, tipe `ResolvedModel`). Memanggil: numes-keys.ts (kolam kunci Numes dan anggaran waktunya).
+ * Dites oleh tests/aiProviders.test.ts dan tests/numesKeys.test.ts.
+ * Analogi Laravel: seperti `config/services.php` yang digabung dengan service class `LlmClient` (memilih driver,
+ * menyusun header, mengirim request, dan menghitung timeout).
+ *
+ * DAFTAR ISI
+ *   - ProviderName, ProviderKeys, ResolvedModel : tipe penyedia, kunci, dan satu tujuan panggilan.
+ *   - numesKeysFromEnv      : membaca kunci Numes dari secret.
+ *   - ENDPOINTS, NUMES_MODELS, DEFAULT_FREE_MODELS, PRO_CLAUDE_MODELS, DEFAULT_PRO_MODELS : konstanta rantai dan URL.
+ *   - parseModelList        : mengubah teks "a,b,c" menjadi array.
+ *   - resolveModel, resolveChain : mengubah entri menjadi tujuan panggilan.
+ *   - anthropicLast, platformChain, anthropicFirst, proPlatformChain : urutan rantai Free dan Pro.
+ *   - PostableTarget, PostChatOptions, postChat : mengirim satu permintaan chat (termasuk jalur Numes).
+ *   - CLAUDE_MIN_MAX_TOKENS, chatBody : badan permintaan per penyedia.
+ *   - DEFAULT_AI_CALL_TIMEOUT_MS, DEFAULT_AI_TOTAL_BUDGET_MS, MIN_AI_CALL_MS, nextCallTimeoutMs,
+ *     DEFAULT_AI_RESERVE_MS, budgetForCandidate, positiveMs : anggaran waktu rantai.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa ada banyak model dalam satu rantai?
+ *   J: Model gratis sering lambat atau dibatasi. Bila model pertama gagal, model berikutnya dicoba otomatis,
+ *      sehingga pengguna tetap mendapat draf. Urutan dan daftar bisa diganti lewat secret FREE_MODELS dan PRO_MODELS.
+ *   T: Kenapa Anthropic (Claude) ditaruh paling akhir untuk paket Free, tetapi paling depan untuk Pro?
+ *   J: Claude berbayar. Untuk paket Free pemilik ingin menghemat kredit Anthropic, jadi Claude cadangan terakhir.
+ *      Untuk paket Pro (sejak 2 Des 2026) Claude Sonnet lalu Haiku dipakai lebih dulu.
+ *   T: Apa yang terjadi bila kunci sebuah penyedia tidak ada?
+ *   J: `resolveModel` mengembalikan null dan `resolveChain` membuangnya; rantai lanjut ke entri berikutnya.
+ *   T: Kenapa ada anggaran waktu total?
+ *   J: Dulu empat model lambat bisa menahan pengguna lebih dari 50 detik tanpa jawaban. Sekarang seluruh rantai
+ *      berbagi satu anggaran (34 detik bawaan) dan sebagian dicadangkan untuk Claude di akhir rantai.
+ */
 // BEKU sejak 2026-12-02 (fitur numes-first-chain): sudah lolos uji. Jangan ubah kecuali tugas menyebut file ini.
 // Tes penjaga: tests/numesKeys.test.ts, tests/aiProviders.test.ts. Daftar beku: project/tests-registry.json bagian "frozen"; buka sementara lewat project/frozen-unlock.txt.
 // Penyedia model AI untuk Edge Function generate-application. TypeScript murni tanpa API Deno atau browser,
@@ -19,10 +71,15 @@
 // untuk menghemat kredit Anthropic (keputusan 24 Nov 2026). Paket Pro sejak 2 Des 2026: Claude Sonnet 5.5 lalu Haiku 5.5
 // selalu paling depan, model gratis menjadi cadangan (proPlatformChain; keputusan Hans agar responden UAT memakai Sonnet). Key Anthropic
 // milik pengguna sendiri (BYOK) tidak terpengaruh: rantai BYOK dibuat terpisah di byok.ts dan tetap berjalan lebih dulu.
+// Dari numes-keys.ts: `parseNumesKeys` (membaca kunci dari env), `numesPoolFor` (membuat kolam kunci), `runWithNumesKeys`
+// (mencoba kunci berurutan dengan aturan cooldown), `numesErrorType` (membaca jenis galat dari badan respons), dan tipe
+// `NumesBudget` serta `NumesKeyPool`.
 import { numesErrorType, numesPoolFor, parseNumesKeys, runWithNumesKeys, type NumesBudget, type NumesKeyPool } from "./numes-keys.ts";
 
+// ProviderName : gabungan literal nama penyedia yang dikenal. Kompiler menolak nama lain.
 export type ProviderName = "openrouter" | "gemini" | "anthropic" | "numes" | "openai";
 
+// ProviderKeys : kunci API per penyedia (semua opsional). Numes boleh satu string atau daftar kunci.
 export interface ProviderKeys {
   openrouter?: string;
   gemini?: string;
@@ -32,6 +89,12 @@ export interface ProviderKeys {
   openai?: string;
 }
 
+/**
+ * numesKeysFromEnv : membaca kunci platform Numes dari secret lewat fungsi pembaca `get` (di Edge Function:
+ * `(n) => Deno.env.get(n)`). Parameter pembaca membuat fungsi ini bisa dites tanpa Deno.
+ * Mengumpulkan NUMES_API_KEY, NUMES_API_KEY_2 sampai _5, dan NUMES_API_KEYS ke satu objek, lalu menyerahkannya ke
+ * `parseNumesKeys` yang membuang duplikat dan kosong. Nilai kembali: array kunci. Tidak menulis atau memanggil apa pun.
+ */
 /** Kunci platform Numes dari secret (NUMES_API_KEY, _2, _3, NUMES_API_KEYS), mis. `numesKeysFromEnv((n) => Deno.env.get(n))`. */
 export function numesKeysFromEnv(get: (name: string) => string | undefined | null): string[] {
   const env: Record<string, string | undefined> = {};
@@ -39,6 +102,8 @@ export function numesKeysFromEnv(get: (name: string) => string | undefined | nul
   return parseNumesKeys(env);
 }
 
+// ResolvedModel : satu tujuan panggilan siap pakai (penyedia, entri asli, nama model, URL, header, dan kolam kunci
+// untuk Numes). Header Numes sengaja tanpa Authorization karena kunci dipasang per percobaan oleh kolam kunci.
 export interface ResolvedModel {
   provider: ProviderName;
   /** Entri asli di rantai, dipakai untuk log dan pesan galat. */
@@ -52,6 +117,7 @@ export interface ResolvedModel {
   pool?: NumesKeyPool;
 }
 
+// ENDPOINTS : URL chat completions tiap penyedia. `Record<ProviderName, string>` memaksa semua penyedia punya URL.
 const ENDPOINTS: Record<ProviderName, string> = {
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -60,6 +126,7 @@ const ENDPOINTS: Record<ProviderName, string> = {
   openai: "https://api.openai.com/v1/chat/completions",
 };
 
+// NUMES_MODELS : dua id model Numes bawaan (gratis, akhiran `:free`) dipisah koma, dipakai di rantai Free dan Pro.
 // Model Numes bawaan. Dokumen Numes (numes.ai/docs/models, dibaca 24 Nov 2026) tidak mendaftar id model selain contoh,
 // karena katalognya dinamis (GET /api/v1/models dengan kunci, atau numes.ai/models). Dua id ini dipilih Hans 23 Nov 2026
 // untuk preset Numes (Applify-Obsidian/NextRoadMap/19) dan sama dengan backend dan worker. Akhiran `:free` berarti hanya
@@ -68,12 +135,16 @@ const ENDPOINTS: Record<ProviderName, string> = {
 // bisa diverifikasi dari dokumen; setelah mengecek katalog dan saldo, taruh id berbayar di secret PRO_MODELS.
 const NUMES_MODELS = "numes:z-ai/glm-5.3-flash:free,numes:deepseek/deepseek-v4.1-flash:free";
 
+// DEFAULT_FREE_MODELS : teks daftar model rantai Free (dipisah koma) bila secret FREE_MODELS kosong. Urutan:
+// Numes, Gemini, model gratis OpenRouter, Claude Haiku. Template literal `${...}` menyisipkan NUMES_MODELS.
 /** Rantai bawaan bila secret FREE_MODELS / PRO_MODELS tidak diisi. */
 // Free: Numes dulu (GLM 5.3 Flash lalu DeepSeek V4.1 Flash, gratis), lalu Gemini, lalu model gratis OpenRouter, dan
 // Claude Haiku 5.5 paling akhir. Sebelum 24 Nov 2026 Claude Sonnet dan Haiku di depan; pemilik ingin menghemat kredit
 // Anthropic. Entri yang kuncinya tidak ada dilewati (NUMES_API_KEY..., GEMINI_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY).
 export const DEFAULT_FREE_MODELS =
   `${NUMES_MODELS},gemini:gemini-3.5-flash-lite,google/gemma-4-31b-it:free,openrouter/free,anthropic:claude-haiku-5-5`;
+// PRO_CLAUDE_MODELS : dua entri Claude yang SELALU paling depan di paket Pro. `as const` membuat tipenya tuple
+// literal read-only, bukan string[] biasa. DEFAULT_PRO_MODELS : daftar bawaan paket Pro (Claude lalu cadangan gratis).
 // Pro: Claude Sonnet 5.5 lalu Haiku 5.5 dulu (keputusan Hans 2 Des 2026), lalu cadangan gratis: Numes, Gemini 4
 // (menggantikan DeepSeek V4, keputusan 19 Nov 2026), dan model gratis OpenRouter. Uji coba 19 Nov: gemini-4-argon menolak
 // dengan 429 (kuota free tier 0, butuh billing), gemini-4-hydrogen 503 karena permintaan tinggi.
@@ -81,16 +152,32 @@ export const PRO_CLAUDE_MODELS = ["anthropic:claude-sonnet-5-5", "anthropic:clau
 export const DEFAULT_PRO_MODELS =
   `${PRO_CLAUDE_MODELS.join(",")},${NUMES_MODELS},gemini:gemini-4-hydrogen,gemini:gemini-4-argon,google/gemma-4-31b-it:free,openrouter/free`;
 
+/**
+ * parseModelList : mengubah teks "a, b, c" menjadi array ["a","b","c"].
+ * Parameter : `raw` (nilai secret, boleh kosong) dan `fallback` (daftar bawaan). Bila `raw` kosong atau hanya
+ * spasi dipakai `fallback`. Tiap bagian di-`trim`, bagian kosong dibuang (`filter(Boolean)`).
+ */
 export function parseModelList(raw: string | undefined, fallback: string): string[] {
   return (raw && raw.trim() ? raw : fallback).split(",").map((m) => m.trim()).filter(Boolean);
 }
 
+/**
+ * resolveModel : mengubah satu entri rantai menjadi ResolvedModel, atau null bila kunci penyedianya tidak ada.
+ * Langkah: (1) regex menentukan penyedia; (2) Numes: kumpulkan kunci (string atau daftar) ke kolam, tanpa kunci
+ * kembalikan null; (3) penyedia lain: ambil `keys[provider]`, tanpa kunci kembalikan null; (4) susun header
+ * `Authorization: Bearer <kunci>` dan `Content-Type`; (5) OpenRouter ditambah `HTTP-Referer` dan `X-Title`.
+ * Kalau diubah: mengganti default `openrouter` mengubah ke mana slug tanpa awalan dikirim.
+ */
 /** Ubah satu entri rantai menjadi tujuan panggilan, atau null bila kunci penyedianya tidak ada. */
 export function resolveModel(entry: string, keys: ProviderKeys): ResolvedModel | null {
+    // Regex /^(gemini|anthropic|numes|openai):(.+)$/ : awal teks, salah satu dari empat nama penyedia, titik dua, lalu
+    // sisa teks (nama model) sampai akhir. Hanya awalan pertama dihitung, karena nama model Numes sendiri memuat ":" dan "/".
+    // Slug tanpa awalan yang dikenal (mis. "google/gemma-4-31b-it:free") tidak cocok, sehingga dianggap milik OpenRouter.
   const m = /^(gemini|anthropic|numes|openai):(.+)$/.exec(entry);
   const provider: ProviderName = m ? (m[1] as ProviderName) : "openrouter";
   const model = m ? m[2] : entry;
   if (provider === "numes") {
+        // Kunci Numes bisa string tunggal atau array; `?? []` menangani undefined. Setelah di-trim, kunci kosong dibuang.
     const list = typeof keys.numes === "string" ? [keys.numes] : [...(keys.numes ?? [])];
     const pool = list.map((k) => k.trim()).filter(Boolean);
     if (pool.length === 0) return null;
@@ -109,16 +196,20 @@ export function resolveModel(entry: string, keys: ProviderKeys): ResolvedModel |
   return { provider, entry, model, url: ENDPOINTS[provider], headers };
 }
 
+// resolveChain : memetakan semua entri ke ResolvedModel lalu membuang yang null. Predikat `(r): r is ResolvedModel`
+// adalah type guard yang meyakinkan kompiler bahwa hasil filter bebas null. Urutan entri dipertahankan.
 /** Rantai yang benar-benar bisa dipanggil dengan kunci yang terpasang, urutan dipertahankan. */
 export function resolveChain(entries: string[], keys: ProviderKeys): ResolvedModel[] {
   return entries.map((e) => resolveModel(e, keys)).filter((r): r is ResolvedModel => r !== null);
 }
 
+// anthropicLast : memindahkan entri berawalan "anthropic:" ke belakang tanpa mengubah urutan lainnya.
 /** Entri "anthropic:" dipindah ke belakang, urutan lainnya dipertahankan. */
 export function anthropicLast(entries: string[]): string[] {
   return [...entries.filter((e) => !e.startsWith("anthropic:")), ...entries.filter((e) => e.startsWith("anthropic:"))];
 }
 
+// platformChain (di bawah): rantai kunci platform untuk paket Free; Claude selalu terakhir.
 /**
  * Rantai Applify (kunci platform) untuk satu paket: resolveChain dengan Anthropic selalu paling belakang, apa pun urutan
  * di FREE_MODELS / PRO_MODELS (cadangan terakhir, lihat catatan di atas file). Dipakai generate-application dan
@@ -128,11 +219,14 @@ export function platformChain(entries: string[], keys: ProviderKeys): ResolvedMo
   return resolveChain(anthropicLast(entries), keys);
 }
 
+// anthropicFirst : kebalikan anthropicLast, memindahkan entri "anthropic:" ke depan.
 /** Entri "anthropic:" dipindah ke depan, urutan lainnya dipertahankan. */
 export function anthropicFirst(entries: string[]): string[] {
   return [...entries.filter((e) => e.startsWith("anthropic:")), ...entries.filter((e) => !e.startsWith("anthropic:"))];
 }
 
+// proPlatformChain (di bawah): `new Set([...PRO_CLAUDE_MODELS, ...entries])` menaruh Sonnet dan Haiku di depan dan
+// membuang duplikat (Set menyimpan kemunculan pertama), lalu anthropicFirst dan resolveChain menyelesaikan urutannya.
 /**
  * Rantai Applify untuk paket Pro: Claude Sonnet lalu Haiku selalu ada dan paling depan, walau secret PRO_MODELS tidak
  * menyebutnya, lalu entri lain dari PRO_MODELS sebagai cadangan. Tanpa ANTHROPIC_API_KEY entri Claude dilewati.
@@ -143,6 +237,7 @@ export function proPlatformChain(entries: string[], keys: ProviderKeys): Resolve
 
 // ---- satu panggilan chat, dengan kolam kunci untuk Numes ------------------------------------------------------
 
+// PostableTarget : bagian ResolvedModel yang dibutuhkan postChat (entri untuk log, URL, header, kolam kunci Numes).
 export interface PostableTarget {
   entry: string;
   url: string;
@@ -150,6 +245,9 @@ export interface PostableTarget {
   pool?: NumesKeyPool;
 }
 
+// PostChatOptions : pengaturan satu panggilan: badan JSON, fungsi batas waktu (`timeoutMs` berupa fungsi supaya dihitung
+// ulang tiap percobaan), batas khusus Numes, `canRetry`, mode redirect ("manual" untuk key milik pengguna agar tidak
+// mengikuti pengalihan ke host lain), `fetchFn` pengganti fetch untuk tes, dan `log`.
 export interface PostChatOptions {
   /** Badan permintaan (JSON). */
   body: string;
@@ -168,6 +266,8 @@ export interface PostChatOptions {
   log?: (line: string) => void;
 }
 
+// postChat (di bawah) dipakai oleh generate-application dan chat-chain.ts. Hasil Response dikembalikan apa adanya
+// sehingga pemanggil menangani status HTTP.
 /**
  * Kirim satu permintaan chat. Target biasa: satu fetch dengan headers-nya. Target Numes (ada `pool`): kunci dicoba
  * berurutan lewat kolam kunci (numes-keys.ts); hanya 401/402/403/429 yang berganti ke kunci berikutnya untuk model
@@ -178,19 +278,27 @@ export interface PostChatOptions {
  */
 export async function postChat(target: PostableTarget, opts: PostChatOptions): Promise<Response> {
   const doFetch = opts.fetchFn ?? fetch;
+    // `send` : mengirim satu POST ke target.url. Headers bisa diganti per percobaan (kunci Numes berbeda).
   const send = (headers: Record<string, string>, timeoutMs?: number) =>
     doFetch(target.url, {
       method: "POST",
       headers,
+            // AbortSignal.timeout(ms) membatalkan fetch bila melewati batas waktu (galat bernama TimeoutError). `Math.max(1, ...)`
+            // memastikan nilainya tidak 0 atau negatif.
       signal: AbortSignal.timeout(Math.max(1, timeoutMs ?? opts.timeoutMs())),
       redirect: opts.redirect ?? "follow",
       body: opts.body,
     });
+    // Jalur biasa (bukan Numes): satu panggilan langsung.
   if (!target.pool) return await send(target.headers);
+    // Jalur Numes: kolam kunci menjalankan percobaan berurutan. Hanya galat 401, 402, 403, dan 429 pindah ke kunci
+    // berikutnya; batas waktu dan galat sambungan menghentikan percobaan ke model itu.
   const run = await runWithNumesKeys(
     target.pool,
     async (key, _index, timeoutMs) => {
       const resp = await send({ ...target.headers, Authorization: `Bearer ${key}` }, timeoutMs);
+            // Jawaban 2xx dikembalikan langsung. Selain itu, jenis galat dibaca dari salinan badan (`resp.clone()` supaya
+            // badan asli tetap bisa dibaca pemanggil).
       if (resp.ok) return { status: resp.status, resp };
       let errorType: string | null = null;
       try {
@@ -209,6 +317,7 @@ export async function postChat(target: PostableTarget, opts: PostChatOptions): P
       budget: opts.numesBudget,
     },
   );
+    // Hasil: Response sukses, atau lempar galat jaringan terakhir, atau (di bawah) 503 buatan bila tak ada percobaan.
   if (run.reply) return run.reply.resp;
   if (run.error) throw run.error;
   // Tidak ada percobaan (semua kunci didinginkan, model sedang didinginkan karena lambat, atau anggaran Numes habis):
@@ -217,9 +326,13 @@ export async function postChat(target: PostableTarget, opts: PostChatOptions): P
   return new Response(JSON.stringify({ error: reason }), { status: 503, headers: { "Content-Type": "application/json" } });
 }
 
+// CLAUDE_MIN_MAX_TOKENS : batas bawah max_tokens untuk Claude dan model penalaran OpenAI, karena penalaran tersembunyi
+// ikut memakai jatah ini. Menurunkannya berisiko jawaban terpotong sebelum JSON ditutup.
 /** Batas bawah max_tokens untuk Claude, karena penalaran tersembunyinya ikut memakai jatah ini. */
 export const CLAUDE_MIN_MAX_TOKENS = 8000;
 
+// chatBody (di bawah): Claude dan OpenAI mendapat batas token yang dinaikkan dan tanpa temperature (Claude) atau
+// dengan `max_completion_tokens` (OpenAI); penyedia lain memakai temperature dan max_tokens biasa.
 /**
  * Badan permintaan chat per penyedia. Claude menolak `temperature` dengan HTTP 400
  * ("`temperature` is deprecated for this model"), dan penalaran tersembunyinya memakai jatah
@@ -244,6 +357,8 @@ export function chatBody(
   return { model: target.model, messages, temperature: opts.temperature, max_tokens: opts.maxTokens };
 }
 
+// ---- Anggaran waktu: dua batas bekerja bersamaan. Per panggilan (DEFAULT_AI_CALL_TIMEOUT_MS) dan total seluruh rantai
+// (DEFAULT_AI_TOTAL_BUDGET_MS). Bila sisa anggaran < MIN_AI_CALL_MS, panggilan berikutnya tidak dilakukan.
 // ---- batas waktu rantai ------------------------------------------------------------------------------------
 // Dulu tiap panggilan punya batas sendiri (40 detik) dan rantai tidak punya batas total, jadi empat model yang
 // lambat bisa menahan pengguna lebih dari 50 detik tanpa jawaban (uji E2E klik 20 November 2026, temuan 13).
@@ -261,6 +376,8 @@ export const DEFAULT_AI_TOTAL_BUDGET_MS = 34_000;
 /** Sisa anggaran yang lebih kecil dari ini tidak cukup untuk satu panggilan model, jadi rantai berhenti. */
 export const MIN_AI_CALL_MS = 4_000;
 
+// nextCallTimeoutMs (di bawah): `remaining` = anggaran dikurangi waktu terpakai. Bila `remaining` kurang dari minimum (4 detik
+// bawaan) atau bukan angka (`!(x >= y)` juga menangkap NaN), hasilnya 0 (berhenti). Selain itu `min(perCallMs, remaining)`.
 /**
  * Batas waktu untuk panggilan model berikutnya: `perCallMs`, tetapi tidak melebihi sisa anggaran.
  * 0 berarti sisa anggaran terlalu sedikit dan rantai harus berhenti.
@@ -271,11 +388,15 @@ export function nextCallTimeoutMs(input: { perCallMs: number; totalBudgetMs: num
   return Math.max(0, Math.min(input.perCallMs, remaining));
 }
 
+// DEFAULT_AI_RESERVE_MS (di bawah): bagian anggaran (20 detik) yang dicadangkan untuk kandidat Claude terakhir.
 /** Cadangan waktu untuk kandidat Anthropic (berbayar, paling andal) di akhir rantai. */
 // 20 detik dari 34: uji 25 Nov 2026 menunjukkan Claude Haiku habis waktu pada 12 detik saat menulis surat lengkap.
 // Model gratis tinggal 14 detik; anggaran total tetap 34 detik supaya pesan gagal muncul sekitar 40 detik.
 export const DEFAULT_AI_RESERVE_MS = 20_000;
 
+// budgetForCandidate (di bawah): bila ada kandidat bercadangan (`firstReservedIndex >= 0`) dan kandidat ini sebelumnya
+// (`index < firstReservedIndex`), anggarannya dikurangi cadangan (34 - 20 = 14 detik bawaan) dan `reserveAhead` true.
+// Kandidat lain memakai seluruh anggaran.
 /**
  * Anggaran total untuk kandidat ke-`index`. Insiden 25 November 2026: model gratis (Numes, Gemini, Gemma, OpenRouter)
  * menghabiskan 34 detik, lalu Anthropic di akhir rantai dilewati dengan "time_budget 0ms" dan pengguna melihat
@@ -289,6 +410,8 @@ export function budgetForCandidate(input: { index: number; firstReservedIndex: n
   return { budgetMs: reserveAhead ? Math.max(0, input.totalBudgetMs - input.reserveMs) : input.totalBudgetMs, reserveAhead };
 }
 
+// positiveMs (di bawah): membaca angka dari secret (string). Bila kosong, bukan angka berhingga, atau tidak positif,
+// dipakai nilai bawaan `fallback`.
 /** Angka dari secret (string) atau bawaan bila kosong, bukan angka, atau tidak positif. */
 export function positiveMs(raw: string | undefined | null, fallback: number): number {
   const n = Number(raw);

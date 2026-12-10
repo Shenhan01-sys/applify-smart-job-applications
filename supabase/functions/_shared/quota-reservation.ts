@@ -1,4 +1,53 @@
 /**
+ * supabase/functions/_shared/quota-reservation.ts : MEMESAN ("reservasi") satu slot kuota sebelum memanggil model
+ * AI yang mahal, agar dua permintaan yang berjalan bersamaan tidak sama-sama lolos pada sisa kuota 1.
+ *
+ * PERAN FILE
+ * Kuota draf dibaca dari database (lihat quota.ts), lalu BARU dipotong setelah draf selesai. Di antara dua langkah
+ * itu ada jeda beberapa detik (model AI lambat). Bila pengguna menekan "Lamar dengan AI" untuk dua lowongan hampir
+ * bersamaan pada sisa kuota 1, keduanya membaca "sisa 1" dan keduanya memanggil model. Reservasi menutup celah itu:
+ * permintaan pertama mencatat "ada draf yang sedang dikerjakan", dan permintaan kedua menghitung sisa kuota
+ * dikurangi draf yang sedang jalan.
+ *
+ * Ada dua jalur:
+ *   - Jalur 1 (atomik): memanggil fungsi Postgres (RPC) `reserve_monthly_quota_slot` yang memakai advisory lock.
+ *     Hanya jalan bila migrasi DRAFT untuk fungsi itu sudah diterapkan di database.
+ *   - Jalur 2 (cadangan): memakai baris `ai_draft_inflight` di tabel `application_logs` sebagai penanda.
+ *     Berlaku bila RPC tidak ada atau galat. Jalur ini dua langkah (hitung lalu sisipkan), jadi tidak sepenuhnya
+ *     atomik; dua permintaan yang tepat serempak masih berpeluang lolos bersama.
+ *
+ * KONTEKS: EDGE FUNCTION DAN DENO
+ * Edge Function = fungsi server kecil milik Supabase yang berjalan di runtime Deno. Folder `_shared` berisi kode
+ * bersama antar fungsi. File ini tidak mengimpor apa pun; `admin` (klien Supabase dengan service role) diberikan
+ * dari luar. `crypto.randomUUID()` adalah Web Crypto API standar yang ada di Deno dan Node.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil oleh: supabase/functions/generate-application/index.ts, yaitu `isValidUuid(jobId)` saat memvalidasi
+ * masukan dan `acquireMonthlyInflightSlot(admin, {...})` sebelum memanggil model; objek hasilnya punya `release()`
+ * yang dipanggil setelah selesai atau gagal. Dites oleh tests/edgeQuotaAndQuality.test.ts.
+ * Analogi Laravel: seperti `Cache::lock('quota:'.$user->id)->get()` (kunci sementara), tetapi disimpan sebagai
+ * baris tabel dengan masa berlaku (TTL) 120 detik.
+ *
+ * DAFTAR ISI
+ *   - INFLIGHT_ACTION, INFLIGHT_TTL_MS : nama penanda di application_logs dan masa berlakunya (120 detik).
+ *   - effectiveMonthlyRemaining : sisa kuota dikurangi draf yang sedang berjalan.
+ *   - UUID_RE, isValidUuid      : validasi bentuk UUID (type guard).
+ *   - MonthlySlotHandle         : bentuk objek hasil pemesanan slot.
+ *   - acquireMonthlyInflightSlot: fungsi utama (dua jalur di atas).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa perlu reservasi, bukan cukup memotong kuota di awal?
+ *   J: Memotong di awal berarti pengguna kehilangan kuota bila model gagal. Reservasi hanya menahan slot
+ *      sementara dan dilepas (release) bila gagal; kuota dipotong terpisah setelah draf berhasil.
+ *   T: Apa yang terjadi bila server mati sebelum `release()` dipanggil?
+ *   J: Baris penanda hanya dihitung bila `created_at` masih dalam 120 detik (INFLIGHT_TTL_MS). Sesudah itu
+ *      diabaikan, jadi slot tidak tersangkut selamanya.
+ *   T: Apa yang terjadi bila tabel atau RPC galat?
+ *   J: Jalur 1 menelan galat dan turun ke jalur 2. Pada jalur 2, bila penghitungan galat dianggap 0 draf
+ *      berjalan, dan bila penyisipan galat pengguna tetap diizinkan (tanpa baris untuk dilepas). Artinya
+ *      kegagalan infrastruktur tidak memblokir pengguna.
+ */
+/**
  * Reservasi slot kuota bulanan sebelum panggilan AI mahal di `generate-application` (47.5 U6-P2-09).
  *
  * Mencegah dua permintaan paralel untuk dua lowongan berbeda pada sisa kuota 1 sama-sama lolos
@@ -6,36 +55,88 @@
  * meningkat otomatis ke RPC atomik `reserve_monthly_quota_slot` bila migrasi DRAFT sudah diterapkan.
  */
 
+/**
+ * INFLIGHT_ACTION : nilai kolom `action` pada baris penanda di application_logs.
+ * INFLIGHT_TTL_MS : masa berlaku penanda, 120.000 ms = 120 detik. Baris yang lebih tua tidak dihitung sebagai
+ * "sedang berjalan". Kalau diubah: TTL lebih pendek dari lama panggilan model membuat reservasi kedaluwarsa
+ * sebelum selesai; TTL terlalu panjang membuat slot yang tersangkut menahan pengguna lebih lama.
+ */
 export const INFLIGHT_ACTION = "ai_draft_inflight";
 export const INFLIGHT_TTL_MS = 120_000;
 
+/**
+ * effectiveMonthlyRemaining : sisa kuota "efektif" = sisa kuota dari database dikurangi jumlah draf yang sedang
+ * berjalan. Kedua masukan dibersihkan: bukan angka berhingga dianggap 0, pecahan dibulatkan ke bawah, negatif
+ * menjadi 0. Hasil minimal 0.
+ * Contoh: sisa 1, sedang berjalan 1 -> 0 (permintaan baru ditolak). Sisa 5, berjalan 2 -> 3.
+ * Kalau diubah: menghapus pengurangan `inflight` mengembalikan celah dua-permintaan-bersamaan.
+ */
 export function effectiveMonthlyRemaining(quotaRemaining: number, activeInflightCount: number): number {
   const rem = Number.isFinite(quotaRemaining) ? Math.max(0, Math.floor(quotaRemaining)) : 0;
   const inflight = Number.isFinite(activeInflightCount) ? Math.max(0, Math.floor(activeInflightCount)) : 0;
   return Math.max(0, rem - inflight);
 }
 
+// UUID_RE : pola UUID standar. ^...$ = cocok seluruh teks; [0-9a-f]{8} = 8 karakter heksadesimal; tanda hubung
+// di antaranya; urutan 8-4-4-4-12; flag `i` = huruf besar atau kecil sama saja.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * isValidUuid : type guard (`value is string`) yang benar bila `value` adalah string berbentuk UUID. Dipakai agar
+ * jobId sembarang teks tidak masuk ke kueri atau RPC. `value.trim()` membuang spasi di tepi sebelum diuji.
+ */
 /** Validasi UUID agar jobId non-UUID ditolak sebelum masuk kueri/RPC reservasi kuota bulanan. */
 export function isValidUuid(value: unknown): value is string {
   return typeof value === "string" && UUID_RE.test(value.trim());
 }
 
+// MonthlySlotHandle : objek yang dikembalikan pemesanan. `allowed` = boleh lanjut memanggil model;
+// `effectiveRemaining` = sisa kuota efektif sesudah slot ini; `release()` = fungsi pelepas slot yang harus
+// dipanggil pemanggil saat selesai atau gagal (aman dipanggil berulang kali).
 export interface MonthlySlotHandle {
   allowed: boolean;
   effectiveRemaining: number;
   release: () => Promise<void>;
 }
 
+/**
+ * acquireMonthlyInflightSlot : memesan satu slot draf bulanan untuk pengguna.
+ *
+ * Parameter:
+ *   - admin : klien Supabase ber-service-role (melewati RLS); bertipe `any` agar mudah ditiru di tes.
+ *   - args  : { userId, jobId, quotaRemaining (sisa kuota dari database), now (opsional, untuk tes) }.
+ * Nilai kembali : Promise<MonthlySlotHandle>.
+ *
+ * Langkah kerja:
+ *   1. Buat `reservationId` acak (UUID) untuk menandai reservasi ini.
+ *   2. Jalur 1: bila `admin.rpc` ada, panggil `reserve_monthly_quota_slot`. Jika tidak galat dan jawabannya objek,
+ *      pakai `allowed` dan `remaining` dari jawaban itu, lalu selesai.
+ *   3. Jalur 2: hitung baris `ai_draft_inflight` berstatus `processing` milik pengguna yang dibuat dalam 120 detik
+ *      terakhir. Padanan SQL:
+ *        select count(*) from application_logs
+ *        where user_id = :userId and action = 'ai_draft_inflight' and status = 'processing'
+ *          and created_at >= :cutoff;
+ *   4. Hitung sisa efektif. Bila 0 atau kurang, kembalikan `allowed: false` tanpa menulis apa pun.
+ *   5. Bila masih ada, sisipkan baris penanda (`status = 'processing'`, detail berisi job_id dan reservation_id)
+ *      dan kembalikan `allowed: true` dengan sisa efektif dikurangi 1.
+ *
+ * Efek samping : menulis ke tabel `application_logs` (insert), dan nanti `release()` meng-update statusnya menjadi
+ * 'released'. Galat pelepasan ditelan dan diabaikan.
+ * Kalau diubah: mengganti `allowed: true` pada jalur 2 saat insert gagal menjadi false akan memblokir pengguna
+ * ketika tabel log bermasalah. Mengubah filter `status = processing` membuat baris yang sudah dilepas ikut terhitung.
+ */
 export async function acquireMonthlyInflightSlot(
   admin: any,
   args: { userId: string; jobId: string; quotaRemaining: number; now?: Date },
 ): Promise<MonthlySlotHandle> {
+    // `args.now ?? new Date()` : `now` hanya diisi tes agar waktu bisa dikendalikan.
   const now = args.now ?? new Date();
+    // Id unik per reservasi; disimpan di kolom JSON `details` supaya `release()` hanya melepas baris milik reservasi ini.
   const reservationId = crypto.randomUUID();
+    // Penanda agar `release()` tidak menjalankan pembaruan dua kali.
   let released = false;
 
+    // `typeof admin?.rpc === "function"` : `?.` aman bila `admin` kosong. RPC = memanggil fungsi Postgres lewat PostgREST.
   // Jalur 1: RPC atomik ber-advisory lock (jika migrasi DRAFT sudah dijalankan)
   if (typeof admin?.rpc === "function") {
     try {
@@ -45,12 +146,16 @@ export async function acquireMonthlyInflightSlot(
         p_reservation_id: reservationId,
         p_ttl_seconds: Math.floor(INFLIGHT_TTL_MS / 1000),
       });
+            // Jawaban RPC dipakai hanya bila tidak ada galat dan berbentuk objek. Selain itu jatuh ke jalur 2 di bawah.
       if (!error && data && typeof data === "object") {
         const allowed = Boolean((data as any).allowed);
         const eff = Number((data as any).remaining ?? 0);
         return {
           allowed,
           effectiveRemaining: Number.isFinite(eff) ? Math.max(0, eff) : 0,
+                    // Pelepas slot untuk jalur 1. Padanan SQL: update application_logs set status = 'released'
+                    // where user_id = :userId and action = 'ai_draft_inflight' and status = 'processing'
+                    // and details @> '{"reservation_id": "<id>"}'. `.contains(kolom, obj)` = operator jsonb `@>` (memuat).
           release: async () => {
             if (!allowed || released) return;
             released = true;
@@ -75,6 +180,7 @@ export async function acquireMonthlyInflightSlot(
 
   // Jalur 2: Cadangan aman pra-migrasi memakai baris `ai_draft_inflight` pada `application_logs`
   const cutoffIso = new Date(now.getTime() - INFLIGHT_TTL_MS).toISOString();
+    // `{ count: "exact", head: true }` : minta hanya jumlah baris (tanpa isi baris). `count` bisa null, maka `?? 0` di bawah.
   const { count, error: cntErr } = await admin
     .from("application_logs")
     .select("id", { count: "exact", head: true })
@@ -83,11 +189,14 @@ export async function acquireMonthlyInflightSlot(
     .eq("status", "processing")
     .gte("created_at", cutoffIso);
 
+    // Bila penghitungan galat (`cntErr`), draf berjalan dianggap 0 supaya galat basis data tidak memblokir pengguna.
   const eff = effectiveMonthlyRemaining(args.quotaRemaining, cntErr ? 0 : (count ?? 0));
   if (eff <= 0) {
     return { allowed: false, effectiveRemaining: 0, release: async () => {} };
   }
 
+    // Padanan SQL: insert into application_logs (user_id, action, status, details) values (...) returning id.
+    // `.maybeSingle()` = boleh nol atau satu baris (tidak melempar galat bila kosong).
   const { data: inserted, error: insErr } = await admin
     .from("application_logs")
     .insert({
@@ -99,6 +208,7 @@ export async function acquireMonthlyInflightSlot(
     .select("id")
     .maybeSingle();
 
+    // Bila insert gagal, `rowId` null: pengguna tetap diizinkan, hanya saja tidak ada baris yang bisa dilepas nanti.
   const rowId = !insErr && inserted?.id ? String(inserted.id) : null;
   return {
     allowed: true,

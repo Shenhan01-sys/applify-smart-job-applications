@@ -1,19 +1,68 @@
+/**
+ * src/routes/waitinglist.tsx : halaman DAFTAR AKSES AWAL (URL: /waitinglist). Formulir dua langkah untuk calon pengguna
+ * yang ingin dihubungi saat Applify dibuka untuk lebih banyak orang: langkah 1 data diri (nama, kampus, umur, prodi),
+ * langkah 2 tujuan karier (status kerja, pekerjaan incaran, lokasi). Hasilnya disimpan ke tabel `waitinglist`.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `waitinglist.tsx` di src/routes otomatis menjadi URL `/waitinglist` (daftar rute dibuat generator ke
+ * src/routeTree.gen.ts, mirip routes/web.php Laravel tetapi tanpa ditulis tangan). Halaman ini publik: tidak ada
+ * `beforeLoad` yang mewajibkan login.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari: beranda (src/routes/index.tsx, tautan "Daftar Tunggu" dan paket Kampus) dan src/routes/subscription.tsx.
+ * Memanggil: klien Supabase (`supabase.from("waitinglist").insert(...)`), `useAuth` (src/contexts/AuthContext.tsx,
+ * untuk mengisi email dan id bila pengguna sudah login), dan src/lib/waitinglistGuard.ts (penjaga honeypot).
+ * Sesudah berhasil pengguna diarahkan ke /login. Datanya dibaca halaman admin src/routes/admin.waitinglist.tsx.
+ * Dites oleh tests/gel6FrontendHardening.test.ts dan tests/jobsPage.test.ts (keduanya membaca file ini sebagai teks).
+ * Catatan kecocokan yang tercatat di database/schema.sql: policy insert di berkas itu hanya untuk role authenticated,
+ * sedangkan halaman ini mengisi `user_id` dengan null bila pengunjung belum login. Apakah pengunjung anonim bisa
+ * mendaftar di production bergantung pada policy production, yang tidak seluruhnya ada di repositori.
+ *
+ * ANALOGI LARAVEL
+ * Satu file = view Blade + FormRequest + Controller store(): validasi di klien, lalu `Waitinglist::create($payload)`.
+ * Honeypot ~ paket spatie/laravel-honeypot. Jeda kirim 1 menit lewat localStorage ~ throttle sederhana di sisi browser.
+ *
+ * DAFTAR ISI
+ *   - Route, WORK_STATUS_OPTIONS, FormState, INITIAL : rute, pilihan status kerja, bentuk dan nilai awal formulir.
+ *   - WaitinglistPage : komponen halaman (validateStep0, onNext, onSubmit).
+ *   - SectionHeader, Field : komponen kecil judul bagian dan kolom isian berlabel.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Apa itu honeypot dan apakah cukup melindungi dari bot?
+ *   J: Kolom jebakan yang disembunyikan dari manusia; bot yang mengisinya ditolak. Pemeriksaan ini hanya di browser,
+ *      jadi tidak menahan bot yang memanggil API langsung. Pagar sebenarnya adalah RLS dan batas panjang kolom di database.
+ *   T: Kenapa nilai dipotong dengan `.slice(0, N)` sebelum disimpan?
+ *   J: Supaya tidak melebihi batas panjang kolom di database dan tidak ada muatan sangat besar dari kolom bebas.
+ *   T: Kenapa ada jeda 60 detik di localStorage?
+ *   J: Mencegah pengiriman ganda dari browser yang sama. Ini bukan keamanan sungguhan, karena pengguna bisa menghapus localStorage.
+ */
+
+// createFileRoute = membuat rute berbasis file; useNavigate = hook berpindah halaman lewat kode; Link = tautan internal tanpa muat ulang.
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+// useId = membuat id unik yang stabil (untuk menghubungkan label dengan input); useState = variabel yang bila berubah
+// menggambar ulang layar; FormEvent = tipe kejadian submit formulir.
 import { useId, useState, type FormEvent } from "react";
+// Ikon dari pustaka lucide-react.
 import {
   Sparkles, ArrowLeft, ArrowRight, CheckCircle2, Loader2, AlertCircle,
   User, GraduationCap, Hash, BookOpen, Briefcase, MapPin, Rocket, ShieldCheck,
 } from "lucide-react";
+// Klien Supabase bersama (basis data, login, storage).
 import { supabase } from "@/lib/supabase";
+// useAuth = hook sesi login saat ini (user bisa kosong bila belum login).
 import { useAuth } from "@/contexts/AuthContext";
+// Penjaga honeypot: nama kolom jebakan dan fungsi yang menilai apakah jebakan terisi.
 import { shouldBlockHoneypot, WAITLIST_HONEYPOT_NAME } from "@/lib/waitinglistGuard";
+// toast dari pustaka sonner = notifikasi kecil di pojok layar.
 import { toast } from "sonner";
 
+// Route : rute `/waitinglist`. `head` mengatur judul tab; `component` = WaitinglistPage. Tanpa beforeLoad, jadi tanpa wajib login.
 export const Route = createFileRoute("/waitinglist")({
   head: () => ({ meta: [{ title: "Daftar Akses Awal — Applify" }] }),
   component: WaitinglistPage,
 });
 
+// WORK_STATUS_OPTIONS : pilihan status kerja. `as const` membuat tipenya tuple literal read-only (bukan string[] biasa).
 const WORK_STATUS_OPTIONS = [
   "Mahasiswa Aktif",
   "Fresh Graduate (< 1 tahun)",
@@ -24,6 +73,7 @@ const WORK_STATUS_OPTIONS = [
   "Lainnya",
 ] as const;
 
+// FormState : bentuk semua isian formulir; semuanya string (umur diubah ke angka saat dikirim).
 interface FormState {
   full_name: string;
   university: string;
@@ -34,6 +84,7 @@ interface FormState {
   location_goal: string;
 }
 
+// INITIAL : nilai awal formulir (semua kosong).
 const INITIAL: FormState = {
   full_name: "",
   university: "",
@@ -44,18 +95,33 @@ const INITIAL: FormState = {
   location_goal: "",
 };
 
+/**
+ * WaitinglistPage : komponen halaman /waitinglist.
+ *
+ * Tanpa props. State: `form` (isian), `submitting`, `error`, `step` (0 = data diri, 1 = tujuan karier), `honeypot` (nilai
+ * kolom jebakan). Alur: langkah 0 divalidasi lalu `onNext` pindah ke langkah 1; `onSubmit` menjalankan pemeriksaan
+ * honeypot, jeda 60 detik, validasi langkah 1, lalu menyimpan ke Supabase.
+ * Efek samping : insert ke tabel `waitinglist`, menulis localStorage, toast, berpindah ke /login.
+ * Kalau diubah: menghapus pemeriksaan honeypot atau jeda membuat formulir mudah dibanjiri dari satu browser.
+ */
 function WaitinglistPage() {
+    // `user` bisa kosong (pengunjung belum login); dipakai untuk mengisi email dan user_id bila ada.
   const { user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>(INITIAL);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<0 | 1>(0);
+    // Honeypot: nilai kolom jebakan tersembunyi. Manusia tidak melihatnya sehingga tetap kosong.
   // Honeypot anti-bot & jeda kirim lokal (47.6 FE-10)
   const [honeypot, setHoneypot] = useState("");
 
+    // update : mengubah satu isian tanpa mengubah yang lain. `keyof FormState` membatasi nama kolom ke yang ada di FormState;
+    // `{ ...f, [k]: v }` menyalin objek lama lalu menimpa satu kunci (kunci dihitung dari variabel `k`).
   const update = (k: keyof FormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
+    // validateStep0 : memeriksa langkah 1. Mengembalikan pesan galat pertama yang ditemukan, atau null bila lolos
+    // (umur harus angka 14 sampai 100).
   const validateStep0 = () => {
     if (!form.full_name.trim()) return "Nama lengkap wajib diisi.";
     if (!form.university.trim()) return "Asal universitas wajib diisi.";
@@ -65,6 +131,7 @@ function WaitinglistPage() {
     return null;
   };
 
+    // onNext : submit langkah 1. `preventDefault` mencegah browser memuat ulang halaman; bila lolos validasi, pindah ke langkah 2 dan gulir ke atas.
   const onNext = (e: FormEvent) => {
     e.preventDefault();
     const err = validateStep0();
@@ -74,12 +141,17 @@ function WaitinglistPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+    // onSubmit : submit langkah 2 (menyimpan data). Urutan: cek honeypot, cek jeda 60 detik, validasi tiga isian wajib, susun payload,
+    // insert, lalu tindak lanjut sukses atau gagal.
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
+        // Honeypot terisi berarti kemungkinan bot: berhenti tanpa menyimpan apa pun dan tanpa petunjuk alasan sebenarnya.
     if (shouldBlockHoneypot(honeypot)) {
       setError("Permintaan tidak dapat diproses.");
       return;
     }
+        // Jeda lokal: waktu kirim terakhir disimpan di localStorage. Blok try/catch kosong karena localStorage bisa tidak tersedia
+        // (mode privat atau diblokir); bila gagal dibaca, jeda diabaikan.
     try {
       const lastSent = Number(localStorage.getItem("applify:waitinglist-last-submit") || "0");
       if (Number.isFinite(lastSent) && lastSent > 0 && Date.now() - lastSent < 60_000) {
@@ -93,6 +165,9 @@ function WaitinglistPage() {
     setError(null);
     setSubmitting(true);
 
+        // payload : data yang dikirim. Teks dipangkas (`trim`) dan dipotong (`slice`) agar tidak melebihi batas panjang kolom.
+        // email dan user_id hanya terisi bila pengunjung login (`?.` dan `??` mengubah kosong menjadi null).
+        // user_agent dan referrer = jejak asal pendaftaran; `typeof ... !== "undefined"` mengamankan bila kode dijalankan di luar browser.
     const payload = {
       full_name: form.full_name.trim().slice(0, 120),
       university: form.university.trim().slice(0, 160),
@@ -107,6 +182,8 @@ function WaitinglistPage() {
       referrer: typeof document !== "undefined" ? document.referrer : null,
     };
 
+        // Padanan SQL: INSERT INTO waitinglist (full_name, university, age, major, work_status, job_goal, location_goal, email, user_id, user_agent, referrer) VALUES (...).
+        // Siapa yang boleh menyisipkan ditentukan kebijakan RLS di database, bukan oleh kode ini.
     const { error: dbErr } = await supabase.from("waitinglist").insert(payload);
     setSubmitting(false);
 
@@ -116,6 +193,7 @@ function WaitinglistPage() {
       return;
     }
 
+        // Catat bahwa pengguna sudah mendaftar dan kapan, untuk jeda berikutnya. try/catch kosong karena localStorage bisa tidak tersedia.
     try {
       localStorage.setItem("applify:waitinglist-joined", "1");
       localStorage.setItem("applify:waitinglist-last-submit", String(Date.now()));
@@ -124,8 +202,13 @@ function WaitinglistPage() {
     navigate({ to: "/login" });
   };
 
+    // progress : persentase untuk bilah kemajuan (50 di langkah 1, 100 di langkah 2).
   const progress = step === 0 ? 50 : 100;
 
+    // STRUKTUR TAMPILAN (JSX di bawah): kepala halaman dengan tautan beranda; judul; bilah kemajuan; satu <form> yang isinya
+    // berganti menurut `step`: langkah 0 (empat isian lalu tombol Lanjut) atau langkah 1 (pilihan status kerja berupa radio,
+    // dua isian, tombol Kembali dan Daftar). Kolom honeypot disembunyikan dari manusia lewat kelas sr-only dan aria-hidden.
+    // Pesan galat tampil di kotak role="alert". Di bawah form ada tautan ke Ketentuan dan Kebijakan Privasi.
   return (
     <div className="min-h-screen bg-[#F4F1E8]">
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
@@ -358,6 +441,7 @@ function WaitinglistPage() {
   );
 }
 
+// SectionHeader : judul bagian formulir (ikon, judul, subjudul). Hanya tampilan.
 function SectionHeader({ icon: Icon, title, subtitle }: { icon: typeof User; title: string; subtitle: string }) {
   return (
     <div className="flex items-start gap-3 pb-2">
@@ -372,6 +456,8 @@ function SectionHeader({ icon: Icon, title, subtitle }: { icon: typeof User; tit
   );
 }
 
+// Field : kolom isian berlabel. Props: label, required, type, icon, value, onChange(nilai baru), placeholder, min, max.
+// `useId()` membuat id unik agar `htmlFor` pada label terhubung ke input (pembaca layar membacakan labelnya).
 function Field({
   label,
   required,

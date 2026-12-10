@@ -1,28 +1,125 @@
+/**
+ * src/routes/index.tsx : halaman BERANDA / landing page Applify (URL: "/"). Halaman publik untuk pengunjung yang belum
+ * login: memperkenalkan Applify, cara kerja, fitur, jalur pengiriman, harga, lalu mengajak pengunjung mendaftar atau
+ * masuk. Halaman ini tidak membaca dan tidak menulis database; semua teks dan ilustrasinya tetap di dalam file ini.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `index.tsx` berarti "akar" folder src/routes, jadi URL-nya `/`. Pola yang sama berlaku untuk file lain:
+ * `login.tsx` menjadi `/login`, `admin.waitinglist.tsx` menjadi `/admin/waitinglist` (titik di nama file menjadi garis
+ * miring). Plugin `TanStackRouterVite` di vite.config.ts membaca folder src/routes lalu membuat src/routeTree.gen.ts.
+ * Padanan Laravel: `Route::get('/', ...)` di routes/web.php, bedanya daftar rute tidak ditulis tangan. Rute ini tidak
+ * punya `beforeLoad` (padanan middleware), jadi siapa pun boleh membukanya tanpa login.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Halaman pertama yang dilihat pengunjung baru, sebelum langkah Login dan seterusnya. Tombol "Daftar Gratis" dan "Masuk"
+ * mengarah ke /login (dengan `?mode=daftar` untuk pendaftaran, dibaca `validateSearch` di src/routes/login.tsx).
+ * Pengguna yang sudah login langsung dialihkan ke /dashboard. Tautan lain: /green-career, /terms, /privacy, /waitinglist
+ * (paket Kampus dan footer), dan /subscription (paket Pro, hanya bila penagihan diaktifkan lewat `isBillingEnabled`).
+ * Memakai: `useAuth` (src/contexts/AuthContext.tsx), `FREE_FEATURES`, `PRO_FEATURES`, `PLANNED_FEATURES`
+ * (src/lib/planInfo.ts), `isBillingEnabled` (src/lib/appConfig.ts), `WaitinglistPopup` (src/components/WaitinglistPopup.tsx),
+ * dan ikon dari lucide-react. Kelas khusus seperti `scroll-reveal`, `animate-marquee`, `glass-strong`, dan `mf-d1`
+ * didefinisikan di src/styles.css; kelas lain adalah utilitas Tailwind CSS.
+ * Tes yang membaca file ini sebagai teks: tests/landingHonesty.test.ts, tests/planInfo.test.ts, tests/skillRadar.test.ts,
+ * tests/jobsPage.test.ts, tests/extensionFirstAts.test.ts, tests/linkedinImportWiring.test.ts, dan
+ * tests/accessibility.test.ts (landing dikecualikan dari aturan ukuran teks minimal karena desain aslinya).
+ * Karena itu teks klaim fitur, harga paket, dan bentuk prop `search` pada tautan daftar tidak boleh diubah sembarangan.
+ *
+ * ANALOGI LARAVEL
+ * Satu file ini setara satu view Blade (`welcome.blade.php`) yang dipecah menjadi banyak `@include` (partial). Tiap
+ * fungsi komponen di bawah (Navbar, Hero, Pricing, Footer, dan seterusnya) adalah satu partial; `Landing` adalah view
+ * induk yang menyusunnya berurutan. Prop (`authLink`) setara variabel yang dikirim ke `@include('x', ['authLink' => ...])`.
+ *
+ * DAFTAR ISI
+ *   - Route, ScrollReveal : definisi rute dan pembungkus animasi muncul saat di-scroll.
+ *   - AgentMark, AgentMascot, platforms, platformMeta : logo, maskot, dan data nama situs lowongan.
+ *   - Landing, Navbar, Hero : halaman induk, bilah atas, dan bagian pembuka.
+ *   - HSvg, HIcons, SceneScraping, SceneWriting, SceneUploading, SceneTracking, AgentLivePanel : panel ilustrasi di hero.
+ *   - PlatformMarquee, TruthBand, Manifesto, ProblemSolution : pita nama situs, tiga janji, manifesto, masalah dan solusi.
+ *   - HiwUpload, HiwAgent, HiwApproval, HiwTracking, HowItWorks : empat langkah cara kerja dengan ilustrasi bergantian.
+ *   - CapabilitiesBento, BentoCard, sdgs, ImpactPillars, PillarCard : kartu fitur dan bagian dampak (SDG).
+ *   - GreenCareerSpotlight, SubmissionPaths, Pricing, BehindApplify, FinalCTA, Footer, MobileStickyBar : bagian bawah halaman.
+ *   - StepIllo, RadarMini, pentagon : ilustrasi SVG kecil (StepIllo tidak dipakai di file ini).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa pengguna yang sudah login tidak melihat beranda?"
+ *    Jawab: efek di `Landing` memanggil `navigate({ to: "/dashboard" })` begitu `user` ada dan `loading` selesai.
+ * 2. "Apakah angka atau klaim di halaman ini diukur?"
+ *    Jawab: tidak ada angka statistik. tests/landingHonesty.test.ts menjaga agar klaim yang tidak didukung kode tidak
+ *    muncul, dan fitur yang belum jadi diberi label "Segera hadir" atau "Rencana, belum tersedia".
+ * 3. "Mengapa halaman ini sepanjang itu dalam satu file?"
+ *    Jawab: alasan pastinya tidak tercatat di kode; kemungkinan desain beranda diimpor utuh dari desain asli (tes
+ *    accessibility menyebutnya "landing desain asli") sehingga tidak dipecah ke folder components.
+ *
+ * Komentar di file ini hanya penjelasan; tidak mengubah perilaku kode.
+ */
+
+// `createFileRoute`: fungsi pembuat rute berbasis file dari TanStack Router. `Link`: pengganti tag <a> untuk pindah
+// halaman tanpa memuat ulang seluruh aplikasi (SPA), padanan `route()` + tag <a> di Blade. `useNavigate`: hook yang
+// mengembalikan fungsi untuk pindah halaman lewat kode, padanan `redirect()->to(...)` di Laravel.
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+// Ikon SVG dari pustaka lucide-react. Tiap nama (Sparkles, Zap, Check, dan seterusnya) adalah komponen React kecil
+// yang dipakai seperti tag HTML, mis. <Check className="h-4 w-4" />. Hanya ikon yang diimpor yang ikut dibundel.
 import {
   Sparkles, Zap, Brain, Radar, ArrowRight, Check, Bot,
   LogIn, UserPlus, Search, Send, Leaf,
   TrendingUp, Scale, Globe, BadgeCheck, Briefcase, GraduationCap,
 } from "lucide-react";
+// Hook React. `useEffect`: kode samping (timer, observer) yang jalan sesudah render. `useRef`: kotak penyimpan nilai
+// atau elemen DOM yang bertahan antar render tanpa memicu render ulang. `useState`: nilai yang bila berubah
+// menggambar ulang komponen. `type ReactNode`/`type SVGProps` hanya tipe TypeScript (hilang saat dibangun).
 import { useEffect, useRef, useState, type ReactNode, type SVGProps } from "react";
+// Daftar fitur per paket (Free, Pro, rencana). Sumber tunggal supaya halaman beranda, /subscription, dan tes memakai teks yang sama.
 import { FREE_FEATURES, PLANNED_FEATURES, PRO_FEATURES } from "@/lib/planInfo";
+// Saklar penagihan dari variabel env VITE_ENABLE_BILLING. Dipakai di Pricing untuk menyembunyikan tombol bayar selama uji coba.
 import { isBillingEnabled } from "@/lib/appConfig";
+// `useAuth`: hook konteks login (src/contexts/AuthContext.tsx) yang memberi `user`, `loading`, dan `signOut`.
 import { useAuth } from "@/contexts/AuthContext";
+// Popup ajakan daftar tunggu yang muncul beberapa saat setelah halaman dibuka (aturan tampilnya ada di komponennya sendiri).
 import { WaitinglistPopup } from "@/components/WaitinglistPopup";
 
+// `Route` wajib di-export dengan nama persis ini: generator rute mencari export `Route` di tiap file src/routes.
+// `createFileRoute("/")` mengikat file ini ke URL "/". Objek konfigurasi hanya berisi `component`, tanpa
+// `beforeLoad` (tanpa pengecekan login) dan tanpa `validateSearch` (tidak membaca parameter query).
 export const Route = createFileRoute("/")({
   component: Landing,
 });
 
 /* ─────────────────────────  Motion helpers  ───────────────────────── */
 
+/**
+ * ScrollReveal : pembungkus yang memunculkan isinya dengan animasi saat bagian itu masuk layar ketika di-scroll.
+ *
+ * Params : `children` (isi yang dibungkus), `delay` (jeda animasi dalam milidetik, bawaan 0), `className` (kelas tambahan).
+ * Return : sebuah <div> berkelas `scroll-reveal` yang awalnya transparan dan turun 40px (lihat src/styles.css baris 271).
+ * Langkah: (1) simpan referensi ke <div> lewat `useRef`; (2) di `useEffect` pasang `IntersectionObserver`, yaitu API
+ *   browser yang memberi tahu saat sebuah elemen terlihat di layar; (3) begitu terlihat, beri `transitionDelay`, tambahkan
+ *   kelas `scroll-reveal-visible` (CSS lalu menganimasikan ke tampilan penuh), dan hentikan pengamatan; (4) saat komponen
+ *   dilepas, `disconnect()` lagi lewat fungsi pembersih.
+ * Edge case: bila elemen belum ada (`ref.current` kosong) efek berhenti. Animasi hanya jalan sekali per bagian (observer
+ *   dilepas setelah pertama terlihat), jadi scroll naik-turun tidak mengulang animasi. Ada aturan di src/styles.css
+ *   (media query prefers-reduced-motion) yang membuat bagian ini langsung tampil penuh bagi pengguna yang menonaktifkan animasi.
+ * Efek samping: menambah kelas CSS dan gaya inline langsung ke elemen DOM (di luar kendali React).
+ * Kalau diubah: threshold lebih besar membuat animasi baru mulai saat bagian lebih terlihat; menghapus `observer.disconnect()`
+ *   di pembersih membuat observer bocor memori setelah halaman ditinggalkan; menghapus kelas `scroll-reveal` dari <div>
+ *   membuat bagian tampil tanpa animasi.
+ * Analogi: efek "AOS" atau "WOW.js" yang biasa dipasang di template Blade, di sini ditulis sendiri.
+ */
 function ScrollReveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+    // Referensi ke elemen <div> pembungkus. Generik `<HTMLDivElement>` adalah sintaks TypeScript: tipe elemen yang
+    // ditunjuk. Nilai awal `null` karena elemen baru ada setelah render pertama.
   const ref = useRef<HTMLDivElement>(null);
+    // Dependensi `[delay]` (baris penutup efek): efek dibuat ulang hanya bila `delay` berubah.
   useEffect(() => {
+        // Ambil elemen DOM nyata dari ref.
     const el = ref.current;
     if (!el) return;
+        // `IntersectionObserver(callback, opsi)`: callback menerima daftar entri; di sini hanya dipakai entri pertama
+        // (destructuring `([entry])`). `threshold: 0.1` berarti callback jalan saat 10% elemen sudah terlihat.
+        // `rootMargin: "0px 0px -40px 0px"` memangkas 40px dari tepi bawah layar, jadi animasi baru mulai ketika
+        // elemen sudah naik sedikit dari tepi bawah, bukan saat baru mengintip.
     const observer = new IntersectionObserver(
       ([entry]) => {
+                // `isIntersecting` bernilai true saat elemen masuk area pengamatan.
         if (entry.isIntersecting) {
           el.style.transitionDelay = `${delay}ms`;
           el.classList.add("scroll-reveal-visible");
@@ -31,10 +128,13 @@ function ScrollReveal({ children, delay = 0, className = "" }: { children: React
       },
       { threshold: 0.1, rootMargin: "0px 0px -40px 0px" }
     );
+        // Mulai mengamati elemen ini.
     observer.observe(el);
+        // Fungsi pembersih: React memanggilnya saat komponen dilepas atau efek dijalankan ulang.
     return () => observer.disconnect();
   }, [delay]);
 
+    // JSX di bawah: <div> pembungkus berkelas `scroll-reveal` (kelas dari src/styles.css) berisi `children` apa adanya.
   return (
     <div ref={ref} className={`scroll-reveal ${className}`}>
       {children}
@@ -44,6 +144,13 @@ function ScrollReveal({ children, delay = 0, className = "" }: { children: React
 
 /* ─────────────────────────  Brand marks  ───────────────────────── */
 
+/**
+ * AgentMark : logo kecil Applify berupa kotak bulat berwarna hijau-lemon (#D2F801) dengan huruf "A" tebal.
+ *
+ * Params : `size` (sisi kotak dalam piksel, bawaan 32); ukuran huruf dihitung 60% dari `size`.
+ * Return : sebuah <div> (bukan gambar), jadi tidak perlu berkas logo terpisah.
+ * Dipakai di Navbar dan Footer. Kalau diubah: warna latar dan huruf ada di atribut `style`, bukan di kelas Tailwind.
+ */
 function AgentMark({ size = 32 }: { size?: number }) {
   return (
     <div
@@ -55,6 +162,15 @@ function AgentMark({ size = 32 }: { size?: number }) {
   );
 }
 
+/**
+ * AgentMascot : maskot robot Applify digambar sebagai SVG inline (kepala kuning, mata, mulut, antena).
+ *
+ * Params : `className` (kelas ukuran, mis. "h-16 w-16 mx-auto").
+ * Return : elemen <svg> dengan `viewBox="0 0 96 96"` supaya skalanya mengikuti kelas ukuran. `aria-hidden="true"` menyembunyikannya
+ *   dari pembaca layar karena hanya dekorasi.
+ * Dipakai di FinalCTA. Kalau diubah: koordinat angka di tiap <rect>/<circle> menentukan bentuk; mengubah satu angka saja
+ *   menggeser satu bagian wajah.
+ */
 function AgentMascot({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 96 96" className={className} aria-hidden="true">
@@ -76,8 +192,12 @@ function AgentMascot({ className = "" }: { className?: string }) {
 
 /* ─────────────────────────  Data  ───────────────────────── */
 
+// Nama situs lowongan yang ditampilkan di pita berjalan PlatformMarquee. Ini hanya daftar teks tampilan; dukungan nyata
+// tiap situs ada di kode backend dan worker, sedangkan cara pengirimannya dijelaskan di komponen SubmissionPaths.
 const platforms = ["JobStreet", "Glints", "Kalibrr", "Dealls", "LinkedIn", "Greenhouse", "Lever", "Ashby", "SmartRecruiters", "Workable"];
 
+// Tipe `Record<string, {...}>`: objek kamus dengan kunci teks (nama situs) dan nilai berupa warna teks, warna latar, dan emoji chip.
+// Kunci harus sama persis dengan isi `platforms`; nama yang tidak ada di sini memakai warna cadangan di PlatformMarquee.
 const platformMeta: Record<string, { color: string; bg: string; emoji: string }> = {
   LinkedIn:          { color: "#FFFFFF", bg: "#0A66C2", emoji: "💼" },
   JobStreet:         { color: "#FFFFFF", bg: "#E8192C", emoji: "🔍" },
@@ -93,17 +213,41 @@ const platformMeta: Record<string, { color: string; bg: string; emoji: string }>
 
 /* ─────────────────────────  Page  ───────────────────────── */
 
+/**
+ * Landing : komponen halaman untuk URL "/", disambungkan ke rute lewat `component: Landing` di atas.
+ *
+ * Params : tidak ada (semua data dari hook).
+ * Return : spinner "Memuat..." selagi status login belum diketahui; sesudah itu susunan seluruh bagian beranda.
+ * Langkah: (1) baca `user` dan `loading` dari `useAuth`; (2) tentukan `authLink`: "/dashboard" bila sudah login,
+ *   "/login" bila belum, lalu dioper ke bagian yang punya tombol ajakan; (3) efek mengalihkan pengguna yang sudah
+ *   login ke /dashboard; (4) selama `loading` tampilkan spinner; (5) tampilkan bagian-bagian halaman berurutan dari atas.
+ * Edge case: `useEffect` sengaja dipanggil SEBELUM `return` awal untuk spinner, karena aturan hook React melarang jumlah
+ *   hook berbeda antar render. Pengguna yang sudah login kemungkinan hanya melihat beranda sekilas sebelum pindah
+ *   (pengalihan terjadi di efek setelah render, jadi ada jeda singkat; durasinya tidak diukur).
+ * Efek samping: pemanggilan `navigate` mengganti halaman. Tidak ada panggilan jaringan di sini selain yang dilakukan `useAuth`.
+ * Kalau diubah: menghapus efek pengalihan membuat pengguna login tetap melihat beranda dengan tombol Dashboard dan Logout;
+ *   mengubah urutan komponen di `return` mengubah urutan bagian di layar (anchor #tentang, #cara-kerja, #fitur, #dampak,
+ *   #harga di Navbar bergantung pada id bagian yang bersangkutan).
+ * Analogi: view induk Blade yang menyusun `@include` berurutan, ditambah middleware `redirectIfAuthenticated`
+ *   (di Laravel namanya `RedirectIfAuthenticated`) tetapi dijalankan di browser setelah halaman terbuka, bukan di server.
+ */
 function Landing() {
+    // Status login dari konteks: `user` (objek pengguna atau kosong) dan `loading` (true selagi sesi dicek).
   const { user, loading } = useAuth();
+    // Fungsi pindah halaman lewat kode.
   const navigate = useNavigate();
+    // Operator ternary `kondisi ? a : b`. Nilai ini dioper ke tombol ajakan: pengguna login dikirim ke dashboard, pengunjung ke login.
   const authLink = user ? "/dashboard" : "/login";
 
+    // Efek pengalihan. Dependensi `[user, loading, navigate]` berarti efek diperiksa ulang tiap salah satunya berubah.
+    // Syarat `user && !loading` mencegah pindah sebelum status login pasti.
   useEffect(() => {
     if (user && !loading) {
       navigate({ to: "/dashboard" });
     }
   }, [user, loading, navigate]);
 
+    // Selama sesi masih dicek, tampilkan spinner agar beranda tidak sempat berkedip dengan tombol yang salah.
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -113,6 +257,9 @@ function Landing() {
     );
   }
 
+    // JSX di bawah: <div> induk dengan `overflow-x-hidden` (kemungkinan untuk mencegah geser horizontal; dugaan) berisi tiap
+    // bagian halaman berurutan. `authLink` dioper hanya ke bagian yang punya tombol ajakan. `WaitinglistPopup` di akhir
+    // adalah popup melayang, bukan bagian dari alur halaman.
   return (
     <div className="min-h-screen overflow-x-hidden">
       <Navbar authLink={authLink} />
@@ -138,7 +285,19 @@ function Landing() {
 
 /* ─────────────────────────  Navbar  ───────────────────────── */
 
+/**
+ * Navbar : bilah navigasi atas yang menempel (sticky) di puncak layar.
+ *
+ * Params : `authLink` ("/dashboard" atau "/login", dihitung di Landing).
+ * Return : <header> berisi logo, lima tautan anchor (#tentang, #cara-kerja, #fitur, #dampak, #harga) yang hanya tampil
+ *   di layar medium ke atas, serta tombol sesuai status login.
+ * Cabang: pengguna login melihat tombol Logout (memanggil `signOut`) dan tautan Dashboard; pengunjung melihat "Masuk" dan "Daftar Gratis".
+ * Edge case: pada `search={authLink === "/login" ? { mode: "daftar" } : undefined}`, parameter `?mode=daftar` hanya
+ *   ditambahkan bila tujuannya /login; untuk /dashboard tidak ada parameter. Bentuk persis ekspresi ini dijaga tests/jobsPage.test.ts.
+ * Kalau diubah: tautan anchor harus sama dengan atribut `id` di bagian tujuan, kalau tidak klik menu tidak menggulir ke mana pun.
+ */
 function Navbar({ authLink }: { authLink: string }) {
+    // `signOut` dari konteks login; dipasang langsung ke `onClick` tombol Logout.
   const { user, signOut } = useAuth();
   return (
     <header className="sticky top-0 z-40 glass-strong">
@@ -186,6 +345,16 @@ function Navbar({ authLink }: { authLink: string }) {
 
 /* ─────────────────────────  Hero  ───────────────────────── */
 
+/**
+ * Hero : bagian pembuka halaman: judul besar, penjelasan singkat, tombol ajakan, dan panel ilustrasi di sebelah kanan.
+ *
+ * Params : `authLink` (tujuan tombol ajakan utama).
+ * Return : <section> dua kolom (teks di kiri, `AgentLivePanel` di kanan) pada layar lebar, bertumpuk pada layar kecil.
+ * Teks penting: kalimat bahwa tidak ada lamaran yang dikirim sebelum pengguna menekan Setujui di halaman Persetujuan.
+ *   Kalimat ini sesuai perilaku sistem (persetujuan manusia di /approvals) dan dijaga tests/landingHonesty.test.ts.
+ * Kalau diubah: jangan menambahkan janji seperti pengiriman otomatis tanpa persetujuan; tes landing akan gagal dan
+ *   isinya tidak sesuai kode.
+ */
 function Hero({ authLink }: { authLink: string }) {
   return (
     <section className="relative grid-bg">
@@ -237,6 +406,10 @@ function Hero({ authLink }: { authLink: string }) {
   );
 }
 
+// Tipe `SVGProps<SVGSVGElement>` = semua atribut yang sah untuk tag <svg>; dipakai sebagai tipe prop ikon di HIcons.
+// HIcons : kumpulan ikon SVG buatan sendiri (Bot, Search, PenTool, UploadCloud, CheckCircle, MessageSquare, Briefcase,
+// Sparkles, FileUp, Check, Mail, Radar) yang dipakai ilustrasi di hero dan cara kerja. Tiap ikon adalah fungsi yang
+// menerima prop SVG (`p`) lalu meneruskannya ke <svg>, sehingga pemanggil bebas mengatur `className`.
 /* Ilustrasi alur kerja Applify. Ini contoh tampilan, bukan aktivitas langsung. */
 type HSvg = SVGProps<SVGSVGElement>;
 const HIcons = {
@@ -278,6 +451,7 @@ const HIcons = {
   ),
 };
 
+// Adegan 1 panel hero: ilustrasi dengan teks "Mencari lowongan". Isinya teks dan bentuk tetap (animasi CSS), bukan hasil pencarian nyata.
 function SceneScraping() {
   return (
     <div className="absolute inset-0 w-full h-full p-6 flex flex-col justify-center items-center">
@@ -320,6 +494,7 @@ function SceneScraping() {
   );
 }
 
+// Adegan 2 panel hero: ilustrasi dengan teks "Menyiapkan draf lamaran" dan "Draf lamaran". Contoh tampilan tetap, tidak memanggil AI.
 function SceneWriting() {
   return (
     <div className="absolute inset-0 w-full h-full p-6 flex flex-col justify-center items-center">
@@ -377,6 +552,8 @@ function SceneWriting() {
   );
 }
 
+// Adegan 3 panel hero: teks yang terlihat "Menunggu persetujuan" dan "Belum dikirim". Nama fungsinya (SceneUploading)
+// tidak persis sama dengan isi teksnya. Tidak terhubung ke data /approvals.
 function SceneUploading() {
   return (
     <div className="absolute inset-0 w-full h-full p-6 flex flex-col justify-center items-center">
@@ -410,6 +587,8 @@ function SceneUploading() {
   );
 }
 
+// Adegan 4 panel hero: teks yang terlihat "Tinjau lamaran", "Belum dikirim", dan "Periksa draf sebelum mengirim".
+// Hanya contoh tampilan, bukan data pengguna.
 function SceneTracking() {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-6">
@@ -435,6 +614,19 @@ function SceneTracking() {
   );
 }
 
+/**
+ * AgentLivePanel : panel ilustrasi di kanan hero yang bergantian menampilkan empat adegan: Cari lowongan, Siapkan draf,
+ * Tinjau lamaran, Pantau status. Label "Contoh tampilan" dan "ILUSTRASI" di panel menegaskan bahwa ini bukan aktivitas langsung.
+ *
+ * Params : tidak ada.
+ * Return : kartu kaca (glass-panel) berisi adegan aktif di tengah dan indikator empat langkah di bawah.
+ * Langkah: (1) `activeScene` (0 sampai 3) disimpan di state; (2) `setInterval` menaikkan nilainya tiap 4000 ms
+ *   dengan `(prev + 1) % 4` sehingga kembali ke 0 setelah 3; (3) hanya adegan aktif yang dirender (`activeScene === idx`),
+ *   sedangkan wadah tiap adegan tetap ada agar transisi opasitas halus; (4) langkah sebelum yang aktif diberi ikon centang.
+ * Efek samping: timer berjalan selama panel terpasang; dihentikan oleh `clearInterval` di fungsi pembersih efek.
+ * Kalau diubah: angka 4000 mengatur kecepatan pergantian; menghapus pembersih membuat timer terus jalan setelah pindah
+ *   halaman dan memanggil `setState` pada komponen yang sudah dilepas.
+ */
 function AgentLivePanel() {
   const [activeScene, setActiveScene] = useState(0);
   const steps = [
@@ -444,6 +636,8 @@ function AgentLivePanel() {
     { id: 3, label: "Pantau status", icon: HIcons.Briefcase },
   ];
 
+    // Efek timer pergantian adegan. `setInterval` mengembalikan id timer yang dipakai `clearInterval` di pembersih.
+    // Bentuk `setActiveScene((prev) => ...)` memakai nilai terkini, bukan nilai usang dari render lama.
   useEffect(() => {
     const interval = setInterval(() => {
       setActiveScene((prev) => (prev + 1) % steps.length);
@@ -451,6 +645,9 @@ function AgentLivePanel() {
     return () => clearInterval(interval);
   }, [steps.length]);
 
+    // JSX di bawah: dua blob warna pada latar (dekorasi), kepala panel dengan lencana ILUSTRASI, area adegan setinggi 270px,
+    // lalu baris empat penanda langkah. `[SceneScraping, ...].map((Scene, idx) => ...)` mengubah daftar komponen menjadi
+    // daftar adegan; `<Scene />` memakai nama komponen dari variabel.
   return (
     <div className="relative w-full max-w-md mx-auto perspective-1000">
       <div className="absolute top-1/4 -left-10 w-64 h-64 bg-lime-300 rounded-full mix-blend-multiply blur-[64px] opacity-60 animate-blob" />
@@ -515,6 +712,16 @@ function AgentLivePanel() {
 
 /* ─────────────────────────  Platform marquee  ───────────────────────── */
 
+/**
+ * PlatformMarquee : pita nama situs lowongan yang bergeser terus ke kiri (efek marquee).
+ *
+ * Params : tidak ada. Return : <section> berisi chip berwarna untuk tiap nama di `platforms`.
+ * Cara kerja: daftar digandakan (`[...platforms, ...platforms]`); animasi `marquee` di src/styles.css menggeser wadah
+ *   dari 0 ke -50% (satu daftar penuh) lalu mengulang, sehingga sambungannya tidak terlihat. Karena itu daftar harus
+ *   tepat dua salinan. Warna dari `platformMeta[p]`; operator `??` memakai warna abu cadangan bila nama tidak terdaftar.
+ * Aksesibilitas: aturan prefers-reduced-motion di src/styles.css mematikan animasi ini.
+ * Kalau diubah: mengubah jumlah salinan atau nilai -50% membuat pita melompat saat mengulang.
+ */
 function PlatformMarquee() {
   const items = [...platforms, ...platforms];
   return (
@@ -537,6 +744,11 @@ function PlatformMarquee() {
 
 /* ─────────────────────────  Stat band  ───────────────────────── */
 
+/**
+ * TruthBand : pita gelap tipis berisi tiga janji singkat: cari lowongan dari sumber yang didukung, siapkan draf dengan
+ * bantuan AI, tinjau dan setujui sebelum dikirim. Tiga teks ada di array `points` dan dirender tiga kolom.
+ * Kalau diubah: teks harus tetap sesuai kemampuan Applify yang ada di kode (aturan kejujuran halaman ini).
+ */
 function TruthBand() {
   const points = [
     "Cari lowongan dari sumber yang didukung",
@@ -559,6 +771,19 @@ function TruthBand() {
 
 /* ─────────────────────────  Manifesto / Tentang  ───────────────────────── */
 
+/**
+ * Manifesto : bagian "Tentang" (id `tentang`, target anchor di Navbar dan Footer), tata letak kotak bergaya bento.
+ * Kotak kiri berisi judul "Siapkan lamaran berdasarkan profilmu." dan tiga baris tercoret ("Bukan nama belakang.",
+ * "Bukan waktu luang.", "Bukan almamater."). Kotak lain berisi kartu "Bantuan untuk proses lamaran", "Tinjau sebelum
+ * kirim", "Green Ecosystem", dan ilustrasi cabang SVG yang tumbuh dari satu titik dasar dengan tujuh label nilai.
+ *
+ * Data lokal: `nodes` (tujuh label nilai dengan kelas posisi absolut Tailwind, kelas jeda animasi `mf-d1`..`mf-d4`, emoji,
+ *   teks, dan penanda gelap atau terang); `ecoPaths` (tujuh string atribut `d` SVG, yaitu perintah gambar kurva
+ *   M = pindah titik, C = kurva Bezier kubik, yang membentuk cabang dari titik 120,170); `drawDelays` (kelas jeda per cabang).
+ * Catatan: `nodes`, `ecoPaths`, dan `drawDelays` masing-masing berisi tujuh elemen; urutannya dipasangkan lewat indeks.
+ * Kalau diubah: koordinat posisi di `nodes` dan jalur di `ecoPaths` disetel manual untuk kanvas SVG `viewBox="0 0 240 170"`;
+ *   mengubah satu angka menggeser label dari ujung cabangnya. Kelas `mf-d0`.. diatur di src/styles.css.
+ */
 function Manifesto() {
   const nodes = [
     { pos: "top-[80px] left-[20px] -translate-x-[100%] -translate-y-1/2 pr-2", d: "mf-d1", e: "♻️", t: "Nol Emisi (Net-Zero)", dark: true },
@@ -580,6 +805,7 @@ function Manifesto() {
   ];
   const drawDelays = ["mf-d0", "mf-d1", "mf-d2", "mf-d3", "mf-d2", "mf-d1", "mf-d0"];
 
+    // JSX di bawah: kotak-kotak bento (teks manifesto, kartu bantuan, dan ilustrasi cabang dengan label nilai dari `nodes`).
   return (
     <ScrollReveal>
       <section id="tentang" className="mx-auto max-w-7xl px-4 py-20 md:py-24 md:px-8">
@@ -698,6 +924,11 @@ function Manifesto() {
 
 /* ─────────────────────────  Problem → Solution  ───────────────────────── */
 
+/**
+ * ProblemSolution : bagian bertema "Masalahnya nyata" dengan judul "Mencari kerja itu melelahkan & timpang." yang
+ * memaparkan masalah pencari kerja dan jawaban Applify. Tidak ada data dinamis; semua teks tetap.
+ * Kalau diubah: klaim solusi harus selaras dengan fitur yang benar-benar ada (lihat tests/landingHonesty.test.ts).
+ */
 function ProblemSolution() {
   return (
     <ScrollReveal>
@@ -767,6 +998,8 @@ function ProblemSolution() {
 
 /* ─────────────────────────  How it works (pipeline)  ───────────────────────── */
 
+// HiwUpload : ilustrasi langkah 1 ("Lengkapi profil"). Teks di dalamnya (mis. "React.js", "Leadership", "AI Profile")
+// adalah contoh tetap, bukan data pengguna.
 function HiwUpload() {
   return (
     <div className="absolute inset-0 flex items-center justify-center">
@@ -813,6 +1046,7 @@ function HiwUpload() {
   );
 }
 
+// HiwAgent : ilustrasi langkah 2 ("Cari lowongan dan siapkan draf"). Teks di dalamnya (mis. "Job Feed", "Senior Frontend") hanya contoh.
 function HiwAgent() {
   return (
     <div className="absolute inset-0 flex items-center justify-center">
@@ -879,6 +1113,7 @@ function HiwAgent() {
   );
 }
 
+// HiwApproval : ilustrasi langkah 3 ("Tinjau dan setujui"). Teks yang terlihat: "Tinjau lamaran", "Belum dikirim", "Periksa draf sebelum mengirim".
 function HiwApproval() {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-6">
@@ -904,6 +1139,8 @@ function HiwApproval() {
   );
 }
 
+// HiwTracking : ilustrasi langkah 4: tiga baris contoh ("Lamaran A", "Lamaran B", "Lamaran C") dengan status "Draf", "Menunggu",
+// dan "Terkirim". Bukan data nyata.
 function HiwTracking() {
   return (
     <div className="absolute inset-0 flex items-center justify-center">
@@ -944,6 +1181,20 @@ function HiwTracking() {
   );
 }
 
+/**
+ * HowItWorks : bagian "Cara Kerja" (id `cara-kerja`): empat langkah di kiri (daftar dapat diklik) dan ilustrasi langkah
+ * aktif di kanan, lalu tiga kartu jalur pengiriman di bawahnya. Selaras dengan alur Applify: lengkapi profil, cari
+ * lowongan dan siapkan draf, tinjau dan setujui di /approvals, kirim sesuai situs.
+ *
+ * State: `activeStep` (0 sampai 3) menentukan langkah aktif dan ilustrasi yang dirender (`HiwUpload` sampai `HiwTracking`).
+ * Timer: `timerRef` menyimpan id interval agar bisa dihentikan. `startTimer` membatalkan timer lama lalu memasang yang
+ *   baru yang menaikkan langkah tiap 5000 ms (berputar kembali ke 0). `handleManualClick(idx)` mengganti langkah bila
+ *   yang diklik berbeda dan memulai ulang timer supaya langkah pilihan pengguna tidak langsung tergeser.
+ * Efek samping: `setInterval` di `window`; dibersihkan di fungsi pembersih efek saat komponen dilepas.
+ * Kalau diubah: angka 5000 mengatur kecepatan; menghapus `startTimer()` dari klik membuat langkah pilihan pengguna
+ *   bisa berganti beberapa detik kemudian oleh timer lama.
+ * Tiga kartu jalur pengiriman di bawah bagian ini berisi teks yang dijaga tests/landingHonesty.test.ts; periksa tes itu sebelum mengubah kalimatnya.
+ */
 function HowItWorks() {
   const steps = [
     { id: "01", title: "Lengkapi profil", desc: "Unggah CV PDF atau isi profilmu. Applify membantu membaca data CV untuk mengisi profil." },
@@ -951,9 +1202,11 @@ function HowItWorks() {
     { id: "03", title: "Tinjau dan setujui", desc: "Periksa draf di halaman Persetujuan. Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui." },
     { id: "04", title: "Kirim sesuai situs", desc: "Cara pengiriman bergantung pada situs lowongan. Lihat jalur pengiriman di bawah." },
   ];
+    // `useRef<number | null>`: menyimpan id timer (angka) dari `window.setInterval`; `null` berarti belum ada timer. Berbeda dari state, mengubah ref tidak menggambar ulang.
   const [activeStep, setActiveStep] = useState(0);
   const timerRef = useRef<number | null>(null);
 
+    // Mulai atau mulai ulang timer pergantian langkah (selalu bersihkan timer lama dulu supaya tidak ada dua timer sekaligus).
   const startTimer = () => {
     if (timerRef.current) window.clearInterval(timerRef.current);
     timerRef.current = window.setInterval(() => {
@@ -964,13 +1217,18 @@ function HowItWorks() {
   useEffect(() => {
     startTimer();
     return () => { if (timerRef.current) window.clearInterval(timerRef.current); };
+        // Catatan: daftar dependensi efek ini sengaja kosong (efek hanya jalan sekali saat pertama dipasang); baris peringatan
+        // lint di bawah ini meredam keluhan bahwa `startTimer` tidak tercantum di dependensi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+    // Dipanggil saat satu langkah diklik. Bila yang diklik sudah aktif, tidak melakukan apa pun.
   const handleManualClick = (idx: number) => {
     if (idx !== activeStep) { setActiveStep(idx); startTimer(); }
   };
 
+    // JSX di bawah: judul bagian, kolom langkah (langkah aktif dibuka dengan transisi tinggi baris grid), kolom ilustrasi
+    // yang merender satu `Hiw*` sesuai `activeStep`, lalu tiga kartu jalur pengiriman.
   return (
     <ScrollReveal>
       <section id="cara-kerja" className="w-full py-20 relative overflow-hidden bg-brand-paper">
@@ -1042,6 +1300,13 @@ function HowItWorks() {
 
 /* ─────────────────────────  Capabilities bento  ───────────────────────── */
 
+/**
+ * CapabilitiesBento : bagian "Fitur" (id `fitur`, judul "Bukan job board biasa.") berisi kartu fitur gaya bento.
+ * Memakai `BentoCard` untuk kartu kecil dan `RadarMini` untuk ilustrasi radar skill. Kartu "Golden Window Sniper" berlabel
+ * "Segera hadir" dan teksnya menyebut belum tersedia (rencana, bukan fitur jalan); jangan ubah menjadi klaim tersedia.
+ * Kalau diubah: tests/planInfo.test.ts dan tests/skillRadar.test.ts memeriksa teks kartu ini (mis. label rencana dan
+ * kalimat bahwa peta skill memakai patokan perkiraan di bidang teknologi).
+ */
 function CapabilitiesBento() {
   return (
     <ScrollReveal delay={50}>
@@ -1096,6 +1361,13 @@ function CapabilitiesBento() {
   );
 }
 
+/**
+ * BentoCard : satu kartu fitur kecil.
+ *
+ * Params : `icon` (komponen ikon, dinamai ulang `Icon` agar bisa dipakai sebagai tag), `badge` (teks lencana),
+ *   `badgeTone` (warna lencana), `title`, `desc`, `accent` (warna ikon). Tipe `any` pada `icon` melonggarkan pengecekan TypeScript.
+ * Return : <div> kaca berisi lencana, ikon, judul, dan deskripsi.
+ */
 function BentoCard({ icon: Icon, badge, badgeTone, title, desc, accent }: { icon: any; badge: string; badgeTone: string; title: string; desc: string; accent: string }) {
   return (
     <div className="glass rounded-3xl p-6 overflow-hidden hover:-translate-y-1 transition-transform duration-300">
@@ -1111,6 +1383,8 @@ function BentoCard({ icon: Icon, badge, badgeTone, title, desc, accent }: { icon
 
 /* ─────────────────────────  Impact pillars + SDG  ───────────────────────── */
 
+// Lima Tujuan Pembangunan Berkelanjutan (SDG) yang disebut di ImpactPillars: nomor (8, 10, 5, 9, 4), nama Inggris,
+// dan warna kotak. Hanya daftar tampilan; mengubah isinya tidak mengubah fitur apa pun.
 const sdgs = [
   { n: 8, label: "Decent Work & Economic Growth", color: "#A21942" },
   { n: 10, label: "Reduced Inequalities", color: "#DD1367" },
@@ -1119,6 +1393,10 @@ const sdgs = [
   { n: 4, label: "Quality Education", color: "#C5192D" },
 ];
 
+/**
+ * ImpactPillars : bagian "Dampak" (id `dampak`, judul "Dibangun di atas dua pilar."): dua `PillarCard` (Pilar Ekonomi dan
+ * Pilar Sosial) lalu deretan kotak SDG dari array `sdgs`. Teksnya menyebut misi Applify berkaitan dengan SDG, bukan klaim capaian terukur.
+ */
 function ImpactPillars() {
   return (
     <ScrollReveal>
@@ -1176,6 +1454,10 @@ function ImpactPillars() {
   );
 }
 
+/**
+ * PillarCard : kartu pilar dampak dengan label (`tag`), judul, dan daftar poin (`points`, array teks dirender per baris).
+ * Params : `tone` (warna aksen), `tag`, `title`, `points`, `icon` (komponen ikon).
+ */
 function PillarCard({ tone, tag, title, points, icon: Icon }: { tone: string; tag: string; title: string; points: string[]; icon: any }) {
   return (
     <div className="rounded-3xl border-2 border-[color:var(--border)] bg-[#FBF9F2] p-7">
@@ -1202,6 +1484,13 @@ function PillarCard({ tone, tag, title, points, icon: Icon }: { tone: string; ta
 
 /* ─────────────────────────  Green Career spotlight  ───────────────────────── */
 
+/**
+ * GreenCareerSpotlight : kartu sorotan fitur Green Career Track (label "Terbuka untuk semua paket") dengan tombol ajakan.
+ *
+ * Params : `authLink`. Tombol memakai pola `search={authLink === "/login" ? { mode: "daftar" } : undefined}` seperti
+ *   bagian lain: pengunjung diarahkan ke pendaftaran, pengguna login ke dashboard.
+ * Kalau diubah: kalimat "Terbuka untuk semua paket" dicek tests/planInfo.test.ts; fitur Green Career sendiri ada di src/routes/green-career.tsx.
+ */
 function GreenCareerSpotlight({ authLink }: { authLink: string }) {
   return (
     <ScrollReveal>
@@ -1254,6 +1543,13 @@ function GreenCareerSpotlight({ authLink }: { authLink: string }) {
 
 /* ─────────────────────────  Jalur pengiriman  ───────────────────────── */
 
+/**
+ * SubmissionPaths : tiga kartu yang menjelaskan cara lamaran dikirim menurut jenis situs: (1) situs karier perusahaan
+ * oleh agen server, (2) portal akun pelamar oleh Ekstensi Browser setelah pengguna menyetujui, (3) lamaran lewat email
+ * setelah konfirmasi. Array `paths` berisi judul dan teks tiap kartu, dirender lewat `.map`.
+ * Ini sama dengan perilaku di backend dan worker (persetujuan di /approvals lebih dulu, lalu jalur kirim). Teks kartu
+ * dijaga ketat oleh tests/landingHonesty.test.ts dan tests/extensionFirstAts.test.ts; ubah kalimat hanya bersama tesnya.
+ */
 function SubmissionPaths() {
   const paths = [
     {
@@ -1295,12 +1591,27 @@ function SubmissionPaths() {
 
 /* ─────────────────────────  Pricing  ───────────────────────── */
 
+/**
+ * Pricing : bagian "Harga" (id `harga`): tiga kartu paket Free, Pro, dan Kampus.
+ *
+ * Params : `authLink`. Data: `tiers` (nama, harga, satuan, fitur, penanda populer, fitur rencana).
+ * Cabang tombol per paket: Free memakai tag <a> biasa ke "/login?mode=daftar" (atau ke dashboard bila sudah login);
+ *   Pro, bila `isBillingEnabled()` mati, menampilkan teks "Belum dibuka selama uji coba" tanpa tombol; selain itu
+ *   (Pro dengan penagihan aktif, dan Kampus) memakai <Link>: Kampus ke /waitinglist ("Hubungi Kami"), Pro ke /subscription ("Pilih Paket").
+ * Data: `FREE_FEATURES`, `PRO_FEATURES`, `PLANNED_FEATURES` dari src/lib/planInfo.ts. Harga Pro "Rp 69.000 /bulan" dan
+ *   Kampus "Hubungi kami" ditulis tetap di sini dan dicocokkan tests/planInfo.test.ts dengan `PLAN_PRICE` di planInfo.ts.
+ * Kalau diubah: ubah harga di dua tempat (di sini dan di planInfo.ts), kalau tidak tes gagal dan angka antar halaman berbeda.
+ */
 function Pricing({ authLink }: { authLink: string }) {
+    // Tipe `Array<{ ...; popular?: boolean; planned?: string[] }>`: tiap elemen punya nama, harga, satuan, daftar fitur;
+    // tanda `?` berarti properti itu opsional.
   const tiers: Array<{ name: string; price: string; per: string; popular?: boolean; features: string[]; planned?: string[] }> = [
     { name: "Free", price: "Gratis", per: "selamanya", features: FREE_FEATURES },
     { name: "Pro", price: "Rp 69.000", per: "/bulan", popular: true, features: PRO_FEATURES, planned: PLANNED_FEATURES },
     { name: "Kampus", price: "Hubungi kami", per: "", features: ["Hubungi tim Applify untuk membahas kebutuhan kampus."] },
   ];
+    // JSX di bawah: judul bagian, lalu `tiers.map(...)` membuat satu kartu per paket (kartu populer diberi tampilan berbeda).
+    // Komentar di dalam JSX pada blok tombol sudah menjelaskan alasan tombol Free dan Pro dibedakan.
   return (
     <ScrollReveal delay={100}>
       <section id="harga" className="mx-auto max-w-7xl px-4 py-20 md:px-8">
@@ -1365,6 +1676,9 @@ function Pricing({ authLink }: { authLink: string }) {
 
 /* ─────────────────────────  Behind Applify  ───────────────────────── */
 
+/**
+ * BehindApplify : bagian "Dibalik Applify" (judul "Dibuat untuk pencari kerja Indonesia."). Teks statis, tanpa data dinamis.
+ */
 function BehindApplify() {
   return (
     <ScrollReveal>
@@ -1398,6 +1712,11 @@ function BehindApplify() {
 
 /* ─────────────────────────  Final CTA  ───────────────────────── */
 
+/**
+ * FinalCTA : ajakan penutup di kartu gelap: maskot (`AgentMascot`), judul "Sudah saatnya AI bekerja untuk kariermu.",
+ * kalimat "Buat akun gratis untuk mulai melengkapi profil dan menyiapkan draf lamaran.", dan tombol daftar.
+ * Params : `authLink`. Tombol memakai pola `search` ke `?mode=daftar` yang sama dengan bagian lain.
+ */
 function FinalCTA({ authLink }: { authLink: string }) {
   return (
     <ScrollReveal delay={50}>
@@ -1427,7 +1746,18 @@ function FinalCTA({ authLink }: { authLink: string }) {
 
 /* ─────────────────────────  Footer  ───────────────────────── */
 
+/**
+ * Footer : kaki halaman: logo, slogan, dan tiga kolom tautan (Produk, Perusahaan, Akses).
+ *
+ * Params : tidak ada.
+ * Cara kerja: tiga kolom didefinisikan sebagai array objek `{ h, l: [...] }` lalu dirender dengan `.map`. Tiap tautan
+ *   punya salah satu dari dua bentuk: `href` (anchor ke bagian di halaman ini, mis. #fitur) atau `to` (rute aplikasi,
+ *   mis. /terms), dipilih saat render dengan `"href" in x`. `as const` pada nilai `to` dan `mode` menyempitkan tipenya
+ *   menjadi literal agar cocok dengan tipe rute TanStack Router. Item "Daftar Tunggu" mengarah ke /waitinglist.
+ * Kalau diubah: rute baru di kolom harus ada di src/routes (kalau tidak, TypeScript menolak nilai `to` yang tidak dikenal).
+ */
 function Footer() {
+    // JSX di bawah: <footer> dengan `pb-24` di layar kecil agar isi tidak tertutup MobileStickyBar yang melayang di bawah layar.
   return (
     <footer className="border-t border-[color:var(--border)] mt-10 pb-24 md:pb-10">
       <div className="mx-auto max-w-7xl px-4 py-12 md:px-8 grid gap-8 md:grid-cols-4">
@@ -1487,6 +1817,12 @@ function Footer() {
   );
 }
 
+/**
+ * MobileStickyBar : bilah tombol yang menempel di dasar layar khusus ponsel (kelas `md:hidden` menyembunyikannya di layar
+ * medium ke atas). Berisi tombol "Masuk" (ke `authLink`) dan "Daftar Gratis" (ke `authLink`, dengan `?mode=daftar` bila
+ * tujuannya /login). Params : `authLink`.
+ * Kalau diubah: Footer memberi ruang kosong `pb-24` agar konten tidak tertutup bilah ini; ubah keduanya bersamaan.
+ */
 function MobileStickyBar({ authLink }: { authLink: string }) {
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 glass-strong px-4 py-3 flex gap-2">
@@ -1504,6 +1840,12 @@ function MobileStickyBar({ authLink }: { authLink: string }) {
 
 /* ─────────────────────────  Illustrations  ───────────────────────── */
 
+/**
+ * StepIllo : tiga ilustrasi SVG kecil per langkah (1, 2, atau 3). Catatan: komponen ini didefinisikan tetapi tidak
+ * dipakai di file ini (tidak ada `<StepIllo` di mana pun di file; pemeriksaan di luar file ini tidak dilakukan), jadi
+ * kemungkinan sisa dari versi desain sebelumnya (dugaan).
+ * Params : `step` (tipe gabungan literal `1 | 2 | 3`).
+ */
 function StepIllo({ step }: { step: 1 | 2 | 3 }) {
   if (step === 1) return (
     <svg viewBox="0 0 120 90" className="w-32 h-24 mx-auto mb-2" aria-hidden="true">
@@ -1557,6 +1899,11 @@ function StepIllo({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 
+/**
+ * RadarMini : ilustrasi radar skill lima sudut (SVG 200x200) di kartu fitur. Bagian jaring memakai `pentagon(100, 100, r)`
+ * untuk jari-jari 80, 60, 40, 20 (empat lapis) ditambah satu lapis putus-putus; poligon biru dan lima titik adalah bentuk tetap
+ * contoh (koordinat ditulis tangan), bukan hasil hitung dari skill pengguna.
+ */
 function RadarMini() {
   return (
     <svg viewBox="0 0 200 200" className="w-44 h-44 shrink-0">
@@ -1571,6 +1918,14 @@ function RadarMini() {
   );
 }
 
+/**
+ * pentagon : menghitung titik sudut segi lima beraturan untuk atribut `points` SVG.
+ *
+ * Params : `cx`, `cy` (pusat), `r` (jari-jari). Return : string "x,y x,y ..." lima titik dipisah spasi.
+ * Langkah: `Array.from({ length: 5 }, ...)` membuat lima elemen; sudut tiap titik `a = -PI/2 + i * 2PI/5`
+ *   (mulai dari atas, putar searah jarum jam dalam koordinat layar); titik = (cx + r cos a, cy + r sin a); `join(" ")` menyatukannya.
+ * Edge case: sumbu y layar mengarah ke bawah, sehingga sudut awal -PI/2 menaruh titik pertama di atas pusat.
+ */
 function pentagon(cx: number, cy: number, r: number) {
   return Array.from({ length: 5 }, (_, i) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;

@@ -1,3 +1,42 @@
+/**
+ * supabase/functions/_shared/byok-providers.ts : DAFTAR PRESET penyedia model AI untuk fitur BYOK ("Bring Your Own
+ * Key", pengguna memakai kunci API miliknya sendiri) di sisi Edge Function.
+ *
+ * PERAN FILE
+ * Menyimpan, untuk tiap penyedia (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Moonshot, MiMo, Numes,
+ * CrowLLM, dst.): id, format API, URL endpoint chat, dan model bawaan. Aturan keamanan utamanya: URL ditulis TETAP
+ * di kode ini dan tidak pernah berasal dari pengguna atau database. Kalau pengguna boleh menentukan URL, server
+ * bisa disuruh memanggil alamat internal (serangan SSRF, Server-Side Request Forgery). Hanya `https://` yang diterima.
+ *
+ * KONTEKS: EDGE FUNCTION DAN DENO
+ * Edge Function = fungsi server kecil milik Supabase yang berjalan di runtime Deno. Folder `_shared` berisi kode
+ * bersama antar fungsi. File ini TypeScript murni tanpa impor.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil oleh: supabase/functions/_shared/byok.ts (menyusun rantai model dari kunci milik pengguna), yang
+ * dipakai supabase/functions/generate-application/index.ts. Salinan di backend: backend/services/byok-providers.ts
+ * (id, format, dan `verified` harus sama; dijaga tests/byokEdge.test.ts dan tests/llmKeys.test.ts di frontend).
+ * Analogi Laravel: seperti file `config/services.php` berisi daftar layanan eksternal beserta URL dasarnya, tetapi
+ * ditulis sebagai konstanta TypeScript.
+ *
+ * DAFTAR ISI
+ *   - ByokFormat, ByokPreset : tipe untuk format API dan bentuk satu preset.
+ *   - ANTHROPIC_VERSION      : nilai header `anthropic-version`.
+ *   - BYOK_PRESETS           : daftar semua preset.
+ *   - BYOK_PROVIDER_IDS      : daftar id saja.
+ *   - byokPreset             : mengambil satu preset yang aman dipakai (atau null).
+ *   - MODEL_NAME_RE          : regex pembatas nama model dari pengguna.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa URL tidak boleh diisi pengguna?
+ *   J: Supaya server tidak bisa diarahkan ke alamat internal (SSRF). Pengguna hanya memilih id penyedia dari daftar.
+ *   T: Apa arti `verified: false`?
+ *   J: Base URL atau cara autentikasinya belum terlihat di dokumen resmi. `byokPreset` mengembalikan null untuk
+ *      penyedia itu, sehingga dilewati walau barisnya ada (zhipu dan qwen).
+ *   T: Apa bedanya format "openai" dan "anthropic"?
+ *   J: "openai" = endpoint chat completions gaya OpenAI (header Authorization: Bearer). "anthropic" = Messages API
+ *      Anthropic (header x-api-key dan anthropic-version).
+ */
 // Daftar preset penyedia BYOK untuk Edge Function. Base URL TETAP di sini dan tidak pernah datang dari
 // pengguna atau database, sehingga server tidak bisa diarahkan ke alamat internal (SSRF). Hanya https.
 //
@@ -10,8 +49,12 @@
 // Salinan backend: backend/services/byok-providers.ts (id, format, dan verified harus sama; dicek tes).
 // Sumber dan tanggal akses: Applify-Obsidian/NextRoadMap/19 - Rancangan BYOK (2026-11-23).md
 
+// ByokFormat : dua format API yang didukung. Tipe gabungan string literal ("openai" atau "anthropic"), jadi
+// kompiler menolak nilai lain.
 export type ByokFormat = "openai" | "anthropic";
 
+// ByokPreset : bentuk satu preset. `url` = endpoint chat lengkap, `defaultModels` = model bawaan (kosong berarti
+// pengguna wajib mengisi nama model), `verified` = sudah terlihat di dokumen resmi penyedia.
 export interface ByokPreset {
   id: string;
   format: ByokFormat;
@@ -22,8 +65,11 @@ export interface ByokPreset {
   verified: boolean;
 }
 
+// Nilai header `anthropic-version` yang diwajibkan Messages API Anthropic.
 export const ANTHROPIC_VERSION = "2023-06-01";
 
+// BYOK_PRESETS : sumber data tunggal daftar penyedia. Menambah penyedia baru cukup menambah satu objek di sini
+// (dan menyamakan salinan backend, kalau tidak tes paritas gagal).
 export const BYOK_PRESETS: ByokPreset[] = [
   {
     id: "openai",
@@ -100,11 +146,24 @@ export const BYOK_PRESETS: ByokPreset[] = [
   },
 ];
 
+// Hanya id, dipakai untuk memeriksa apakah id dari pengguna dikenal. `.map((p) => p.id)` mengambil satu kolom
+// dari tiap objek, seperti `pluck('id')` di Laravel.
 export const BYOK_PROVIDER_IDS = BYOK_PRESETS.map((p) => p.id);
 
+/**
+ * byokPreset : mengambil preset penyedia yang aman dipakai.
+ * Parameter : `id` (id penyedia dari pengguna). Nilai kembali : objek ByokPreset, atau null.
+ * Langkah: (1) cari preset dengan id itu; (2) kembalikan hanya bila `verified` true DAN URL-nya diawali "https://".
+ * Kasus tepi : id tidak dikenal, penyedia belum terverifikasi, atau URL kosong -> null.
+ * Kalau diubah: menghapus syarat `startsWith("https://")` membuka kemungkinan URL non-HTTPS; menghapus `verified`
+ * membuat penyedia yang belum dicek (URL kosong) ikut dipakai.
+ */
 export function byokPreset(id: string): ByokPreset | null {
   const p = BYOK_PRESETS.find((x) => x.id === id);
   return p && p.verified && p.url.startsWith("https://") ? p : null;
 }
 
+// MODEL_NAME_RE : nama model dari pengguna hanya boleh 1 sampai 100 karakter dari himpunan huruf, angka, titik,
+// garis bawah, titik dua, garis miring, atau tanda hubung. `^...$` = cocok seluruh teks; `{1,100}` = panjang 1-100.
+// Alasan pastinya tidak tercatat di kode; kemungkinan tujuannya mencegah karakter aneh masuk ke badan permintaan.
 export const MODEL_NAME_RE = /^[A-Za-z0-9._:/-]{1,100}$/;
