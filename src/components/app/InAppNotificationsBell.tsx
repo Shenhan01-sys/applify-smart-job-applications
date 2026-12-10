@@ -227,20 +227,20 @@ export function InAppNotificationsBell() {
     // Fragmen pembungkus: tombol lonceng dan laci dikembalikan tanpa div tambahan.
     <>
       {/* Tombol lonceng: membuka laci notifikasi. aria-label memuat jumlah belum dibaca untuk pembaca layar. */}
+      {/* type=button: tombol ini bukan pengirim formulir. */}
+      {/* onClick: membuka laci notifikasi. */}
+      {/* data-testid: penanda untuk tes otomatis. */}
+      {/* aria-label: nama tombol yang memuat jumlah belum dibaca untuk pembaca layar. */}
+      {/* aria-haspopup=dialog: memberi tahu pembaca layar bahwa tombol membuka dialog. */}
+      {/* aria-expanded: keadaan terbuka atau tertutup laci. */}
+      {/* className: tombol lingkaran 44 px dengan gaya Tailwind (area sentuh minimal). */}
       <button
-        // type=button: tombol ini bukan pengirim formulir.
         type="button"
-        // onClick: membuka laci notifikasi.
         onClick={() => handleOpen(true)}
-        // data-testid: penanda untuk tes otomatis.
         data-testid="in-app-notifications-bell"
-        // aria-label: nama tombol yang memuat jumlah belum dibaca untuk pembaca layar.
         aria-label={badge ? `Notifikasi (${badge} belum dibaca)` : "Notifikasi"}
-        // aria-haspopup=dialog: memberi tahu pembaca layar bahwa tombol membuka dialog.
         aria-haspopup="dialog"
-        // aria-expanded: keadaan terbuka atau tertutup laci.
         aria-expanded={open}
-        // className: tombol lingkaran 44 px dengan gaya Tailwind (area sentuh minimal).
         className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[8%] bg-white/80 text-foreground hover:bg-black/[4%] transition"
       >
         {/* Ikon lonceng. */}
@@ -248,10 +248,10 @@ export function InAppNotificationsBell() {
         {/* Lencana angka hanya tampil bila ada notifikasi belum dibaca. */}
         {badge && (
           // Lencana angka di pojok kanan atas tombol.
+          // data-testid: penanda lencana untuk tes otomatis.
+          // className: lencana kecil di pojok kanan atas tombol.
           <span
-            // data-testid: penanda lencana untuk tes otomatis.
             data-testid="in-app-notifications-badge"
-            // className: lencana kecil di pojok kanan atas tombol.
             className="absolute -right-1 -top-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold leading-none text-white"
           >
             {/* Teks lencana (mis. 3 atau 9+). */}
@@ -282,20 +282,20 @@ export function InAppNotificationsBell() {
             {/* Tombol tandai semua hanya tampil bila ada yang belum dibaca. */}
             {state.unreadCount > 0 && (
               // Tombol tandai semua; nonaktif saat data sedang dimuat.
+              // type=button: bukan pengirim formulir.
+              // variant=ghost: gaya tombol transparan.
+              // size=sm: ukuran tombol kecil.
+              // disabled: nonaktif selama data sedang dimuat.
+              // onClick: menandai semua notifikasi sebagai sudah dibaca.
+              // data-testid: penanda tombol untuk tes otomatis.
+              // className: tinggi 44 px dan jarak antara ikon dan teks.
               <Button
-                // type=button: bukan pengirim formulir.
                 type="button"
-                // variant=ghost: gaya tombol transparan.
                 variant="ghost"
-                // size=sm: ukuran tombol kecil.
                 size="sm"
-                // disabled: nonaktif selama data sedang dimuat.
                 disabled={loading}
-                // onClick: menandai semua notifikasi sebagai sudah dibaca.
                 onClick={handleMarkAllRead}
-                // data-testid: penanda tombol untuk tes otomatis.
                 data-testid="in-app-notifications-mark-all"
-                // className: tinggi 44 px dan jarak antara ikon dan teks.
                 className="min-h-11 gap-1.5 text-xs"
               >
                 {/* Ikon centang ganda. */}
@@ -320,14 +320,14 @@ export function InAppNotificationsBell() {
               // Satu tombol per notifikasi (map = perulangan); klik menandai dibaca dan membuka tujuan bila ada.
               state.items.map((item) => (
                 // Satu tombol per notifikasi; klik menandai dibaca dan membuka tujuan.
+                // key: id unik notifikasi agar React mengenali item saat daftar berubah.
+                // type=button: bukan pengirim formulir.
+                // onClick: menjalankan penanganan klik untuk notifikasi ini.
+                // className: gaya dasar tombol; warna ditentukan oleh kondisi di bawah.
                 <button
-                  // key: id unik notifikasi agar React mengenali item saat daftar berubah.
                   key={item.id}
-                  // type=button: bukan pengirim formulir.
                   type="button"
-                  // onClick: menjalankan penanganan klik untuk notifikasi ini.
                   onClick={() => void handleItemClick(item)}
-                  // className: gaya dasar tombol; warna ditentukan oleh kondisi di bawah.
                   className={`w-full min-h-11 rounded-xl border p-3 text-left transition ${
                     // Kondisi: sudah dibaca bila read_at terisi.
                     item.read_at

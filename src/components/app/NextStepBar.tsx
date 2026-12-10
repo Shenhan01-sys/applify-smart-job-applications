@@ -152,14 +152,14 @@ export function NextStepBar({ path }: { path: string }) {
   // tombol X menyembunyikan. `{x && (...)}` = render bersyarat (seperti @if). Elemen interaktif punya tinggi minimal 44 px (sasaran sentuh).
   return (
     // Kontainer bilah: wilayah ARIA dengan data-testid untuk tes.
+    // role=region: penanda wilayah untuk teknologi bantu.
+    // aria-label: nama wilayah yang dibacakan pembaca layar.
+    // data-testid: penanda untuk tes end-to-end.
+    // className: tata letak flex dan warna biru bilah (Tailwind).
     <div
-      // role=region: penanda wilayah untuk teknologi bantu.
       role="region"
-      // aria-label: nama wilayah yang dibacakan pembaca layar.
       aria-label="Langkah berikutnya"
-      // data-testid: penanda untuk tes end-to-end.
       data-testid="next-step-bar"
-      // className: tata letak flex dan warna biru bilah (Tailwind).
       className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/[4%] px-3 py-2 text-sm"
     >
       {/* Teks bilah: nomor langkah dan judulnya. */}
@@ -172,10 +172,10 @@ export function NextStepBar({ path }: { path: string }) {
       {/* Tombol menuju halaman langkah hanya tampil bila showButton benar (tidak tampil di halaman tujuan itu sendiri). */}
       {state.showButton && (
         // Tautan ke halaman langkah; hanya dirender bila showButton benar.
+        // to: alamat tujuan langkah (state.step.to).
+        // className: tombol biru dengan tinggi minimal 44 px (min-h-11) untuk sasaran sentuh.
         <Link
-          // to: alamat tujuan langkah (state.step.to).
           to={state.step.to}
-          // className: tombol biru dengan tinggi minimal 44 px (min-h-11) untuk sasaran sentuh.
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-3 text-sm font-semibold text-white hover:bg-[#0256d3]"
         >
           {/* Teks ajakan (CTA) dan ikon panah. */}
@@ -183,14 +183,14 @@ export function NextStepBar({ path }: { path: string }) {
         </Link>
       )}
       {/* Tombol X menyembunyikan bilah untuk langkah ini selama tab terbuka; area sentuh 44 px. */}
+      {/* Tombol X: type=button supaya tidak mengirim form. */}
+      {/* onClick: sembunyikan langkah ini (fungsi hide di atas). */}
+      {/* aria-label: nama tombol untuk pembaca layar. */}
+      {/* className: area sentuh 44 px (h-11 w-11). */}
       <button
-        // Tombol X: type=button supaya tidak mengirim form.
         type="button"
-        // onClick: sembunyikan langkah ini (fungsi hide di atas).
         onClick={hide}
-        // aria-label: nama tombol untuk pembaca layar.
         aria-label="Sembunyikan langkah berikutnya"
-        // className: area sentuh 44 px (h-11 w-11).
         className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-black/[5%]"
       >
         {/* Ikon X dekoratif. */}
