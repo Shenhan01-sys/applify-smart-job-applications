@@ -113,7 +113,7 @@ import {
   parseScoreReply,
   // Validator yang mengikat jawaban klien ke soal asli di database.
   validateAndBindAnswers,
-} from "../_shared/green-assessment.ts";
+} from "../_shared/green-assessment.ts"; // Semua nama di atas berasal dari `_shared/green-assessment.ts` (prompt, validasi jawaban, batas laju, penilaian).
 
 // Awalan setiap baris log supaya mudah dicari di tab Logs Edge Function: log di dashboard Supabase bisa disaring dengan teks ini.
 const TAG = "[green-career-assessment]";
@@ -147,7 +147,7 @@ const PROVIDER_KEYS = {
 // MODELS: rantai model paket Free (fungsi ini tidak membedakan Free/Pro). Dihitung sekali saat modul dimuat (cold start).
 // Secret FREE_MODELS (atau FREE_MODEL lama) menimpa daftar bawaan.
 const MODELS = platformChain(
-  parseModelList(Deno.env.get("FREE_MODELS") ?? Deno.env.get("FREE_MODEL"), DEFAULT_FREE_MODELS),
+  parseModelList(Deno.env.get("FREE_MODELS") ?? Deno.env.get("FREE_MODEL"), DEFAULT_FREE_MODELS), // Daftar model dari secret FREE_MODELS, atau FREE_MODEL lama, atau bawaan bila keduanya kosong (`??` = pakai kanan bila kiri null/undefined).
   // Kunci penyedia untuk memfilter entri yang tidak punya kunci.
   PROVIDER_KEYS,
 );
@@ -212,7 +212,7 @@ Deno.serve(async (req: Request) => {
     if (MODELS.length === 0) {
       // Catat penyebab ke log Edge Function.
       console.error(`${TAG} not_configured no provider key set`);
-      return json({ error: "AI not configured (no provider key set)" }, 503);
+      return json({ error: "AI not configured (no provider key set)" }, 503); // Kode 503 = layanan tidak tersedia; pesan Inggris singkat untuk klien, rinciannya hanya di log server.
     }
 
     // `admin` = klien dengan service role (melewati RLS). `persistSession: false` karena ini server.
@@ -249,27 +249,27 @@ Deno.serve(async (req: Request) => {
       // 86_400_000 ms = 1 hari (garis bawah hanya pemisah digit). `[hourRes, dayRes]` = destructuring hasil Promise.all.
       // Batas laju per pengguna pada tabel green_career_assessments (UX-P7-03): mencegah pemanggilan tanpa batas.
       const nowMs = Date.now();
-      const hourAgo = new Date(nowMs - 3_600_000).toISOString();
-      const dayAgo = new Date(nowMs - 86_400_000).toISOString();
+      const hourAgo = new Date(nowMs - 3_600_000).toISOString(); // Batas waktu satu jam lalu dalam format ISO (untuk filter `created_at`).
+      const dayAgo = new Date(nowMs - 86_400_000).toISOString(); // Batas waktu satu hari lalu dalam format ISO.
       /**
        * Dua hitungan paralel: jumlah asesmen pengguna dalam satu jam dan satu hari terakhir (kolom created_at).
        * Kalau diubah: bila batas dihapus, satu pengguna bisa menguras kuota panggilan model dengan memanggil fungsi berulang-ulang.
        */
       const [hourRes, dayRes] = await Promise.all([
-        admin.from("green_career_assessments").select("id", { count: "exact", head: true })
-          .eq("user_id", userId).gte("created_at", hourAgo),
-        admin.from("green_career_assessments").select("id", { count: "exact", head: true })
-          .eq("user_id", userId).gte("created_at", dayAgo),
+        admin.from("green_career_assessments").select("id", { count: "exact", head: true }) // Hitung asesmen pengguna ini (hanya jumlah). SQL: `SELECT count(id) FROM green_career_assessments`.
+          .eq("user_id", userId).gte("created_at", hourAgo), // Filter `WHERE user_id = :userId AND created_at >= :satu_jam_lalu`.
+        admin.from("green_career_assessments").select("id", { count: "exact", head: true }) // Hitungan kedua, versi satu hari.
+          .eq("user_id", userId).gte("created_at", dayAgo), // Filter `WHERE user_id = :userId AND created_at >= :satu_hari_lalu`.
       ]);
       // Gagal gagal-tertutup (fail closed): bila hitungan tidak terbaca, permintaan ditolak 503, bukan diloloskan tanpa batas.
       if (hourRes.error || dayRes.error) {
-        console.error(`${TAG} rate_limit_failed code=${hourRes.error?.code ?? dayRes.error?.code ?? "none"}`);
-        return json({ error: MSG_SERVER_ERROR }, 503);
+        console.error(`${TAG} rate_limit_failed code=${hourRes.error?.code ?? dayRes.error?.code ?? "none"}`); // Catat kode galat (bukan isi data) ke log server.
+        return json({ error: MSG_SERVER_ERROR }, 503); // Jawab 503 dengan pesan umum; detail galat tidak dibocorkan ke klien.
       }
       // checkAssessmentRateLimit: maksimal 5 per jam dan 15 per hari. Bila terlampaui -> 429 dengan header Retry-After
       // (detik sampai boleh mencoba lagi). `?? 0` = hitungan null dianggap 0.
       const limitCheck = checkAssessmentRateLimit(hourRes.count ?? 0, dayRes.count ?? 0);
-      if (!limitCheck.allowed) {
+      if (!limitCheck.allowed) { // Batas terlampaui: jawab 429 (Too Many Requests) di bawah.
         // Penolakan batas laju: badan berisi pesan, kode "rate_limited", dan detik tunggu.
         return json(
           // Badan JSON.
@@ -308,11 +308,11 @@ Deno.serve(async (req: Request) => {
       // Galat baca profil/skill hanya dicatat (kode galatnya saja, tanpa data pengguna); asesmen tetap dibuat dengan data yang ada.
       // Galat baca profil: catat kodenya saja; asesmen tetap berjalan dengan profil kosong.
       if (profileRes.error) {
-        console.error(`${TAG} profile_read_failed code=${profileRes.error.code ?? "none"}`);
+        console.error(`${TAG} profile_read_failed code=${profileRes.error.code ?? "none"}`); // Galat membaca profil dicatat (hanya kode galat), alur tetap lanjut tanpa profil.
       }
       // Galat baca skill: catat kodenya saja.
       if (skillsRes.error) {
-        console.error(`${TAG} user_skills_read_failed code=${skillsRes.error.code ?? "none"}`);
+        console.error(`${TAG} user_skills_read_failed code=${skillsRes.error.code ?? "none"}`); // Galat membaca skill dicatat (hanya kode galat), alur tetap lanjut tanpa skill.
       }
       // Ubah baris skill menjadi larik nama: `r?.name` aman bila baris null; `typeof ... === "string" ? trim : ""` memastikan
       // string; `.filter(Boolean)` membuang nama kosong.
@@ -326,7 +326,7 @@ Deno.serve(async (req: Request) => {
       const profileWithSkills = profileRes.data
         // Profil ada: gabungkan dengan daftar skill.
         ? { ...profileRes.data, skills: skillNames }
-        : skillNames.length > 0
+        : skillNames.length > 0 // Profil tidak ada: bila ada skill, buat objek minimal.
           // Profil tidak ada tetapi ada skill: objek mini berisi skill saja.
           ? { full_name: null, current_title: null, experience_years: 0, skills: skillNames }
           // Tidak ada keduanya: null.
@@ -403,13 +403,13 @@ Deno.serve(async (req: Request) => {
       const assessmentId = body?.assessmentId;
       // Larik jawaban dari klien (bentuknya belum dipercaya).
       const rawAnswers = body?.answers;
-      if (!assessmentId || !Array.isArray(rawAnswers)) return json({ error: "assessmentId & answers required" }, 400);
+      if (!assessmentId || !Array.isArray(rawAnswers)) return json({ error: "assessmentId & answers required" }, 400); // Validasi masukan: tanpa id asesmen atau jawaban bukan larik, jawab 400 (Bad Request).
       // Padanan SQL: SELECT g.*, jobs.* FROM green_career_assessments g LEFT JOIN jobs ON jobs.id = g.job_id
       //              WHERE g.id = :assessmentId AND g.user_id = :userId LIMIT 1;
       // Saringan `.eq("user_id", userId)` WAJIB: klien admin melewati RLS, jadi tanpa ini pengguna bisa menilai asesmen
       // milik orang lain (pola IDOR: akses data lewat id yang ditebak).
       const { data: asmt } = await admin.from("green_career_assessments")
-        .select("*, jobs(*)").eq("id", assessmentId).eq("user_id", userId).maybeSingle();
+        .select("*, jobs(*)").eq("id", assessmentId).eq("user_id", userId).maybeSingle(); // Ambil asesmen beserta lowongannya (join), hanya milik pengguna ini; `maybeSingle()` = nol atau satu baris tanpa galat.
       // Asesmen tidak ditemukan atau bukan milik pengguna: 404.
       if (!asmt) return json({ error: "Assessment not found" }, 404);
       // Hanya asesmen berstatus "interviewing" yang boleh dinilai. Yang sudah dinilai -> 409 Conflict.

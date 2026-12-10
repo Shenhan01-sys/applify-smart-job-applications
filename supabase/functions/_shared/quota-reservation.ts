@@ -148,7 +148,7 @@ export async function acquireMonthlyInflightSlot(
   admin: any,
   // Argumen: id pengguna, id lowongan, sisa kuota dari database, dan jam pengganti untuk tes.
   args: { userId: string; jobId: string; quotaRemaining: number; now?: Date },
-): Promise<MonthlySlotHandle> {
+): Promise<MonthlySlotHandle> { // Tipe kembalian: janji (Promise) berisi pegangan slot (boleh atau tidak, sisa efektif, fungsi `release`).
     // `args.now ?? new Date()` : `now` hanya diisi tes agar waktu bisa dikendalikan.
   const now = args.now ?? new Date();
     // Id unik per reservasi; disimpan di kolom JSON `details` supaya `release()` hanya melepas baris milik reservasi ini.
@@ -208,13 +208,13 @@ export async function acquireMonthlyInflightSlot(
                 .eq("status", "processing")
                 // Hanya reservasi ini (kolom jsonb `details` memuat id reservasi).
                 .contains("details", { reservation_id: reservationId });
-            } catch {
+            } catch { // Gagal update pelepasan: diam saja (`catch` kosong); slot kedaluwarsa sendiri setelah TTL 120 detik.
               // Abaikan kegagalan pelepasan slot
             }
           },
         };
       }
-    } catch {
+    } catch { // RPC gagal atau fungsinya belum ada di database: lanjut ke jalur 2.
       // Lanjut ke jalur cadangan berbasis application_logs di bawah.
     }
   }
@@ -223,14 +223,15 @@ export async function acquireMonthlyInflightSlot(
   const cutoffIso = new Date(now.getTime() - INFLIGHT_TTL_MS).toISOString();
     // `{ count: "exact", head: true }` : minta hanya jumlah baris (tanpa isi baris). `count` bisa null, maka `?? 0` di bawah.
   const { count, error: cntErr } = await admin
-    .from("application_logs")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", args.userId)
-    .eq("action", INFLIGHT_ACTION)
-    .eq("status", "processing")
-    .gte("created_at", cutoffIso);
+    .from("application_logs") // Mulai query: `from(tabel)`; setelahnya `.select/.eq/.gte` disambung (query builder PostgREST).
+    .select("id", { count: "exact", head: true }) // Hanya hitung (count) baris, tanpa isi. SQL: `SELECT count(id)`.
+    .eq("user_id", args.userId) // Filter pengguna ini. SQL: `WHERE user_id = :userId`.
+    .eq("action", INFLIGHT_ACTION) // Hanya penanda draf AI. SQL: `AND action = 'ai_draft_inflight'`.
+    .eq("status", "processing") // Hanya yang masih berjalan. SQL: `AND status = 'processing'`.
+    .gte("created_at", cutoffIso); // Hanya yang lebih baru dari batas TTL. SQL: `AND created_at >= :cutoff`. Baris tua dianggap bocor dan diabaikan.
 
     // Bila penghitungan galat (`cntErr`), draf berjalan dianggap 0 supaya galat basis data tidak memblokir pengguna.
+  // CATATAN SIDANG (temuan 17): kuota di sini gagal-terbuka. Bila hitungan galat (`cntErr`) dianggap 0 draf berjalan, dan bila insert galat pengguna tetap diizinkan (`allowed: true`). Alasan kemungkinan: pengguna tidak terblokir saat database bermasalah. Konsekuensi: kuota bulanan bisa terlampaui saat DB galat. Perbaikan bila ingin gagal-tertutup: kembalikan `allowed: false` saat `cntErr` ada.
   const eff = effectiveMonthlyRemaining(args.quotaRemaining, cntErr ? 0 : (count ?? 0));
   // Tidak ada sisa efektif: tolak.
   if (eff <= 0) {
@@ -285,7 +286,7 @@ export async function acquireMonthlyInflightSlot(
           .eq("id", rowId)
           // Dan hanya milik pengguna ini (lapis keamanan tambahan).
           .eq("user_id", args.userId);
-      } catch {
+      } catch { // Gagal update pelepasan: diam saja; slot kedaluwarsa sendiri setelah TTL.
         // Abaikan kegagalan pelepasan slot
       }
     },

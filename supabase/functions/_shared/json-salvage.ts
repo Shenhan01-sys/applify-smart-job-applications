@@ -132,7 +132,7 @@ function tryParse(s: string): any {
     const v = JSON.parse(s);
     // Terima hanya objek biasa; angka, string, array, dan null ditolak karena draf lamaran harus berupa objek.
     return v && typeof v === "object" && !Array.isArray(v) ? v : null;
-  } catch {
+  } catch { // Parse gagal (JSON rusak/terpotong): jatuh ke blok catch, hasilnya null, tidak melempar galat.
     // Gagal urai: kembalikan null (penelepon akan mencoba cara lain).
     return null;
   }
@@ -204,7 +204,7 @@ export function salvageCoverLetter(s: string): string | null {
     const text = JSON.parse(`"${escapeControlCharsInStrings(`"${raw}"`).slice(1, -1)}"`);
     // Terima hanya string yang tidak kosong setelah spasi dibuang.
     return typeof text === "string" && text.trim() ? text : null;
-  } catch {
+  } catch { // Parse gagal: null (penelepon memakai nilai cadangan).
     // Gagal: kembalikan null.
     return null;
   }

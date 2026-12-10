@@ -160,7 +160,7 @@ import {
   platformChain,
   // proPlatformChain: menyusun rantai model paket Pro.
   proPlatformChain,
-} from "../_shared/providers.ts";
+} from "../_shared/providers.ts"; // Semua nama di atas berasal dari `_shared/providers.ts` (rantai model, panggilan ke penyedia AI).
 // Bring Your Own Key (_shared/byok.ts): byokChain/combinedChain menyusun rantai; byokEnabled membaca saklar BYOK_ENABLED;
 // byokRateDecision batas draf per jam; loadByokKeys mendekripsi key pengguna; readCompletion membaca balasan dua format
 // (OpenAI/Anthropic); redactSecrets menyamarkan key di log; requestBody menyusun badan permintaan; isAuthFailure true
@@ -188,7 +188,7 @@ import {
   requestBody,
   // type ChainTarget: tipe satu tujuan panggilan (hanya tipe).
   type ChainTarget,
-} from "../_shared/byok.ts";
+} from "../_shared/byok.ts"; // Semua nama di atas berasal dari `_shared/byok.ts` (key milik pengguna, enkripsi, batas laju BYOK).
 // Penjaga mutu keluaran model (_shared/output-guard.ts): aturan grounding untuk prompt (GROUNDING_RULES), penerima surat
 // (acceptCoverLetter), pencocokan fakta (buildGroundingSource, checkGrounding), peringatan (formatWarningsText,
 // validateCoverLetter), pemilih bahasa (selectLanguage, languageInstruction), pembuang rantai pikir (stripReasoning),
@@ -214,7 +214,7 @@ import {
   validateCoverLetter,
   // wordCount: menghitung jumlah kata.
   wordCount,
-} from "../_shared/output-guard.ts";
+} from "../_shared/output-guard.ts"; // Semua nama di atas berasal dari `_shared/output-guard.ts` (penjaga keluaran model).
 // Konteks penghargaan untuk prompt (_shared/profile-context.ts). Salinan file ini juga ada di backend dan worker.
 import { ACHIEVEMENT_GROUNDING_RULE, achievementPromptSection, buildAchievementLines } from "../_shared/profile-context.ts";
 // Memilih "skill yang disorot" sebagai irisan dengan skill profil (_shared/tailored-skills.ts).
@@ -233,7 +233,7 @@ import {
   experiencePromptBlock,
   // monthsLabelId: mengubah jumlah bulan menjadi teks Indonesia.
   monthsLabelId,
-} from "../_shared/experience-facts.ts";
+} from "../_shared/experience-facts.ts"; // Semua nama di atas berasal dari `_shared/experience-facts.ts` (hitungan lama pengalaman di kode, bukan oleh model).
 // Aturan satu angka pengalaman jika pengguna mengisi sendiri (_shared/experience-figure.ts).
 import { experienceFigureRule } from "../_shared/experience-figure.ts";
 // Kebijakan skor kecocokan (_shared/match-score-policy.ts): hanya angka dari model yang dipakai, bila tidak ada hasilnya null.
@@ -275,7 +275,7 @@ const cors = {
 // memberi tahu TypeScript "pasti ada, jangan khawatir"; bila ternyata kosong, createClient di bawah akan gagal.
 // SERVICE_ROLE = kunci rahasia yang melewati RLS: JANGAN pernah dikirim ke klien atau ditulis ke log.
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; // Kunci service-role: melewati RLS, hanya untuk server. Bila secret kosong, `createClient` di bawah gagal; tidak pernah dikirim ke klien atau log.
 // Kunci OpenRouter dibaca ke konstanta sendiri lalu dimasukkan ke PROVIDER_KEYS di bawah (alasan pemisahannya tidak
 // tercatat di kode; dugaan: sisa dari masa ketika OpenRouter penyedia satu-satunya). `?? ""` = bila secret tidak diatur,
 // pakai string kosong (artinya penyedia itu tidak tersedia).
@@ -297,14 +297,14 @@ const PROVIDER_KEYS = {
 // kuncinya tidak terpasang dan menaruh "anthropic:" paling akhir (hemat kredit Anthropic). Dihitung SEKALI saat modul
 // dimuat (cold start), bukan per permintaan.
 const FREE_MODELS = platformChain(
-  parseModelList(Deno.env.get("FREE_MODELS") ?? Deno.env.get("FREE_MODEL"), DEFAULT_FREE_MODELS),
-  PROVIDER_KEYS,
+  parseModelList(Deno.env.get("FREE_MODELS") ?? Deno.env.get("FREE_MODEL"), DEFAULT_FREE_MODELS), // Daftar model Free: dari secret FREE_MODELS, atau FREE_MODEL lama, atau bawaan.
+  PROVIDER_KEYS, // Kunci penyedia: entri model tanpa kunci terpasang dibuang dari rantai.
 );
 // PRO_MODELS = rantai model paket Pro, cara yang sama. proPlatformChain memastikan Claude Sonnet lalu Haiku paling depan,
 // dan model gratis menjadi cadangan.
 const PRO_MODELS = proPlatformChain(
-  parseModelList(Deno.env.get("PRO_MODELS") ?? Deno.env.get("PRO_MODEL"), DEFAULT_PRO_MODELS),
-  PROVIDER_KEYS,
+  parseModelList(Deno.env.get("PRO_MODELS") ?? Deno.env.get("PRO_MODEL"), DEFAULT_PRO_MODELS), // Daftar model Pro: dari secret PRO_MODELS, atau PRO_MODEL lama, atau bawaan.
+  PROVIDER_KEYS, // Kunci penyedia untuk menyaring entri tanpa kunci.
 );
 // Konstanta batas waktu (milidetik; 1000 ms = 1 detik). `positiveMs(env, bawaan)` memakai angka dari secret bila valid dan
 // positif, jika tidak memakai angka bawaan. Bawaan (_shared/providers.ts): 20 detik per panggilan, 34 detik total,
@@ -316,8 +316,8 @@ const PRO_MODELS = proPlatformChain(
 // (src/lib/draftProgress.ts), so the server's error reply arrives first and the user sees the retry message
 // after about 35 seconds instead of after every model in the chain has timed out.
 const AI_CALL_TIMEOUT_MS = positiveMs(Deno.env.get("AI_CALL_TIMEOUT_MS"), DEFAULT_AI_CALL_TIMEOUT_MS);
-const AI_TOTAL_BUDGET_MS = positiveMs(Deno.env.get("AI_TOTAL_BUDGET_MS"), DEFAULT_AI_TOTAL_BUDGET_MS);
-const AI_RESERVE_MS = positiveMs(Deno.env.get("AI_RESERVE_MS"), DEFAULT_AI_RESERVE_MS);
+const AI_TOTAL_BUDGET_MS = positiveMs(Deno.env.get("AI_TOTAL_BUDGET_MS"), DEFAULT_AI_TOTAL_BUDGET_MS); // Anggaran waktu total satu permintaan (bawaan 34 detik) agar server membalas sebelum browser menyerah.
+const AI_RESERVE_MS = positiveMs(Deno.env.get("AI_RESERVE_MS"), DEFAULT_AI_RESERVE_MS); // Cadangan waktu untuk model terakhir di ujung rantai (Anthropic).
 // Jatah Numes: lihat NumesBudget di _shared/numes-keys.ts. NUMES_TIMEOUT_MS bawaan 12 detik.
 // Numes (model gratis) sering lambat: satu percobaan paling lama NUMES_TIMEOUT_MS (12 detik), dan semua entri Numes
 // dalam satu permintaan berbagi NumesBudget (paling banyak 40% AI_TOTAL_BUDGET_MS atau 15 detik). Insiden 25 Nov 2026:
@@ -331,8 +331,8 @@ const NUMES_TIMEOUT_MS = positiveMs(Deno.env.get("NUMES_TIMEOUT_MS"), DEFAULT_NU
 // backend. Mati bila secret BYOK_ENABLED bukan "true", sehingga perilaku lama tidak berubah sebelum migrasi
 // DRAFT_2026-11-23_user_llm_keys.sql dijalankan.
 const BYOK_ON = byokEnabled(Deno.env.get("BYOK_ENABLED"));
-const BYOK_SECRET = Deno.env.get("BYOK_ENCRYPTION_KEY") ?? "";
-const BYOK_RATE_LIMIT_PER_HOUR = positiveMs(Deno.env.get("BYOK_RATE_LIMIT_PER_HOUR"), DEFAULT_BYOK_RATE_LIMIT_PER_HOUR);
+const BYOK_SECRET = Deno.env.get("BYOK_ENCRYPTION_KEY") ?? ""; // Secret enkripsi key BYOK dari env; "" bila tidak diatur (maka BYOK tidak bisa mendekripsi).
+const BYOK_RATE_LIMIT_PER_HOUR = positiveMs(Deno.env.get("BYOK_RATE_LIMIT_PER_HOUR"), DEFAULT_BYOK_RATE_LIMIT_PER_HOUR); // Batas draf per jam untuk pengguna BYOK (bawaan 30).
 
 /**
  * json : membuat Response JSON dengan header CORS.
@@ -411,7 +411,7 @@ Deno.serve(async (req: Request) => {
   // OPTIONS untuk bertanya "boleh?". Jawaban "ok" dengan header `cors` membuat browser melanjutkan ke POST yang sebenarnya.
   // Tanpa baris itu, panggilan dari aplikasi web (domain berbeda dari Supabase) akan diblokir browser.
   const requestStarted = Date.now();
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors }); // Preflight CORS: balas "ok" dengan header `cors` agar browser mengizinkan POST lintas-asal.
   // Hanya POST yang diterima (body berisi JSON). Method lain dijawab 405 Method Not Allowed.
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -427,7 +427,7 @@ Deno.serve(async (req: Request) => {
     // Pengaman konfigurasi: bila tidak satu pun kunci model terpasang di secret Supabase dan BYOK mati, tidak ada yang
     // bisa dipanggil. 503 = Service Unavailable. (FREE_MODELS/PRO_MODELS sudah difilter: entri tanpa kunci dibuang.)
     if (FREE_MODELS.length === 0 && PRO_MODELS.length === 0 && !BYOK_ON) {
-      return json({ error: "AI not configured (no provider key set)" }, 503);
+      return json({ error: "AI not configured (no provider key set)" }, 503); // Tidak ada kunci model sama sekali dan BYOK mati: 503, karena tidak ada yang bisa dipanggil.
     }
 
     // `admin` = klien Supabase dengan SERVICE ROLE KEY. Kunci ini MELEWATI RLS (Row Level Security: aturan akses per baris
@@ -579,8 +579,8 @@ Deno.serve(async (req: Request) => {
         // Hitungan gagal dianggap batas tercapai (gagal tertutup), bukan 0.
         // Bila hitungan gagal, anggap batas tercapai.
         const decision = countErr
-          ? { allowed: false }
-          : byokRateDecision({ recentCount: count, limitPerHour: BYOK_RATE_LIMIT_PER_HOUR });
+          ? { allowed: false } // Hitungan gagal: anggap batas tercapai (gagal-tertutup).
+          : byokRateDecision({ recentCount: count, limitPerHour: BYOK_RATE_LIMIT_PER_HOUR }); // Hitungan berhasil: tanya keputusan batas laju BYOK.
         // Bila batas terlampaui:
         if (!decision.allowed) {
           // tandai terbatas,
@@ -598,10 +598,10 @@ Deno.serve(async (req: Request) => {
      * Kalau diubah: bila syarat `byokTargets.length === 0` dihapus, pengguna dengan key sendiri ikut diblokir saat kuota Applify habis, padahal draf mereka memakai key milik sendiri.
      */
     if (mode !== "analyze" && quota.remaining <= 0 && byokTargets.length === 0) {
-      if (byokRateLimited) {
-        return json({ error: "Batas draf per jam untuk API key sendiri tercapai. Coba lagi nanti.", code: "byok_rate_limited", quota }, 429);
+      if (byokRateLimited) { // Kuota habis karena batas per jam BYOK: pesan khusus.
+        return json({ error: "Batas draf per jam untuk API key sendiri tercapai. Coba lagi nanti.", code: "byok_rate_limited", quota }, 429); // Jawab 429 (Too Many Requests) dengan kode `byok_rate_limited` dan data kuota agar UI menampilkan pesan yang tepat.
       }
-      return json({ error: "Kuota bulanan habis. Upgrade ke Pro untuk lebih banyak lamaran.", quota }, 429);
+      return json({ error: "Kuota bulanan habis. Upgrade ke Pro untuk lebih banyak lamaran.", quota }, 429); // Kuota bulanan Applify habis: 429 dengan ajakan upgrade ke Pro.
     }
 
     // 3c) Reservasi slot (_shared/quota-reservation.ts). Masalahnya: dua permintaan serentak bisa sama-sama membaca "sisa 1"
@@ -619,13 +619,13 @@ Deno.serve(async (req: Request) => {
        * Kalau diubah: tanpa reservasi, kedua permintaan lolos dan memanggil model mahal, lalu kuota terpotong melewati batas.
        */
       slot = await acquireMonthlyInflightSlot(admin, {
-        userId,
-        jobId,
-        quotaRemaining: Number(quota.remaining ?? 0),
+        userId, // Id pengguna pemilik kuota.
+        jobId, // Id lowongan yang sedang dibuat drafnya.
+        quotaRemaining: Number(quota.remaining ?? 0), // Sisa kuota dari database (`?? 0` bila kosong).
       });
       // Bila slot tidak didapat, tolak dengan 429.
       if (!slot.allowed) {
-        return json({ error: "Kuota bulanan habis atau sedang dipakai oleh permintaan lain. Coba sesaat lagi.", quota }, 429);
+        return json({ error: "Kuota bulanan habis atau sedang dipakai oleh permintaan lain. Coba sesaat lagi.", quota }, 429); // Slot tidak didapat: 429 supaya klien mencoba lagi sesaat.
       }
     }
 
@@ -691,12 +691,12 @@ Deno.serve(async (req: Request) => {
     // memberi tahu TypeScript bahwa profile pasti tidak null di titik ini (sudah dicek lewat Array.isArray).
     // skillList: skill dari tabel user_skills digabung koma (cadangan: kolom profiles.skills).
     const skillList =(skills ?? []).map((s: any) => s.name).join(", ")
-      || (Array.isArray(profile?.skills) ? profile!.skills.join(", ") : "");
+      || (Array.isArray(profile?.skills) ? profile!.skills.join(", ") : ""); // Cadangan: kolom profil `skills` bila tabel user_skills kosong; `||` karena string kosong juga harus memicu cadangan.
     // workList: tiga peran terbaru (data sudah diurutkan dari yang terbaru) menjadi baris "- Jabatan @ Perusahaan: deskripsi"
     // untuk prompt. Peran lain tetap dipakai sebagai fakta (untuk penjaga klaim) tetapi tidak dimasukkan ke prompt.
     // workList: tiga peran kerja terbaru menjadi baris teks untuk prompt.
     const workList = (work ?? []).slice(0, 3)
-      .map((w: any) => `- ${w.role_title} @ ${w.company_name}: ${w.description ?? ""}`).join("\n");
+      .map((w: any) => `- ${w.role_title} @ ${w.company_name}: ${w.description ?? ""}`).join("\n"); // Satu baris per peran: "- Jabatan @ Perusahaan: deskripsi"; `join("\n")` menyatukan dengan pindah baris.
     // computeExperienceFacts (_shared/experience-facts.ts) mengembalikan objek ExperienceFacts: totalMonths, technicalMonths,
     // claimMonths (batas bulan pengalaman yang boleh diklaim surat), declaredYears (angka isian pengguna), dan `basis` yang
     // menunjukkan dari mana batasnya berasal ("declared", "technical", "total", atau "none"). Prioritas angka: Pengaturan
@@ -738,8 +738,8 @@ Deno.serve(async (req: Request) => {
     // adalah pola "spread bersyarat": menyebar larik berisi bila kondisi benar, atau larik kosong bila salah.
     // claimBlock: baris bahasa dan pendidikan untuk prompt.
     const claimBlock = [
-      ...languagePromptLines(claimFacts.languages),
-      ...(educationPromptLines(education).length ? ["Education:", ...educationPromptLines(education)] : []),
+      ...languagePromptLines(claimFacts.languages), // Baris bahasa untuk prompt.
+      ...(educationPromptLines(education).length ? ["Education:", ...educationPromptLines(education)] : []), // Baris pendidikan hanya bila ada isinya (spread bersyarat).
     ];
     // claimSection diawali baris baru supaya langsung bisa ditempel ke prompt; string kosong bila tidak ada isi.
     // claimSection: claimBlock sebagai teks, atau kosong.
@@ -787,10 +787,10 @@ Deno.serve(async (req: Request) => {
       summary: profile?.summary ?? profile?.bio ?? "",
       // Hanya field yang relevan untuk pemeriksaan yang disalin (proyeksi), bukan seluruh baris database.
       workExperiences: (work ?? []).map((w: any) => ({
-        role_title: w.role_title, company_name: w.company_name, start_date: w.start_date, end_date: w.end_date, description: w.description,
+        role_title: w.role_title, company_name: w.company_name, start_date: w.start_date, end_date: w.end_date, description: w.description, // Proyeksi kolom pengalaman yang dipakai penjaga klaim (bukan seluruh baris database).
       })),
-      education: (education ?? []).map((e: any) => ({
-        degree: e.degree, field_of_study: e.field_of_study, institution: e.institution, start_year: e.start_year, end_year: e.end_year,
+      education: (education ?? []).map((e: any) => ({ // Proyeksi pendidikan yang dipakai penjaga klaim.
+        degree: e.degree, field_of_study: e.field_of_study, institution: e.institution, start_year: e.start_year, end_year: e.end_year, // Hanya kolom yang relevan: gelar, bidang, institusi, tahun mulai dan selesai.
       })),
       // achievements: baris penghargaan.
       achievements: achievementLines,
@@ -808,20 +808,20 @@ Deno.serve(async (req: Request) => {
       ...(experience.basis === "declared" ? { exactMonths: experience.claimMonths } : {}),
       // Daftar jabatan yang sah: jabatan sekarang, semua jabatan riwayat kerja, dan judul lowongan. `.filter(Boolean)` membuang string kosong.
       titles: [
-        String(profile?.current_title ?? ""),
-        ...(work ?? []).map((w: any) => String(w.role_title ?? "")),
-        String(job.title ?? ""),
-      ].filter(Boolean),
+        String(profile?.current_title ?? ""), // Jabatan sekarang di profil (teks kosong bila tidak ada).
+        ...(work ?? []).map((w: any) => String(w.role_title ?? "")), // Semua jabatan dari riwayat kerja.
+        String(job.title ?? ""), // Judul lowongan ini (boleh dipakai di surat).
+      ].filter(Boolean), // Buang string kosong; hasilnya daftar jabatan yang sah untuk penjaga klaim.
       // claimFacts: fakta terverifikasi.
       claimFacts,
       // knownText: teks gabungan satu per baris. `.flatMap` = map lalu meratakan satu tingkat (tiap peran menyumbang 3 teks).
       // Dipakai penjaga klaim untuk mengecek apakah nama perusahaan/jabatan yang ditulis di surat memang ada di data.
       knownText: [
-        profile?.full_name, profile?.location, profile?.summary ?? profile?.bio, job.company, job.title,
-        ...(work ?? []).flatMap((w: any) => [w.company_name, w.role_title, w.description]),
-        ...(education ?? []).flatMap((e: any) => [e.institution, e.degree, e.field_of_study]),
-        ...achievementLines,
-      ].filter(Boolean).join("\n"),
+        profile?.full_name, profile?.location, profile?.summary ?? profile?.bio, job.company, job.title, // Teks sumber: nama, lokasi, ringkasan, perusahaan, dan judul lowongan.
+        ...(work ?? []).flatMap((w: any) => [w.company_name, w.role_title, w.description]), // Perusahaan, jabatan, dan deskripsi tiap peran (flatMap meratakan).
+        ...(education ?? []).flatMap((e: any) => [e.institution, e.degree, e.field_of_study]), // Institusi, gelar, dan bidang studi tiap pendidikan.
+        ...achievementLines, // Baris penghargaan.
+      ].filter(Boolean).join("\n"), // Buang yang kosong lalu satukan per baris: kumpulan teks yang boleh dikutip surat.
     };
     // allowedContext: teks yang boleh dikutip surat (nama, perusahaan, judul, deskripsi lowongan, daftar peran, penghargaan).
     // Dipakai acceptCoverLetter untuk mengecek huruf asing "nyasar" dan oleh langkah lain. targetContext = hanya perusahaan
@@ -847,7 +847,7 @@ Deno.serve(async (req: Request) => {
     // 5) Prompt (audit 48.3 BS-01: netralkan tag pembungkus di teks lowongan agar tidak bisa keluar dari <job_description>)
     // escapeWrapperTag: mengganti "<" pada tag pembungkus prompt menjadi "&lt;" supaya penulis lowongan tidak bisa menutup tag.
     const escapeWrapperTag = (v: unknown): string =>
-      String(v ?? "").replace(/<(?=\s*\/?\s*(?:job_description|candidate_profile)(?![\w-]))/gi, "&lt;");
+      String(v ?? "").replace(/<(?=\s*\/?\s*(?:job_description|candidate_profile)(?![\w-]))/gi, "&lt;"); // Cegah suntikan tag: tanda `<` sebelum tag pembungkus (`job_description`/`candidate_profile`) diganti `&lt;` agar teks lowongan tidak bisa menutup pembungkus lalu menyisipkan instruksi.
     // `sys` = pesan sistem (satu baris template literal, tanpa interpolasi). Isinya: peran (asisten karier), tugas (analisis
     // kecocokan + surat ATS-friendly), format keluaran (HANYA objek JSON, tanpa markdown), dan peringatan injeksi.
     // Kalau diubah: mengizinkan teks di luar JSON akan membuat parser (extractJson) lebih sering gagal.
@@ -1016,17 +1016,17 @@ Return JSON exactly in this shape:
       // nextCallTimeoutMs mengembalikan batas waktu panggilan ini, atau 0 bila sisa anggaran terlalu sedikit (< 4 detik).
       // Total budget since the request arrived: stop the chain when too little is left for one more call.
       const callTimeoutMs = nextCallTimeoutMs({
-        perCallMs: AI_CALL_TIMEOUT_MS,
-        totalBudgetMs: budgetMs,
-        elapsedMs: started - requestStarted,
+        perCallMs: AI_CALL_TIMEOUT_MS, // Batas waktu per panggilan model.
+        totalBudgetMs: budgetMs, // Anggaran total permintaan.
+        elapsedMs: started - requestStarted, // Waktu yang sudah berlalu sejak permintaan masuk.
       });
       // Dua kasus waktu habis (callTimeoutMs === 0): bila masih ada cadangan Anthropic di depan, kandidat gratis ini cukup
       // dilewati; bila tidak, seluruh rantai berhenti.
       // Jatah kandidat gratis habis, tetapi cadangan untuk Anthropic masih ada: lompat ke kandidat berikutnya.
       // Bila jatah habis tetapi masih ada cadangan Anthropic, lompat ke kandidat berikut.
       if (callTimeoutMs === 0 && reserveAhead) {
-        note("skipped reserve_for_anthropic", started);
-        continue;
+        note("skipped reserve_for_anthropic", started); // Catat jejak "dilewati demi cadangan Anthropic".
+        continue; // Lanjut ke kandidat berikutnya.
       }
       // Bila waktu benar-benar habis:
       if (callTimeoutMs === 0) {
@@ -1078,11 +1078,11 @@ Return JSON exactly in this shape:
           // Pesan pertama = instruksi sistem (peran dan format keluaran), pesan kedua = data lowongan + kandidat.
           // body: pesan system dan user, temperature 0.6, maksimal 1600 token.
           body: JSON.stringify(requestBody(candidate, [
-            { role: "system", content: sys },
-            { role: "user", content: userPrompt },
-          ], { temperature: 0.6, maxTokens: 1600 })),
+            { role: "system", content: sys }, // Pesan sistem: peran dan format keluaran.
+            { role: "user", content: userPrompt }, // Pesan pengguna: data lowongan dan kandidat.
+          ], { temperature: 0.6, maxTokens: 1600 })), // Temperature 0.6 (cukup variatif tetapi terkendali), maksimal 1600 token keluaran.
         });
-      } catch (e) {
+      } catch (e) { // Galat jaringan atau timeout: dicatat di bawah, lalu kandidat berikutnya.
         // `(e as Error)?.name`: TypeScript menganggap `e` bertipe unknown, jadi di-cast dulu ke Error. Nama galat
         // untuk timeout adalah "TimeoutError". Setelah dicatat, `continue` mencoba kandidat berikutnya.
         // lastDetail: nama model dan jenis galat.
@@ -1107,14 +1107,15 @@ Return JSON exactly in this shape:
         // memecah daftar kunci NUMES_API_KEYS yang dipisah koma lalu menyebarnya (spread) ke dalam array.
         // Audit 48.3 BS-08.3: samarkan juga kunci env platform selain BYOK, dan jangan kembalikan isi body upstream mentah ke klien.
         // platformSecrets: kunci platform untuk disamarkan di log.
+        // CATATAN SIDANG (temuan 18): daftar rahasia ini memuat GROQ_API_KEY padahal providers.ts tidak punya penyedia groq, jadi kunci itu tidak pernah dipakai untuk memanggil model; ia hanya ikut disamarkan dari log. Kemungkinan sisa dari masa ketika Groq pernah dipertimbangkan. Tidak berbahaya (menyamarkan lebih banyak rahasia lebih aman); perbaikan: hapus baris ini atau tambahkan penyedia groq bila memang dipakai.
         const platformSecrets = [
-          Deno.env.get("OPENROUTER_API_KEY") ?? "",
-          Deno.env.get("GROQ_API_KEY") ?? "",
-          Deno.env.get("GEMINI_API_KEY") ?? "",
-          Deno.env.get("ANTHROPIC_API_KEY") ?? "",
-          Deno.env.get("NUMES_API_KEY") ?? "",
-          ...(Deno.env.get("NUMES_API_KEYS") ?? "").split(",").map((k) => k.trim()),
-        ].filter((k) => k.length >= 6);
+          Deno.env.get("OPENROUTER_API_KEY") ?? "", // Kunci OpenRouter, disamarkan dari log.
+          Deno.env.get("GROQ_API_KEY") ?? "", // Kunci Groq. Catatan: lihat CATATAN SIDANG di atas daftar ini.
+          Deno.env.get("GEMINI_API_KEY") ?? "", // Kunci Gemini.
+          Deno.env.get("ANTHROPIC_API_KEY") ?? "", // Kunci Anthropic.
+          Deno.env.get("NUMES_API_KEY") ?? "", // Kunci Numes tunggal.
+          ...(Deno.env.get("NUMES_API_KEYS") ?? "").split(",").map((k) => k.trim()), // Daftar kunci Numes dipisah koma.
+        ].filter((k) => k.length >= 6); // Buang yang kosong atau terlalu pendek (kurang dari 6 karakter).
         // redactSecrets (_shared/byok.ts): mengganti setiap kunci (dan potongan 8 karakter awal/akhirnya) dengan
         // "[disamarkan]". `await aiResp.text()` membaca badan galat penyedia; `.slice(0, 200)` memotongnya.
         // safeLogDetail: teks galat penyedia dengan kunci disamarkan, maksimal 200 karakter.
@@ -1147,8 +1148,8 @@ Return JSON exactly in this shape:
           // Filter key_encrypted: bila pengguna baru saja mengganti key, baris baru tidak ikut ditandai invalid.
           // UPDATE user_llm_keys SET status = 'invalid' untuk key yang ditolak.
           await admin.from("user_llm_keys")
-            .update({ status: "invalid", last_error: `http_${aiResp.status}`, updated_at: new Date().toISOString() })
-            .eq("user_id", userId).eq("provider", candidate.provider).eq("key_encrypted", candidate.keyEncrypted ?? "");
+            .update({ status: "invalid", last_error: `http_${aiResp.status}`, updated_at: new Date().toISOString() }) // Tandai key ditolak: status "invalid", simpan alasan dan waktu.
+            .eq("user_id", userId).eq("provider", candidate.provider).eq("key_encrypted", candidate.keyEncrypted ?? ""); // Hanya baris milik pengguna, penyedia, dan ciphertext persis ini.
         }
         // Lanjut ke kandidat berikut.
         continue;
@@ -1156,15 +1157,15 @@ Return JSON exactly in this shape:
       // Badan balasan HTTP 200 harus berupa JSON. `aiResp.json()` melempar galat bila bukan JSON, jadi dibungkus try/catch.
       // aiJson: badan balasan JSON.
       let aiJson: any;
-      try {
+      try { // Coba baca badan JSON.
         // Baca badan sebagai JSON.
         aiJson = await aiResp.json();
-      } catch {
+      } catch { // Badan bukan JSON valid: ditolak.
         // Bukan JSON: catat penjelasan,
         lastDetail = `${model}: response is not JSON`;
         // catat alasan bad_json,
         rejectedReasons.push("bad_json");
-        note("bad_json", started);
+        note("bad_json", started); // Catat jejak "bad_json".
         // lanjut ke kandidat berikut.
         continue;
       }
@@ -1186,10 +1187,10 @@ Return JSON exactly in this shape:
        * Contoh: model penalaran menghabiskan jatah token di tahap berpikir sehingga `content` kosong; kandidat ini ditolak dengan alasan "empty" dan rantai lanjut.
        */
       if (!cleaned) {
-        lastDetail = `empty completion from ${model}`;
+        lastDetail = `empty completion from ${model}`; // Simpan alasan terakhir untuk laporan galat.
         // catat alasan empty,
         rejectedReasons.push("empty");
-        note("empty", started);
+        note("empty", started); // Catat jejak "empty".
         // lanjut ke kandidat berikut.
         continue;
       }
@@ -1241,7 +1242,7 @@ Return JSON exactly in this shape:
         acceptedCandidate = candidate;
         // catat jejak accepted,
         note("accepted", started);
-        break;
+        break; // Hentikan rantai: jawaban diterima.
       }
       // Jalur ditolak. Cast `as { reasons: string[] }` dipakai karena TypeScript tidak mempersempit tipe lewat
       // perbandingan `=== true` pada cabang else; kita tahu pasti ini varian ok:false.
@@ -1288,7 +1289,7 @@ Return JSON exactly in this shape:
     if (!parsed) {
       // safeReason: alasan singkat untuk klien.
       const safeReason = budgetExhausted ? "time_budget" : rejectedReasons[rejectedReasons.length - 1] ?? "ai_unavailable";
-      return json({ error: "AI generation failed", reason: safeReason, rejected: [...new Set(rejectedReasons)], budgetExhausted, elapsedMs: Date.now() - requestStarted, attempts, models: chain.map((m) => m.entry), quota }, 502);
+      return json({ error: "AI generation failed", reason: safeReason, rejected: [...new Set(rejectedReasons)], budgetExhausted, elapsedMs: Date.now() - requestStarted, attempts, models: chain.map((m) => m.entry), quota }, 502); // Jawab 502 (Bad Gateway: penyedia AI gagal) dengan alasan, daftar penolakan unik (`Set` membuang duplikat), status anggaran, dan lama proses.
     }
 
     // ---- LANGKAH 6b: penjaga klaim (anti-halusinasi) -----------------------------------------------------------
@@ -1322,9 +1323,9 @@ Return JSON exactly in this shape:
       claimRetried = true;
       // retryTimeoutMs: batas waktu retry dari sisa anggaran.
       const retryTimeoutMs = nextCallTimeoutMs({
-        perCallMs: AI_CALL_TIMEOUT_MS,
-        totalBudgetMs: AI_TOTAL_BUDGET_MS,
-        elapsedMs: Date.now() - requestStarted,
+        perCallMs: AI_CALL_TIMEOUT_MS, // Batas waktu per panggilan retry.
+        totalBudgetMs: AI_TOTAL_BUDGET_MS, // Anggaran total permintaan.
+        elapsedMs: Date.now() - requestStarted, // Waktu yang sudah berlalu.
       });
       // Hanya jalan bila masih ada sisa waktu. Dibungkus try/catch di bawah: gagalnya retry tidak boleh menggagalkan
       // permintaan, surat pertama tetap dipakai.
@@ -1436,9 +1437,9 @@ Return JSON exactly in this shape:
       ...validateCoverLetter(parsed.coverLetter ?? "", { language, allowedContext }).warnings,
       // Peringatan grounding (entitas atau angka karangan).
       ...checkGrounding(parsed.coverLetter ?? "", buildGroundingSource(profileFacts), {
-        sections: false,
-        checkEntities: true,
-        allowedContext: targetContext,
+        sections: false, // Pemeriksaan bagian surat dimatikan (hanya klaim dan entitas yang dicek).
+        checkEntities: true, // Cek nama perusahaan/jabatan/entitas yang disebut surat.
+        allowedContext: targetContext, // Teks yang boleh dikutip surat.
       }),
       // Kalimat yang dihapus karena klaimnya tidak didukung profil: pengguna diberi tahu supaya memeriksa suratnya.
       // Peringatan untuk kalimat yang dihapus.
@@ -1453,11 +1454,11 @@ Return JSON exactly in this shape:
         count: w.values.length,
         // message: pesan, ditambah angka dari profil atau batas dari riwayat kerja.
         message:
-          w.kind === "experience_duration"
-            ? experience.basis === "declared"
-              ? `${w.message} Angka di profilmu: ${monthsLabelId(experience.claimMonths)}.`
-              : `${w.message} Batas dari riwayat kerjamu: ${monthsLabelId(experience.claimMonths)}.`
-            : w.message,
+          w.kind === "experience_duration" // Pesan khusus untuk pelanggaran durasi pengalaman.
+            ? experience.basis === "declared" // Basis "declared" berarti angka dari profil pengguna.
+              ? `${w.message} Angka di profilmu: ${monthsLabelId(experience.claimMonths)}.` // Pesan memuat angka dari profil.
+              : `${w.message} Batas dari riwayat kerjamu: ${monthsLabelId(experience.claimMonths)}.` // Selain itu pesan memuat batas dari riwayat kerja.
+            : w.message, // Jenis pelanggaran lain memakai pesan aslinya.
       })),
     ];
     // warningText: peringatan diubah jadi teks untuk ditempel ke ai_notes. salvageNote: catatan bila draf dipulihkan dari
@@ -1470,8 +1471,8 @@ Return JSON exactly in this shape:
      * Contoh: jawaban model terpotong di tengah paragraf; json-salvage menyelamatkan surat dan menandai `salvaged: true`; pengguna melihat catatan "Perlu ditinjau" tentang kelengkapan paragraf penutup.
      */
     const salvageNote = parsed.salvaged
-      ? "Perlu ditinjau: draf dipulihkan dari jawaban model yang terpotong — periksa kelengkapan paragraf penutup sebelum mengirim."
-      : "";
+      ? "Perlu ditinjau: draf dipulihkan dari jawaban model yang terpotong — periksa kelengkapan paragraf penutup sebelum mengirim." // Catatan "perlu ditinjau" bila surat dipulihkan dari JSON terpotong.
+      : ""; // Selain itu kosong.
     // aiNotes akhir: catatan model, catatan pemulihan, dan peringatan, dipisah baris kosong.
     const aiNotes = [parsed.aiNotes ?? "", salvageNote, warningText].filter(Boolean).join("\n\n");
 
@@ -1513,7 +1514,7 @@ Return JSON exactly in this shape:
       tailoredSkills,
       // aiNotes.
       aiNotes,
-      matchScore: modelMatchScore(parsed.matchScore),
+      matchScore: modelMatchScore(parsed.matchScore), // Skor kecocokan dari model; bukan angka valid menjadi null (tampil "—", bukan 0).
       // acceptancePotential: dijepit 0 sampai 100.
       acceptancePotential: clamp(parsed.acceptancePotential ?? job.acceptance_potential),
       // skillGaps: skill yang kurang.
@@ -1639,7 +1640,7 @@ Return JSON exactly in this shape:
      * Kalau diubah: memindahkan langkah ini sebelum insert membuat kuota terpotong walau draf gagal disimpan.
      */
     if (mode !== "analyze" && keySource === "applify") {
-      const { data: q, error: qErr } = await admin.rpc("consume_monthly_apply", { p_user_id: userId });
+      const { data: q, error: qErr } = await admin.rpc("consume_monthly_apply", { p_user_id: userId }); // Panggil fungsi Postgres: menaikkan hitungan bulan ini dan mengembalikan status kuota. Berhasil/gagal dibaca dari `qErr`.
       // Lepas slot kuota.
       await slot?.release();
       // Bila pemotongan gagal:
@@ -1661,7 +1662,7 @@ Return JSON exactly in this shape:
         // Balas 429.
         return json({ error: "Kuota bulanan habis. Upgrade ke Pro untuk lebih banyak lamaran.", quota }, 429);
       }
-    } else {
+    } else { // Bukan jalur Applify (mis. mode analyze atau key sendiri): hanya lepas slot.
       // Mode BYOK (keySource "byok"): tidak memotong kuota, hanya melepas slot (bila ada).
       // BYOK: hanya lepas slot.
       await slot?.release();
@@ -1674,7 +1675,7 @@ Return JSON exactly in this shape:
      * Contoh balasan sukses (200): `{ application: { id, status: "draft", cover_letter, jobs: {...} }, analysis: {...}, quota: { quota: 10, used: 4, remaining: 6, allowed: true } }`.
      */
     return json({ application: app, analysis: result, quota });
-    } finally {
+    } finally { // `finally` selalu jalan, juga bila ada return atau galat di dalam `try`.
       // `finally` SELALU berjalan, apa pun yang terjadi di dalam try (return awal, exception). Release bersifat idempoten
       // (flag `released` di quota-reservation.ts), jadi pemanggilan ganda aman; ini jaring pengaman agar slot tidak bocor.
       // Lepas slot apa pun yang terjadi (aman dipanggil dua kali).
@@ -1683,7 +1684,7 @@ Return JSON exactly in this shape:
        */
       await slot?.release();
     }
-  } catch (e: any) {
+  } catch (e: any) { // Tangkap galat tak terduga yang lolos dari semua penanganan di atas.
     // Penangkap galat terakhir untuk exception yang tak terduga: balas 500 dengan pesan galat.
     // Galat tak terduga: balas 500.
     /**

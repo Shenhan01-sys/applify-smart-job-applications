@@ -169,8 +169,8 @@ function networkReason(e: unknown): string {
 export async function runChain<T>(models: ResolvedModel[], opts: ChainOptions<T>): Promise<ChainResult<T>> {
     // `??` : pakai fungsi pengganti dari tes bila ada, kalau tidak `fetch` bawaan. `Date.now` jadi jam bawaan.
   const doFetch = opts.fetchFn ?? fetch;
-  const logger = opts.logger ?? consoleLogger;
-  const now = opts.now ?? Date.now;
+  const logger = opts.logger ?? consoleLogger; // Logger: pakai pengganti dari tes, atau `consoleLogger` bawaan. Operator `??` = "kiri bila bukan null/undefined".
+  const now = opts.now ?? Date.now; // Jam: `Date.now` bawaan; tes bisa menyuntikkan jam palsu agar waktu bisa diatur.
   // Catatan semua percobaan (untuk log dan diagnosis).
   const attempts: ChainAttempt[] = [];
   // Waktu mulai rantai, dasar menghitung anggaran total.
@@ -237,7 +237,7 @@ export async function runChain<T>(models: ResolvedModel[], opts: ChainOptions<T>
         // Teruskan baris log penyedia ke logger dengan awalan `tag` (awalan "[AI] " bawaan dibuang).
         log: (line) => logger.error(`${opts.tag} ${line.replace(/^\[AI\] /, "")}`),
       });
-    } catch (e) {
+    } catch (e) { // Galat saat memanggil penyedia (timeout atau jaringan): dicatat, lalu rantai lanjut ke model berikutnya (fallback).
       // Galat jaringan atau timeout: catat alasan ("timeout" atau "network").
       fail(networkReason(e));
       // Coba kandidat berikutnya.
@@ -256,7 +256,7 @@ export async function runChain<T>(models: ResolvedModel[], opts: ChainOptions<T>
     try {
       // Urai badan respons sebagai JSON.
       payload = await resp.json();
-    } catch {
+    } catch { // Badan respons bukan JSON: dicatat "bad_json", lanjut ke model berikutnya.
       // Badan respons bukan JSON valid: catat "bad_json".
       fail("bad_json");
       // Coba kandidat berikutnya.

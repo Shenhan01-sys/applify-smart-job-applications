@@ -91,7 +91,7 @@ export interface ActiveApplicationRow {
 // Kalau diubah: mengganti `!==` menjadi `===` membalik arti seluruh aturan (yang tertutup jadi dianggap aktif).
 /** Aktif = belum ditutup. Status kosong atau tidak dikenal dianggap aktif: lebih baik menolak kembaran daripada membuatnya. */
 export function isActiveApplication(row: ActiveApplicationRow | null | undefined): boolean {
-  return !!row && row.status !== CLOSED_STATUS;
+  return !!row && row.status !== CLOSED_STATUS; // `!!row` = baris ada (bukan null/undefined); aktif bila status BUKAN penutup. SQL: `status <> 'closed'`. Kalau diubah ke `===`, arti aturan terbalik.
 }
 
 /**
@@ -131,7 +131,7 @@ export function pickActiveApplication<T extends ActiveApplicationRow>(rows: Read
   return [...active].sort(
     // Pembanding: peringkat status tertinggi dulu; bila sama, yang dibuat paling baru.
     (a, b) => (STATUS_RANK[String(b.status)] ?? 0) - (STATUS_RANK[String(a.status)] ?? 0) || timeOf(b.created_at) - timeOf(a.created_at),
-  )[0];
+  )[0]; // `[0]` ambil teratas hasil urut; padanan SQL: `ORDER BY rank DESC, created_at DESC LIMIT 1`.
 }
 
 // isUniqueViolation: "23505" adalah kode galat standar PostgreSQL untuk unique_violation (SQLSTATE). PostgREST (lapisan HTTP
@@ -150,7 +150,7 @@ export function isUniqueViolation(err: { code?: unknown } | null | undefined): b
 // memberi tahu cara membuat draf baru: tutup lamaran lama lewat Ubah status di Lamaran Saya.
 /** Catatan untuk layar saat lamaran yang sudah ada dikembalikan sebagai ganti draf baru. */
 export const ACTIVE_APPLICATION_NOTE =
-  "Lowongan ini sudah punya lamaran aktif, jadi lamaran itu yang ditampilkan dan kuota tidak terpakai. Untuk membuat draf baru, tutup dulu lamaran yang lama lewat Ubah status di Lamaran Saya.";
+  "Lowongan ini sudah punya lamaran aktif, jadi lamaran itu yang ditampilkan dan kuota tidak terpakai. Untuk membuat draf baru, tutup dulu lamaran yang lama lewat Ubah status di Lamaran Saya."; // Teks catatan untuk pengguna (bahasa Indonesia) yang ditampilkan frontend; bukan logika.
 
 // reusedAnalysis: bentuk `analysis` pada balasan { application, reused: true, analysis, quota }. Tidak ada analisis baru
 // (skillGaps dan warnings kosong), `modelUsed` diambil dari kolom model_used baris yang ada (null bila kosong atau bukan
@@ -158,11 +158,11 @@ export const ACTIVE_APPLICATION_NOTE =
 // pemanggil tahu persis bentuknya.
 /** Bentuk `analysis` untuk balasan yang memakai ulang lamaran: tanpa analisis baru, label model dari baris yang ada. */
 export function reusedAnalysis(app: { model_used?: unknown } | null | undefined): {
-  skillGaps: string[];
-  warnings: string[];
-  modelUsed: string | null;
-  note: string;
-} {
+  skillGaps: string[]; // Larik skill yang belum dimiliki kandidat (celah skill).
+  warnings: string[]; // Larik peringatan untuk ditampilkan ke pengguna.
+  modelUsed: string | null; // Model yang dipakai, atau null bila tanpa model.
+  note: string; // Catatan ringkas hasil.
+} { // Akhir tipe kembalian objek.
   // `app?.model_used`: tanda `?.` (optional chaining) mengembalikan undefined bila `app` null, bukan galat. Nilai dipakai hanya
   // bila berupa teks tidak kosong; selain itu null.
   const model = typeof app?.model_used === "string" && app.model_used.trim() ? app.model_used : null;

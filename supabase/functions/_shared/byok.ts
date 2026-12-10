@@ -143,7 +143,7 @@ export async function decryptByokKey(
   secret: string,
   // Id pengguna dan penyedia pemilik baris; dipakai untuk menyusun AAD.
   ctx: { userId: string; provider: string },
-): Promise<string> {
+): Promise<string> { // Tipe kembalian: janji (Promise) berisi teks kunci API asli (plaintext) setelah didekripsi.
   /**
    * Konsep: AES-256-GCM = enkripsi simetris yang sekaligus memeriksa keaslian data lewat tag; data yang diubah satu bit pun gagal didekripsi.
    * Bila gagal: melempar `byok_secret_missing` (secret kosong atau kurang dari 32 karakter), `byok_ciphertext_short` (data terlalu pendek), atau galat WebCrypto (secret salah, data diubah, atau AAD tidak cocok).
@@ -174,9 +174,9 @@ export async function decryptByokKey(
   const key = await subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
   // Dekripsi dengan iv, AAD, dan panjang tag 128 bit.
   const plain = await subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: byokAad(ctx.userId, ctx.provider), tagLength: 128 },
-    key,
-    ctTag,
+    { name: "AES-GCM", iv, additionalData: byokAad(ctx.userId, ctx.provider), tagLength: 128 }, // Parameter AES-GCM: `iv` (nonce 12 byte), AAD = pengikat konteks (userId+provider) agar ciphertext tidak bisa ditukar antar baris, panjang tag 128 bit.
+    key, // Kunci AES-256 hasil turunan secret.
+    ctTag, // Ciphertext+tag dari database. Bila salah satu bagian (secret/iv/AAD/data) berubah, `decrypt` melempar galat (tanda dirusak atau salah secret).
   );
   // Ubah byte hasil dekripsi menjadi teks (kunci API).
   return new TextDecoder().decode(plain);
@@ -231,10 +231,10 @@ export interface ByokCredential {
  * Kalau diubah: bila `status` tidak dicek, key yang sudah ditandai invalid dicoba lagi tiap permintaan dan menimbulkan 401 berulang.
  */
 export async function loadByokKeys(
-  rows: ByokRow[] | null | undefined,
-  secret: string,
-  userId: string,
-): Promise<{ creds: ByokCredential[]; failed: string[] }> {
+  rows: ByokRow[] | null | undefined, // Baris BYOK dari tabel (bisa null/undefined bila query kosong); SQL: `SELECT provider, key_encrypted, status, model FROM user_llm_keys WHERE user_id = ...`.
+  secret: string, // Secret enkripsi dari env; tidak pernah ditulis di log.
+  userId: string, // Id pengguna pemilik baris (dipakai untuk AAD).
+): Promise<{ creds: ByokCredential[]; failed: string[] }> { // Hasil: `creds` (kunci siap pakai) dan `failed` (nama penyedia yang gagal didekripsi, tanpa isi kunci).
   // Penampung key yang berhasil didekripsi.
   const creds: ByokCredential[] = [];
   // Penampung nama penyedia yang gagal didekripsi.
@@ -255,7 +255,7 @@ export async function loadByokKeys(
       const model = row.model && MODEL_NAME_RE.test(row.model) ? row.model : undefined;
       // Simpan key beserta ciphertext asalnya.
       creds.push({ provider: row.provider, key, model, keyEncrypted: row.key_encrypted });
-    } catch {
+    } catch { // Dekripsi gagal (secret berubah, data rusak, AAD tidak cocok): penyedia dicatat gagal, kunci lain tetap dicoba.
       // Dekripsi gagal: catat penyedianya (tanpa isi) di daftar gagal.
       failed.push(row.provider);
     }
@@ -329,7 +329,7 @@ export function byokChain(creds: ByokCredential[]): ChainTarget[] {
         headers["x-api-key"] = c.key;
         // Header `anthropic-version` wajib dari Anthropic.
         headers["anthropic-version"] = ANTHROPIC_VERSION;
-      } else {
+      } else { // Selain Anthropic (OpenAI, Groq, dst.): memakai format OpenAI-compatible dengan header Authorization.
         // Penyedia lain: kunci pembawa standar.
         headers.Authorization = `Bearer ${c.key}`;
       }
@@ -344,7 +344,7 @@ export function byokChain(creds: ByokCredential[]): ChainTarget[] {
       out.push({ provider: preset.id, entry: `byok:${preset.id}:${model}`, model, url: preset.url, headers, format: preset.format, source: "byok", keyEncrypted: c.keyEncrypted });
     }
   }
-  return out;
+  return out; // Kembalikan daftar target BYOK siap dipakai rantai model.
 }
 
 /**
@@ -364,18 +364,18 @@ export function byokChain(creds: ByokCredential[]): ChainTarget[] {
  * Kalau diubah: bila urutan dibalik, key pengguna tidak dipakai lebih dulu dan kuota Applify terpotong tanpa perlu.
  */
 export function combinedChain(input: {
-  byok: ChainTarget[];
-  applify: ResolvedModel[];
-  quotaRemaining: number;
-  mode: string;
-}): ChainTarget[] {
+  byok: ChainTarget[]; // Target BYOK milik pengguna (dipakai lebih dulu).
+  applify: ResolvedModel[]; // Model Applify sebagai cadangan.
+  quotaRemaining: number; // Sisa kuota bulanan Applify.
+  mode: string; // Mode: "analyze" tidak memakai kuota, selain itu mengikuti kuota.
+}): ChainTarget[] { // Hasil: rantai gabungan berurutan (urutan = urutan dicoba).
     // `as const` mempersempit tipe menjadi literal ("openai", "applify") agar cocok dengan tipe ChainTarget.
   const applifyAllowed = input.mode === "analyze" || input.quotaRemaining > 0;
   // Rantai Applify kosong bila tidak diizinkan.
   const applify: ChainTarget[] = applifyAllowed
     // Tandai target Applify: format "openai" dan sumber "applify".
     ? input.applify.map((t) => ({ ...t, format: "openai" as const, source: "applify" as const }))
-    : [];
+    : []; // Tidak diizinkan: tanpa model Applify (hanya key pengguna).
   // Gabungkan: key pengguna dulu, lalu Applify.
   return [...input.byok, ...applify];
 }
@@ -395,10 +395,10 @@ export function combinedChain(input: {
  * Contoh Anthropic: `{ model, max_tokens: 8000, system: "...", messages: [{role:"user",...}] }`; format lain memakai `chatBody` dari providers.ts.
  */
 export function requestBody(
-  target: Pick<ChainTarget, "provider" | "model" | "format">,
-  messages: { role: string; content: string }[],
-  opts: { temperature: number; maxTokens: number },
-): Record<string, unknown> {
+  target: Pick<ChainTarget, "provider" | "model" | "format">, // Target: penyedia, model, dan format balasannya.
+  messages: { role: string; content: string }[], // Pesan percakapan (system/user) yang akan dikirim.
+  opts: { temperature: number; maxTokens: number }, // Opsi: temperature (kreativitas model) dan batas token keluaran.
+): Record<string, unknown> { // Hasil: objek JSON badan permintaan sesuai format penyedia.
   // Format Anthropic.
   if (target.format === "anthropic") {
     // Gabungkan semua pesan role "system" menjadi satu teks.
@@ -433,7 +433,7 @@ export function requestBody(
  * Contoh Anthropic: `{ content: [{ type: "text", text: "..." }], stop_reason: "end_turn" }`; contoh OpenAI: `{ choices: [{ message: { content: "..." }, finish_reason: "stop" }] }`.
  */
 export function readCompletion(format: ByokFormat, json: any): { text: string; model?: string; finish?: string } {
-  if (format === "anthropic") {
+  if (format === "anthropic") { // Format Anthropic: balasan berbentuk blok teks, bukan `choices`.
     // Anthropic: isi jawaban berupa larik blok; `[]` bila bentuknya tidak sesuai.
     const blocks = Array.isArray(json?.content) ? json.content : [];
     // Ambil hanya blok bertipe "text" lalu gabungkan.
@@ -465,7 +465,7 @@ export function readCompletion(format: ByokFormat, json: any): { text: string; m
  * Kalau diubah: `<` menjadi `<=` menambah satu draf per jam; mengganti `retryAfterSec` hanya mengubah petunjuk tunggu yang dikirim ke klien.
  */
 export function byokRateDecision(input: { recentCount: number | null | undefined; limitPerHour: number }):
-  { allowed: true } | { allowed: false; retryAfterSec: number } {
+  { allowed: true } | { allowed: false; retryAfterSec: number } { // Hasil: diizinkan, atau ditolak dengan saran detik tunggu (`retryAfterSec`).
   // Ubah hitungan menjadi angka; null atau undefined dianggap 0.
   const count = Number(input.recentCount ?? 0);
   // Di bawah batas dan angkanya sah: izinkan.

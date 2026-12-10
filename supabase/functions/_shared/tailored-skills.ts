@@ -150,7 +150,7 @@ export function selectTailoredSkills(
   jobText: string,
   // Batas jumlah skill yang dikembalikan (bawaan 8).
   max = 8,
-): string[] {
+): string[] { // Tipe kembalian: larik teks (`string[]`).
     // Bentuk `{ label, n }`: `label` = ejaan asli di profil (dipakai di hasil), `n` = bentuk normalisasi (untuk dibandingkan).
   const profile: { label: string; n: string }[] = [];
   // Himpunan bentuk normal yang sudah masuk, untuk membuang duplikat.
