@@ -348,10 +348,12 @@ function WaitinglistPage() {
             {/* Ikon dan teks lencana. */}
             <Sparkles className="h-3 w-3" aria-hidden="true" /> Akses awal
           </div>
+          {/* Judul utama halaman: mengajak pengunjung masuk daftar akses awal. */}
           <h1 className="mt-4 font-display text-3xl md:text-4xl font-extrabold tracking-tight">
             {/* Judul halaman dengan kata bergradasi. */}
             Daftar <span className="text-gradient-primary">akses awal</span> Applify.
           </h1>
+          {/* Satu paragraf pendek yang menjelaskan untuk apa formulir ini diisi. */}
           <p className="mt-3 text-muted-foreground">
             {/* Penjelasan tujuan formulir. */}
             Isi formulir singkat ini bila kamu ingin dihubungi saat Applify dibuka untuk lebih banyak pengguna. Hanya dua langkah.
@@ -747,6 +749,7 @@ function Field({
   min,
   // Nilai maksimum (untuk angka).
   max,
+// Setelah destructuring di atas, bagian ini menyatakan tipe tiap props (seperti type hint parameter di PHP).
 }: {
   // teks label
   label: string;

@@ -252,6 +252,7 @@ function LinkedInSessionPage() {
         const imported = await importSession(parsed.cookies);
         if (imported) setCookiesText("");  // Isian dikosongkan HANYA bila impor berhasil, supaya cookie tidak tertinggal di layar; bila gagal, teks tetap ada agar tidak perlu menempel ulang.
       }
+    // Impor selesai, berhasil maupun gagal.
     } finally {
       // Matikan penanda impor.
       setImporting(false);
@@ -480,6 +481,7 @@ function LinkedInSessionPage() {
               </dl>
             // Cabang else: belum ada sesi.
             ) : (
+              // Kotak kuning berisi ajakan mengimpor sesi.
               <div className="mt-4 flex items-start gap-2 text-amber-800 bg-amber-100 p-3 rounded-xl text-sm">
                 {/* Ikon info. */}
                 <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />

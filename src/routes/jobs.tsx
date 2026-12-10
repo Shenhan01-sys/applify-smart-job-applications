@@ -486,6 +486,7 @@ function JobsPage() {
       setApplied(map);
       // Hapus pesan galat lama.
       setAppliedError("");
+    // Tanda sudah dilamar gagal dibaca: hanya diberi peringatan.
     } catch (err) {
       // Galat memuat tanda "sudah dilamar": daftar lowongan tetap tampil.
       // Bila sudah ada permintaan yang lebih baru, buang galat ini juga.
@@ -583,6 +584,7 @@ function JobsPage() {
           // Abaikan bila metadata profil opsional untuk ranking gagal dimuat
         }
       }
+    // Pemuatan skill profil gagal: pencarian tetap bisa dipakai tanpa skor kecocokan.
     } catch (err) {
       // Galat memuat skill profil ditangkap di sini.
       // Catat galat di console developer.
@@ -720,6 +722,7 @@ function JobsPage() {
       // visibleJobs menyaring yang tidak layak tampil, dedupeJobs membuang kembaran, lalu disimpan ke state.
       setJobs(dedupeJobs(visibleJobs((data ?? []) as JobData[])));
       setHeldScores(new Map());
+    // Gagal mengambil daftar lowongan.
     } catch (err) {
       // Galat mengambil lowongan ditangkap di sini.
       // Pengecekan basi juga di catch: galat dari permintaan yang sudah ditinggalkan tidak boleh mengosongkan daftar yang baru.
@@ -776,6 +779,7 @@ function JobsPage() {
       // Tandai pembacaan berhasil.
       // Tandai pemuatan daftar tersimpan berhasil.
       setSavedLoadFailed(false);
+    // Daftar tersimpan gagal dibaca.
     } catch (err) {
       // Galat memuat daftar tersimpan.
       // Catat galat di console developer.
@@ -865,6 +869,7 @@ function JobsPage() {
         // Notifikasi sukses.
         toast.success("Lowongan disimpan.");
       }
+    // Menyimpan atau menghapus simpanan gagal.
     } catch (err) {
       // Galat simpan atau hapus.
       // Catat galat di console developer.
@@ -1410,6 +1415,7 @@ function JobsPage() {
             Kartu hasil pencarian sebelumnya disembunyikan sampai pencarian ini selesai. Pencarian dari banyak situs bisa memakan waktu lebih dari satu menit.
           </p>
         </div>
+      // Bukan sedang memindai: periksa apakah daftar masih dimuat.
       ) : listView === "loading" ? (
         // Wadah status memuat.
         <div role="status" className="flex items-center justify-center py-20">
@@ -1419,6 +1425,7 @@ function JobsPage() {
           {/* Teks memuat. */}
           <span className="ml-3 text-muted-foreground">Memuat lowongan...</span>
         </div>
+      // Pemuatan gagal: tampilkan kotak galat dengan tombol coba lagi.
       ) : listView === "error" ? (
         // ErrorState: pesan galat; onRetry menyalakan loading lalu fetchJobs lagi.
         // title: Judul kotak galat.
@@ -1429,16 +1436,22 @@ function JobsPage() {
           message={loadError}
           onRetry={() => { setLoading(true); fetchJobs(searchQuery); }}
         />
+      // Ada lowongan untuk ditampilkan.
       ) : listView === "list" ? (
         <>
+          {/* Pemberitahuan kecil saat daftar lama masih tampil sambil data baru diambil. */}
           {fetching && (
+            // role status membuat pembaca layar mengumumkan pembaruan tanpa mengganggu.
             <p role="status" className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-3 py-1.5 text-xs font-medium text-[#0A5BE0]">
+              {/* Ikon berputar; disembunyikan dari pembaca layar. */}
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               {/* Teks selagi memperbarui di latar. */}
               Memperbarui daftar lowongan...
             </p>
           )}
+          {/* Peringatan bila tanda sudah dilamar gagal dimuat. */}
           {appliedError && (
+            // Disertai tombol untuk mencoba lagi, agar pengguna tidak melamar dua kali karena tanda hilang.
             <div role="alert" data-testid="applied-load-error" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
               {/* Pesan galat status lamaran. */}
               <span className="min-w-0 flex-1">{appliedError}</span>
@@ -1448,7 +1461,9 @@ function JobsPage() {
               </button>
             </div>
           )}
+          {/* Peringatan bila skill profil gagal dimuat. */}
           {skillsError && (
+            // Tanpa skill, urutan kecocokan tidak akurat, jadi pengguna diberi tahu.
             <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {/* Pesan galat skill profil. */}
               <span className="min-w-0 flex-1">{skillsError}</span>
@@ -1491,6 +1506,7 @@ function JobsPage() {
           ))}
         </ul>
         </>
+      // Selain itu: tidak ada lowongan yang bisa ditampilkan.
       ) : (
         // Layar daftar kosong.
         <div data-testid="jobs-empty-state" className="text-center py-16">

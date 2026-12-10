@@ -165,6 +165,7 @@ export const Route = createFileRoute("/automation-settings")({
     // parameter `redirect`, sehingga setelah login pengguna dikembalikan ke sini.
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
+  // Judul tab browser untuk halaman pengaturan agen.
   head: () => ({ meta: [{ title: "Pengaturan Agen — Applify" }] }),
   // `validateSearch` memakai fungsi `validateReturnSearch` langsung (bukan fungsi bungkus): router memanggilnya dengan
   // objek query mentah, hasilnya `{ dari?: "persetujuan" }`. Komentar asli di bawah menyebut permintaan REQ-051.
@@ -359,6 +360,7 @@ function AutomationSettingsPage() {
           profileRow = (pRow as Record<string, unknown> | null) ?? null;
         // Baris profil hanya pelengkap; kegagalannya tidak menghalangi pengaturan.
         }
+      // Pembacaan profil boleh gagal tanpa menghentikan halaman.
       } catch {
         // Galat membaca profil sengaja ditelan: profil hanya pelengkap, bukan syarat, jadi halaman tetap jalan tanpanya.
         // Galat dianggap tidak ada profil.
@@ -377,12 +379,14 @@ function AutomationSettingsPage() {
       setSalaryText({ desired_salary: numberToText(data.desired_salary), current_ctc: numberToText(data.current_ctc) });
       // Hapus galat gaji.
       setSalaryErrors({});
+    // Pengaturan tidak bisa dibaca: siapkan pesan galat, bukan nilai contoh.
     } catch (error) {
       // Galat memuat pengaturan.
       // (komentar lama di bawah) Galat memuat (jaringan, 401, 5xx) diterjemahkan jadi pesan Indonesia untuk `ErrorState`.
       // Jangan tampilkan pengaturan contoh: pengguna bisa menyimpannya menimpa pengaturan aslinya.
       // Simpan pesan galat ramah pengguna.
       setLoadError(describeApiError(error, 'Pengaturan agen belum bisa dimuat.'));
+    // Apa pun hasil pemuatan, status memuat harus diakhiri.
     } finally {
       // finally: matikan layar memuat apa pun hasilnya.
       // Selalu jalan, sukses ataupun gagal: pemuat dimatikan.
@@ -461,11 +465,13 @@ function AutomationSettingsPage() {
       // Sembunyikan toast sesudah 2 detik.
       // Tanda "tersimpan" hilang sendiri sesudah 2 detik.
       setTimeout(() => setShowSaved(false), 2000);
+    // Penyimpanan gagal: pengguna harus tahu perubahannya belum tersimpan.
     } catch (error) {
       // Galat menyimpan.
       // Galat jaringan atau server diterjemahkan `describeApiError` jadi pesan Indonesia dan ditampilkan sebagai toast merah.
       // Tampilkan galat ramah pengguna.
       toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'));
+    // Lepaskan status menyimpan supaya tombol bisa dipakai lagi.
     } finally {
       // finally: tombol Simpan aktif lagi.
       // Selalu jalan: tombol Simpan aktif lagi.
@@ -833,6 +839,7 @@ function AutomationSettingsPage() {
               <div className="rounded-lg border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 p-4" data-testid="always-approve-note">
                 {/* Aturan yang dikunci: persetujuan manusia selalu wajib (inti human-in-the-loop). */}
                 <p className="font-semibold text-sm">Selalu minta persetujuan sebelum mengirim</p>
+                {/* Janji kepada pengguna: tanpa tombol Setujui, tidak ada lamaran yang dikirim. */}
                 <p className="text-sm text-muted-foreground mt-1">
                   {/* Tidak ada tombol untuk mematikannya. Penegakannya ada di backend, bukan hanya teks ini. */}
                   Agen tidak pernah mengirim lamaran sebelum kamu menekan Setujui. Pengaturan ini tidak bisa dimatikan.
@@ -855,6 +862,7 @@ function AutomationSettingsPage() {
               <div className="rounded-lg border border-black/[8%] bg-black/[2%] p-4" data-testid="extension-auto-note">
                 {/* Judul keterangan ekstensi. */}
                 <p className="font-semibold text-sm">Situs yang perlu login memakai ekstensi browser</p>
+                {/* Penjelasan peran ekstensi untuk portal yang hanya bisa dilamar dari akun pengguna sendiri. */}
                 <p className="text-sm text-muted-foreground mt-1">
                   {/* Menjelaskan alur situs yang perlu login: tetap sesudah disetujui. */}
                   Setelah kamu menekan Setujui, ekstensi mengisi formulirnya otomatis di tab browser kamu lalu mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
@@ -1155,6 +1163,7 @@ function AITierDisplay() {
       const { data: sub } = await supabase.from('subscriptions').select('ai_model_tier').eq('user_id', user.id).maybeSingle();
       // Hanya nilai persis "pro" menjadi pro.
       setTier(sub?.ai_model_tier === 'pro' ? 'pro' : 'free');
+    // Fungsi asinkron di dalam useEffect langsung dipanggil, karena useEffect sendiri tidak boleh async.
     })();
   // Dependensi []: baca paket sekali saat komponen tampil.
   }, []);

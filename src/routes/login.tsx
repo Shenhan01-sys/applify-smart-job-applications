@@ -336,6 +336,7 @@ function LoginPage() {
       if (err) throw err;
       // Beri tahu pengguna (hijau) bahwa email baru sudah dikirim.
       setResendNote("Email verifikasi baru sudah dikirim. Cek inbox dan folder spam.");
+    // Kirim ulang gagal (misalnya terlalu sering diminta): tampilkan alasannya, jangan diam.
     } catch (err: any) {
       // `err: any` = tipe bebas, karena yang dilempar bisa objek Supabase, Error biasa, atau objek buatan.
       setError(describeAuthError(err, "Belum bisa mengirim ulang email verifikasi. Tunggu sebentar lalu coba lagi."));

@@ -238,11 +238,13 @@ function ResetPasswordPage() {
       // Setelah 1,8 detik pindah ke /dashboard (jeda agar pengguna sempat membaca pesan).
       // Beri waktu membaca pesan sukses, lalu pindah ke dashboard.
       setTimeout(() => navigate({ to: "/dashboard" }), 1800);
+    // Penggantian sandi ditolak.
     } catch (err: any) {
       // Galat dari Supabase, misalnya sandi sama dengan yang lama.
       // `err: any` = tipe bebas karena bentuk galatnya bermacam-macam.
       // Ubah galat teknis menjadi pesan Indonesia dengan pesan cadangan.
       setError(describeAuthError(err, "Kata sandi belum bisa diganti. Coba lagi, atau minta tautan pemulihan baru."));
+    // Selesai diproses.
     } finally {
       // finally: tombol diaktifkan lagi apa pun hasilnya.
       // Selalu jalan: tombol aktif lagi.
@@ -291,6 +293,7 @@ function ResetPasswordPage() {
           {state === "invalid" && (
             // Pesan galat dan tautan minta tautan baru (`role="alert"`).
             <div role="alert" className="space-y-4 text-sm">
+              {/* Pesan bergaya galat. */}
               <p className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-destructive">
                 {/* Penjelasan kenapa tautan bisa ditolak. */}
                 Tautan pemulihan tidak berlaku. Mungkin sudah dipakai atau kedaluwarsa. Minta tautan baru, lalu buka tautan itu segera.

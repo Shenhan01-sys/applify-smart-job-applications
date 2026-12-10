@@ -208,6 +208,7 @@ function ForgotPasswordPage() {
                 Email salah? Kirim ke alamat lain
               </button>
             </div>
+          // Cabang sebaliknya: email belum dikirim, jadi formulir yang ditampilkan.
           ) : (
             // Formulir email: `onSubmit` memanggil `handleSubmit`.
             <form onSubmit={handleSubmit} className="space-y-5">

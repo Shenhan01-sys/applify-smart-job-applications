@@ -373,6 +373,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
   // outcome: tag hasil di catatan (Wawancara, Tawaran, dan sebagainya) bila ada.
   const outcome = extractOutcomeTag(app.company_response);
 
+  // Tampilan satu kartu di papan Kanban.
   return (
     // Pembungkus kartu; ref dari useDraggable.
     <div ref={setNodeRef} style={style} className="group">
@@ -383,6 +384,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
             ditahan 250 ms (TouchSensor, BOARD_TOUCH_CONSTRAINT). Review sesi utama REQ-053. */}
         {/* Area yang bisa diseret: atribut dan pendengar dari useDraggable dipasang di sini; tombol detail ada di luarnya. */}
         <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing touch-manipulation">
+          {/* Bulatan pegangan sebagai petunjuk bahwa kartu bisa diseret; disembunyikan dari pembaca layar. */}
           <div aria-hidden="true" className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center opacity-0 group-hover:opacity-100 transition">
             {/* Ikon pegangan, muncul saat kartu di-hover. */}
             <GripVertical className="h-3 w-3" />
@@ -438,6 +440,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
           )}
           {/* Lencana "Perlu dicek", hanya bila needsCheck. */}
           {needsCheck && (
+            // Wadah lencana perlu dicek.
             <div className="mt-2">
               {/* NeedsCheckBadge tanpa props. */}
               <NeedsCheckBadge />
@@ -496,6 +499,7 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
 function DroppableColumn({ status, apps, children }: {
   // Props bertipe: status kolom, daftar lamaran di kolom itu, dan children (kartu yang digambar di dalamnya, setara isi slot di Blade).
   status: string; apps: AIApplicationData[]; children: React.ReactNode;
+// Akhir daftar props; berikutnya tipe masing-masing.
 }) {
   // useDroppable: menandai kolom ini sebagai tempat menjatuhkan kartu; isOver = true bila kartu sedang di atasnya.
   const { setNodeRef, isOver } = useDroppable({ id: status, data: { status } });
@@ -576,6 +580,7 @@ function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSki
         <DuplicateNote info={duplicate} className="truncate" />
         {/* Lencana status khusus layar sempit. */}
         <span className={`mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-xs font-medium md:hidden ${config.color}`}>
+          {/* Nama status dalam bahasa yang dibaca pengguna. */}
           {applicationStatusLabel(app.status)}
         </span>
         {/* Respons perusahaan, hanya bila ada. */}
@@ -597,6 +602,7 @@ function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSki
         )}
         {/* Lencana "Perlu dicek". */}
         {needsCheck && (
+          // Posisi lencana perlu dicek.
           <span className="mt-1.5 ml-1.5 inline-block align-top md:ml-0">
             {/* NeedsCheckBadge. */}
             <NeedsCheckBadge />
@@ -720,6 +726,7 @@ export function AppsPage() {
       } catch (err) {
         console.warn("Skill profil belum bisa dimuat untuk menyaring Skill yang Disorot:", err);
       }
+    // Panggil segera fungsi asinkron yang baru dibuat.
     })();
     // Fungsi pembersih: dipanggil React saat halaman ditutup.
     return () => {
@@ -735,6 +742,7 @@ export function AppsPage() {
   const selectedId = selectedApp?.id;
   // selectedStatus: status lamaran yang dibuka.
   const selectedStatus = selectedApp?.status;
+  // Dijalankan ulang saat lamaran yang dibuka berganti: baca status persetujuannya.
   useEffect(() => {
     // Hapus galat pengajuan lama.
     setApprovalError("");
@@ -837,6 +845,7 @@ export function AppsPage() {
       setApprovalUi({ state: "pending", id: approval.id });
       // Toast sukses; teks berbeda bila persetujuan sudah ada sebelumnya.
       toast.success(created ? "Draf masuk antrean persetujuan. Setujui di halaman Persetujuan." : "Draf ini sudah ada di antrean persetujuan.");
+    // Pengajuan persetujuan gagal.
     } catch (err) {
       // Catat galat di console developer.
       console.error("Error requesting approval:", err);
@@ -846,6 +855,7 @@ export function AppsPage() {
       setApprovalError(message);
       // Tampilkan juga lewat toast.
       toast.error(message);
+    // Selesai, berhasil maupun gagal.
     } finally {
       // Matikan penanda sibuk apa pun hasilnya.
       setApprovalBusy(false);
@@ -901,6 +911,7 @@ export function AppsPage() {
       // Eloquent: AiApplication::with('job')->where('user_id', auth()->id())->latest()->get(); (query-nya ada di src/services/aiApplicationService.ts)
       // Cara lain yang hasilnya sama: dua query terpisah (lamaran, lalu lowongan berdasarkan daftar id) digabung di JavaScript. Kalau diubah: tanpa saringan user_id, aturan RLS di database tetap hanya mengembalikan baris milik pengguna itu.
       setApplications(await aiApplicationService.getApplications());
+    // Gagal memuat daftar lamaran.
     } catch (err) {
       // Rincian galat hanya untuk developer di console.
       console.error("Error loading applications:", err);
@@ -908,6 +919,7 @@ export function AppsPage() {
       setApplications([]);
       // Simpan pesan galat ramah pengguna.
       setLoadError(describeError(err, "Daftar lamaran belum bisa dimuat."));
+    // Hentikan status memuat.
     } finally {
       // Matikan layar Memuat apa pun hasilnya.
       setLoading(false);
@@ -941,10 +953,12 @@ export function AppsPage() {
       setSelectedApp((prev) => (prev ? fresh.find((a) => a.id === prev.id) ?? prev : prev));
       // Naikkan penghitung agar log percobaan agen dibaca ulang.
       setApplyReloads((n) => n + 1);
+    // Pemuatan ulang diam-diam gagal: tidak mengganggu pengguna.
     } catch (err) {
       // Hanya peringatan di console; daftar lama dipertahankan.
       console.warn("Lamaran belum bisa dimuat ulang setelah tugas agen selesai:", err);
     }
+  // Tanpa dependensi: fungsi yang sama dipakai di setiap render.
   }, []);
 
     // agentJobKey (di bawah): gabungan id lowongan unik yang diurutkan, dipakai sebagai kunci efek: `new Set` membuang duplikat,
@@ -1075,6 +1089,7 @@ export function AppsPage() {
       toast.success("Tercatat: kamu sudah follow-up.");
       // Muat ulang daftar.
       loadApplications();
+    // Gagal menandai follow-up.
     } catch (err) {
       // Catat galat di console developer.
       console.error("Error marking follow-up:", err);
@@ -1112,6 +1127,7 @@ export function AppsPage() {
     aiApplicationService.updateStatus(appId, targetStatus).then(() => {  // SQL: UPDATE ai_applications SET status = :status, updated_at = now() WHERE id = :id; Eloquent: $app->update(['status' => $status]);
       // Toast sukses.
       toast.success(`Status diubah menjadi "${applicationStatusLabel(targetStatus)}".`);
+    // Server menolak atau jaringan putus: perubahan di layar harus dibatalkan.
     }).catch((err) => {
       console.error("Gagal menyimpan status:", err);
       // Kembalikan status lama di daftar.
@@ -1215,11 +1231,13 @@ export function AppsPage() {
       setSelectedApp((prev) => (prev && prev.id === selectedApp.id ? { ...prev, company_response: nextResponse, response_received_at: nextAt } : prev));
       // Toast sukses; teks beda bila catatan dikosongkan.
       toast.success(nextResponse ? "Hasil dan catatan lamaran tersimpan." : "Catatan lamaran dibersihkan.");
+    // Penyimpanan catatan gagal.
     } catch (err) {
       // Catat galat di console developer.  // galat dicatat, lalu pengguna diberi tahu lewat toast di bawah
       console.error("Gagal menyimpan catatan lamaran:", err);
       // Toast galat ramah pengguna.
       toast.error("Catatan lamaran belum tersimpan. Coba lagi.");
+    // Tombol simpan aktif lagi.
     } finally {
       // Matikan penanda menyimpan apa pun hasilnya.
       setSavingNote(false);
@@ -1487,6 +1505,7 @@ export function AppsPage() {
                   Tampilkan semua lamaran
                 </button>
               </div>
+            // Ada data dan pengguna memilih tampilan papan.
             ) : view === "kanban" ? (
               // Fragmen: papan Kanban dan daftar layar sempit.
               <>
@@ -1851,13 +1870,16 @@ export function AppsPage() {
                           {/* Kalimat penjelas keadaan draf, dipilih bertingkat menurut fakta yang ada. */}
                           {selectedFillYourself
                             ? // Agen tidak mengisi satu isian pun: lamaran belum terkirim, jadi jangan menulis bahwa formulir sudah dibuka dan diisi.
+                              // Teks baku saat tidak ada satu pun isian terisi.
                               NO_FIELDS_FILLED_TEXT
                             // Bila status siap dikirim:
                             : selectedApp.status === "ready"
                               ? (selectedAttempt?.fieldsFilled ?? 0) > 0
                                 ? // Status ready ditulis worker sesudah mengisi sebagian atau seluruh formulir. Teks ini hanya untuk percobaan yang mengisi minimal satu isian (fields_filled > 0).
+                                  // Ya: formulir terisi, tinggal dikirim pengguna.
                                   "Agen sudah mengisi formulir lowongan ini lalu berhenti sebelum tombol kirim, jadi lamaran belum terkirim dan tetap di kolom Siap dikirim. Penyebabnya bisa situs ini belum ada di daftar kirim otomatis, atau ada isian wajib yang kosong. Bila ada data yang kurang, lengkapi dulu lalu ajukan lagi supaya agen mengisi ulang."
                                 : // Ready lewat Ubah status, atau percobaan agen tidak tercatat: tidak ada bukti agen mengisi formulir.
+                                  // Tidak ada catatan pengisian: jangan mengaku formulir sudah diisi.
                                   "Draf ini ditandai siap dikirim, tetapi belum ada catatan bahwa agen berhasil mengisi formulirnya. Kirim sendiri di situs lowongan, atau ajukan lagi supaya agen mencoba mengisi formulir."
                               // Selain itu: draf belum diajukan.
                               : "Draf ini belum diajukan. Tinjau suratnya, lalu ajukan ke persetujuan. Agen tidak mengirim apa pun sebelum kamu menyetujuinya."}
@@ -1899,6 +1921,7 @@ export function AppsPage() {
                         )}
                         {/* Catatan antrean persetujuan belum bisa diperiksa. */}
                         {approvalUi.state === "unknown" && (
+                          // Teks kecil kuning bernada peringatan.
                           <p className="text-xs text-[#92400E]">
                             {/* Pemeriksaan antrean gagal; pengguna tetap boleh mengajukan. */}
                             Antrean persetujuan belum bisa diperiksa. Pengajuan akan memeriksanya lagi dan memberi tahu bila gagal.

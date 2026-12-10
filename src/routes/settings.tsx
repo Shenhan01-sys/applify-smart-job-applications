@@ -92,6 +92,7 @@ import SavedAnswers from "@/components/SavedAnswers";
 import { ExtensionConnectCard } from "@/components/ExtensionConnectCard";
 // Kartu pengaturan notifikasi.
 import { NotificationSettingsCard } from "@/components/NotificationSettingsCard";
+// Kartu untuk menyimpan kunci API LLM milik pengguna sendiri.
 import LlmKeysCard from "@/components/LlmKeysCard";
 // Penerjemah hasil sambungan Gmail. validateGmailSearch = penyaring query ?gmail=...&reason=...;
 // parseGmailCallback = ubah query itu menjadi objek hasil (atau null bila tidak ada); gmailBanner = ubah hasil
