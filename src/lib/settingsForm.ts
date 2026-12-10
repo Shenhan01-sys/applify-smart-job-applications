@@ -54,10 +54,11 @@
  */
 /** "React, Node ,, Go" -> ["React", "Node", "Go"]. Potongan kosong dibuang, spasi pinggir dipangkas. */
 export function parseCommaList(raw: string): string[] {
+  // Mulai dari teks mentah seperti "a, b, c" lalu rantai tiga langkah di bawah.
   return raw
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+    .split(",") // pecah pada koma menjadi array
+    .map((item) => item.trim()) // buang spasi di awal dan akhir tiap item
+    .filter(Boolean); // buang item kosong (filter(Boolean) membuang string kosong)
 }
 
 /**
@@ -67,6 +68,7 @@ export function parseCommaList(raw: string): string[] {
  */
 /** Daftar untuk ditampilkan di kolom isian. */
 export function listToText(list: readonly string[] | null | undefined): string {
+  // Bila array: gabung dengan ", "; bukan array (null atau undefined): string kosong.
   return Array.isArray(list) ? list.join(", ") : "";
 }
 
@@ -76,8 +78,11 @@ export function listToText(list: readonly string[] | null | undefined): string {
  * automation-settings.tsx agar kolom yang sedang diketik tidak ditimpa data dari luar bila isinya sebenarnya sama.
  */
 export function sameList(a: readonly string[] | null | undefined, b: readonly string[] | null | undefined): boolean {
+  // Ambil a, atau array kosong bila null/undefined (`??`).
   const x = a ?? [];
+  // Sama untuk b.
   const y = b ?? [];
+  // Sama bila panjangnya sama dan setiap elemen sama pada posisi yang sama (every).
   return x.length === y.length && x.every((item, i) => item === y[i]);
 }
 
@@ -94,9 +99,13 @@ export function sameList(a: readonly string[] | null | undefined, b: readonly st
  * null). Backend juga membuang 0 jadi null, jadi 0 tidak pernah jawaban yang dimaksud.
  */
 export function parseOptionalNumber(raw: string): number | null {
+  // Rapikan spasi di tepi.
   const text = raw.trim();
+  // Kosong berarti belum diisi: null.
   if (!text) return null;
+  // Ubah teks ke angka (bukan angka menghasilkan NaN).
   const n = Number(text);
+  // Angka terhingga lebih dari 0 dipakai; selain itu null.
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
@@ -113,9 +122,13 @@ export function parseOptionalNumber(raw: string): number | null {
  * di Profil), jadi 0 tetap 0. Kosong, bukan angka, dan negatif = null (belum diisi).
  */
 export function parseNoticePeriod(raw: string): number | null {
+  // Rapikan spasi di tepi.
   const text = raw.trim();
+  // Kosong berarti belum diisi: null.
   if (!text) return null;
+  // Ubah teks ke angka.
   const n = Number(text);
+  // Angka terhingga 0 atau lebih dibulatkan (0 boleh: bisa langsung); selain itu null.
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
@@ -126,6 +139,7 @@ export function parseNoticePeriod(raw: string): number | null {
  */
 /** Masa pemberitahuan tersimpan -> isi kolom. null atau tidak ada = kosong; 0 = "0" (bisa langsung). */
 export function noticePeriodToText(value: number | null | undefined): string {
+  // Angka terhingga 0 atau lebih ditampilkan sebagai teks; selain itu string kosong.
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? String(value) : "";
 }
 
@@ -161,11 +175,13 @@ export function parseIndonesianSalary(raw: string): number | null {
   //      "/bulanan", atau akhiran "sebulan" (tanda `|` di tengah memisahkan dua pola utuh; `$` = akhir teks).
   //  (d) pola ,-$ : akhiran ",-" (gaya penulisan rupiah "5.000.000,-").
   let text = raw.trim().toLowerCase().replace(/\u00a0/g, " ")
-    .replace(/^(?:rp\.?|idr)\s*/i, "")
-    .replace(/\s*(?:\/|per\s*)(?:bulan|bln|bulanan)$|\s*sebulan$/i, "")
-    .replace(/,-$/, "")
-    .trim();
+    .replace(/^(?:rp\.?|idr)\s*/i, "") // buang awalan "Rp", "Rp." atau "IDR" beserta spasinya (tidak peka huruf besar-kecil)
+    .replace(/\s*(?:\/|per\s*)(?:bulan|bln|bulanan)$|\s*sebulan$/i, "") // buang akhiran "/bulan", "per bulan", "bulanan", "/bln" atau "sebulan"
+    .replace(/,-$/, "") // buang akhiran ",-"
+    .trim(); // rapikan spasi di tepi lagi
+  // Tidak ada yang tersisa: null.
   if (!text) return null;
+  // Padatkan spasi ganda menjadi satu.
   text = text.replace(/\s+/g, " ");
 
   // Pola "angka + satuan": ^([0-9]+(?:[.,][0-9]+)?) = angka dengan bagian desimal opsional (titik atau koma) di grup 1;
@@ -173,16 +189,19 @@ export function parseIndonesianSalary(raw: string): number | null {
   // `text.match(regex)` mengembalikan array grup, atau null bila tidak cocok. Satuan "m" diperlakukan sebagai juta
   // (alasannya tidak tercatat di kode; kemungkinan singkatan "M" yang lazim dipakai untuk juta di lowongan kerja).
   const withUnit = text.match(/^([0-9]+(?:[.,][0-9]+)?)\s*(jt|juta(?:an)?|juta|rb|ribu|m|miliar|milyar)$/i);
+  // Ada pola angka + satuan (misalnya "6,5 jt"):
   if (withUnit) {
     // Koma desimal diganti titik supaya `Number()` mengerti ("6,5" menjadi 6.5).
     const amount = Number(withUnit[1].replace(",", "."));
-    const unit = withUnit[2].toLowerCase();
+    const unit = withUnit[2].toLowerCase(); // satuan dalam huruf kecil
     // Pengali satuan (ternary bersarang): juta = 1_000_000, miliar = 1_000_000_000, selain itu (rb, ribu) = 1_000.
     // Garis bawah pada angka (1_000_000) hanya pemisah baca; nilainya 1000000.
     const multiplier = ["jt", "juta", "jutaan", "m"].includes(unit)
-      ? 1_000_000
-      : ["miliar", "milyar"].includes(unit) ? 1_000_000_000 : 1_000;
+      ? 1_000_000 // jt, juta, jutaan, atau m dikalikan 1.000.000
+      : ["miliar", "milyar"].includes(unit) ? 1_000_000_000 : 1_000; // miliar atau milyar dikali 1.000.000.000; selain itu (rb, ribu) dikali 1.000
+    // Hasil = angka dikali pengali.
     const result = amount * multiplier;
+    // Hasil terhingga dan lebih dari 0 dibulatkan; selain itu null.
     return Number.isFinite(result) && result > 0 ? Math.round(result) : null;
   }
 
@@ -194,19 +213,21 @@ export function parseIndonesianSalary(raw: string): number | null {
   //  4. /^\d+[,.]\d+$/ : desimal polos tanpa satuan ("6,5"): ambigu, jadi null.
   // Hapus pemisah ribuan bergaya Indonesia (1.234.567) atau gaya Inggris (1,234,567).
   if (/^\d{1,3}(?:\.\d{3})+$/.test(text) || /^\d{1,3}(?:,\d{3})+$/.test(text)) {
-    text = text.replace(/[.,]/g, "");
-  } else if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text)) {
-    text = text.replace(/\./g, "").replace(",", ".");
-  } else if (/^\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(text)) {
-    text = text.replace(/,/g, "");
-  } else if (/^\d+[,.]\d+$/.test(text)) {
+    text = text.replace(/[.,]/g, ""); // pemisah ribuan titik atau koma ("6.500.000"): buang semua pemisah
+  } else if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text)) { // titik ribuan dengan koma desimal ("6.500.000,50")
+    text = text.replace(/\./g, "").replace(",", "."); // buang titik ribuan, koma menjadi titik desimal
+  } else if (/^\d{1,3}(?:,\d{3})+\.\d{1,2}$/.test(text)) { // koma ribuan dengan titik desimal ("6,500,000.50")
+    text = text.replace(/,/g, ""); // buang koma ribuan
+  } else if (/^\d+[,.]\d+$/.test(text)) { // desimal tanpa satuan ("6,5")
     // Desimal tanpa satuan ("6,5") ambigu: enam setengah juta atau Rp 6,5? Minta satuan, jangan menebak.
     return null;
   }
 
   // Penjaga akhir: sisa teks harus berupa digit dengan paling banyak satu bagian desimal. Huruf atau tanda lain -> null.
   if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  // Sekarang teks harus murni angka; ubah ke Number.
   const result = Number(text);
+  // Terhingga dan lebih dari 0 dibulatkan; selain itu null.
   return Number.isFinite(result) && result > 0 ? Math.round(result) : null;
 }
 
@@ -222,5 +243,6 @@ export function parseIndonesianSalary(raw: string): number | null {
  * "tidak diisi" (sisa dari kolom yang dulu terkirim sebagai 0), dan tidak ada angka bawaan yang tak pernah disimpan.
  */
 export function numberToText(value: number | null | undefined): string {
+  // Angka terhingga lebih dari 0 ditampilkan sebagai teks; selain itu string kosong.
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? String(value) : "";
 }

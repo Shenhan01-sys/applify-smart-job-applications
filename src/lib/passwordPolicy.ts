@@ -63,7 +63,7 @@ export const PASSWORD_POLICY_HINT = "Minimal 8 karakter, berisi huruf dan angka.
 // HAS_LETTER: `[A-Za-z]` = satu karakter huruf Latin besar atau kecil; tanpa `^`/`$` sehingga cukup ADA di mana saja.
 // HAS_DIGIT : `[0-9]` = satu angka. Kedua regex dipakai lewat `.test(teks)` yang mengembalikan true/false.
 const HAS_LETTER = /[A-Za-z]/;
-const HAS_DIGIT = /[0-9]/;
+const HAS_DIGIT = /[0-9]/; // minimal satu angka
 
 /**
  * Memeriksa apakah sebuah sandi memenuhi aturan.
@@ -76,8 +76,8 @@ const HAS_DIGIT = /[0-9]/;
  * `.test(...)` membuat sandi tanpa angka (atau tanpa huruf) lolos di klien tetapi ditolak server.
  */
 export function isPasswordPolicyMet(password: unknown): boolean {
-  if (typeof password !== "string") return false;
-  return password.length >= PASSWORD_MIN_LENGTH && HAS_LETTER.test(password) && HAS_DIGIT.test(password);
+  if (typeof password !== "string") return false; // bukan teks: tidak memenuhi
+  return password.length >= PASSWORD_MIN_LENGTH && HAS_LETTER.test(password) && HAS_DIGIT.test(password); // panjang minimum, ada huruf, dan ada angka
 }
 
 /**
@@ -87,5 +87,5 @@ export function isPasswordPolicyMet(password: unknown): boolean {
  */
 /** Pesan galat bila sandi melanggar aturan, atau `null` bila sudah memenuhi. */
 export function passwordPolicyError(password: unknown): string | null {
-  return isPasswordPolicyMet(password) ? null : PASSWORD_POLICY_MESSAGE;
+  return isPasswordPolicyMet(password) ? null : PASSWORD_POLICY_MESSAGE; // memenuhi: tanpa pesan; selain itu pesan aturan sandi
 }

@@ -39,8 +39,8 @@
  * peserta UAT memahami bahwa daftar yang sedikit memang disengaja dan asesmen tidak mengirim lamaran.
  */
 export interface GreenCareerListNotice {
-  title: string;
-  body: string;
+  title: string; // judul pemberitahuan
+  body: string; // isi pemberitahuan
 }
 
 /*
@@ -56,15 +56,15 @@ export interface GreenCareerListNotice {
  *   kata kuncinya bisa membuat tes gagal.
  */
 export function greenCareerListNotice(count: number): GreenCareerListNotice {
-  if (count <= 0) {
-    return {
-      title: "Belum ada lowongan karier hijau terverifikasi saat ini",
-      body: "Halaman ini hanya menampilkan lowongan yang judul atau deskripsinya secara eksplisit memuat topik lingkungan, energi terbarukan, atau keberlanjutan. Kamu bisa memuat ulang daftar atau mencari lowongan lain di halaman Lowongan.",
+  if (count <= 0) { // tidak ada lowongan terverifikasi:
+    return { // pemberitahuan kosong
+      title: "Belum ada lowongan karier hijau terverifikasi saat ini", // judul bila kosong
+      body: "Halaman ini hanya menampilkan lowongan yang judul atau deskripsinya secara eksplisit memuat topik lingkungan, energi terbarukan, atau keberlanjutan. Kamu bisa memuat ulang daftar atau mencari lowongan lain di halaman Lowongan.", // isi bila kosong
     };
   }
   // Tanda kutip balik (template literal) memungkinkan menyisipkan nilai dengan ${count}, seperti "...{$count}..." di PHP.
   return {
-    title: `Menampilkan ${count} lowongan karier hijau terverifikasi`,
-    body: "Hanya lowongan yang secara eksplisit memuat topik lingkungan, energi terbarukan, atau keberlanjutan di judul atau deskripsinya yang ditampilkan di sini. Pilih salah satu kartu lalu tekan Ikuti Asesmen untuk menilai kesiapanmu — asesmen ini tidak mengirim lamaran.",
+    title: `Menampilkan ${count} lowongan karier hijau terverifikasi`, // judul dengan jumlah lowongan
+    body: "Hanya lowongan yang secara eksplisit memuat topik lingkungan, energi terbarukan, atau keberlanjutan di judul atau deskripsinya yang ditampilkan di sini. Pilih salah satu kartu lalu tekan Ikuti Asesmen untuk menilai kesiapanmu — asesmen ini tidak mengirim lamaran.", // isi penjelasan kriteria
   };
 }

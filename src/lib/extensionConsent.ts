@@ -62,9 +62,11 @@
 // describeApiError(err, teks) : membuat kalimat untuk pengguna dari galat; `teks` dipakai bila galat tidak dikenali.
 // Akhiran ".ts" ditulis lengkap karena file ini dijalankan juga oleh `node --test` tanpa alias "@/".
 import { describeApiError, parseApiError } from "./apiErrors.ts";
+// describeApiError dan parseApiError dari apiErrors.ts.
 // Impor khusus tipe (modifier `type` di dalam kurung): AgentApplyRow = bentuk satu baris hasil percobaan agen
 // (status, extension_handoff, reason, dst.). Hanya dipakai untuk anotasi tipe parameter isExtensionHandoffRow.
 import { type AgentApplyRow } from "./agentApplyStatus.ts";
+// AgentApplyRow: tipe baris agen (agentApplyStatus.ts).
 
 // Tiga pesan tetap. Dipisah jadi konstanta supaya layar dan tes memakai teks yang persis sama. Tes tests/extensionConsent.test.ts
 // juga memindai teks semua konstanta berawalan EXTENSION_CONSENT_ di file ini dan menolak kata teknis di dalamnya,
@@ -91,8 +93,11 @@ export const EXTENSION_CONSENT_EXPIRED_TEXT = "Persetujuan ini sudah kedaluwarsa
  * Efek samping: tidak ada. Kalau diubah: menambah alasan baru di sini membuat kartu menampilkan jalur ekstensi untuk alasan itu.
  */
 export function isExtensionHandoffRow(row: Pick<AgentApplyRow, "extension_handoff" | "reason"> | null | undefined): boolean {
+  // Pengalihan ke ekstensi bila extension_handoff true.
   return (
+    // Atau alasan file_upload_required.
     row?.extension_handoff === true || row?.reason === "file_upload_required" || row?.reason === "google_forms_missing_required"
+  // Atau alasan google_forms_missing_required.
   );
 }
 
@@ -104,7 +109,7 @@ export function isExtensionHandoffRow(row: Pick<AgentApplyRow, "extension_handof
 export interface ConsentFailure {
   /** 409: tugas ekstensi sudah aktif. Bukan galat bagi pengguna, tampilan cukup dimuat ulang. */
   alreadyActive: boolean;
-  message: string;
+  message: string; // pesan untuk pengguna
 }
 
 /*
@@ -123,22 +128,28 @@ export interface ConsentFailure {
  */
 /** Galat POST /extension-consent -> pesan untuk pengguna (teks server tidak ditampilkan). */
 export function describeConsentError(err: unknown): ConsentFailure {
+  // Bongkar galat.
   const e = parseApiError(err);
+  // Kode not_extension_channel: situs belum didukung ekstensi.
   if (e.code === "not_extension_channel") {
     return {
-      alreadyActive: false,
-      message: "Situs lowongan ini belum didukung Ekstensi Browser. Buka situsnya dan lamar manual.",
+      alreadyActive: false, // bukan galat teknis
+      message: "Situs lowongan ini belum didukung Ekstensi Browser. Buka situsnya dan lamar manual.", // pesan: lamar manual
     };
   }
+  // Status 409: tugas ekstensi sudah aktif.
   if (e.status === 409) {
-    return { alreadyActive: true, message: EXTENSION_CONSENT_ALREADY_RUNNING_TEXT };
+    return { alreadyActive: true, message: EXTENSION_CONSENT_ALREADY_RUNNING_TEXT }; // bukan galat bagi pengguna; tampilan cukup dimuat ulang
   }
+  // Status 410 atau kode approval_expired: persetujuan kedaluwarsa.
   if (e.status === 410 || e.code === "approval_expired") {
-    return { alreadyActive: false, message: EXTENSION_CONSENT_EXPIRED_TEXT };
+    return { alreadyActive: false, message: EXTENSION_CONSENT_EXPIRED_TEXT }; // pesan kedaluwarsa
   }
+  // Status 404: persetujuan tidak ditemukan.
   if (e.status === 404) {
-    return { alreadyActive: false, message: "Izin belum bisa diberikan untuk persetujuan ini. Muat ulang halaman, lalu coba lagi." };
+    return { alreadyActive: false, message: "Izin belum bisa diberikan untuk persetujuan ini. Muat ulang halaman, lalu coba lagi." }; // pesan: muat ulang halaman
   }
+  // Galat lain: pesan umum.
   return { alreadyActive: false, message: describeApiError(err, "Izin belum bisa diberikan. Coba lagi.") };
 }
 
@@ -153,9 +164,10 @@ export function describeConsentError(err: unknown): ConsentFailure {
  */
 /** Jawaban POST /approve: lamaran belum diantre, pengguna harus mengizinkan ekstensi lebih dulu. */
 export function consentRequiredFrom(approveResponse: unknown): boolean {
+  // Bentuk respons: objek tidak null.
   return (
-    typeof approveResponse === "object" &&
-    approveResponse !== null &&
-    (approveResponse as { extension_consent_required?: unknown }).extension_consent_required === true
+    typeof approveResponse === "object" && // bentuk respons: objek
+    approveResponse !== null && // bukan null
+    (approveResponse as { extension_consent_required?: unknown }).extension_consent_required === true // dan extension_consent_required persis true
   );
 }

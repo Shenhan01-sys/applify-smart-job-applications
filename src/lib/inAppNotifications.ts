@@ -50,13 +50,13 @@
  * null. `event` = jenis kejadian (kode dari server). `created_at` = teks tanggal ISO.
  */
 export interface InAppNotification {
-  id: string;
-  event: string;
-  title: string;
-  body: string;
-  href: string | null;
-  read_at: string | null;
-  created_at: string;
+  id: string; // id notifikasi
+  event: string; // kode peristiwa
+  title: string; // judul
+  body: string; // isi pesan
+  href: string | null; // tujuan tautan, null bila tidak ada
+  read_at: string | null; // waktu dibaca, null bila belum dibaca
+  created_at: string; // waktu dibuat
 }
 
 /**
@@ -65,9 +65,9 @@ export interface InAppNotification {
  * notifikasinya belum dimigrasi, namun arti pastinya diputuskan di backend, bukan di file ini).
  */
 export interface InAppNotificationsResponse {
-  items: InAppNotification[];
-  unreadCount: number;
-  migrationPending?: boolean;
+  items: InAppNotification[]; // daftar notifikasi
+  unreadCount: number; // jumlah yang belum dibaca
+  migrationPending?: boolean; // true bila tabel notifikasi belum ada di database
 }
 
 /*
@@ -95,14 +95,14 @@ export interface InAppNotificationsResponse {
  * ke `/api/notifications/in-app`.
  */
 export function shareInflight<T>(fn: () => Promise<T>): () => Promise<T> {
-  let inflight: Promise<T> | null = null;
-  return () => {
-    if (!inflight) {
-      inflight = fn().finally(() => {
-        inflight = null;
+  let inflight: Promise<T> | null = null; // pekerjaan yang sedang berjalan, null bila tidak ada
+  return () => { // fungsi pembungkus yang dipanggil pemakai
+    if (!inflight) { // tidak ada pekerjaan berjalan:
+      inflight = fn().finally(() => { // mulai pekerjaan dan catat janjinya
+        inflight = null; // selesai (berhasil atau gagal): kosongkan catatan
       });
     }
-    return inflight;
+    return inflight; // kembalikan janji yang sedang berjalan agar panggilan bersamaan berbagi hasil
   };
 }
 
@@ -117,9 +117,9 @@ export function shareInflight<T>(fn: () => Promise<T>): () => Promise<T> {
  */
 /** Label jumlah belum dibaca untuk lencana lonceng: null bila 0, `99+` bila lebih dari 99. */
 export function formatUnreadBadge(unreadCount: number): string | null {
-  if (!Number.isFinite(unreadCount) || unreadCount <= 0) return null;
-  const n = Math.floor(unreadCount);
-  return n > 99 ? "99+" : String(n);
+  if (!Number.isFinite(unreadCount) || unreadCount <= 0) return null; // bukan angka terhingga atau nol: tanpa lencana
+  const n = Math.floor(unreadCount); // buang pecahan
+  return n > 99 ? "99+" : String(n); // lebih dari 99 ditulis 99+
 }
 
 /*
@@ -134,10 +134,10 @@ export function formatUnreadBadge(unreadCount: number): string | null {
  */
 /** Hanya mengizinkan rute internal aplikasi (dimulai dengan `/` tunggal). */
 export function safeNotificationHref(href: unknown): string | null {
-  if (typeof href !== "string") return null;
-  const trimmed = href.trim();
+  if (typeof href !== "string") return null; // bukan teks: tidak aman
+  const trimmed = href.trim(); // buang spasi di tepi
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
-  return trimmed;
+  return trimmed; // aman: pakai apa adanya
 }
 
 /*
@@ -156,18 +156,18 @@ export function safeNotificationHref(href: unknown): string | null {
  */
 /** Perbarui state lokal setelah menandai semua atau satu notifikasi terbaca. */
 export function applyReadLocally(
-  state: InAppNotificationsResponse,
-  opts: { ids?: string[]; all?: boolean },
-  nowIso: string = new Date().toISOString(),
-): InAppNotificationsResponse {
-  const idSet = new Set(opts.ids ?? []);
-  const items = state.items.map((item) => {
-    if (item.read_at) return item;
-    if (opts.all || idSet.has(item.id)) {
-      return { ...item, read_at: nowIso };
+  state: InAppNotificationsResponse, // keadaan sekarang
+  opts: { ids?: string[]; all?: boolean }, // id yang ditandai dibaca, atau semuanya
+  nowIso: string = new Date().toISOString(), // waktu baca (bawaan: sekarang)
+): InAppNotificationsResponse { // hasil: keadaan baru
+  const idSet = new Set(opts.ids ?? []); // himpunan id yang ditandai
+  const items = state.items.map((item) => { // telusuri tiap notifikasi
+    if (item.read_at) return item; // sudah dibaca: biarkan
+    if (opts.all || idSet.has(item.id)) { // ditandai atau semua ditandai:
+      return { ...item, read_at: nowIso }; // salin dengan waktu baca terisi
     }
-    return item;
+    return item; // selain itu biarkan
   });
-  const unreadCount = items.filter((item) => !item.read_at).length;
-  return { ...state, items, unreadCount };
+  const unreadCount = items.filter((item) => !item.read_at).length; // hitung ulang yang belum dibaca
+  return { ...state, items, unreadCount }; // kembalikan keadaan baru
 }

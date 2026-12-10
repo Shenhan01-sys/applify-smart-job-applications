@@ -59,8 +59,8 @@ export type GmailCallback = { kind: "connected" } | { kind: "error"; reason: str
  * `text` kalimatnya.
  */
 export interface GmailBanner {
-  tone: "success" | "error";
-  text: string;
+  tone: "success" | "error"; // success bila terhubung, error bila gagal
+  text: string; // teks banner
 }
 
 /**
@@ -68,8 +68,8 @@ export interface GmailBanner {
  * valid. Semua properti opsional (`?`) karena URL halaman Pengaturan biasanya tidak membawa parameter ini.
  */
 export interface GmailSearch {
-  gmail?: "connected" | "error";
-  reason?: string;
+  gmail?: "connected" | "error"; // hasil callback dari server
+  reason?: string; // kode alasan gagal
 }
 
 /**
@@ -90,12 +90,12 @@ export interface GmailSearch {
  */
 /** Parameter pencarian halaman -> bentuk yang aman. Nilai lain dibuang. */
 export function validateGmailSearch(search: Record<string, unknown>): GmailSearch {
-  const out: GmailSearch = {};
-  if (search.gmail === "connected" || search.gmail === "error") out.gmail = search.gmail;
-  if (out.gmail === "error" && typeof search.reason === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(search.reason)) {
-    out.reason = search.reason;
+  const out: GmailSearch = {}; // wadah hasil
+  if (search.gmail === "connected" || search.gmail === "error") out.gmail = search.gmail; // terima hanya connected atau error
+  if (out.gmail === "error" && typeof search.reason === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(search.reason)) { // alasan hanya dibaca bila gagal, berupa huruf, angka, titik, garis bawah, atau tanda hubung (maksimal 64)
+    out.reason = search.reason; // simpan alasan
   }
-  return out;
+  return out; // kembalikan hasil bersih
 }
 
 /**
@@ -108,9 +108,9 @@ export function validateGmailSearch(search: Record<string, unknown>): GmailSearc
  * 3. Selain itu: null (jangan tampilkan banner).
  */
 export function parseGmailCallback(search: GmailSearch | null | undefined): GmailCallback | null {
-  if (search?.gmail === "connected") return { kind: "connected" };
-  if (search?.gmail === "error") return { kind: "error", reason: search.reason ?? null };
-  return null;
+  if (search?.gmail === "connected") return { kind: "connected" }; // terhubung
+  if (search?.gmail === "error") return { kind: "error", reason: search.reason ?? null }; // gagal beserta alasan (null bila tidak ada)
+  return null; // tidak ada hasil callback
 }
 
 /**
@@ -126,13 +126,13 @@ export function parseGmailCallback(search: GmailSearch | null | undefined): Gmai
  * - kode lain atau null -> GMAIL_UNKNOWN_ERROR_TEXT.
  */
 export const GMAIL_CONNECTED_TEXT = "Gmail terhubung. Kamu bisa mengirim lamaran lewat email dari persetujuan yang sudah disetujui.";
-export const GMAIL_DENIED_TEXT = "Izin Gmail tidak diberikan, jadi Gmail belum terhubung. Coba lagi dan pilih Izinkan.";
-export const GMAIL_SCOPE_DENIED_TEXT = "Izin kirim email Gmail tidak dicentang, jadi Gmail belum terhubung. Coba lagi dan centang izin kirim email.";
-export const GMAIL_FAILED_TEXT = "Gmail belum bisa disambungkan saat ini. Coba lagi nanti.";
-export const GMAIL_SESSION_TEXT = "Sambungan Gmail terputus di tengah jalan atau sudah lewat waktunya. Mulai lagi dari tombol Hubungkan Gmail.";
-export const GMAIL_UNAVAILABLE_TEXT = "Kirim lewat Gmail belum tersedia.";
-export const GMAIL_NO_REFRESH_TEXT = "Izin sambung ulang Gmail belum lengkap. Hubungkan lagi Gmail lalu pilih Izinkan agar sambungan tetap aktif.";
-export const GMAIL_UNKNOWN_ERROR_TEXT = "Gmail belum terhubung. Coba hubungkan lagi dari kartu Persetujuan.";
+export const GMAIL_DENIED_TEXT = "Izin Gmail tidak diberikan, jadi Gmail belum terhubung. Coba lagi dan pilih Izinkan."; // teks: izin ditolak
+export const GMAIL_SCOPE_DENIED_TEXT = "Izin kirim email Gmail tidak dicentang, jadi Gmail belum terhubung. Coba lagi dan centang izin kirim email."; // teks: izin kirim email tidak dicentang
+export const GMAIL_FAILED_TEXT = "Gmail belum bisa disambungkan saat ini. Coba lagi nanti."; // teks: gagal menyambung
+export const GMAIL_SESSION_TEXT = "Sambungan Gmail terputus di tengah jalan atau sudah lewat waktunya. Mulai lagi dari tombol Hubungkan Gmail."; // teks: sambungan terputus atau kedaluwarsa
+export const GMAIL_UNAVAILABLE_TEXT = "Kirim lewat Gmail belum tersedia."; // teks: fitur belum tersedia
+export const GMAIL_NO_REFRESH_TEXT = "Izin sambung ulang Gmail belum lengkap. Hubungkan lagi Gmail lalu pilih Izinkan agar sambungan tetap aktif."; // teks: izin sambung ulang belum lengkap
+export const GMAIL_UNKNOWN_ERROR_TEXT = "Gmail belum terhubung. Coba hubungkan lagi dari kartu Persetujuan."; // teks: kesalahan tidak dikenal
 
 /**
  * Memilih banner (warna + kalimat) dari hasil sambungan Gmail.
@@ -145,24 +145,24 @@ export const GMAIL_UNKNOWN_ERROR_TEXT = "Gmail belum terhubung. Coba hubungkan l
  * hanya melihat pesan umum GMAIL_UNKNOWN_ERROR_TEXT.
  */
 export function gmailBanner(callback: GmailCallback): GmailBanner {
-  if (callback.kind === "connected") return { tone: "success", text: GMAIL_CONNECTED_TEXT };
-  switch (callback.reason) {
-    case "access_denied":
-      return { tone: "error", text: GMAIL_DENIED_TEXT };
-    case "scope_denied":
-      return { tone: "error", text: GMAIL_SCOPE_DENIED_TEXT };
-    case "token_exchange":
-    case "storage":
-      return { tone: "error", text: GMAIL_FAILED_TEXT };
-    case "invalid_state":
-    case "session_mismatch":
-    case "missing_params":
-      return { tone: "error", text: GMAIL_SESSION_TEXT };
-    case "no_refresh_token":
-      return { tone: "error", text: GMAIL_NO_REFRESH_TEXT };
-    case "not_configured":
-      return { tone: "error", text: GMAIL_UNAVAILABLE_TEXT };
-    default:
-      return { tone: "error", text: GMAIL_UNKNOWN_ERROR_TEXT };
+  if (callback.kind === "connected") return { tone: "success", text: GMAIL_CONNECTED_TEXT }; // berhasil: banner sukses
+  switch (callback.reason) { // gagal: pilih teks menurut alasan
+    case "access_denied": // pengguna menekan batal di layar izin
+      return { tone: "error", text: GMAIL_DENIED_TEXT }; // pengguna menolak izin
+    case "scope_denied": // kotak izin kirim email tidak dicentang
+      return { tone: "error", text: GMAIL_SCOPE_DENIED_TEXT }; // izin kirim email tidak dicentang
+    case "token_exchange": // penukaran kode dengan token gagal
+    case "storage": // penyimpanan token gagal
+      return { tone: "error", text: GMAIL_FAILED_TEXT }; // teks gagal menyambung
+    case "invalid_state": // parameter state tidak sah
+    case "session_mismatch": // sesi tidak cocok
+    case "missing_params": // parameter callback hilang
+      return { tone: "error", text: GMAIL_SESSION_TEXT }; // teks sambungan terputus atau kedaluwarsa
+    case "no_refresh_token": // Google tidak memberi refresh token
+      return { tone: "error", text: GMAIL_NO_REFRESH_TEXT }; // tidak ada refresh token
+    case "not_configured": // server belum diatur untuk Gmail
+      return { tone: "error", text: GMAIL_UNAVAILABLE_TEXT }; // layanan belum dikonfigurasi di server
+    default: // alasan lain
+      return { tone: "error", text: GMAIL_UNKNOWN_ERROR_TEXT }; // teks kesalahan tidak dikenal
   }
 }

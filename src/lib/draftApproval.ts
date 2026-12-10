@@ -72,6 +72,7 @@ import { highlightedSkills } from "./matchScore.ts";
  */
 /** A draft can go to approval while it has not been sent: "draft" or "ready". */
 export function canRequestApproval(status: unknown): boolean {
+  // Draf boleh diajukan hanya bila statusnya draft atau ready.
   return status === "draft" || status === "ready";
 }
 
@@ -84,12 +85,12 @@ export function canRequestApproval(status: unknown): boolean {
  * - cover_letter   : surat lamaran yang tersimpan pada persetujuan itu.
  */
 export interface PendingApproval {
-  id: string;
-  application_id?: string | null;
-  status?: string;
-  expires_at?: string;
-  answers?: unknown;
-  cover_letter?: string | null;
+  id: string; // id persetujuan
+  application_id?: string | null; // id lamaran terkait
+  status?: string; // status persetujuan
+  expires_at?: string; // batas waktu persetujuan
+  answers?: unknown; // jawaban formulir
+  cover_letter?: string | null; // teks surat lamaran
 }
 
 /**
@@ -144,16 +145,21 @@ export function needsPendingCoverLetterSync(approval: PendingApproval | null | u
  */
 /** Alur pengajuan draf murni (dapat diuji langsung tanpa bundler); dipakai `approvalService.ts`. */
 export async function syncReturnedPendingCover(
-  approval: PendingApproval,
-  wantedLetter: string,
-  patchCover: (id: string, coverLetter: string) => Promise<unknown>,
-  alreadyPending: boolean,
-): Promise<{ approval: PendingApproval; created: boolean }> {
+  approval: PendingApproval, // persetujuan yang dikembalikan server
+  wantedLetter: string, // surat yang diinginkan pengguna
+  patchCover: (id: string, coverLetter: string) => Promise<unknown>, // fungsi untuk memperbarui surat di server
+  alreadyPending: boolean, // apakah sudah ada persetujuan yang menunggu sebelumnya
+): Promise<{ approval: PendingApproval; created: boolean }> { // hasil: persetujuan dan penanda baru dibuat atau tidak
+  // Surat yang diinginkan (di-trim).
   const trimmed = wantedLetter.trim();
+  // Surat di persetujuan berbeda dari yang diinginkan:
   if (needsPendingCoverLetterSync(approval, trimmed)) {
+    // Perbarui surat di server.
     await patchCover(approval.id, trimmed);
+    // Kembalikan persetujuan dengan surat baru; bukan persetujuan baru (created false).
     return { approval: { ...approval, cover_letter: trimmed }, created: false };
   }
+  // Tidak perlu sinkron: kembalikan apa adanya; created true bila sebelumnya belum ada yang menunggu.
   return { approval, created: !alreadyPending };
 }
 
@@ -182,20 +188,28 @@ export async function syncReturnedPendingCover(
 export function findPendingApproval(approvals: unknown, applicationId: string, now: number = Date.now()): PendingApproval | null {
   // Array.isArray juga berfungsi sebagai type guard: sesudahnya `approvals` dikenali TypeScript sebagai array.
   if (!Array.isArray(approvals) || !applicationId) return null;
+  // Telusuri tiap persetujuan.
   for (const a of approvals) {
     // `continue` = lompat ke elemen berikutnya. Setiap blok if di bawah menyaring satu jenis baris yang tidak cocok.
     if (!a || typeof a !== "object") continue;
+    // Anggap sebagai PendingApproval.
     const row = a as PendingApproval;
+    // Lewati yang tanpa id.
     if (typeof row.id !== "string" || !row.id) continue;
+    // Lewati yang bukan milik lamaran ini.
     if (row.application_id !== applicationId) continue;
+    // Lewati yang statusnya bukan pending.
     if (row.status !== undefined && row.status !== "pending") continue;
     if (row.expires_at !== undefined) {
       // Date.parse mengubah teks tanggal (mis. "2026-12-10T08:00:00Z") menjadi milidetik sejak 1970, atau NaN bila tidak sah.
       const t = Date.parse(row.expires_at);
+      // Lewati yang tanggalnya tidak valid atau sudah lewat.
       if (!Number.isFinite(t) || t <= now) continue;
     }
+    // Ditemukan: kembalikan.
     return row;
   }
+  // Tidak ada: null.
   return null;
 }
 
@@ -204,12 +218,12 @@ export function findPendingApproval(approvals: unknown, applicationId: string, n
  * (approval_requests). `platform` boleh null (portal tidak diketahui); lima field lain wajib berisi teks.
  */
 export interface ApprovalPayload {
-  job_id: string;
-  application_id: string;
-  job_title: string;
-  company: string;
-  platform: string | null;
-  cover_letter: string;
+  job_id: string; // id lowongan
+  application_id: string; // id lamaran
+  job_title: string; // judul lowongan
+  company: string; // nama perusahaan
+  platform: string | null; // platform (boleh null)
+  cover_letter: string; // teks surat lamaran
 }
 
 /**
@@ -243,31 +257,39 @@ export type PayloadResult = { ok: true; payload: ApprovalPayload } | { ok: false
  * draft whose job is gone (deleted, or not joined) cannot be sent, and the reason says so.
  */
 export function buildApprovalPayload(input: {
-  applicationId: string;
-  jobId?: string | null;
-  jobTitle?: unknown;
-  company?: unknown;
-  platform?: unknown;
-  coverLetter?: unknown;
-}): PayloadResult {
+  applicationId: string; // id lamaran
+  jobId?: string | null; // id lowongan
+  jobTitle?: unknown; // judul lowongan
+  company?: unknown; // nama perusahaan
+  platform?: unknown; // platform
+  coverLetter?: unknown; // surat lamaran
+}): PayloadResult { // hasil: payload siap kirim atau alasan penolakan
+  // Judul lowongan (di-trim).
   const jobTitle = typeof input.jobTitle === "string" ? input.jobTitle.trim() : "";
+  // Perusahaan (di-trim).
   const company = typeof input.company === "string" ? input.company.trim() : "";
+  // Surat (apa adanya).
   const coverLetter = typeof input.coverLetter === "string" ? input.coverLetter : "";
+  // Tanpa id lamaran: belum bisa diajukan.
   if (!input.applicationId) return { ok: false, reason: "Draf ini belum punya id, jadi belum bisa diajukan." };
+  // Tanpa judul atau perusahaan: lowongan sudah tidak ada.
   if (!jobTitle || !company) return { ok: false, reason: "Lowongan untuk draf ini sudah tidak ada, jadi draf belum bisa diajukan." };
+  // Surat kosong: belum bisa diajukan.
   if (!coverLetter.trim()) return { ok: false, reason: "Surat lamaran draf ini kosong. Isi suratnya dulu sebelum diajukan." };
   // E2E-05: backend mewajibkan job_id (400 job_id_required) dan memakainya untuk mencegah persetujuan ganda.
   const jobId = typeof input.jobId === "string" ? input.jobId.trim() : "";
+  // Tanpa job_id: belum bisa diajukan.
   if (!jobId) return { ok: false, reason: "Lowongan untuk draf ini sudah tidak ada, jadi draf belum bisa diajukan." };
+  // Semua valid: kembalikan payload.
   return {
-    ok: true,
-    payload: {
-      job_id: jobId,
-      application_id: input.applicationId,
-      job_title: jobTitle,
-      company,
-      platform: typeof input.platform === "string" && input.platform ? input.platform : null,
-      cover_letter: coverLetter,
+    ok: true, // lolos validasi
+    payload: { // isi yang dikirim ke backend
+      job_id: jobId, // id lowongan
+      application_id: input.applicationId, // id lamaran
+      job_title: jobTitle, // judul lowongan
+      company, // perusahaan
+      platform: typeof input.platform === "string" && input.platform ? input.platform : null, // platform bila berupa teks tidak kosong, selain itu null
+      cover_letter: coverLetter, // surat lamaran
     },
   };
 }
@@ -278,10 +300,10 @@ export function buildApprovalPayload(input: {
  * `Record<string, any>` = objek dengan kunci teks dan nilai bebas (di sini isi CV hasil optimasi).
  */
 export interface GeneratedView {
-  coverLetter: string;
-  optimizedCV: Record<string, any>;
-  tailoredSkills: string[];
-  aiNotes: string;
+  coverLetter: string; // teks surat
+  optimizedCV: Record<string, any>; // CV hasil optimasi (objek)
+  tailoredSkills: string[]; // skill yang disorot
+  aiNotes: string; // catatan AI
 }
 
 /**
@@ -297,17 +319,18 @@ export interface GeneratedView {
  */
 /** What the draft screen shows for a draft that is already saved. Missing or badly shaped columns become empty, not errors. */
 export function draftToGenerated(
-  app: { cover_letter?: unknown; optimized_cv?: unknown; tailored_skills?: unknown; ai_notes?: unknown },
-  profileSkills: readonly string[] | null = null,
-): GeneratedView {
+  app: { cover_letter?: unknown; optimized_cv?: unknown; tailored_skills?: unknown; ai_notes?: unknown }, // baris lamaran dari database
+  profileSkills: readonly string[] | null = null, // skill profil sebagai pembanding
+): GeneratedView { // hasil: tampilan draf
   // Rantai kondisi: objek ada DAN bertipe object DAN bukan array (array juga bertipe "object" di JavaScript, makanya
   // Array.isArray perlu diperiksa terpisah). `as Record<string, any>` = type assertion agar TypeScript menerima bentuknya.
   const cv = app.optimized_cv && typeof app.optimized_cv === "object" && !Array.isArray(app.optimized_cv) ? (app.optimized_cv as Record<string, any>) : {};
+  // Susun tampilan draf.
   return {
-    coverLetter: typeof app.cover_letter === "string" ? app.cover_letter : "",
-    optimizedCV: cv,
+    coverLetter: typeof app.cover_letter === "string" ? app.cover_letter : "", // surat bila berupa teks, selain itu kosong
+    optimizedCV: cv, // CV hasil optimasi (objek)
     // Hanya skill profil, lewat jalur yang sama dengan jendela draf dan Lamaran Saya (temuan 24 dan 34).
     tailoredSkills: highlightedSkills(app.tailored_skills, profileSkills),
-    aiNotes: typeof app.ai_notes === "string" ? app.ai_notes : "",
+    aiNotes: typeof app.ai_notes === "string" ? app.ai_notes : "", // catatan AI bila berupa teks, selain itu kosong
   };
 }

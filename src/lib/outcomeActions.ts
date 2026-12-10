@@ -117,18 +117,18 @@ import { awaitingCodeState, isCodeTimeout } from "./securityCode.ts";
  * - view_new_approval : melihat persetujuan pengganti.
  */
 export type StatusActionId =
-  | "review"
-  | "confirm_sent"
-  | "retry_fresh"
-  | "open_form"
-  | "close"
-  | "rerun"
-  | "continue_extension"
-  | "refresh"
-  | "email_panel"
-  | "view_application"
-  | "reapply"
-  | "view_new_approval";
+  | "review" // tombol periksa persetujuan
+  | "confirm_sent" // tombol konfirmasi sudah terkirim sendiri
+  | "retry_fresh" // tombol ulangi dari awal
+  | "open_form" // tombol buka formulir lowongan
+  | "close" // tombol tutup
+  | "rerun" // tombol coba agen lagi
+  | "continue_extension" // tombol lanjutkan di Ekstensi
+  | "refresh" // tombol muat ulang status
+  | "email_panel" // tombol buka panel email
+  | "view_application" // tombol lihat di Lamaran Saya
+  | "reapply" // tombol ajukan lagi
+  | "view_new_approval"; // tombol lihat persetujuan baru
 
 /**
  * Teks tombol untuk setiap tindakan. `Record<StatusActionId, string>` = objek yang WAJIB punya satu entri untuk tiap
@@ -136,18 +136,18 @@ export type StatusActionId =
  * Kalau diubah: hanya teks tombol di layar yang berubah; tes e2e dan dokumen docs/status-actions.md memakai kata yang sama.
  */
 export const ACTION_LABEL: Record<StatusActionId, string> = {
-  review: "Periksa",
-  confirm_sent: "Sudah terkirim",
-  retry_fresh: "Belum terkirim, ulangi",
-  open_form: "Buka formulir lowongan",
-  close: "Tutup",
-  rerun: "Coba lagi",
-  continue_extension: "Lanjutkan di ekstensi",
-  refresh: "Muat ulang status",
-  email_panel: "Kirim lewat panel Email",
-  view_application: "Lihat di Lamaran Saya",
-  reapply: "Ajukan lagi dari Lowongan",
-  view_new_approval: "Lihat persetujuan baru",
+  review: "Periksa", // teks tombol periksa
+  confirm_sent: "Sudah terkirim", // teks tombol konfirmasi terkirim
+  retry_fresh: "Belum terkirim, ulangi", // teks tombol ulangi
+  open_form: "Buka formulir lowongan", // teks tombol buka formulir
+  close: "Tutup", // teks tombol tutup
+  rerun: "Coba lagi", // teks tombol coba lagi
+  continue_extension: "Lanjutkan di ekstensi", // teks tombol lanjut di Ekstensi
+  refresh: "Muat ulang status", // teks tombol muat ulang
+  email_panel: "Kirim lewat panel Email", // teks tombol panel email
+  view_application: "Lihat di Lamaran Saya", // teks tombol lihat lamaran
+  reapply: "Ajukan lagi dari Lowongan", // teks tombol ajukan lagi
+  view_new_approval: "Lihat persetujuan baru", // teks tombol lihat persetujuan baru
 };
 
 /**
@@ -159,22 +159,22 @@ export const ACTION_LABEL: Record<StatusActionId, string> = {
  */
 /** Semua tindakan yang mungkin pada tiap tahap kartu. Daftar ini dokumentasi sekaligus bahan tes penjaga. */
 export const STAGE_ACTIONS: Record<ApprovalStage, readonly StatusActionId[]> = {
-  review: ["review"],
-  checking: ["refresh", "open_form"],
-  not_started: ["rerun", "refresh", "open_form"],
-  fill_yourself: ["confirm_sent", "open_form", "close"],
-  send_by_email: ["email_panel", "confirm_sent", "open_form", "close"],
-  processing: ["refresh", "open_form"],
-  needs_action: ["rerun", "continue_extension", "confirm_sent", "retry_fresh", "open_form", "close", "refresh"],
-  filled_not_sent: ["rerun", "confirm_sent", "open_form", "close"],
-  unverified: ["confirm_sent", "retry_fresh", "open_form", "close"],
-  test_mode: ["email_panel", "open_form", "close"],
-  failed_retry: ["rerun", "continue_extension", "open_form", "close"],
-  sent: ["view_application"],
-  rejected: ["reapply"],
-  expired: ["confirm_sent", "retry_fresh", "open_form", "close", "reapply"],
-  replaced: ["view_new_approval"],
-  closed: ["reapply"],
+  review: ["review"], // tahap review: hanya periksa
+  checking: ["refresh", "open_form"], // sedang dicek: muat ulang atau buka formulir
+  not_started: ["rerun", "refresh", "open_form"], // belum mulai: coba lagi, muat ulang, buka formulir
+  fill_yourself: ["confirm_sent", "open_form", "close"], // isi sendiri: konfirmasi, buka formulir, tutup
+  send_by_email: ["email_panel", "confirm_sent", "open_form", "close"], // kirim lewat email: panel email, konfirmasi, buka, tutup
+  processing: ["refresh", "open_form"], // sedang diproses: muat ulang atau buka formulir
+  needs_action: ["rerun", "continue_extension", "confirm_sent", "retry_fresh", "open_form", "close", "refresh"], // butuh tindakan: daftar aksi terlengkap
+  filled_not_sent: ["rerun", "confirm_sent", "open_form", "close"], // terisi tetapi belum terkirim
+  unverified: ["confirm_sent", "retry_fresh", "open_form", "close"], // terkirim belum terverifikasi
+  test_mode: ["email_panel", "open_form", "close"], // mode uji email
+  failed_retry: ["rerun", "continue_extension", "open_form", "close"], // gagal tetapi bisa dicoba lagi
+  sent: ["view_application"], // sudah terkirim: lihat di Lamaran Saya
+  rejected: ["reapply"], // ditolak: ajukan lagi
+  expired: ["confirm_sent", "retry_fresh", "open_form", "close", "reapply"], // kedaluwarsa: pilihan hasil dan ajukan lagi
+  replaced: ["view_new_approval"], // diganti: lihat persetujuan baru
+  closed: ["reapply"], // ditutup: ajukan lagi
 };
 
 /**
@@ -186,22 +186,22 @@ export const STAGE_ACTIONS: Record<ApprovalStage, readonly StatusActionId[]> = {
 // riwayat dijamin tautan lanjutan ("Lihat di Lamaran Saya", "Ajukan lagi", "Lihat persetujuan baru").
 // Kalau diubah: tindakan jaminan HARUS ada di `STAGE_ACTIONS[tahap]` (diperiksa `allStagesHaveAction`).
 export const ALWAYS_ACTION: Record<ApprovalStage, StatusActionId> = {
-  review: "review",
-  checking: "refresh",
-  not_started: "refresh",
-  fill_yourself: "close",
-  send_by_email: "close",
-  processing: "refresh",
-  needs_action: "refresh",
-  filled_not_sent: "close",
-  unverified: "confirm_sent",
-  test_mode: "close",
-  failed_retry: "close",
-  sent: "view_application",
-  rejected: "reapply",
-  expired: "reapply",
-  replaced: "view_new_approval",
-  closed: "reapply",
+  review: "review", // tahap review
+  checking: "refresh", // sedang dicek
+  not_started: "refresh", // belum mulai
+  fill_yourself: "close", // isi sendiri
+  send_by_email: "close", // kirim lewat email
+  processing: "refresh", // sedang diproses
+  needs_action: "refresh", // butuh tindakan
+  filled_not_sent: "close", // terisi tetapi belum terkirim
+  unverified: "confirm_sent", // terkirim belum terverifikasi
+  test_mode: "close", // mode uji email
+  failed_retry: "close", // gagal tetapi bisa dicoba lagi
+  sent: "view_application", // sudah terkirim
+  rejected: "reapply", // ditolak
+  expired: "reapply", // kedaluwarsa
+  replaced: "view_new_approval", // diganti
+  closed: "reapply", // ditutup
 };
 
 /**
@@ -209,15 +209,15 @@ export const ALWAYS_ACTION: Record<ApprovalStage, StatusActionId> = {
  * bertanda `?` bersifat opsional (boleh tidak diisi); `ReadonlySet<string>` = himpunan baca-saja berisi teks.
  */
 export interface PanelInput {
-  stage: ApprovalStage;
+  stage: ApprovalStage; // tahap kartu
   /** approval_requests.status. Hanya persetujuan yang disetujui bisa dikonfirmasi, diulang, atau ditutup. */
   approvalStatus?: string | null;
-  row?: AgentApplyRow | null;
+  row?: AgentApplyRow | null; // baris agen terakhir
   /** Waktu pembanding untuk tugas ekstensi yang macet (isExtensionJobStale); bawaannya Date.now(). */
   now?: number;
   /** jobs.external_url; hanya http(s) yang dipakai. */
   jobUrl?: string | null;
-  platform?: string | null;
+  platform?: string | null; // platform lowongan
   /**
    * Kunci pertanyaan yang jawabannya sudah tersimpan sebelum percobaan terbaru tetapi tetap dilaporkan belum terjawab
    * (`answeredButStillAsked`). Hanya dibaca untuk log Ekstensi Browser; null atau kosong berarti belum diketahui.
@@ -244,9 +244,9 @@ export interface PanelInput {
  * terisi akan dianggap masih punya formulir, sehingga tombol "Lanjutkan di ekstensi" dan "Coba lagi" disembunyikan (jalan buntu).
  */
 export function questionsWithOwnForm(row: AgentApplyRow | null | undefined, answeredKeys?: ReadonlySet<string> | null) {
-  const all = questionsToAnswer(row);
-  if (!answeredKeys || answeredKeys.size === 0) return all;
-  return all.filter((q) => !answeredKeys.has(q.key));
+  const all = questionsToAnswer(row); // semua soal yang harus dijawab
+  if (!answeredKeys || answeredKeys.size === 0) return all; // tanpa daftar yang sudah dijawab: semuanya
+  return all.filter((q) => !answeredKeys.has(q.key)); // buang yang sudah dijawab
 }
 
 /**
@@ -266,8 +266,8 @@ const NO_RERUN_REASONS: ReadonlySet<string> = new Set(["closed_posting", "ai_pro
  */
 /** Ekstensi mendukung situs lowongan ini (portal berakun atau ATS yang dikenal), dan bukan hanya bisa dilamar sendiri. */
 export function extensionCanContinue(platform: string | null | undefined, jobUrl: string | null | undefined): boolean {
-  const c = classifyJobChannel({ platform, external_url: jobUrl });
-  return c.extensionSupported && !c.manualOnly;
+  const c = classifyJobChannel({ platform, external_url: jobUrl }); // klasifikasi kanal lamaran lowongan
+  return c.extensionSupported && !c.manualOnly; // bisa lewat Ekstensi dan tidak khusus manual
 }
 
 /**
@@ -287,18 +287,18 @@ export function extensionCanContinue(platform: string | null | undefined, jobUrl
  * "Sudah terkirim" meski belum ada ketidakpastian hasil kirim, dan itu bisa menipu data status.
  */
 export function offersOutcomeChoice(input: Pick<PanelInput, "stage" | "approvalStatus" | "row" | "now">): boolean {
-  if (input.approvalStatus !== "approved") return false;
-  if (isAgentApplyBusy(input.row, input.now)) return false;
-  switch (input.stage) {
-    case "unverified":
-    case "fill_yourself":
-    case "send_by_email":
-    case "expired":
-      return true;
-    case "needs_action":
-      return isCodeTimeout(input.row);
-    default:
-      return false;
+  if (input.approvalStatus !== "approved") return false; // hanya persetujuan yang sudah disetujui
+  if (isAgentApplyBusy(input.row, input.now)) return false; // agen sedang sibuk: tidak ditawarkan
+  switch (input.stage) { // tergantung tahap
+    case "unverified": // terkirim belum terverifikasi
+    case "fill_yourself": // isi sendiri
+    case "send_by_email": // kirim lewat email
+    case "expired": // kedaluwarsa
+      return true; // boleh memilih hasil
+    case "needs_action": // butuh tindakan
+      return isCodeTimeout(input.row); // hanya bila kode keamanan kedaluwarsa
+    default: // tahap lain
+      return false; // tidak ditawarkan
   }
 }
 
@@ -324,7 +324,7 @@ export function offersOutcomeChoice(input: Pick<PanelInput, "stage" | "approvalS
  */
 /** Urutan tindakan yang digambar OutcomeActions pada satu kartu. Kosong berarti kartu ini punya komponen sendiri (Periksa). */
 export function panelActions(input: PanelInput): StatusActionId[] {
-  const { stage, row } = input;
+  const { stage, row } = input; // tahap dan baris agen
   // Hanya persetujuan yang sudah disetujui yang boleh dikonfirmasi, diulang, atau ditutup.
   const approved = input.approvalStatus === "approved";
   // Tugas ekstensi yang tidak merespons lebih dari 5 menit tidak dihitung bekerja: pengguna harus punya tindakan.
@@ -333,104 +333,104 @@ export function panelActions(input: PanelInput): StatusActionId[] {
   const active = isAgentApplyBusy(row, input.now);
   // `safeJobUrl` mengembalikan URL http(s) yang aman, atau null; `!!url` di bawah mengubahnya jadi true/false.
   const url = safeJobUrl(input.jobUrl);
-  const out: StatusActionId[] = [];
+  const out: StatusActionId[] = []; // wadah daftar aksi hasil
   // `add` = fungsi dalam (closure): memakai `out` di luarnya. Parameter `when = true` adalah nilai bawaan (bila tidak
   // diberikan dianggap true). `out.includes(id)` mencegah tombol yang sama masuk dua kali.
   const add = (id: StatusActionId, when = true) => {
-    if (when && !out.includes(id)) out.push(id);
+    if (when && !out.includes(id)) out.push(id); // tambah aksi bila syarat terpenuhi dan belum ada
   };
 
-  switch (stage) {
+  switch (stage) { // aksi menurut tahap
     // Draf menunggu keputusan pengguna: kartu memakai tombol Periksa dari komponen lain, jadi panel kosong.
     case "review":
-      return [];
+      return []; // tahap review: tanpa aksi
     // Tahap riwayat (sent, rejected, closed, replaced) hanya punya satu tautan lanjutan.
     case "sent":
-      add("view_application");
-      return out;
-    case "rejected":
-    case "closed":
-      add("reapply");
-      return out;
-    case "replaced":
-      add("view_new_approval");
-      return out;
+      add("view_application"); // sudah terkirim: lihat di Lamaran Saya
+      return out; // kembalikan daftar
+    case "rejected": // ditolak
+    case "closed": // atau ditutup
+      add("reapply"); // ajukan lagi
+      return out; // kembalikan daftar
+    case "replaced": // diganti
+      add("view_new_approval"); // lihat persetujuan baru
+      return out; // kembalikan daftar
     // Kedaluwarsa: bila disetujui dan hasilnya tidak pasti, beri tiga pilihan (+ buka formulir); selain itu hanya "Ajukan lagi".
     case "expired":
-      if (offersOutcomeChoice(input)) {
-        add("confirm_sent");
-        add("retry_fresh");
-        add("open_form", !!url);
-        add("close");
-      } else {
-        add("reapply");
+      if (offersOutcomeChoice(input)) { // pengguna boleh memilih hasil:
+        add("confirm_sent"); // sudah terkirim
+        add("retry_fresh"); // belum terkirim, ulangi
+        add("open_form", !!url); // buka formulir bila ada tautan
+        add("close"); // tutup
+      } else { // selain itu
+        add("reapply"); // ajukan lagi
       }
-      return out;
+      return out; // kembalikan daftar
     // Kirim belum terkonfirmasi: tiga pilihan hanya saat disetujui dan agen tidak bekerja; "Muat ulang" bila kosong atau agen aktif.
     case "unverified":
-      add("confirm_sent", approved && !active);
-      add("retry_fresh", approved && !active);
-      add("open_form", !!url);
-      add("close", approved && !active);
-      add("refresh", out.length === 0 || active);
-      return out;
+      add("confirm_sent", approved && !active); // konfirmasi terkirim bila disetujui dan agen tidak sibuk
+      add("retry_fresh", approved && !active); // ulangi dari awal bila disetujui dan agen tidak sibuk
+      add("open_form", !!url); // buka formulir bila ada tautan
+      add("close", approved && !active); // tutup bila disetujui dan agen tidak sibuk
+      add("refresh", out.length === 0 || active); // muat ulang bila belum ada aksi atau agen sibuk
+      return out; // kembalikan daftar
     // Harus dilamar sendiri (LinkedIn, dll.) atau lewat email: pengguna menandai terkirim, membuka formulir, atau menutup.
     case "fill_yourself":
     case "send_by_email":
-      add("confirm_sent", approved && !active);
-      add("open_form", !!url);
-      add("close", approved && !active);
-      add("refresh", out.length === 0 || active);
-      return out;
+      add("confirm_sent", approved && !active); // konfirmasi terkirim bila disetujui dan agen tidak sibuk
+      add("open_form", !!url); // buka formulir bila ada tautan
+      add("close", approved && !active); // tutup bila disetujui dan agen tidak sibuk
+      add("refresh", out.length === 0 || active); // muat ulang bila belum ada aksi atau agen sibuk
+      return out; // kembalikan daftar
     // Status belum terbaca / sedang diproses: aman hanya muat ulang dan buka formulir.
     case "checking":
     case "processing":
-      add("refresh");
-      add("open_form", !!url);
-      return out;
+      add("refresh"); // muat ulang
+      add("open_form", !!url); // buka formulir bila ada tautan
+      return out; // kembalikan daftar
     // Menunggu giliran: "Coba lagi" bila disetujui dan agen tidak bekerja.
     case "not_started":
-      add("rerun", approved && !active);
-      add("refresh");
-      add("open_form", !!url);
-      return out;
+      add("rerun", approved && !active); // coba lagi bila disetujui dan agen tidak sibuk
+      add("refresh"); // muat ulang
+      add("open_form", !!url); // buka formulir bila ada tautan
+      return out; // kembalikan daftar
     // Email tidak dikirim karena mode uji: buka formulir atau tutup (panel Email dipasang komponen lain).
     case "test_mode":
-      add("open_form", !!url);
-      add("close", approved && !active);
-      add("refresh", out.length === 0 || active);
-      return out;
+      add("open_form", !!url); // buka formulir bila ada tautan
+      add("close", approved && !active); // tutup bila disetujui dan agen tidak sibuk
+      add("refresh", out.length === 0 || active); // muat ulang bila belum ada aksi atau agen sibuk
+      return out; // kembalikan daftar
     case "filled_not_sent": {
       // AgentManualSubmit sudah memberi buka formulir dan coba lagi bila ia tampil; panel hanya menambah yang kurang.
       const manual = manualSubmitState(row);
       // Tanda tanya-titik `manual?.canRerun` = optional chaining (undefined bila `manual` null). Sintaks `row?.reason ?? ""`
       // memberi teks kosong bila tidak ada alasan, supaya `.has(...)` selalu menerima teks.
       add("rerun", approved && !active && !manual?.canRerun && !NO_RERUN_REASONS.has(row?.reason ?? ""));
-      add("open_form", !!url && !manual);
+      add("open_form", !!url && !manual); // buka formulir bila ada tautan dan bukan jalur kirim manual
       // Pengguna yang mengirim sendiri di situs lowongan perlu menandainya terkirim (UAT 2 Desember 2026, Workable).
       add("confirm_sent", approved && !active);
-      add("close", approved && !active);
-      add("refresh", out.length === 0);
-      return out;
+      add("close", approved && !active); // tutup bila disetujui dan agen tidak sibuk
+      add("refresh", out.length === 0); // muat ulang bila belum ada aksi
+      return out; // kembalikan daftar
     }
-    case "failed_retry": {
-      const noRerun = NO_RERUN_REASONS.has(row?.reason ?? "");
-      add("rerun", approved && !active && !noRerun);
-      add("continue_extension", approved && !active && !noRerun && extensionCanContinue(input.platform, url));
-      add("open_form", !!url);
-      add("close", approved && !active);
-      add("refresh", out.length === 0);
-      return out;
+    case "failed_retry": { // gagal tetapi bisa dicoba lagi:
+      const noRerun = NO_RERUN_REASONS.has(row?.reason ?? ""); // alasan gagal yang tidak boleh diulang
+      add("rerun", approved && !active && !noRerun); // coba lagi bila diizinkan
+      add("continue_extension", approved && !active && !noRerun && extensionCanContinue(input.platform, url)); // lanjutkan di Ekstensi bila diizinkan dan platform mendukung
+      add("open_form", !!url); // buka formulir bila ada tautan
+      add("close", approved && !active); // tutup bila disetujui dan agen tidak sibuk
+      add("refresh", out.length === 0); // muat ulang bila belum ada aksi
+      return out; // kembalikan daftar
     }
     // Perlu tindakan pengguna (pertanyaan, kode keamanan, login, CAPTCHA, pengalihan ke ekstensi, dan lain-lain).
     // Ini tahap paling rumit; sebagian blok di dalamnya berstatus BEKU (lihat penanda di bawah), jadi hanya dibaca.
     case "needs_action": {
-      if (offersOutcomeChoice(input)) {
-        add("confirm_sent");
-        add("retry_fresh");
-        add("open_form", !!url);
-        add("close");
-        return out;
+      if (offersOutcomeChoice(input)) { // pengguna boleh memilih hasil:
+        add("confirm_sent"); // sudah terkirim
+        add("retry_fresh"); // belum terkirim, ulangi
+        add("open_form", !!url); // buka formulir bila ada tautan
+        add("close"); // tutup
+        return out; // kembalikan daftar
       }
       // Kode keamanan dan pertanyaan punya formulirnya sendiri; panel tidak menimpanya dengan tombol lain.
       // Log ekstensi lama yang pertanyaannya sudah dijawab tetapi tidak bisa diisi tidak punya formulir lagi: "Lanjutkan di
@@ -462,12 +462,12 @@ export function panelActions(input: PanelInput): StatusActionId[] {
       // Menyusun tombol tahap needs_action (urutan = urutan tampil):
       // Coba lagi -> Lanjutkan di ekstensi -> Buka formulir -> Sudah terkirim -> Tutup -> Muat ulang (cadangan).
       add("rerun", rerunnable);
-      add("continue_extension", approved && !active && !hasOwnForm && !alreadyApplied && extensionCanContinue(input.platform, url));
-      add("open_form", !!url && !manual);
-      add("confirm_sent", handoff || questionsOpen);
-      add("close", approved && !active && (!hasOwnForm || handoff || questionsOpen));
-      add("refresh", out.length === 0 || active);
-      return out;
+      add("continue_extension", approved && !active && !hasOwnForm && !alreadyApplied && extensionCanContinue(input.platform, url)); // lanjutkan di Ekstensi bila boleh dan tanpa formulir sendiri
+      add("open_form", !!url && !manual); // buka formulir bila ada tautan dan bukan jalur kirim manual
+      add("confirm_sent", handoff || questionsOpen); // konfirmasi terkirim bila isi sendiri atau ada soal terbuka
+      add("close", approved && !active && (!hasOwnForm || handoff || questionsOpen)); // tutup bila disetujui dan layak ditutup
+      add("refresh", out.length === 0 || active); // muat ulang bila belum ada aksi atau agen sibuk
+      return out; // kembalikan daftar
     }
   }
 }
@@ -481,7 +481,7 @@ export function panelActions(input: PanelInput): StatusActionId[] {
  */
 /** Semua tahap punya tindakan: dipakai tes penjaga dan dokumen docs/status-actions.md. */
 export function allStagesHaveAction(): boolean {
-  return (Object.keys(STAGE_ACTIONS) as ApprovalStage[]).every((s) => STAGE_ACTIONS[s].includes(ALWAYS_ACTION[s]));
+  return (Object.keys(STAGE_ACTIONS) as ApprovalStage[]).every((s) => STAGE_ACTIONS[s].includes(ALWAYS_ACTION[s])); // tiap tahap harus memuat aksi utamanya
 }
 
 /**
@@ -496,13 +496,13 @@ export function allStagesHaveAction(): boolean {
  */
 /** Teks pengantar tiga pilihan, menurut keadaannya. */
 export const OUTCOME_INTRO: Record<"unverified" | "unverified_captcha" | "unverified_old" | "needs_code" | "expired" | "outside", string> = {
-  unverified: "Agen menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
+  unverified: "Agen menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat. Cek emailmu atau akunmu di situs lowongan, lalu pilih.", // teks: percobaan menekan kirim tetapi konfirmasi tidak terlihat
   // STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
   unverified_captcha: "Agen menekan tombol kirim, lalu portal menampilkan verifikasi keamanan (CAPTCHA). Lamaranmu bisa saja sudah terkirim, bisa juga tertahan di verifikasi itu. Cek emailmu atau akunmu di situs lowongan, lalu pilih. Bila belum terkirim, buka formulir lowongan dan kirim sendiri, atau pilih Belum terkirim, ulangi.",
-  unverified_old: "Masa berlaku persetujuan ini sudah habis. Agen sempat menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat, jadi lamaranmu mungkin sudah terkirim, mungkin juga belum. Cek emailmu atau akunmu di situs lowongan, lalu pilih supaya kartu ini selesai.",
-  needs_code: "Situs meminta kode keamanan dan kodenya tidak sampai ke agen. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
-  expired: "Masa berlaku persetujuan ini habis dan Applify tidak punya bukti lamaran terkirim. Cek emailmu atau akunmu di situs lowongan, lalu pilih.",
-  outside: "Lowongan ini dilamar di luar Applify, jadi Applify tidak bisa melihat hasilnya. Setelah kamu melamar, beri tahu Applify.",
+  unverified_old: "Masa berlaku persetujuan ini sudah habis. Agen sempat menekan tombol kirim, tetapi halaman konfirmasi tidak terlihat, jadi lamaranmu mungkin sudah terkirim, mungkin juga belum. Cek emailmu atau akunmu di situs lowongan, lalu pilih supaya kartu ini selesai.", // teks: persetujuan sudah kedaluwarsa dan konfirmasi tidak terlihat
+  needs_code: "Situs meminta kode keamanan dan kodenya tidak sampai ke agen. Cek emailmu atau akunmu di situs lowongan, lalu pilih.", // teks: situs meminta kode keamanan
+  expired: "Masa berlaku persetujuan ini habis dan Applify tidak punya bukti lamaran terkirim. Cek emailmu atau akunmu di situs lowongan, lalu pilih.", // teks: persetujuan kedaluwarsa tanpa bukti terkirim
+  outside: "Lowongan ini dilamar di luar Applify, jadi Applify tidak bisa melihat hasilnya. Setelah kamu melamar, beri tahu Applify.", // teks: lowongan dilamar di luar Applify
 };
 
 /**
@@ -518,19 +518,19 @@ export const OUTCOME_INTRO: Record<"unverified" | "unverified_captcha" | "unveri
  * Kalau diubah: memindah cabang "unverified_old" di bawah cabang "expired" membuatnya tidak pernah terpilih.
  */
 export function outcomeIntroKind(stage: ApprovalStage, row: AgentApplyRow | null | undefined): keyof typeof OUTCOME_INTRO {
-  if (stage === "unverified") return row?.submit_check_verdict === "captcha_blocked" ? "unverified_captcha" : "unverified";
+  if (stage === "unverified") return row?.submit_check_verdict === "captcha_blocked" ? "unverified_captcha" : "unverified"; // tahap belum terverifikasi: captcha atau biasa
   // Kartu kirim-belum-terkonfirmasi yang sudah kedaluwarsa lama (approvalTabs.ts, UNVERIFIED_AGE_OUT_MS): hasilnya tetap tidak pasti.
   if (stage === "expired" && row?.log_status === "submit_unverified") return "unverified_old";
-  if (stage === "needs_action" && isCodeTimeout(row)) return "needs_code";
-  if (stage === "expired") return "expired";
-  return "outside";
+  if (stage === "needs_action" && isCodeTimeout(row)) return "needs_code"; // butuh tindakan karena kode keamanan kedaluwarsa
+  if (stage === "expired") return "expired"; // kedaluwarsa
+  return "outside"; // selain itu: dilamar di luar
 }
 
 // Dua penjelasan untuk persetujuan yang TIDAK pernah menjadi lamaran. `EXPIRED_UNAPPROVED_TEXT` memakai template literal
 // (tanda `...` dengan `${...}`) untuk menyisipkan teks masa berlaku dari approvalExpiry.ts, sehingga ikut berubah
 // bila masa berlaku persetujuan diubah di sana. Kalau diubah: hanya teks tampilan.
 export const EXPIRED_UNAPPROVED_TEXT = `Persetujuan ini tidak kamu setujui sebelum masa berlakunya (${APPROVAL_VALID_TEXT}) habis, jadi tidak ada lamaran yang dikirim. Bila lowongan ini masih kamu minati, ajukan lagi dari halaman Lowongan.`;
-export const REJECTED_TEXT = "Kamu menolak persetujuan ini, jadi tidak ada lamaran yang dikirim. Bila berubah pikiran, ajukan lagi dari halaman Lowongan.";
+export const REJECTED_TEXT = "Kamu menolak persetujuan ini, jadi tidak ada lamaran yang dikirim. Bila berubah pikiran, ajukan lagi dari halaman Lowongan."; // teks: persetujuan ditolak
 
 /**
  * Pilih penjelasan satu kalimat untuk tahap riwayat tanpa komponen status agen.
@@ -541,32 +541,32 @@ export const REJECTED_TEXT = "Kamu menolak persetujuan ini, jadi tidak ada lamar
  */
 /** Penjelasan satu kalimat untuk tahap riwayat yang tidak punya komponen status agen (persetujuan yang tidak pernah disetujui). */
 export function terminalExplanation(stage: ApprovalStage, approvalStatus: string | null | undefined): string | null {
-  if (stage === "expired" && approvalStatus !== "approved") return EXPIRED_UNAPPROVED_TEXT;
-  if (stage === "rejected") return REJECTED_TEXT;
-  return null;
+  if (stage === "expired" && approvalStatus !== "approved") return EXPIRED_UNAPPROVED_TEXT; // kedaluwarsa tanpa disetujui: teks khusus
+  if (stage === "rejected") return REJECTED_TEXT; // ditolak: teks khusus
+  return null; // tahap lain: tanpa teks
 }
 
 // Catatan di kotak konfirmasi dua tindakan yang berefek. `CONFIRM_SENT_NOTE` menegaskan bahwa ini pernyataan
 // pengguna, bukan bukti dari situs lowongan. `RETRY_FRESH_NOTE` memperingatkan risiko lamaran terkirim dua kali bila
 // lamaran lama sebenarnya sudah terkirim. Kalau diubah: hanya teks; jangan hilangkan peringatan "terkirim dua kali".
 export const CONFIRM_SENT_NOTE =
-  "Applify mencatat ini sebagai konfirmasi darimu, bukan konfirmasi dari situs lowongan. Lamaran pindah ke Terkirim dan agen tidak akan mengirimnya lagi.";
+  "Applify mencatat ini sebagai konfirmasi darimu, bukan konfirmasi dari situs lowongan. Lamaran pindah ke Terkirim dan agen tidak akan mengirimnya lagi."; // isi teks: konfirmasi berasal dari pengguna
 export const RETRY_FRESH_NOTE =
-  "Applify membuat persetujuan baru untuk lowongan ini dan memindahkan yang lama ke Riwayat. Agen baru jalan setelah kamu menyetujuinya. Pastikan lamaran lama memang belum terkirim, supaya tidak terkirim dua kali.";
+  "Applify membuat persetujuan baru untuk lowongan ini dan memindahkan yang lama ke Riwayat. Agen baru jalan setelah kamu menyetujuinya. Pastikan lamaran lama memang belum terkirim, supaya tidak terkirim dua kali."; // isi teks: persetujuan baru dibuat
 // Label tombol "ya" pada kotak konfirmasi, hanya untuk dua tindakan yang meminta konfirmasi (Tutup tidak meminta).
 export const CONFIRM_YES_LABEL: Record<"confirm_sent" | "retry_fresh", string> = {
-  confirm_sent: "Ya, sudah terkirim",
-  retry_fresh: "Ya, buat persetujuan baru",
+  confirm_sent: "Ya, sudah terkirim", // label konfirmasi sudah terkirim
+  retry_fresh: "Ya, buat persetujuan baru", // label konfirmasi buat persetujuan baru
 };
-export const CONFIRM_CANCEL_LABEL = "Batal";
+export const CONFIRM_CANCEL_LABEL = "Batal"; // label tombol batal
 // Teks tombol saat permintaan ke backend sedang berjalan (mencegah klik ganda).
 export const OUTCOME_BUSY_LABEL = "Memproses...";
 
 // Pesan notifikasi (toast) sesudah backend menerima tindakan. Tiga kunci = tiga tindakan yang dikerjakan backend.
 export const OUTCOME_TOAST: Record<"confirm_sent" | "retry_fresh" | "close", string> = {
-  confirm_sent: "Tercatat terkirim, atas konfirmasimu. Kartu ada di Riwayat.",
-  retry_fresh: "Persetujuan baru dibuat di tab Menunggu. Periksa dan setujui untuk mengulang.",
-  close: "Persetujuan ditutup dan dipindah ke Riwayat.",
+  confirm_sent: "Tercatat terkirim, atas konfirmasimu. Kartu ada di Riwayat.", // pesan sesudah konfirmasi terkirim
+  retry_fresh: "Persetujuan baru dibuat di tab Menunggu. Periksa dan setujui untuk mengulang.", // pesan sesudah buat persetujuan baru
+  close: "Persetujuan ditutup dan dipindah ke Riwayat.", // pesan sesudah tutup
 };
 
 /**
@@ -576,7 +576,7 @@ export const OUTCOME_TOAST: Record<"confirm_sent" | "retry_fresh" | "close", str
 export interface OutcomeFailure {
   /** Sudah selesai di tempat lain (klik ganda, tab lain): bukan galat, cukup memuat ulang. */
   alreadyDone: boolean;
-  message: string;
+  message: string; // pesan untuk pengguna
 }
 
 /**
@@ -591,7 +591,7 @@ export interface OutcomeFailure {
  */
 /** Galat mark-sent, not-sent, atau close -> pesan untuk pengguna. 409 already_resolved dan already_sent berarti sudah beres. */
 export function describeOutcomeError(err: unknown, fallback: string): OutcomeFailure {
-  const parsed = parseApiError(err);
-  const done = parsed.status === 409 && (parsed.code === "already_resolved" || parsed.code === "already_sent");
-  return { alreadyDone: done, message: describeApiError(err, fallback) };
+  const parsed = parseApiError(err); // urai galat API
+  const done = parsed.status === 409 && (parsed.code === "already_resolved" || parsed.code === "already_sent"); // sudah selesai bila 409 dengan kode sudah diputuskan atau sudah terkirim
+  return { alreadyDone: done, message: describeApiError(err, fallback) }; // hasil dengan pesan galat
 }

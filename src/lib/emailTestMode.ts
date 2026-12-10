@@ -69,7 +69,7 @@ export const EMAIL_TEST_MODE_LABEL = "Belum dikirim (mode uji)";
  * Sengaja tanpa jargon (tidak menyebut worker atau env) karena dibaca pengguna akhir.
  */
 export const EMAIL_TEST_MODE_HINT =
-  "Pengiriman email sedang dalam mode uji, jadi email ini tidak dikirim ke rekruter. Lamaranmu belum terkirim.";
+  "Pengiriman email sedang dalam mode uji, jadi email ini tidak dikirim ke rekruter. Lamaranmu belum terkirim."; // isi petunjuk: email tidak dikirim ke rekruter, lamaran belum terkirim
 /**
  * Kode alasan terstruktur yang ditulis worker ke `application_logs.details.reason`. Nilainya harus sama
  * persis dengan yang dipakai worker/src/handlers/emailApply.ts.
@@ -116,6 +116,7 @@ export function isRealSubmitOffLog(log: { status?: unknown; details?: unknown } 
   if (!log || log.status !== "skipped") return false;
   // Operator ternary: pakai details bila objek, kalau tidak pakai {} agar akses properti di bawah aman.
   const details = isRecord(log.details) ? log.details : {};
+  // Alasan log sama dengan penanda mode uji: true.
   if (details.reason === EMAIL_TEST_MODE_REASON) return true;
   // Log lama: alasan hanya ada di catatan teks.
   // `typeof ... === "string"` dulu karena `note` bertipe unknown; `includes` baru boleh dipanggil pada string.

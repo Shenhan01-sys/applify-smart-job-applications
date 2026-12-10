@@ -117,8 +117,8 @@ const EXTENSION_FIRST_PLATFORMS = new Set(EXTENSION_FIRST_ATS.map((ats) => ats.p
  */
 /** Petunjuk tambahan dari baris persetujuan: kanal yang sudah tercatat (apply_channel) dan tautan lowongannya. */
 export interface ApproveRouteHints {
-  applyChannel?: unknown;
-  jobUrl?: unknown;
+  applyChannel?: unknown; // kanal lamaran dari data lowongan
+  jobUrl?: unknown; // tautan lowongan
 }
 
 /**
@@ -150,13 +150,17 @@ export interface ApproveRouteHints {
 export function approveRouteFor(platform: unknown, hints: ApproveRouteHints = {}): ApproveRoute {
   // `a ? b : c` = operator ternary (if singkat). Di sini: bila platform bertipe string, rapikan; kalau tidak, "".
   const p = typeof platform === "string" ? platform.trim().toLowerCase() : "";
+  // Tautan lowongan (di-trim) bila berupa teks.
   const url = typeof hints.jobUrl === "string" ? hints.jobUrl.trim() : "";
   // Ternary di dalam kondisi: bila ada URL, pakai pemeriksaan host URL; bila tidak, pakai pemeriksaan label platform.
   if (url ? isExtensionFirstUrl(url) : EXTENSION_FIRST_PLATFORMS.has(p)) return "extension_first";
   // Nilai "worker" sengaja tidak diperiksa (lihat JSDoc di atas): itu nilai bawaan kolom untuk baris pending lama.
   if (hints.applyChannel === "extension") return "extension";
+  // Platform ATS publik: dikerjakan agen server.
   if (SERVER_AGENT_PLATFORMS.has(p)) return "server_agent";
+  // Portal berakun: dikerjakan ekstensi.
   if (EXTENSION_PLATFORMS.has(p)) return "extension";
+  // Selain itu: "other".
   return "other";
 }
 
@@ -172,14 +176,18 @@ export function approveRouteFor(platform: unknown, hints: ApproveRouteHints = {}
  * Kalau diubah: teks ini adalah janji produk kepada pengguna; ubah bersama perilaku backend/ekstensi yang sebenarnya.
  */
 export const AFTER_APPROVE_TEXT: Record<ApproveRoute, string> = {
+  // Teks setelah Setujui untuk jalur agen server.
   server_agent:
-    "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini. Bila situsnya pernah menahan agen dengan CAPTCHA, persetujuan berikutnya dikerjakan Ekstensi Browser Applify di laptopmu.",
+    "Setelah kamu setujui, agen Applify membuka formulir lowongan ini di server, mengisinya, lalu menekan kirim. Lamaran benar-benar terkirim ke perusahaan atas namamu dan tidak bisa ditarik. Bila agen butuh jawabanmu, kartunya muncul lagi di halaman ini. Bila situsnya pernah menahan agen dengan CAPTCHA, persetujuan berikutnya dikerjakan Ekstensi Browser Applify di laptopmu.", // kalimat: agen membuka formulir di server lalu mengirim
+  // Teks untuk jalur ekstensi.
   extension:
-    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini lalu mengisi formulir dan mengirimnya. Bila situs meminta kamu masuk ke akun pelamar dan kamu belum masuk, ekstensi menunggu sampai kamu masuk. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.",
+    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs ini lalu mengisi formulir dan mengirimnya. Bila situs meminta kamu masuk ke akun pelamar dan kamu belum masuk, ekstensi menunggu sampai kamu masuk. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.", // kalimat: ekstensi di laptop mengisi dan mengirim
+  // Teks untuk jalur ekstensi lebih dulu.
   extension_first:
-    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs lowongan ini, mengisi formulir, lalu mengirimnya. Situs seperti ini sering menampilkan CAPTCHA ke agen server, jadi lamaran ini tidak dicoba lewat server lebih dulu. Bila CAPTCHA atau kolom wajib yang belum terjawab muncul, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Ekstensi harus terpasang dan tersambung; bila belum, kartunya di halaman Persetujuan menunjukkan langkah berikutnya. Lamaran yang sudah terkirim tidak bisa ditarik.",
+    "Setelah kamu setujui, Ekstensi Browser Applify di laptopmu (Chrome atau Edge) membuka situs lowongan ini, mengisi formulir, lalu mengirimnya. Situs seperti ini sering menampilkan CAPTCHA ke agen server, jadi lamaran ini tidak dicoba lewat server lebih dulu. Bila CAPTCHA atau kolom wajib yang belum terjawab muncul, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Ekstensi harus terpasang dan tersambung; bila belum, kartunya di halaman Persetujuan menunjukkan langkah berikutnya. Lamaran yang sudah terkirim tidak bisa ditarik.", // kalimat: ekstensi didahulukan
+  // Teks untuk jalur lain.
   other:
-    "Setujui berarti lamaran ini boleh dikirim ke perusahaan atas namamu, dan lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin melamar.",
+    "Setujui berarti lamaran ini boleh dikirim ke perusahaan atas namamu, dan lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin melamar.", // kalimat: Setujui berarti lamaran boleh dikirim atas namamu
 };
 
 /**
@@ -187,6 +195,7 @@ export const AFTER_APPROVE_TEXT: Record<ApproveRoute, string> = {
  * Persetujuan (ApprovalReviewModal.tsx) dengan `platform` baris persetujuan dan petunjuk `applyChannel` + URL lowongan.
  */
 export function afterApproveText(platform: unknown, hints: ApproveRouteHints = {}): string {
+  // Ambil teks sesuai rute hasil approveRouteFor.
   return AFTER_APPROVE_TEXT[approveRouteFor(platform, hints)];
 }
 
@@ -210,24 +219,26 @@ export type NotQueuedRoute = "manual" | "email_direct";
  * - UNQUEUED_APPROVED_TOAST: jawaban API menyatakan queued false tanpa jalur khusus.
  */
 export const QUEUED_APPROVED_TOAST = "Disetujui. Lamaran masuk antrean agen.";
-export const MANUAL_APPROVED_TOAST = "Disetujui. Lamar sendiri di situs lowongan.";
-export const EMAIL_APPROVED_TOAST = "Disetujui. Kirim lewat panel Email.";
-export const UNQUEUED_APPROVED_TOAST = "Disetujui. Lamaran belum masuk antrean agen.";
+export const MANUAL_APPROVED_TOAST = "Disetujui. Lamar sendiri di situs lowongan."; // toast: lamar sendiri di situs
+export const EMAIL_APPROVED_TOAST = "Disetujui. Kirim lewat panel Email."; // toast: kirim lewat panel Email
+export const UNQUEUED_APPROVED_TOAST = "Disetujui. Lamaran belum masuk antrean agen."; // toast: belum masuk antrean agen
 
 /**
  * Judul kartu per jalur tanpa antrean (kunci = NotQueuedRoute). Dipakai oleh NotQueuedNotice.tsx.
  */
 export const NOT_QUEUED_HEADING: Record<NotQueuedRoute, string> = {
-  manual: "Lamar sendiri di situs lowongan",
-  email_direct: "Dilamar lewat email rekruter",
+  manual: "Lamar sendiri di situs lowongan", // judul: lamar sendiri
+  email_direct: "Dilamar lewat email rekruter", // judul: dilamar lewat email rekruter
 };
 // Isi penjelasan per jalur tanpa antrean; menegaskan bahwa agen dan ekstensi tidak dipakai, sehingga Applify tidak
 // mengirim apa pun sendiri.
 export const NOT_QUEUED_TEXT: Record<NotQueuedRoute, string> = {
+  // Teks jalur manual.
   manual:
-    "Lowongan ini hanya bisa dilamar sendiri di situsnya. Agen dan ekstensi tidak dipakai, jadi Applify tidak mengirim apa pun. Kartu ini pindah ke Riwayat saat masa berlaku persetujuan habis.",
+    "Lowongan ini hanya bisa dilamar sendiri di situsnya. Agen dan ekstensi tidak dipakai, jadi Applify tidak mengirim apa pun. Kartu ini pindah ke Riwayat saat masa berlaku persetujuan habis.", // kalimat: hanya bisa dilamar sendiri, Applify tidak mengirim apa pun
+  // Teks jalur email langsung.
   email_direct:
-    "Lowongan ini meminta lamaran lewat email rekruter. Agen dan ekstensi tidak dipakai. Kirim lewat panel Email di bawah, lalu kartu ini pindah ke Riwayat setelah emailnya terkirim.",
+    "Lowongan ini meminta lamaran lewat email rekruter. Agen dan ekstensi tidak dipakai. Kirim lewat panel Email di bawah, lalu kartu ini pindah ke Riwayat setelah emailnya terkirim.", // kalimat: kirim lewat panel Email
 };
 // Label tombol tautan ke situs lowongan pada kartu tanpa antrean.
 export const NOT_QUEUED_OPEN_LABEL = "Buka lowongan";
@@ -249,10 +260,15 @@ export const NOT_QUEUED_OPEN_LABEL = "Buka lowongan";
  */
 /** Jalur tanpa antrean menurut jawaban POST /approve; null bila lamaran diantre atau jawabannya tidak dikenal. */
 export function notQueuedRouteFrom(approveResponse: unknown): NotQueuedRoute | null {
+  // Bukan objek: tidak ada jalur.
   if (typeof approveResponse !== "object" || approveResponse === null) return null;
+  // Anggap sebagai bentuk respons approve.
   const r = approveResponse as { apply_channel?: unknown; manual_only?: unknown };
+  // manual_only true atau apply_channel "manual": jalur manual.
   if (r.manual_only === true || r.apply_channel === "manual") return "manual";
+  // apply_channel "email_direct": jalur email langsung.
   if (r.apply_channel === "email_direct") return "email_direct";
+  // Selain itu null (diantrekan ke agen).
   return null;
 }
 
@@ -267,11 +283,17 @@ export function notQueuedRouteFrom(approveResponse: unknown): NotQueuedRoute | n
  */
 /** Teks toast sesudah Setujui: hanya menyebut antrean agen bila lamaran memang masuk antrean. */
 export function approvedToast(approveResponse: unknown): string {
+  // Ekstensi butuh izin situs dulu: toast izin.
   if (consentRequiredFrom(approveResponse)) return EXTENSION_CONSENT_REQUIRED_TOAST;
+  // Jalur yang tidak diantrekan (manual atau email), bila ada.
   const route = notQueuedRouteFrom(approveResponse);
+  // Manual: toast lamar sendiri.
   if (route === "manual") return MANUAL_APPROVED_TOAST;
+  // Email: toast panel Email.
   if (route === "email_direct") return EMAIL_APPROVED_TOAST;
+  // Nilai `queued` dari respons (undefined bila tidak ada).
   const queued = typeof approveResponse === "object" && approveResponse !== null ? (approveResponse as { queued?: unknown }).queued : undefined;
+  // Persis false: toast belum masuk antrean; selain itu toast masuk antrean.
   return queued === false ? UNQUEUED_APPROVED_TOAST : QUEUED_APPROVED_TOAST;
 }
 
@@ -291,6 +313,8 @@ export function approvedToast(approveResponse: unknown): string {
  * dimuat ulang, ketika jawaban POST /approve sudah tidak ada.
  */
 export function notQueuedRouteForJob(job: JobChannelInput): NotQueuedRoute | null {
+  // Tentukan tujuan pengiriman dari klasifikasi kanal lowongan.
   const target = approvalDispatchTarget(classifyJobChannel(job));
+  // Hanya manual atau email_direct yang tidak diantrekan; selain itu null.
   return target === "manual" || target === "email_direct" ? target : null;
 }

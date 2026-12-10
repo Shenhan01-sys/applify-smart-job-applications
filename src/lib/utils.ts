@@ -52,5 +52,5 @@ import { twMerge } from "tailwind-merge";
  * bentuk yang bukan string sederhana dan tidak lagi merapikan class dengan benar.
  */
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return twMerge(clsx(inputs)); // gabungkan nama kelas lalu selesaikan bentrok kelas Tailwind
 }

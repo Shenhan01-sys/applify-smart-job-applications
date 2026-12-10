@@ -53,18 +53,18 @@ import { PASSWORD_POLICY_MESSAGE } from "./passwordPolicy.ts";
 // Bentuk galat yang mungkin datang: `message`, `code`, `status`, `error_description` (OAuth), `details`. Semua `unknown` karena sumbernya beragam dan harus diperiksa
 // tipenya sebelum dipakai.
 interface ErrLike {
-  message?: unknown;
-  code?: unknown;
-  status?: unknown;
-  error_description?: unknown;
-  details?: unknown;
+  message?: unknown; // pesan galat
+  code?: unknown; // kode galat
+  status?: unknown; // status HTTP
+  error_description?: unknown; // deskripsi galat gaya OAuth
+  details?: unknown; // rincian tambahan
 }
 
 // Hasil penyeragaman: `msg` (pesan huruf kecil), `code` (kode huruf kecil), `status` (kode HTTP bila ada).
 interface Norm {
-  msg: string;
-  code: string;
-  status?: number;
+  msg: string; // pesan huruf kecil
+  code: string; // kode huruf kecil
+  status?: number; // status HTTP bila ada
 }
 
 /**
@@ -78,13 +78,16 @@ interface Norm {
  * Kalau diubah: menghapus `toLowerCase()` membuat regex di bawah (yang ditulis huruf kecil) gagal mengenali pesan berhuruf besar.
  */
 function norm(err: unknown): Norm {
+  // Galat berupa teks: dipakai sebagai pesan.
   if (typeof err === "string") return { msg: err.toLowerCase(), code: "" };
+  // Ubah ke objek (null menjadi objek kosong).
   const e = (err ?? {}) as ErrLike;
+  // Pesan mentah dari message, atau error_description, atau string kosong.
   const raw = typeof e.message === "string" && e.message ? e.message : typeof e.error_description === "string" ? e.error_description : "";
   return {
-    msg: raw.toLowerCase(),
-    code: typeof e.code === "string" ? e.code.toLowerCase() : "",
-    status: typeof e.status === "number" ? e.status : undefined,
+    msg: raw.toLowerCase(), // pesan huruf kecil
+    code: typeof e.code === "string" ? e.code.toLowerCase() : "", // kode huruf kecil (kosong bila tidak ada)
+    status: typeof e.status === "number" ? e.status : undefined, // status HTTP bila berupa angka
   };
 }
 
@@ -93,8 +96,8 @@ function norm(err: unknown): Norm {
 const NETWORK = /failed to fetch|networkerror|load failed|network request failed|fetch failed|err_internet|timeout|timed out/;
 // Tiga pesan baku yang dipakai berulang: tanpa koneksi, sesi habis, terlalu banyak percobaan.
 const MSG_NETWORK = "Tidak ada koneksi ke server. Periksa internetmu, lalu coba lagi.";
-const MSG_RELOGIN = "Sesi masuk sudah berakhir. Masuk lagi untuk melanjutkan.";
-const MSG_RATE = "Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit, lalu coba lagi.";
+const MSG_RELOGIN = "Sesi masuk sudah berakhir. Masuk lagi untuk melanjutkan."; // pesan sesi berakhir
+const MSG_RATE = "Terlalu banyak percobaan dalam waktu singkat. Tunggu beberapa menit, lalu coba lagi."; // pesan terlalu banyak percobaan
 
 /**
  * Tebakan murah: pesan yang sudah ditulis tim ini (Indonesia) boleh ditampilkan apa adanya.
@@ -121,8 +124,8 @@ export const AUTH_PROVIDER_LABEL: Record<AuthProvider, string> = { google: "Goog
  */
 /** Penyedia lain yang masih bisa dipakai bila satu penyedia tidak tersedia. */
 const AUTH_PROVIDER_ALTERNATIVE: Record<AuthProvider, string> = {
-  google: "Pakai LinkedIn atau email dan kata sandi.",
-  linkedin: "Pakai Google atau email dan kata sandi.",
+  google: "Pakai LinkedIn atau email dan kata sandi.", // saran alternatif bila Google gagal
+  linkedin: "Pakai Google atau email dan kata sandi.", // saran alternatif bila LinkedIn gagal
 };
 
 // Kunci `sessionStorage` (penyimpanan per tab, hilang saat tab ditutup) tempat penyedia yang dipilih dititipkan sebelum browser pindah ke halaman penyedia.
@@ -134,16 +137,19 @@ const PROVIDER_STORAGE_KEY = "applify_oauth_provider";
  */
 /** Penyedia dari pesan galat (Supabase menyebut nama penyedianya di sebagian pesan); null bila tidak jelas. */
 export function detectAuthProvider(msg: string): AuthProvider | null {
+  // Pesan menyebut LinkedIn.
   if (/linkedin/i.test(msg)) return "linkedin";
+  // Pesan menyebut Google.
   if (/google/i.test(msg)) return "google";
+  // Tidak diketahui: null.
   return null;
 }
 
 // Antarmuka penyimpanan minimal (`getItem`, `setItem`, `removeItem`): `sessionStorage` memenuhinya, dan tes bisa memberi penyimpanan palsu.
 interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
+  getItem(key: string): string | null; // baca nilai kunci
+  setItem(key: string, value: string): void; // simpan nilai kunci
+  removeItem(key: string): void; // hapus nilai kunci
 }
 
 /**
@@ -158,9 +164,10 @@ interface StorageLike {
  * penyedia mana yang gagal (alamat galat dari Supabase tidak menyebutnya). Disimpan di sessionStorage tab ini.
  */
 export function rememberAuthProvider(provider: AuthProvider, storage?: StorageLike | null): void {
-  try {
+  try { // sessionStorage bisa melempar galat (mode privat)
+    // Simpan penyedia login di sessionStorage bila tersedia.
     (storage ?? (typeof sessionStorage === "undefined" ? null : sessionStorage))?.setItem(PROVIDER_STORAGE_KEY, provider);
-  } catch {
+  } catch { // penyimpanan tertutup
     /* penyimpanan tertutup (mode privat): pesan galat cukup memakai kata umum */
   }
 }
@@ -170,10 +177,13 @@ export function rememberAuthProvider(provider: AuthProvider, storage?: StorageLi
  * Efek samping: tidak ada (hanya membaca).
  */
 export function recallAuthProvider(storage?: StorageLike | null): AuthProvider | null {
-  try {
+  try { // sessionStorage bisa melempar galat
+    // Baca penyedia login yang tersimpan.
     const value = (storage ?? (typeof sessionStorage === "undefined" ? null : sessionStorage))?.getItem(PROVIDER_STORAGE_KEY);
+    // Hanya dua nilai sah; selain itu null.
     return value === "google" || value === "linkedin" ? value : null;
-  } catch {
+  } catch { // galat akses penyimpanan
+    // null.
     return null;
   }
 }
@@ -190,62 +200,71 @@ export function recallAuthProvider(storage?: StorageLike | null): AuthProvider |
  * Supabase yang baru cukup menambah satu `if` di sini.
  */
 function matchKnownAuthError(msg: string, code: string, status: number | undefined, who: AuthProvider | null): string | null {
+  // Galat jaringan: pesan tanpa koneksi.
   if (NETWORK.test(msg)) return MSG_NETWORK;
   // Salah email atau kata sandi (kode Supabase `invalid_credentials`). Regex `/invalid login credentials/` untuk versi lama.
   if (code === "invalid_credentials" || /invalid login credentials/.test(msg)) {
-    return 'Email atau kata sandi salah. Periksa lagi ketikanmu. Bila lupa kata sandi, pilih "Lupa kata sandi".';
+    return 'Email atau kata sandi salah. Periksa lagi ketikanmu. Bila lupa kata sandi, pilih "Lupa kata sandi".'; // pesan: email atau kata sandi salah
   }
   // Email belum diverifikasi: pengguna diarahkan membuka email verifikasi (cek spam).
   if (code === "email_not_confirmed" || /email not confirmed/.test(msg)) {
-    return "Email belum diverifikasi. Buka email dari Applify (cek juga folder spam), klik tautan verifikasinya, lalu masuk lagi.";
+    return "Email belum diverifikasi. Buka email dari Applify (cek juga folder spam), klik tautan verifikasinya, lalu masuk lagi."; // pesan: email belum diverifikasi
   }
   // Email sudah terdaftar. `already (been )?registered` cocok dengan "already registered" dan "already been registered" (`(been )?` = kata "been " boleh ada).
   if (code === "user_already_exists" || code === "email_exists" || /already (been )?registered|already exists/.test(msg)) {
-    return 'Email ini sudah terdaftar. Pilih "Masuk", atau "Lupa kata sandi" bila kamu lupa kata sandinya.';
+    return 'Email ini sudah terdaftar. Pilih "Masuk", atau "Lupa kata sandi" bila kamu lupa kata sandinya.'; // pesan: email sudah terdaftar
   }
   // Kata sandi lemah: memakai `PASSWORD_POLICY_MESSAGE` dari passwordPolicy.ts supaya pesan sama dengan aturan formulir.
   if (code === "weak_password" || /password should be at least|password is known to be weak|weak password/.test(msg)) {
-    return PASSWORD_POLICY_MESSAGE;
+    return PASSWORD_POLICY_MESSAGE; // pesan kebijakan kata sandi
   }
+  // Kata sandi baru sama dengan yang lama.
   if (code === "same_password" || /different from the old password/.test(msg)) {
-    return "Kata sandi baru harus berbeda dari kata sandi yang lama.";
+    return "Kata sandi baru harus berbeda dari kata sandi yang lama."; // pesan: harus berbeda
   }
   // Terlalu banyak percobaan (batas laju Supabase) atau status HTTP 429. Pesan baku `MSG_RATE`.
   if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit" || status === 429 || /rate limit|too many requests|for security purposes/.test(msg)) {
-    return MSG_RATE;
+    return MSG_RATE; // pesan batas laju
   }
+  // Format email tidak valid.
   if (code === "email_address_invalid" || /unable to validate email|invalid email|invalid format/.test(msg)) {
-    return "Format email tidak valid. Periksa penulisannya, misalnya nama@email.com.";
+    return "Format email tidak valid. Periksa penulisannya, misalnya nama@email.com."; // pesan: periksa penulisan email
   }
+  // Pendaftaran akun baru ditutup.
   if (code === "signup_disabled" || /signups? not allowed|signups? (are )?disabled/.test(msg)) {
-    return "Pendaftaran akun baru sedang ditutup. Hubungi pengelola aplikasi.";
+    return "Pendaftaran akun baru sedang ditutup. Hubungi pengelola aplikasi."; // pesan: hubungi pengelola
   }
+  // Gagal menyimpan pengguna baru (gangguan server).
   if (/database error saving new user/.test(msg)) {
-    return "Akun belum bisa dibuat karena gangguan di server. Coba lagi beberapa menit lagi. Bila tetap gagal, hubungi pengelola aplikasi.";
+    return "Akun belum bisa dibuat karena gangguan di server. Coba lagi beberapa menit lagi. Bila tetap gagal, hubungi pengelola aplikasi."; // pesan: coba lagi nanti
   }
   // Penyedia login (Google/LinkedIn) belum diaktifkan di Supabase. Bila penyedianya terdeteksi, pesan menyebut namanya dan menyarankan penyedia lain. `who ? a : b` = ternary.
   if (code === "provider_disabled" || /provider is not enabled|unsupported provider/.test(msg)) {
+    // Penyedia login dimatikan: pesan menyebut penyedia bila diketahui.
     return who
-      ? `Masuk dengan ${AUTH_PROVIDER_LABEL[who]} belum diaktifkan di aplikasi ini. ${AUTH_PROVIDER_ALTERNATIVE[who]}`
-      : "Masuk dengan akun pihak ketiga belum diaktifkan di aplikasi ini. Pakai email dan kata sandi.";
+      ? `Masuk dengan ${AUTH_PROVIDER_LABEL[who]} belum diaktifkan di aplikasi ini. ${AUTH_PROVIDER_ALTERNATIVE[who]}` // pesan dengan nama penyedia dan saran alternatif
+      : "Masuk dengan akun pihak ketiga belum diaktifkan di aplikasi ini. Pakai email dan kata sandi."; // pesan umum bila penyedia tidak diketahui
   }
   // Pengguna menolak atau membatalkan di halaman penyedia (arti umum kode access_denied pada OAuth). Pesannya netral, bukan galat.
   if (code === "access_denied" || /access_denied|access denied|user cancel/.test(msg)) {
+    // Pengguna membatalkan proses masuk.
     return who
-      ? `Proses masuk dengan ${AUTH_PROVIDER_LABEL[who]} dibatalkan. Coba lagi bila kamu ingin melanjutkan.`
-      : "Proses masuk dibatalkan. Coba lagi bila kamu ingin melanjutkan.";
+      ? `Proses masuk dengan ${AUTH_PROVIDER_LABEL[who]} dibatalkan. Coba lagi bila kamu ingin melanjutkan.` // pesan dengan nama penyedia
+      : "Proses masuk dibatalkan. Coba lagi bila kamu ingin melanjutkan."; // pesan umum
   }
   // Tautan verifikasi atau reset kedaluwarsa atau sudah dipakai. Regex `link.*expired|expired.*link` = kata "link" dan "expired" dalam urutan apa pun (`.*` = karakter apa saja, berapa pun).
   if (code === "otp_expired" || /otp_expired|token has expired|link.*expired|expired.*link/.test(msg)) {
-    return "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru, lalu buka tautan itu segera.";
+    return "Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru, lalu buka tautan itu segera."; // pesan: tautan kedaluwarsa atau sudah dipakai
   }
   // Sesi hilang atau token tidak berlaku: pengguna diminta masuk lagi (`MSG_RELOGIN`).
   if (code === "session_not_found" || code === "bad_jwt" || /jwt expired|invalid jwt|refresh token|session (missing|not found)|auth session missing/.test(msg)) {
-    return MSG_RELOGIN;
+    return MSG_RELOGIN; // pesan: sesi berakhir
   }
+  // Akun tidak ditemukan: pesan.
   if (code === "user_not_found") return "Akun dengan email itu tidak ditemukan. Periksa penulisannya atau daftar akun baru.";
   // Galat server (status 500 ke atas) yang tidak dikenali secara khusus.
   if (status !== undefined && status >= 500) return "Server sedang bermasalah. Coba lagi beberapa menit lagi.";
+  // Tidak dikenali: null (pemanggil memakai kalimat cadangan).
   return null;
 }
 
@@ -261,11 +280,17 @@ function matchKnownAuthError(msg: string, code: string, status: number | undefin
  */
 /** Galat dari supabase.auth: masuk, daftar, OAuth (Google atau LinkedIn), reset kata sandi. */
 export function describeAuthError(err: unknown, fallback = "Proses akun belum berhasil. Coba lagi.", provider?: AuthProvider | null): string {
+  // Normalkan galat menjadi msg, code, dan status.
   const { msg, code, status } = norm(err);
+  // Penyedia dari argumen, atau dideteksi dari pesan.
   const who = provider ?? detectAuthProvider(msg);
+  // Cocokkan dengan galat auth yang dikenal.
   const matched = matchKnownAuthError(msg, code, status, who);
+  // Ada kecocokan: pakai pesannya.
   if (matched) return matched;
+  // Bila pesan asli sudah berbahasa Indonesia: tampilkan apa adanya.
   if (msg && looksIndonesian(msg)) return String((err as ErrLike).message);
+  // Selain itu pakai kalimat cadangan.
   return fallback;
 }
 
@@ -283,15 +308,18 @@ export function describeAuthError(err: unknown, fallback = "Proses akun belum be
  * URL browser dan tidak tepercaya, sehingga tidak boleh dipantulkan apa adanya walau memuat kata Indonesia.
  */
 export function describeOAuthCallbackError(
-  params: { error?: string | null; errorCode?: string | null; errorDescription?: string | null },
-  fallback = "Proses masuk tidak berhasil. Kembali ke halaman masuk lalu coba lagi.",
-  provider?: AuthProvider | null,
-): string {
+  params: { error?: string | null; errorCode?: string | null; errorDescription?: string | null }, // parameter hasil callback OAuth di URL
+  fallback = "Proses masuk tidak berhasil. Kembali ke halaman masuk lalu coba lagi.", // kalimat cadangan
+  provider?: AuthProvider | null, // penyedia login (opsional)
+): string { // hasilnya teks pesan
+  // Normalkan: kode dan pesan diambil dari parameter callback.
   const { msg, code, status } = norm({
-    code: params.errorCode ?? params.error ?? "",
-    message: params.errorDescription ?? params.error ?? "",
+    code: params.errorCode ?? params.error ?? "", // kode galat (errorCode, atau error)
+    message: params.errorDescription ?? params.error ?? "", // pesan galat (errorDescription, atau error)
   });
+  // Penyedia dari argumen atau dari pesan.
   const who = provider ?? detectAuthProvider(msg);
+  // Pakai pesan yang cocok; bila tidak ada, kalimat cadangan.
   return matchKnownAuthError(msg, code, status, who) ?? fallback;
 }
 
@@ -309,33 +337,45 @@ export function describeOAuthCallbackError(
  */
 /** Galat umum dari Supabase (basis data, Edge Function) dan jaringan. */
 export function describeError(err: unknown, fallback = "Terjadi kesalahan. Coba lagi."): string {
+  // Normalkan galat.
   const { msg, code, status } = norm(err);
 
   // Galat jaringan dicek lebih dulu karena paling umum dan tidak punya kode/status.
   if (NETWORK.test(msg)) return MSG_NETWORK;
+  // Status 401, kode PostgREST pgrst301, atau pesan token tidak valid: sesi berakhir.
   if (status === 401 || code === "pgrst301" || /invalid token|missing auth token|jwt expired|invalid jwt|not authenticated|auth session missing/.test(msg)) {
-    return MSG_RELOGIN;
+    return MSG_RELOGIN; // pesan sesi berakhir
   }
+  // Kuota bulanan habis.
   if (/kuota bulanan habis/.test(msg)) {
-    return "Kuota draf AI bulan ini sudah habis. Kuota dihitung per bulan dan akan direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan mengelola lamaran yang sudah ada.";
+    return "Kuota draf AI bulan ini sudah habis. Kuota dihitung per bulan dan akan direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan mengelola lamaran yang sudah ada."; // pesan kuota habis
   }
+  // Status 429 atau pesan batas laju: pesan batas laju.
   if (status === 429 || /rate limit|too many requests/.test(msg)) return MSG_RATE;
+  // Kode Postgres 42501 (izin ditolak) atau pesan row-level security: tidak ada izin.
   if (code === "42501" || /row-level security|permission denied/.test(msg)) {
-    return "Kamu tidak punya izin untuk tindakan ini. Masuk lagi, lalu coba sekali lagi.";
+    return "Kamu tidak punya izin untuk tindakan ini. Masuk lagi, lalu coba sekali lagi."; // pesan tidak punya izin
   }
+  // Kode Postgres 23505 (duplikat kunci): data sudah ada.
   if (code === "23505" || /duplicate key/.test(msg)) return "Data ini sudah ada, jadi tidak disimpan dua kali.";
+  // Data tidak ditemukan (status 404 atau pesan tertentu).
   if (/job not found|assessment not found/.test(msg) || status === 404) {
-    return "Data yang dicari tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman lalu coba lagi.";
+    return "Data yang dicari tidak ditemukan. Mungkin sudah dihapus; muat ulang halaman lalu coba lagi."; // pesan tidak ditemukan
   }
+  // AI belum dikonfigurasi di server.
   if (/ai not configured/.test(msg)) {
-    return "Layanan AI belum siap di server. Ini masalah konfigurasi, bukan kesalahanmu. Hubungi pengelola aplikasi.";
+    return "Layanan AI belum siap di server. Ini masalah konfigurasi, bukan kesalahanmu. Hubungi pengelola aplikasi."; // pesan masalah konfigurasi
   }
+  // Layanan AI gagal (status 502 atau 503, atau pesan tertentu).
   if (/ai generation failed|non-2xx|failed to save draft|quota (check|update) failed/.test(msg) || status === 502 || status === 503) {
-    return "Layanan AI sedang sibuk atau tidak menjawab. Coba lagi beberapa menit lagi.";
+    return "Layanan AI sedang sibuk atau tidak menjawab. Coba lagi beberapa menit lagi."; // pesan layanan AI sibuk
   }
+  // Galat server (500 ke atas): pesan umum.
   if (status !== undefined && status >= 500) return "Server sedang bermasalah. Coba lagi beberapa menit lagi.";
   // Bila tidak ada pola yang cocok: ambil `message` mentah (`?.` aman bila err null) dan tampilkan hanya bila terlihat berbahasa Indonesia.
   const raw = (err as ErrLike | null)?.message;
+  // Bila pesan asli berbahasa Indonesia: tampilkan.
   if (typeof raw === "string" && raw && looksIndonesian(raw)) return raw;
+  // Selain itu pakai kalimat cadangan.
   return fallback;
 }

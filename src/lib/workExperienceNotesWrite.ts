@@ -62,7 +62,7 @@ let notesUnsupportedAt: number | null = null;
  */
 /** Hapus ingatan "kolom notes belum ada" (untuk pengujian). */
 export function resetWorkExperienceNotesWriteCache(): void {
-  notesUnsupportedAt = null;
+  notesUnsupportedAt = null; // lupakan catatan kolom tidak didukung
 }
 
 /**
@@ -73,12 +73,12 @@ export function resetWorkExperienceNotesWriteCache(): void {
  * Efek samping: menghapus ingatan bila kedaluwarsa.
  */
 function notesKnownUnsupported(now: number): boolean {
-  if (notesUnsupportedAt === null) return false;
-  if (now - notesUnsupportedAt >= WORK_EXP_NOTES_UNSUPPORTED_TTL_MS) {
-    notesUnsupportedAt = null;
-    return false;
+  if (notesUnsupportedAt === null) return false; // belum pernah ketahuan tidak didukung: false
+  if (now - notesUnsupportedAt >= WORK_EXP_NOTES_UNSUPPORTED_TTL_MS) { // catatan sudah lebih dari lima menit
+    notesUnsupportedAt = null; // hapus catatan agar dicoba lagi
+    return false; // dianggap didukung lagi
   }
-  return true;
+  return true; // masih dalam masa catatan: tidak didukung
 }
 
 /**
@@ -96,11 +96,11 @@ function notesKnownUnsupported(now: number): boolean {
  * dibuang dan ditandai tidak didukung.
  */
 export function isMissingWorkExpNotesError(error: { code?: string; message?: string } | null | undefined): boolean {
-  if (!error) return false;
-  const code = String(error.code ?? "");
-  const msg = String(error.message ?? "");
-  const columnError = code === "42703" || code === "PGRST204" || /does not exist|schema cache/i.test(msg);
-  return columnError && /\bnotes\b/i.test(msg);
+  if (!error) return false; // tanpa galat: bukan kasus ini
+  const code = String(error.code ?? ""); // kode galat
+  const msg = String(error.message ?? ""); // pesan galat
+  const columnError = code === "42703" || code === "PGRST204" || /does not exist|schema cache/i.test(msg); // kolom tidak ada menurut kode Postgres atau PostgREST, atau pesan
+  return columnError && /\bnotes\b/i.test(msg); // galat harus menyebut kolom notes
 }
 
 /**
@@ -121,14 +121,14 @@ export function isMissingWorkExpNotesError(error: { code?: string; message?: str
  * yang tidak terkait `notes` akan diulang percuma.
  */
 export async function writeWorkExperienceWithNotesFallback<
-  D extends object,
-  T extends { data: unknown; error: { message?: string; code?: string } | null },
->(
-  data: D,
-  runFull: () => PromiseLike<T>,
-  runWithoutNotes: (stripped: Omit<D, "notes">) => PromiseLike<T>,
-  now: number = Date.now(),
-): Promise<T> {
+  D extends object, // tipe data baris
+  T extends { data: unknown; error: { message?: string; code?: string } | null }, // tipe hasil penulisan
+>( // parameter fungsi
+  data: D, // data yang ditulis
+  runFull: () => PromiseLike<T>, // fungsi penulisan lengkap
+  runWithoutNotes: (stripped: Omit<D, "notes">) => PromiseLike<T>, // fungsi penulisan tanpa kolom notes
+  now: number = Date.now(), // waktu sekarang
+): Promise<T> { // hasil penulisan
   // Operator `in` memeriksa apakah objek punya kunci "notes". Bila payload memang tidak membawa catatan (mis. update kolom lain), tidak ada yang perlu dicadangkan.
   if (!("notes" in data)) return runFull();
   // Destructuring dengan rest: `notes: _omit` mengambil nilai `notes` ke variabel `_omit` (sengaja tidak dipakai; awalan garis bawah menandai itu),
@@ -139,10 +139,10 @@ export async function writeWorkExperienceWithNotesFallback<
   if (notesKnownUnsupported(now)) return runWithoutNotes(withoutNotes as Omit<D, "notes">);
   // `await` menunggu panggilan database selesai. Supabase tidak melempar galat; hasilnya objek `{ data, error }`, jadi galat dicek lewat `res.error`.
   const res = await runFull();
-  if (res?.error && isMissingWorkExpNotesError(res.error)) {
+  if (res?.error && isMissingWorkExpNotesError(res.error)) { // gagal karena kolom notes belum ada:
     // Catat waktu sekarang sebagai saat kolom diketahui belum ada (dipakai `notesKnownUnsupported` untuk menghitung kedaluwarsa 5 menit).
     notesUnsupportedAt = now;
-    return runWithoutNotes(withoutNotes as Omit<D, "notes">);
+    return runWithoutNotes(withoutNotes as Omit<D, "notes">); // tulis ulang tanpa kolom notes
   }
-  return res;
+  return res; // selain itu pakai hasil apa adanya
 }

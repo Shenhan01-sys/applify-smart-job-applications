@@ -59,7 +59,7 @@ export type AttachmentKind = "cv" | "cover_letter" | DocumentKind;
  * Satu lampiran yang direncanakan: jenis, label untuk pengguna, dan nama berkas yang dilihat rekruter.
  */
 export interface PlannedAttachment {
-  kind: AttachmentKind;
+  kind: AttachmentKind; // jenis lampiran
   /** Teks untuk pengguna, mis. "CV (CV-Budi-Uji.pdf)" atau "Cover letter (PDF)". */
   label: string;
   /** Nama berkas yang dilihat rekruter. */
@@ -75,17 +75,17 @@ export type AttachmentWarningCode = "no_cv" | "cv_not_on_approval" | "document_m
  * Satu peringatan: kode, jenis lampiran yang bermasalah, dan pesan untuk pengguna.
  */
 export interface AttachmentWarning {
-  code: AttachmentWarningCode;
-  kind: AttachmentKind;
-  message: string;
+  code: AttachmentWarningCode; // kode peringatan
+  kind: AttachmentKind; // jenis lampiran terkait
+  message: string; // pesan peringatan
 }
 
 /**
  * Hasil perencanaan: `items` (lampiran yang akan dikirim), `warnings`, dan `noCv` (email akan terkirim tanpa CV).
  */
 export interface AttachmentPlan {
-  items: PlannedAttachment[];
-  warnings: AttachmentWarning[];
+  items: PlannedAttachment[]; // lampiran yang akan dikirim
+  warnings: AttachmentWarning[]; // peringatan (misalnya CV tidak ada)
   /** Email akan terkirim tanpa CV. */
   noCv: boolean;
 }
@@ -98,7 +98,7 @@ export interface AttachmentPlan {
 // `transcripts?(?![a-z])` kata "transcript(s)" yang TIDAK diikuti huruf (negative lookahead `(?!...)`, mencegah "transcription"); `transkrip(?![a-z])`; `academic\s+records?`; `grade\s+reports?`;
 // `rekap(?:itulasi)?\s+nilai`; `kartu\s+hasil\s+studi`; `\bkhs\b` (KHS = Kartu Hasil Studi). `\s+` = satu atau lebih spasi; `?` = opsional; `(?:...)` = kelompok tanpa penangkapan.
 const TRANSCRIPT_TERMS =
-  String.raw`transcripts?(?![a-z])|transkrip(?![a-z])|academic\s+records?|grade\s+reports?|rekap(?:itulasi)?\s+nilai|kartu\s+hasil\s+studi|\bkhs\b`;
+  String.raw`transcripts?(?![a-z])|transkrip(?![a-z])|academic\s+records?|grade\s+reports?|rekap(?:itulasi)?\s+nilai|kartu\s+hasil\s+studi|\bkhs\b`; // istilah transkrip (regex dalam teks mentah)
 // Pola kata kunci portofolio: `porto?folio` (cocok "portfolio" dan "portofolio" karena `o?` = huruf o opsional), `work\s+samples?`, `contoh\s+karya`.
 const PORTFOLIO_TERMS = String.raw`porto?folio|work\s+samples?|contoh\s+karya`;
 /**
@@ -110,14 +110,14 @@ const PORTFOLIO_TERMS = String.raw`porto?folio|work\s+samples?|contoh\s+karya`;
  */
 /** "Portfolio Manager", "investment portfolio", "manajemen portofolio": bukan permintaan berkas portofolio pelamar. */
 const PORTFOLIO_OTHER_SENSE = new RegExp(
-  String.raw`(?:investment|project|product|loan|credit|client|fund|asset|equity|risk|bond|insurance)\s+porto?folios?` +
-    String.raw`|porto?folios?\s+(?:manage\w*|analy\w+|compan\w+|risk|construction|optimi\w+|holdings?)` +
-    String.raw`|(?:manajemen|manajer|analis|pengelola)\s+porto?folio`,
-  "gi"
+  String.raw`(?:investment|project|product|loan|credit|client|fund|asset|equity|risk|bond|insurance)\s+porto?folios?` + // pola istilah portofolio dalam arti lain (investasi, proyek, dan lainnya)
+    String.raw`|porto?folios?\s+(?:manage\w*|analy\w+|compan\w+|risk|construction|optimi\w+|holdings?)` + // portofolio diikuti kata manajemen atau analisis
+    String.raw`|(?:manajemen|manajer|analis|pengelola)\s+porto?folio`, // manajer atau analis portofolio
+  "gi" // flag: g = semua kecocokan, i = tidak peka huruf besar-kecil
 );
 // Dua regex siap pakai dari pola di atas, tanpa membedakan huruf besar kecil (flag `i`). `new RegExp(string, flag)` membuat regex dari teks. Tidak memakai flag `g` supaya `.test()` tidak menyimpan posisi antar pemanggilan.
 const TRANSCRIPT_RE = new RegExp(TRANSCRIPT_TERMS, "i");
-const PORTFOLIO_RE = new RegExp(PORTFOLIO_TERMS, "i");
+const PORTFOLIO_RE = new RegExp(PORTFOLIO_TERMS, "i"); // regex portofolio (tanpa arti lain)
 // Batas 30.000 karakter teks lowongan yang dicocokkan (`30_000` = pemisah angka agar terbaca), melindungi dari teks sangat panjang yang memperlambat regex.
 const MAX_TEXT_CHARS = 30_000;
 
@@ -132,14 +132,22 @@ const MAX_TEXT_CHARS = 30_000;
  */
 /** Teks satu baris lowongan (string, larik, atau objek) digabung untuk dicocokkan. */
 export function postingText(...parts: unknown[]): string {
+  // Wadah potongan teks.
   const out: string[] = [];
+  // Fungsi kecil `visit`: kunjungi nilai secara rekursif sampai kedalaman 3.
   const visit = (v: unknown, depth: number) => {
+    // Kosong atau terlalu dalam: berhenti.
     if (v == null || depth > 3) return;
+    // Teks: tambahkan.
     if (typeof v === "string") out.push(v);
+    // Array: kunjungi tiap elemen.
     else if (Array.isArray(v)) v.forEach((x) => visit(x, depth + 1));
+    // Objek: kunjungi tiap nilainya.
     else if (typeof v === "object") Object.values(v as Record<string, unknown>).forEach((x) => visit(x, depth + 1));
   };
+  // Mulai dari tiap argumen.
   parts.forEach((p) => visit(p, 0));
+  // Gabung dengan baris baru dan batasi panjang total.
   return out.join("\n").slice(0, MAX_TEXT_CHARS);
 }
 
@@ -148,6 +156,7 @@ export function postingText(...parts: unknown[]): string {
  */
 /** Judul, deskripsi, persyaratan, dan tanggung jawab lowongan. */
 export function jobPostingText(job: Record<string, unknown> | null | undefined): string {
+  // Gabungkan judul, deskripsi, persyaratan, dan tanggung jawab lowongan.
   return postingText(job?.title, job?.description, job?.requirements, job?.responsibilities);
 }
 
@@ -160,10 +169,15 @@ export function jobPostingText(job: Record<string, unknown> | null | undefined):
  */
 /** Dokumen opsional yang diminta teks lowongan, urutan tetap: transkrip, portofolio. */
 export function documentsAskedFor(text: unknown): DocumentKind[] {
+  // Batasi panjang teks.
   const t = typeof text === "string" ? text.slice(0, MAX_TEXT_CHARS) : "";
+  // Wadah hasil.
   const asked: DocumentKind[] = [];
+  // Ada istilah transkrip: transkrip diminta.
   if (TRANSCRIPT_RE.test(t)) asked.push("transcript");
+  // Ada istilah portofolio (setelah arti lain dibuang): portofolio diminta.
   if (PORTFOLIO_RE.test(t.replace(PORTFOLIO_OTHER_SENSE, " "))) asked.push("portfolio");
+  // Kembalikan daftar dokumen yang diminta.
   return asked;
 }
 
@@ -181,21 +195,29 @@ export function documentsAskedFor(text: unknown): DocumentKind[] {
  */
 /** "Budi Santoso" -> "Budi-Santoso": hanya huruf dan angka ASCII, paling banyak 40 karakter. Kosong bila tak ada yang terpakai. */
 export function applicantSlug(name: unknown): string {
+  // Ubah ke teks.
   return String(name ?? "")
+    // Pisahkan huruf dan tanda aksen (normalisasi NFKD).
     .normalize("NFKD")
+    // Buang tanda aksen.
     .replace(/[̀-ͯ]/g, "")
+    // Ganti karakter selain huruf dan angka dengan tanda hubung.
     .replace(/[^A-Za-z0-9]+/g, "-")
+    // Buang tanda hubung di awal dan akhir.
     .replace(/^-+|-+$/g, "")
+    // Batasi 40 karakter.
     .slice(0, 40)
+    // Buang tanda hubung sisa di akhir.
     .replace(/-+$/g, "");
 }
 
 // Tiga pembentuk nama berkas, mencerminkan worker: CV = `CV-<slug>.<ext>` (atau `CV.<ext>` bila nama kosong); surat = `<slug>-Cover-Letter.pdf`; dokumen = `<slug>-Transcript|Portfolio.<ext>`.
 // Template literal bersarang: `${ ... ? `...` : "..." }` memilih bentuk dengan atau tanpa slug.
 export const cvFileName = (name: unknown, ext: string): string => `${applicantSlug(name) ? `CV-${applicantSlug(name)}` : "CV"}.${ext.toLowerCase()}`;
-export const coverLetterFileName = (name: unknown): string => (applicantSlug(name) ? `${applicantSlug(name)}-Cover-Letter.pdf` : "Cover-Letter.pdf");
+export const coverLetterFileName = (name: unknown): string => (applicantSlug(name) ? `${applicantSlug(name)}-Cover-Letter.pdf` : "Cover-Letter.pdf"); // nama berkas surat: <slug>-Cover-Letter.pdf, atau Cover-Letter.pdf bila nama kosong
+// Nama berkas dokumen tambahan: <slug>-Transcript atau Portfolio plus ekstensi.
 export const documentFileName = (kind: DocumentKind, name: unknown, ext: string): string =>
-  `${applicantSlug(name) ? `${applicantSlug(name)}-` : ""}${kind === "transcript" ? "Transcript" : "Portfolio"}.${ext.toLowerCase()}`;
+  `${applicantSlug(name) ? `${applicantSlug(name)}-` : ""}${kind === "transcript" ? "Transcript" : "Portfolio"}.${ext.toLowerCase()}`; // gabungan slug, jenis, dan ekstensi huruf kecil
 
 /**
  * Ekstensi CV dari tautan bertanda tangan.
@@ -207,24 +229,31 @@ export const documentFileName = (kind: DocumentKind, name: unknown, ext: string)
  */
 /** Ekstensi CV dari tautan bertanda tangan; "pdf" bila tautan tak menyebutnya (worker memakai tipe isi berkas). Null: bukan tautan https. */
 export function resumeExtFromUrl(url: unknown): string | null {
+  // Bukan teks atau kosong: tidak ada ekstensi.
   if (typeof url !== "string" || url.trim() === "") return null;
+  // Variabel hasil parse.
   let parsed: URL;
-  try {
+  try { // new URL melempar galat bila URL tidak valid
+    // Parse URL.
     parsed = new URL(url.trim());
-  } catch {
+  } catch { // URL tidak valid
+    // null.
     return null;
   }
+  // Hanya https yang dipakai.
   if (parsed.protocol !== "https:") return null;
+  // Ambil ekstensi pdf, doc, atau docx dari jalur; bila tidak ada, anggap pdf.
   return /\.(pdf|docx?)$/i.exec(parsed.pathname)?.[1].toLowerCase() ?? "pdf";
 }
 
 // Tiga tabel teks: kata benda (dalam kalimat), label pendek (judul), dan label lengkap per jenis lampiran.
 const DOC_NOUN: Record<DocumentKind, string> = { transcript: "transkrip nilai", portfolio: "portofolio" };
-const DOC_LABEL: Record<DocumentKind, string> = { transcript: "Transkrip nilai", portfolio: "Portofolio" };
-const KIND_LABEL: Record<AttachmentKind, string> = { cv: "CV", cover_letter: "Cover letter (PDF)", transcript: DOC_LABEL.transcript, portfolio: DOC_LABEL.portfolio };
+const DOC_LABEL: Record<DocumentKind, string> = { transcript: "Transkrip nilai", portfolio: "Portofolio" }; // label pendek per jenis dokumen
+const KIND_LABEL: Record<AttachmentKind, string> = { cv: "CV", cover_letter: "Cover letter (PDF)", transcript: DOC_LABEL.transcript, portfolio: DOC_LABEL.portfolio }; // label lengkap per jenis lampiran
 
 // Dua pesan peringatan CV. Yang kedua dipakai bila CV ada di profil tetapi diunggah SESUDAH draf diajukan, jadi tidak ikut di persetujuan ini.
 export const NO_CV_WARNING = "Kamu belum mengunggah CV; email terkirim tanpa CV.";
+// Peringatan: CV ada di profil tetapi belum ikut di persetujuan.
 export const CV_NOT_ON_APPROVAL_WARNING =
   "CV di profilmu belum ikut di persetujuan ini (diunggah sesudah draf diajukan), jadi email terkirim tanpa CV. Ajukan draf lagi dari halaman Lowongan agar CV terlampir.";
 
@@ -237,16 +266,16 @@ const labelOf = (kind: AttachmentKind, filename: string): string => (kind === "c
  */
 export interface PlanInput {
   /** `approval_requests.resume_url` (tautan bertanda tangan). Kosong: persetujuan tidak punya CV. */
-  resumeUrl?: string | null;
+  resumeUrl?: string | null; // tautan CV di persetujuan
   /** Profil punya CV (`profiles.resume_url` sah). Dipakai hanya untuk memilih pesan peringatan. */
-  profileHasCv?: boolean;
+  profileHasCv?: boolean; // profil punya CV
   /** Surat yang disetujui: tanpa isi, tidak ada email (worker menolak), jadi tidak ada PDF surat. */
-  coverLetter?: string | null;
-  applicantName?: string | null;
+  coverLetter?: string | null; // surat yang disetujui
+  applicantName?: string | null; // nama pelamar untuk nama berkas
   /** Judul, deskripsi, dan persyaratan lowongan (jobPostingText). */
-  jobText: string;
+  jobText: string; // teks lowongan
   /** Ekstensi dokumen profil yang tersimpan (pdf, doc, docx), atau null bila tidak ada. */
-  documents: Partial<Record<DocumentKind, string | null>>;
+  documents: Partial<Record<DocumentKind, string | null>>; // ekstensi dokumen tersimpan
 }
 
 /**
@@ -264,38 +293,59 @@ export interface PlanInput {
  */
 /** Daftar lampiran yang direncanakan untuk satu persetujuan, urutan sama dengan pesan: CV, surat, transkrip, portofolio. */
 export function planEmailAttachments(input: PlanInput): AttachmentPlan {
+  // Daftar lampiran.
   const items: PlannedAttachment[] = [];
+  // Daftar peringatan.
   const warnings: AttachmentWarning[] = [];
 
+  // Ekstensi CV dari tautan persetujuan.
   const cvExt = resumeExtFromUrl(input.resumeUrl);
+  // Ada CV di persetujuan:
   if (cvExt) {
+    // Nama berkas CV.
     const filename = cvFileName(input.applicantName, cvExt);
+    // Tambahkan CV.
     items.push({ kind: "cv", filename, label: labelOf("cv", filename) });
+  // Tidak ada CV di persetujuan tetapi ada di profil:
   } else if (input.profileHasCv) {
+    // Peringatan: CV belum ikut persetujuan.
     warnings.push({ code: "cv_not_on_approval", kind: "cv", message: CV_NOT_ON_APPROVAL_WARNING });
+  // Tidak ada CV sama sekali:
   } else {
+    // Peringatan: belum mengunggah CV.
     warnings.push({ code: "no_cv", kind: "cv", message: NO_CV_WARNING });
   }
 
+  // Ada surat yang disetujui: ikut sebagai PDF.
   if (typeof input.coverLetter === "string" && input.coverLetter.trim() !== "") {
+    // Nama berkas surat.
     const filename = coverLetterFileName(input.applicantName);
+    // Tambahkan surat.
     items.push({ kind: "cover_letter", filename, label: labelOf("cover_letter", filename) });
   }
 
+  // Untuk tiap dokumen yang diminta lowongan:
   for (const kind of documentsAskedFor(input.jobText)) {
+    // Ekstensi dokumen di profil.
     const ext = input.documents[kind];
+    // Ada: tambahkan lampiran.
     if (ext) {
+      // Nama berkas dokumen.
       const filename = documentFileName(kind, input.applicantName, ext);
+      // Tambahkan.
       items.push({ kind, filename, label: labelOf(kind, filename) });
+    // Tidak ada: peringatan.
     } else {
+      // Peringatan dokumen belum ada.
       warnings.push({
-        code: "document_missing",
-        kind,
-        message: `Lowongan ini tampaknya meminta ${DOC_NOUN[kind]}, tetapi belum ada di profilmu; email terkirim tanpa ${DOC_NOUN[kind]}.`,
+        code: "document_missing", // kode peringatan
+        kind, // jenis dokumen
+        message: `Lowongan ini tampaknya meminta ${DOC_NOUN[kind]}, tetapi belum ada di profilmu; email terkirim tanpa ${DOC_NOUN[kind]}.`, // pesan peringatan
       });
     }
   }
 
+  // Kembalikan rencana; noCv true bila tidak ada CV.
   return { items, warnings, noCv: !cvExt };
 }
 
@@ -307,35 +357,36 @@ export function planEmailAttachments(input: PlanInput): AttachmentPlan {
  * Satu lampiran yang tercatat benar-benar terlampir: jenis dan nama berkas.
  */
 export interface SentAttachment {
-  kind: AttachmentKind;
-  filename: string;
+  kind: AttachmentKind; // jenis lampiran
+  filename: string; // nama berkas
 }
 
 /**
  * Satu lampiran yang tidak terlampir, beserta alasan: `no_cv` (belum diunggah), `unavailable` (tidak bisa diambil), `size_cap` (melebihi batas ukuran).
  */
 export interface NotSentAttachment {
-  kind: AttachmentKind;
-  reason: "no_cv" | "unavailable" | "size_cap";
+  kind: AttachmentKind; // jenis lampiran
+  reason: "no_cv" | "unavailable" | "size_cap"; // alasan tidak terlampir
 }
 
 /**
  * Ringkasan pasca kirim: `attached` (terlampir) dan `notAttached` (tidak terlampir).
  */
 export interface SentAttachments {
-  attached: SentAttachment[];
-  notAttached: NotSentAttachment[];
+  attached: SentAttachment[]; // lampiran yang terkirim
+  notAttached: NotSentAttachment[]; // lampiran yang tidak terkirim
 }
 
 // Daftar jenis dan alasan yang sah, untuk memeriksa data log (yang bisa rusak atau berasal dari versi worker lama). `NotSentAttachment["reason"]` = tipe bidang `reason` dari antarmuka itu (indexed access type).
 const KINDS: readonly AttachmentKind[] = ["cv", "cover_letter", "transcript", "portfolio"];
-const REASONS: readonly NotSentAttachment["reason"][] = ["no_cv", "unavailable", "size_cap"];
+const REASONS: readonly NotSentAttachment["reason"][] = ["no_cv", "unavailable", "size_cap"]; // alasan sah: CV tidak ada
 
 /**
  * Membersihkan nama berkas dari log sebelum ditampilkan sebagai teks: karakter kontrol diganti spasi, dipangkas, dan dipotong 120 karakter.
  * Regex `[\u0000-\u001f\u007f-\u009f]` = karakter kontrol C0 dan C1 (kode 0 sampai 31, dan 127 sampai 159).
  */
 /** Nama berkas dari log ditampilkan sebagai teks: karakter kontrol dibuang, panjang dibatasi. */
+// Nama berkas dibersihkan (karakter kontrol dibuang).
 const safeName = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").trim().slice(0, 120);
 
 /**
@@ -352,22 +403,36 @@ const safeName = (v: unknown): string => String(v ?? "").replace(/[\u0000-\u001f
  * sebelum fitur lampiran). Isi yang bentuknya salah diabaikan, tidak pernah melempar.
  */
 export function parseSentAttachments(details: unknown): SentAttachments | null {
+  // Ambil details sebagai objek bila berupa objek.
   const d = details && typeof details === "object" ? (details as Record<string, unknown>) : null;
+  // Tanpa daftar attachments: null.
   if (!d || !Array.isArray(d.attachments)) return null;
+  // Wadah lampiran terkirim.
   const attached: SentAttachment[] = [];
+  // Telusuri tiap butir.
   for (const a of d.attachments) {
+    // Jenis lampiran.
     const kind = (a as any)?.kind;
+    // Nama berkas yang sudah dibersihkan.
     const filename = safeName((a as any)?.filename);
+    // Simpan hanya jenis sah dengan nama tidak kosong.
     if (KINDS.includes(kind) && filename) attached.push({ kind, filename });
   }
+  // Wadah lampiran yang tidak terkirim.
   const notAttached: NotSentAttachment[] = [];
+  // Ada daftar dropped:
   if (Array.isArray(d.dropped)) {
+    // Telusuri tiap butir.
     for (const x of d.dropped) {
+      // Jenis.
       const kind = (x as any)?.kind;
+      // Alasan.
       const reason = (x as any)?.reason;
+      // Simpan hanya jenis dan alasan yang sah.
       if (KINDS.includes(kind) && REASONS.includes(reason)) notAttached.push({ kind, reason });
     }
   }
+  // Kembalikan keduanya.
   return { attached, notAttached };
 }
 
@@ -376,22 +441,24 @@ export function parseSentAttachments(details: unknown): SentAttachments | null {
  */
 /** "CV (CV-Budi-Uji.pdf), Cover letter (PDF), ..." untuk satu baris status. */
 export function describeSentAttachments(sent: SentAttachments): string {
+  // Gabungkan label tiap lampiran dengan koma.
   return sent.attached.map((a) => labelOf(a.kind, a.filename)).join(", ");
 }
 
 // Kata untuk tiap alasan tidak terlampir. `Record<NotSentAttachment["reason"], string>` memaksa semua alasan punya teks (kalau ada alasan baru, TypeScript menegur).
 const REASON_TEXT: Record<NotSentAttachment["reason"], string> = {
-  no_cv: "belum diunggah",
-  unavailable: "tidak bisa diambil",
-  size_cap: "terlalu besar",
+  no_cv: "belum diunggah", // alasan: CV belum diunggah
+  unavailable: "tidak bisa diambil", // alasan: tidak bisa diambil
+  size_cap: "terlalu besar", // alasan: terlalu besar
 };
 
-const SHORT_LABEL: Record<AttachmentKind, string> = { cv: "CV", cover_letter: "Cover letter", transcript: DOC_LABEL.transcript, portfolio: DOC_LABEL.portfolio };
+const SHORT_LABEL: Record<AttachmentKind, string> = { cv: "CV", cover_letter: "Cover letter", transcript: DOC_LABEL.transcript, portfolio: DOC_LABEL.portfolio }; // label pendek per jenis
 
 /**
  * Teks satu baris untuk lampiran yang tidak terlampir: "CV (belum diunggah), Transkrip nilai (tidak bisa diambil)". Kosong bila semuanya terlampir.
  */
 /** "CV (belum diunggah), Transkrip nilai (tidak bisa diambil)". Kosong bila semuanya terlampir. */
 export function describeNotAttached(sent: SentAttachments): string {
+  // Gabungkan "label (alasan)" tiap lampiran yang tidak terkirim.
   return sent.notAttached.map((n) => `${SHORT_LABEL[n.kind]} (${REASON_TEXT[n.reason]})`).join(", ");
 }

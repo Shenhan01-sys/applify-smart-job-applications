@@ -67,6 +67,7 @@ export const FOLLOW_UP_DAYS = 4;
  *   berubah), dan harus disamakan dengan konstanta di worker/src/lib/applicationStatus.ts.
  */
 export function followUpDueAt(from: Date = new Date(), days: number = FOLLOW_UP_DAYS): string {
+  // Tambahkan hari x 24 jam x 60 menit x 60 detik x 1000 milidetik ke tanggal awal, lalu ubah ke teks ISO.
   return new Date(from.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
@@ -88,19 +89,22 @@ export function followUpDueAt(from: Date = new Date(), days: number = FOLLOW_UP_
 //   null; tanggal tidak terbaca -> null; status follow_up atau tanggal sudah lewat -> "due"; selain itu "scheduled".
 // Kalau diubah: menghapus penjagaan status membuat lamaran draft, ready, responded, closed ikut mendapat lencana.
 export function followUpBadge(
-  app: { status?: string | null; follow_up_scheduled?: string | null; follow_up_sent?: boolean | null },
-  now: Date = new Date()
-): { kind: "due" | "scheduled"; label: string } | null {
+  app: { status?: string | null; follow_up_scheduled?: string | null; follow_up_sent?: boolean | null }, // lamaran: status, jadwal tindak lanjut, dan penanda sudah dikirim
+  now: Date = new Date() // waktu acuan
+): { kind: "due" | "scheduled"; label: string } | null { // hasil: jenis lencana dan labelnya, atau null
+  // Tanpa jadwal atau sudah ditindaklanjuti: tanpa lencana.
   if (!app.follow_up_scheduled || app.follow_up_sent) return null;
+  // Hanya lamaran berstatus submitted atau follow_up.
   if (app.status !== "submitted" && app.status !== "follow_up") return null;
+  // Tanggal jadwal.
   const due = new Date(app.follow_up_scheduled);
   // new Date("teks rusak") tidak melempar galat, tetapi menghasilkan "Invalid Date" yang getTime()-nya NaN.
   if (Number.isNaN(due.getTime())) return null;
-  if (app.status === "follow_up" || due.getTime() <= now.getTime()) return { kind: "due", label: "Saatnya tindak lanjut" };
+  if (app.status === "follow_up" || due.getTime() <= now.getTime()) return { kind: "due", label: "Saatnya tindak lanjut" }; // status follow_up atau jadwal sudah lewat: saatnya tindak lanjut
   // toLocaleDateString("id-ID", ...): format tanggal gaya Indonesia, mis. "13 Des". Opsi day/month mengatur bagian
   // yang ditampilkan ("numeric" = angka tanpa nol di depan, "short" = nama bulan singkat).
   const tanggal = due.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-  return { kind: "scheduled", label: `Tindak lanjut ${tanggal}` };
+  return { kind: "scheduled", label: `Tindak lanjut ${tanggal}` }; // belum jatuh tempo: tampilkan tanggalnya
 }
 
 /** Lencana konfirmasi bila pengguna sudah menandai tindak lanjut selesai. */
@@ -120,6 +124,7 @@ export const FOLLOW_UP_DONE_LABEL = "Sudah ditindaklanjuti";
 // Kalau diubah: bila "follow_up" tidak dikembalikan ke "submitted", kartu tetap di kolom Perlu tindak lanjut walau
 //   pengguna sudah menandai selesai.
 export function nextStatusAfterFollowUpSent(status: string): string {
+  // Dari follow_up kembali ke submitted; status lain tetap.
   return status === "follow_up" ? "submitted" : status;
 }
 
@@ -130,8 +135,10 @@ export function nextStatusAfterFollowUpSent(status: string): string {
 //   draft/ready/closed tidak. Nilai kembali: boolean. Tanpa efek samping.
 // Kalau diubah: menambah status "closed" di bawah memunculkan lencana juga di lamaran yang sudah ditutup.
 export function showFollowUpDoneBadge(
-  app: { status?: string | null; follow_up_sent?: boolean | null } | null | undefined
-): boolean {
+  app: { status?: string | null; follow_up_sent?: boolean | null } | null | undefined // lamaran: status dan penanda tindak lanjut selesai
+): boolean { // hasil true bila lencana tampil
+  // Belum ditindaklanjuti: tidak tampil.
   if (!app?.follow_up_sent) return false;
+  // Tampil hanya untuk status submitted, follow_up, atau responded.
   return app.status === "submitted" || app.status === "follow_up" || app.status === "responded";
 }

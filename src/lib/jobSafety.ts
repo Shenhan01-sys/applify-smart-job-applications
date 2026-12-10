@@ -71,22 +71,22 @@ export type SafetyRiskLevel = "low" | "caution" | "high";
  * lowongan lama, dan tanggal tayang tidak ada.
  */
 export type SafetyFlagCode =
-  | "fee_requested"
-  | "mlm_or_unrealistic"
-  | "freemail_recruiter"
-  | "shortlink_or_messaging"
-  | "stale_posting"
-  | "missing_posted_date";
+  | "fee_requested" // kode: pungutan biaya
+  | "mlm_or_unrealistic" // kode: pola MLM atau penghasilan tidak wajar
+  | "freemail_recruiter" // kode: email rekruter memakai domain gratis
+  | "shortlink_or_messaging" // kode: tautan pendek atau chat langsung
+  | "stale_posting" // kode: lowongan sudah lama
+  | "missing_posted_date"; // kode: tanggal tayang tidak ada
 
 /**
  * JobSafetyFlag: satu peringatan siap tampil. severity: "high" dan "caution" menaikkan tingkat risiko; "info" hanya
  * informasi (tidak menaikkan). label = judul pendek, detail = penjelasan satu atau dua kalimat untuk pengguna.
  */
 export interface JobSafetyFlag {
-  code: SafetyFlagCode;
-  severity: "caution" | "high" | "info";
-  label: string;
-  detail: string;
+  code: SafetyFlagCode; // kode jenis peringatan
+  severity: "caution" | "high" | "info"; // tingkat: high dan caution menaikkan risiko, info hanya informasi
+  label: string; // judul pendek untuk pengguna
+  detail: string; // penjelasan satu atau dua kalimat
 }
 
 /**
@@ -95,18 +95,18 @@ export interface JobSafetyFlag {
  * peringatan atau null bila tidak perlu.
  */
 export interface JobFreshnessInfo {
-  status: "fresh" | "stale" | "unknown";
-  ageDays: number | null;
-  label: string | null;
+  status: "fresh" | "stale" | "unknown"; // fresh, stale, atau unknown
+  ageDays: number | null; // umur dalam hari, null bila tidak diketahui
+  label: string | null; // kalimat peringatan, null bila tidak perlu
   /** Asal tanggal: `posted` = tanggal tayang dari sumber; `saved` = tanggal baris disimpan (cadangan yang sama dengan kartu). */
   source?: "posted" | "saved" | null;
 }
 
 /** JobSafetyReport: keluaran assessJobSafety. riskLevel = tingkat akhir, flags = semua peringatan, freshness = detail umur lowongan. */
 export interface JobSafetyReport {
-  riskLevel: SafetyRiskLevel;
-  flags: JobSafetyFlag[];
-  freshness: JobFreshnessInfo;
+  riskLevel: SafetyRiskLevel; // tingkat risiko akhir
+  flags: JobSafetyFlag[]; // semua peringatan yang terdeteksi
+  freshness: JobFreshnessInfo; // detail umur lowongan
 }
 
 /**
@@ -114,14 +114,14 @@ export interface JobSafetyReport {
  * sumber (portal, impor off-portal, manual) tidak selalu lengkap. Nama kolom sama dengan tabel jobs.
  */
 export interface JobSafetyInput {
-  title?: string | null;
-  company?: string | null;
-  description?: string | null;
-  external_url?: string | null;
-  url?: string | null;
-  apply_url?: string | null;
-  apply_email?: string | null;
-  posted_at?: string | null;
+  title?: string | null; // judul lowongan
+  company?: string | null; // nama perusahaan
+  description?: string | null; // isi deskripsi lowongan
+  external_url?: string | null; // tautan lowongan di situs sumber
+  url?: string | null; // tautan lowongan (kolom url)
+  apply_url?: string | null; // tautan untuk melamar
+  apply_email?: string | null; // email tujuan lamaran
+  posted_at?: string | null; // tanggal tayang dari sumber
   /** Cadangan bila posted_at kosong atau tidak valid, sama seperti tanggal yang dicetak kartu lowongan. */
   created_at?: string | null;
 }
@@ -135,33 +135,33 @@ export const STALE_POSTING_DAYS = 30;
 // in_array() tetapi lebih cepat untuk daftar besar. Dipakai untuk menandai email rekruter yang bukan email perusahaan.
 // Kalau diubah: menambah domain (mis. "icloud.com") membuat email itu ikut diberi peringatan.
 const FREEMAIL_DOMAINS = new Set([
-  "gmail.com",
-  "googlemail.com",
-  "yahoo.com",
-  "yahoo.co.id",
-  "ymail.com",
-  "hotmail.com",
-  "outlook.com",
-  "live.com",
-  "rocketmail.com",
+  "gmail.com", // Gmail
+  "googlemail.com", // nama lain Gmail
+  "yahoo.com", // Yahoo
+  "yahoo.co.id", // Yahoo Indonesia
+  "ymail.com", // Yahoo Mail (alias lama)
+  "hotmail.com", // Hotmail
+  "outlook.com", // Outlook
+  "live.com", // Windows Live
+  "rocketmail.com", // Rocketmail (milik Yahoo)
 ]);
 
 // Daftar host tautan pendek (bit.ly, tinyurl, dll.) dan layanan chat langsung (WhatsApp, Telegram). Tujuan tautan pendek
 // tidak terlihat, dan rekrutmen lewat chat sering dipakai penipu. Dicocokkan persis dengan hostname (tanpa "www.").
 const SHORTLINK_OR_MESSAGING_HOSTS = new Set([
-  "bit.ly",
-  "tinyurl.com",
-  "s.id",
-  "cutt.ly",
-  "rebrand.ly",
-  "shorturl.at",
-  "t.ly",
-  "rb.gy",
-  "wa.me",
-  "api.whatsapp.com",
-  "chat.whatsapp.com",
-  "t.me",
-  "telegram.me",
+  "bit.ly", // Bitly
+  "tinyurl.com", // TinyURL
+  "s.id", // pemendek tautan Indonesia
+  "cutt.ly", // Cuttly
+  "rebrand.ly", // Rebrandly
+  "shorturl.at", // ShortURL
+  "t.ly", // pemendek tautan t.ly
+  "rb.gy", // pemendek tautan rb.gy
+  "wa.me", // tautan chat langsung WhatsApp
+  "api.whatsapp.com", // API WhatsApp
+  "chat.whatsapp.com", // tautan grup WhatsApp
+  "t.me", // tautan Telegram
+  "telegram.me", // nama lain Telegram
 ]);
 
 // FEE_INDICATOR_RE: regex penanda frasa PERMINTAAN BIAYA. Cara membaca:
@@ -174,6 +174,7 @@ const SHORTLINK_OR_MESSAGING_HOSTS = new Set([
 //   transfer\s+(uang|biaya|dana), rekening\s+pribadi, bayar\s+di\s+muka, deposit\s+awal, dipungut\s+biaya = frasa lain
 //   flag i (di akhir)   = huruf besar kecil tidak dibedakan
 const FEE_INDICATOR_RE =
+  // Isi regex penanda biaya (cara baca ada di komentar di atas).
   /\b(biaya\s+(pendaftaran|administrasi|admin|seragam|training|pelatihan|tes|test|materai|registrasi)|uang\s+(pendaftaran|jaminan|muka|deposit)|wajib\s+(transfer|membayar|bayar)|transfer\s+(uang|biaya|dana)|rekening\s+pribadi|bayar\s+di\s+muka|deposit\s+awal|dipungut\s+biaya)\b/i;
 
 // FEE_DISCLAIMER_RE: regex frasa PENYANGKALAN biaya ("tidak dipungut biaya", "bebas biaya", "waspada penipuan"), yang
@@ -183,6 +184,7 @@ const FEE_INDICATOR_RE =
 //   hati-?hati\s+penipuan         = tanda "-?" artinya tanda hubung boleh ada boleh tidak ("hati-hati" atau "hatihati")
 //   gratis, free of charge, no fee, bebas biaya, dilarang meminta, bukan untuk dipungut = frasa sejenis
 const FEE_DISCLAIMER_RE =
+  // Isi regex penyangkalan biaya.
   /\b(tidak\s+(pernah\s+)?(dipungut|memungut|dikenakan|ada|meminta)|tanpa\s+(dipungut\s+)?biaya|bebas\s+biaya|gratis|free\s+of\s+charge|no\s+fee|waspada\s+penipuan|hati-?hati\s+penipuan|dilarang\s+meminta|bukan\s+untuk\s+dipungut)\b/i;
 
 // MLM_OR_UNREALISTIC_RE: regex pola perekrutan berjenjang atau klaim penghasilan tidak wajar. Bagian rumit:
@@ -193,6 +195,7 @@ const FEE_DISCLAIMER_RE =
 //   penghasilan\s+(puluhan|ratusan)\s+juta\s+per\s*(hari|minggu) = "penghasilan puluhan juta per hari"
 //   member get member, rekrut downline, skema piramida, modal awal rp = frasa khas MLM atau investasi bodong
 const MLM_OR_UNREALISTIC_RE =
+  // Isi regex pola MLM atau penghasilan tidak wajar.
   /\b(member\s+get\s+member|rekrut\s+downline|skema\s+piramida|modal\s+awal\s+rp|tanpa\s+ijazah[^.\n]{0,40}(gaji|penghasilan)\s*(rp\s*)?(1\d|2\d|3\d|5\d)\s*(jt|juta)|penghasilan\s+(puluhan|ratusan)\s+juta\s+per\s*(hari|minggu))\b/i;
 
 /**
@@ -212,14 +215,14 @@ const MLM_OR_UNREALISTIC_RE =
  * mana pun akan membatalkan semua penanda biaya dan penipuan lolos lebih mudah.
  */
 function hasFeeRisk(text: string): boolean {
-  if (!text) return false;
-  const clauses = text.split(/[\n.!?;]+/);
-  for (const clause of clauses) {
-    if (!FEE_INDICATOR_RE.test(clause)) continue;
-    if (FEE_DISCLAIMER_RE.test(clause)) continue;
-    return true;
+  if (!text) return false; // kosong: tidak ada risiko
+  const clauses = text.split(/[\n.!?;]+/); // pecah menjadi klausa
+  for (const clause of clauses) { // periksa klausa satu per satu
+    if (!FEE_INDICATOR_RE.test(clause)) continue; // tidak ada penanda biaya: lewati
+    if (FEE_DISCLAIMER_RE.test(clause)) continue; // ada penyangkalan di klausa yang sama: lewati
+    return true; // ada penanda biaya tanpa penyangkal: berisiko
   }
-  return false;
+  return false; // semua klausa aman
 }
 
 /**
@@ -232,8 +235,8 @@ function hasFeeRisk(text: string): boolean {
  * `?? []` = bila tidak ada kecocokan (match mengembalikan null), pakai array kosong. Nilai kembali: string[]. Efek samping: tidak ada.
  */
 function extractUrls(text: string): string[] {
-  if (!text) return [];
-  return (text.match(/https?:\/\/[^\s<>"'\])}`]+/gi) ?? []).map((u) => u.replace(/[.,;:!?)]+$/, ""));
+  if (!text) return []; // teks kosong: tidak ada tautan
+  return (text.match(/https?:\/\/[^\s<>"'\])}`]+/gi) ?? []).map((u) => u.replace(/[.,;:!?)]+$/, "")); // ambil semua tautan lalu buang tanda baca di ujung
 }
 
 /**
@@ -242,10 +245,10 @@ function extractUrls(text: string): string[] {
  * try/catch. Regex /^www\./ = awalan "www." di awal teks. Efek samping: tidak ada.
  */
 function hostOf(rawUrl: string): string {
-  try {
-    return new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
+  try { // coba baca hostname
+    return new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, ""); // hostname huruf kecil tanpa awalan www
+  } catch { // tautan tidak sah
+    return ""; // kembalikan teks kosong
   }
 }
 
@@ -269,28 +272,28 @@ function hostOf(rawUrl: string): string {
  * 86_400_000 diganti, umur dalam hari menjadi salah skala.
  */
 export function assessJobFreshness(
-  postedAt: string | null | undefined,
-  now: Date = new Date(),
-  savedAt?: string | null,
-): JobFreshnessInfo {
+  postedAt: string | null | undefined, // tanggal tayang dari sumber
+  now: Date = new Date(), // waktu sekarang (bisa diganti saat tes)
+  savedAt?: string | null, // tanggal tersimpan di Applify
+): JobFreshnessInfo { // hasil: informasi umur lowongan
   // Tanggal yang dihitung harus tanggal yang dicetak kartu (postedDate: posted_at, lalu created_at).
   const posted = postedDate({ posted_at: postedAt });
-  const shown = posted ?? postedDate({ created_at: savedAt });
-  if (!shown) {
-    return { status: "unknown", ageDays: null, label: "Tanggal tayang tidak tercantum", source: null };
+  const shown = posted ?? postedDate({ created_at: savedAt }); // pakai tanggal tayang, bila kosong pakai tanggal simpan
+  if (!shown) { // tanpa tanggal sama sekali:
+    return { status: "unknown", ageDays: null, label: "Tanggal tayang tidak tercantum", source: null }; // status tidak diketahui
   }
-  const source = posted ? "posted" : "saved";
+  const source = posted ? "posted" : "saved"; // asal tanggal: tayang atau simpan
   // 86_400_000 = 24 jam x 60 menit x 60 detik x 1000 milidetik (garis bawah hanya pemisah angka agar mudah dibaca).
   const ageDays = Math.max(0, Math.floor((now.getTime() - shown.getTime()) / 86_400_000));
-  if (ageDays > STALE_POSTING_DAYS) {
+  if (ageDays > STALE_POSTING_DAYS) { // lebih tua dari batas 30 hari
     // Dari tanggal simpan, jangan mengaku "tayang": tanggal tayang sebenarnya tidak diketahui.
     const label =
-      source === "posted"
-        ? `Tayang ${ageDays} hari lalu (mungkin sudah tutup)`
-        : `Tersimpan ${ageDays} hari lalu (mungkin sudah tutup)`;
-    return { status: "stale", ageDays, label, source };
+      source === "posted" // asal tanggal tayang: kata "Tayang"
+        ? `Tayang ${ageDays} hari lalu (mungkin sudah tutup)` // kalimat untuk tanggal tayang
+        : `Tersimpan ${ageDays} hari lalu (mungkin sudah tutup)`; // kalimat untuk tanggal simpan
+    return { status: "stale", ageDays, label, source }; // kembalikan status lama beserta label
   }
-  return { status: "fresh", ageDays, label: null, source };
+  return { status: "fresh", ageDays, label: null, source }; // kembalikan status segar tanpa label
 }
 
 /**
@@ -315,41 +318,41 @@ export function assessJobFreshness(
 export function assessJobSafety(job: JobSafetyInput, now: Date = new Date()): JobSafetyReport {
   // `job.title ?? ""` : nilai null atau undefined diganti teks kosong; String(...) memastikan hasilnya teks.
   const title = String(job.title ?? "");
-  const desc = String(job.description ?? "");
+  const desc = String(job.description ?? ""); // deskripsi sebagai teks
   // Template literal dengan "\n" (baris baru) agar akhir judul dan awal deskripsi tidak menyatu menjadi kata palsu.
   const combined = `${title}\n${desc}`.trim();
-  const flags: JobSafetyFlag[] = [];
+  const flags: JobSafetyFlag[] = []; // wadah peringatan, mulai kosong
 
-  if (hasFeeRisk(combined)) {
-    flags.push({
-      code: "fee_requested",
-      severity: "high",
-      label: "Indikasi pungutan biaya",
-      detail: "Teks lowongan menyebut biaya pendaftaran, admin, atau transfer. Rekrutmen resmi tidak memungut biaya dari pelamar.",
+  if (hasFeeRisk(combined)) { // ada pungutan biaya tanpa penyangkal:
+    flags.push({ // tambah peringatan
+      code: "fee_requested", // kode peringatan
+      severity: "high", // tingkat tinggi
+      label: "Indikasi pungutan biaya", // judul peringatan
+      detail: "Teks lowongan menyebut biaya pendaftaran, admin, atau transfer. Rekrutmen resmi tidak memungut biaya dari pelamar.", // penjelasan untuk pengguna
     });
   }
 
-  if (MLM_OR_UNREALISTIC_RE.test(combined)) {
-    flags.push({
-      code: "mlm_or_unrealistic",
-      severity: "high",
-      label: "Pola perekrutan tidak wajar",
-      detail: "Teks lowongan mengandung pola modal awal, rekrut downline, atau klaim penghasilan tidak wajar.",
+  if (MLM_OR_UNREALISTIC_RE.test(combined)) { // cocok pola MLM atau penghasilan tidak wajar:
+    flags.push({ // tambah peringatan
+      code: "mlm_or_unrealistic", // kode peringatan
+      severity: "high", // tingkat tinggi
+      label: "Pola perekrutan tidak wajar", // judul peringatan
+      detail: "Teks lowongan mengandung pola modal awal, rekrut downline, atau klaim penghasilan tidak wajar.", // penjelasan untuk pengguna
     });
   }
 
   // Rantai `||` mengambil nilai pertama yang tidak kosong: apply_email (bila teks tidak kosong), kalau tidak email pertama
   // di deskripsi (`[0]` = elemen pertama; undefined bila array kosong), kalau tidak null.
   const email = (typeof job.apply_email === "string" && job.apply_email.trim()) || extractRecruiterEmails(desc, 1)[0] || null;
-  if (email) {
+  if (email) { // ada email tujuan:
     // split("@")[1] = bagian sesudah "@" (domain). `?? ""` menjaga agar tidak undefined bila "@" tidak ada.
     const domain = email.toLowerCase().split("@")[1] ?? "";
-    if (FREEMAIL_DOMAINS.has(domain)) {
-      flags.push({
-        code: "freemail_recruiter",
-        severity: "caution",
-        label: "Email rekruter domain gratis",
-        detail: `Alamat tujuan memakai domain gratis (${domain}). Pastikan identitas perusahaan sebelum mengirim data sensitif.`,
+    if (FREEMAIL_DOMAINS.has(domain)) { // domain termasuk email gratis:
+      flags.push({ // tambah peringatan
+        code: "freemail_recruiter", // kode peringatan
+        severity: "caution", // tingkat sedang
+        label: "Email rekruter domain gratis", // judul peringatan
+        detail: `Alamat tujuan memakai domain gratis (${domain}). Pastikan identitas perusahaan sebelum mengirim data sensitif.`, // penjelasan memuat domainnya
       });
     }
   }
@@ -357,48 +360,48 @@ export function assessJobSafety(job: JobSafetyInput, now: Date = new Date()): Jo
   // Spread `...` memasukkan isi dua array ke satu array. `(u): u is string =>` adalah TYPE GUARD (penjaga tipe): bila fungsi
   // mengembalikan true, TypeScript menganggap `u` bertipe string, sehingga hasil filter bertipe string[] (bukan (string | null | undefined)[]).
   const urls = [
-    ...[job.external_url, job.url, job.apply_url].filter((u): u is string => typeof u === "string" && u.trim() !== ""),
-    ...extractUrls(desc),
+    ...[job.external_url, job.url, job.apply_url].filter((u): u is string => typeof u === "string" && u.trim() !== ""), // tautan dari kolom lowongan yang berisi teks
+    ...extractUrls(desc), // ditambah semua tautan di deskripsi
   ];
   // map(hostOf) mengubah tiap tautan menjadi hostname; find mengambil yang PERTAMA bernilai tidak kosong dan terdaftar berisiko.
   const riskyHost = urls.map(hostOf).find((h) => h && SHORTLINK_OR_MESSAGING_HOSTS.has(h));
-  if (riskyHost) {
-    flags.push({
-      code: "shortlink_or_messaging",
-      severity: "caution",
-      label: "Tautan pendek atau chat langsung",
-      detail: `Lowongan mengarahkan ke ${riskyHost}. Periksa tujuan tautan dan hindari mengirim data sensitif (KTP atau OTP) lewat chat.`,
+  if (riskyHost) { // ada host berisiko:
+    flags.push({ // tambah peringatan
+      code: "shortlink_or_messaging", // kode peringatan
+      severity: "caution", // tingkat sedang
+      label: "Tautan pendek atau chat langsung", // judul peringatan
+      detail: `Lowongan mengarahkan ke ${riskyHost}. Periksa tujuan tautan dan hindari mengirim data sensitif (KTP atau OTP) lewat chat.`, // penjelasan memuat nama host
     });
   }
 
-  const freshness = assessJobFreshness(job.posted_at, now, job.created_at);
-  if (freshness.status === "stale") {
-    flags.push({
-      code: "stale_posting",
-      severity: "caution",
-      label: `Lowongan lama (${freshness.ageDays} hari)`,
+  const freshness = assessJobFreshness(job.posted_at, now, job.created_at); // nilai umur lowongan
+  if (freshness.status === "stale") { // lowongan sudah lama:
+    flags.push({ // tambah peringatan
+      code: "stale_posting", // kode peringatan
+      severity: "caution", // tingkat sedang
+      label: `Lowongan lama (${freshness.ageDays} hari)`, // judul memuat umur
       detail:
-        freshness.source === "saved"
-          ? "Sumber tidak mencantumkan tanggal tayang; umur dihitung dari tanggal lowongan tersimpan di Applify (tanggal yang tampil di kartu), jadi lowongan ini sudah ada lebih dari 30 hari. Pastikan posisi masih dibuka sebelum melamar."
-          : "Lowongan sudah tayang lebih dari 30 hari; pastikan posisi masih dibuka sebelum melamar.",
+        freshness.source === "saved" // tanggal berasal dari tanggal simpan
+          ? "Sumber tidak mencantumkan tanggal tayang; umur dihitung dari tanggal lowongan tersimpan di Applify (tanggal yang tampil di kartu), jadi lowongan ini sudah ada lebih dari 30 hari. Pastikan posisi masih dibuka sebelum melamar." // penjelasan untuk tanggal simpan
+          : "Lowongan sudah tayang lebih dari 30 hari; pastikan posisi masih dibuka sebelum melamar.", // penjelasan untuk tanggal tayang
     });
-  } else if (freshness.status === "unknown") {
-    flags.push({
-      code: "missing_posted_date",
-      severity: "info",
-      label: "Tanggal tayang tidak tercantum",
-      detail: "Sumber lowongan tidak mencantumkan tanggal terbit.",
+  } else if (freshness.status === "unknown") { // tanggal tidak diketahui:
+    flags.push({ // tambah peringatan
+      code: "missing_posted_date", // kode peringatan
+      severity: "info", // tingkat info: tidak menaikkan risiko
+      label: "Tanggal tayang tidak tercantum", // judul peringatan
+      detail: "Sumber lowongan tidak mencantumkan tanggal terbit.", // penjelasan untuk pengguna
     });
   }
 
   // Ternary bersarang: periksa "high" dulu, lalu "caution", selain itu "low". `some` = true bila SETIDAKNYA satu elemen memenuhi syarat.
   const riskLevel: SafetyRiskLevel = flags.some((f) => f.severity === "high")
-    ? "high"
-    : flags.some((f) => f.severity === "caution")
-      ? "caution"
-      : "low";
+    ? "high" // ada peringatan high: risiko tinggi
+    : flags.some((f) => f.severity === "caution") // ada peringatan caution:
+      ? "caution" // risiko sedang
+      : "low"; // selain itu risiko rendah
 
-  return { riskLevel, flags, freshness };
+  return { riskLevel, flags, freshness }; // kembalikan laporan lengkap
 }
 
 /**
@@ -408,5 +411,5 @@ export function assessJobSafety(job: JobSafetyInput, now: Date = new Date()): Jo
  */
 /** True bila lowongan memiliki sinyal risiko tinggi (pungutan biaya atau pola perekrutan tidak wajar). */
 export function isHighRiskJob(job: JobSafetyInput, now: Date = new Date()): boolean {
-  return assessJobSafety(job, now).riskLevel === "high";
+  return assessJobSafety(job, now).riskLevel === "high"; // tinggi bila tingkat risiko akhir adalah high
 }

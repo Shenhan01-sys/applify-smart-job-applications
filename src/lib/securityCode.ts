@@ -73,7 +73,7 @@
 // Kalau diubah: kode situs yang lebih panjang dari CODE_MAX_LENGTH akan ditolak sebelum sampai ke agen; menaikkan batas ini
 // juga memperlonggar validasi dan validCodeLength.
 export const CODE_MIN_LENGTH = 4;
-export const CODE_MAX_LENGTH = 12;
+export const CODE_MAX_LENGTH = 12; // panjang kode maksimum 12
 /** Batas kode per percobaan di backend; dipakai pada teks galat 429. */
 export const MAX_CODES_PER_ATTEMPT = 3;
 // MAX_WAIT_SECONDS: 15 * 60 = 900 detik. Worker menunggu 10 menit, jadi 15 menit adalah pagar pengaman. Bila tanggal
@@ -86,29 +86,31 @@ export const MAX_WAIT_SECONDS = 15 * 60;
 // lebih besar membuat kolom kode terlambat muncul atau hilang.
 /** Muat ulang status agen: 15 detik biasanya, 5 detik selama agen menunggu kode. */
 export const AGENT_POLL_MS = 15_000;
-export const CODE_POLL_MS = 5_000;
+export const CODE_POLL_MS = 5_000; // jarak polling saat kode sedang ditunggu: 5 detik
 
 // Teks tampilan fitur kode keamanan, dikumpulkan di satu tempat supaya komponen AgentSecurityCode.tsx tidak berisi kalimat
 // panjang dan supaya tes bisa memeriksa isinya. Mengubah teks tidak mengubah perilaku.
 
-export const SECURITY_CODE_HEADING = "Masukkan kode keamanan";
+export const SECURITY_CODE_HEADING = "Masukkan kode keamanan"; // judul panel
+// Kalimat pengantar panel kode.
 export const SECURITY_CODE_INTRO =
-  "Cek kotak masuk email yang kamu pakai di Applify (juga folder Spam). Kode hanya diteruskan ke agen untuk lamaran ini, tidak dibaca AI, dan dihapus setelah dipakai.";
-export const SECURITY_CODE_LABEL = "Kode dari email";
-export const SECURITY_CODE_SEND_LABEL = "Kirim kode ke agen";
-export const SECURITY_CODE_SENDING_LABEL = "Mengirim kode...";
-export const SECURITY_CODE_FORWARDED_TEXT = "Kode diteruskan. Agen sedang mengirim lamaran.";
+  "Cek kotak masuk email yang kamu pakai di Applify (juga folder Spam). Kode hanya diteruskan ke agen untuk lamaran ini, tidak dibaca AI, dan dihapus setelah dipakai."; // isi: cek email; kode hanya diteruskan ke agen
+export const SECURITY_CODE_LABEL = "Kode dari email"; // label kolom kode
+export const SECURITY_CODE_SEND_LABEL = "Kirim kode ke agen"; // label tombol kirim
+export const SECURITY_CODE_SENDING_LABEL = "Mengirim kode..."; // label saat mengirim
+export const SECURITY_CODE_FORWARDED_TEXT = "Kode diteruskan. Agen sedang mengirim lamaran."; // teks setelah kode diteruskan
+// Teks bila waktu menunggu kode habis.
 export const SECURITY_CODE_EXPIRED_TEXT =
-  "Waktu menunggu kode habis. Statusnya diperbarui sebentar lagi, lalu kamu bisa menjalankan agen lagi untuk meminta kode baru.";
-export const CODE_RERUN_LABEL = "Jalankan agen lagi";
-export const CODE_RERUN_BUSY_LABEL = "Menjalankan agen...";
-export const CODE_RERUN_STARTED_TEXT = "Agen berjalan lagi. Situs lowongan akan mengirim kode baru ke emailmu.";
+  "Waktu menunggu kode habis. Statusnya diperbarui sebentar lagi, lalu kamu bisa menjalankan agen lagi untuk meminta kode baru."; // isi teks
+export const CODE_RERUN_LABEL = "Jalankan agen lagi"; // label tombol jalankan agen lagi
+export const CODE_RERUN_BUSY_LABEL = "Menjalankan agen..."; // label saat agen dijalankan
+export const CODE_RERUN_STARTED_TEXT = "Agen berjalan lagi. Situs lowongan akan mengirim kode baru ke emailmu."; // teks setelah agen berjalan lagi
 
 // Pesan galat validasi kode. CODE_RANGE_MESSAGE memakai template literal sehingga angka 4 dan 12 ikut berubah bila
 // CODE_MIN_LENGTH atau CODE_MAX_LENGTH diubah.
 export const CODE_EMPTY_MESSAGE = "Masukkan kode dari emailmu.";
-export const CODE_CHARS_MESSAGE = "Kode hanya berisi huruf dan angka.";
-export const CODE_RANGE_MESSAGE = `Kode harus ${CODE_MIN_LENGTH} sampai ${CODE_MAX_LENGTH} huruf atau angka.`;
+export const CODE_CHARS_MESSAGE = "Kode hanya berisi huruf dan angka."; // pesan: kode hanya huruf dan angka
+export const CODE_RANGE_MESSAGE = `Kode harus ${CODE_MIN_LENGTH} sampai ${CODE_MAX_LENGTH} huruf atau angka.`; // pesan: panjang kode di luar rentang
 
 // Spasi (termasuk spasi tanpa putus dan spasi lebar nol dari salinan email) dan tanda hubung/strip bermacam
 // bentuk: "ab12 cd34" dan "AB12-CD34" dihitung sebagai satu kode.
@@ -133,6 +135,7 @@ const SEPARATORS = /[\s​-‍⁠﻿\-‐-―−]+/g;
  */
 /** Kode seperti diketik: spasi dan tanda hubung dibuang, huruf besar kecil dibiarkan (kode bisa membedakannya). */
 export function normaliseCode(raw: unknown): string {
+  // Buang spasi, tanda hubung, dan karakter tak terlihat; bukan teks menjadi string kosong.
   return typeof raw === "string" ? raw.replace(SEPARATORS, "") : "";
 }
 
@@ -145,6 +148,7 @@ export function normaliseCode(raw: unknown): string {
  */
 /** Panjang kode dari worker bila masuk akal (bilangan bulat 4 sampai 12), selain itu null (tidak diketahui). */
 export function validCodeLength(value: unknown): number | null {
+  // Hanya bilangan bulat dalam rentang panjang yang sah; selain itu null.
   return typeof value === "number" && Number.isInteger(value) && value >= CODE_MIN_LENGTH && value <= CODE_MAX_LENGTH ? value : null;
 }
 
@@ -153,7 +157,7 @@ export function validCodeLength(value: unknown): number | null {
  * sebagai isi permintaan); `message` = pesan untuk pengguna bila gagal (kosong bila lolos).
  */
 export interface CodeCheck {
-  ok: boolean;
+  ok: boolean; // kode lolos pemeriksaan
   /** Kode yang sudah dirapikan (normaliseCode); dipakai sebagai isi permintaan bila ok. */
   code: string;
   /** Pesan untuk pengguna bila tidak ok; kosong bila ok. */
@@ -178,12 +182,19 @@ export interface CodeCheck {
  */
 /** Periksa kode: 4 sampai 12 huruf atau angka, dan tepat sepanjang `length` bila panjangnya diketahui. */
 export function validateCode(raw: unknown, length?: number | null): CodeCheck {
+  // Rapikan kode.
   const code = normaliseCode(raw);
+  // Kosong: pesan wajib diisi.
   if (!code) return { ok: false, code, message: CODE_EMPTY_MESSAGE };
+  // Hanya huruf dan angka: selain itu pesan karakter.
   if (!/^[A-Za-z0-9]+$/.test(code)) return { ok: false, code, message: CODE_CHARS_MESSAGE };
+  // Panjang kode yang diharapkan situs (bila diketahui).
   const known = validCodeLength(length);
+  // Panjang tidak sama dengan yang diharapkan: pesan panjang pasti.
   if (known !== null && code.length !== known) return { ok: false, code, message: `Kode harus ${known} karakter.` };
+  // Di luar rentang panjang umum: pesan rentang.
   if (code.length < CODE_MIN_LENGTH || code.length > CODE_MAX_LENGTH) return { ok: false, code, message: CODE_RANGE_MESSAGE };
+  // Lolos: kode bersih tanpa pesan.
   return { ok: true, code, message: "" };
 }
 
@@ -193,7 +204,9 @@ export function validateCode(raw: unknown, length?: number | null): CodeCheck {
  */
 /** Teks contoh di kolom kode: panjangnya bila diketahui. */
 export function codePlaceholder(length: number | null | undefined): string {
+  // Panjang kode yang diketahui.
   const known = validCodeLength(length);
+  // Bila diketahui: "N karakter"; selain itu teks umum.
   return known !== null ? `${known} karakter` : "Kode dari email";
 }
 
@@ -222,10 +235,10 @@ export interface AwaitingCodeRow {
  * menunggu); `codeLength` = panjang kode yang diketahui (atau null).
  */
 export interface AwaitingCodeState {
-  waiting: boolean;
+  waiting: boolean; // apakah agen sedang menunggu kode
   /** Detik tersisa sampai agen berhenti menunggu; 0 bila tidak menunggu. */
   secondsLeft: number;
-  codeLength: number | null;
+  codeLength: number | null; // panjang kode bila diketahui
 }
 
 // Satu objek bersama untuk hasil "tidak menunggu", dikembalikan berkali-kali oleh awaitingCodeState. Karena objek yang sama
@@ -256,12 +269,19 @@ const NOT_WAITING: AwaitingCodeState = { waiting: false, secondsLeft: 0, codeLen
  * boleh memunculkan kolom kode.
  */
 export function awaitingCodeState(row: AwaitingCodeRow | null | undefined, now: number = Date.now()): AwaitingCodeState {
+  // Bukan log awaiting_code: tidak menunggu.
   if (!row || row.log_status !== "awaiting_code") return NOT_WAITING;
+  // Tugas bukan processing (sudah selesai atau gagal): tidak menunggu.
   if (typeof row.status === "string" && row.status !== "processing") return NOT_WAITING;
+  // Batas waktu menunggu dalam milidetik.
   const until = typeof row.awaiting_until === "string" ? Date.parse(row.awaiting_until) : NaN;
+  // Waktu tidak valid: tidak menunggu.
   if (!Number.isFinite(until) || !Number.isFinite(now)) return NOT_WAITING;
+  // Sisa waktu dalam milidetik.
   const ms = until - now;
+  // Sudah lewat: tidak menunggu.
   if (ms <= 0) return NOT_WAITING;
+  // Menunggu: sisa detik (maksimal 15 menit) dan panjang kode.
   return { waiting: true, secondsLeft: Math.min(MAX_WAIT_SECONDS, Math.ceil(ms / 1000)), codeLength: validCodeLength(row.code_length) };
 }
 
@@ -280,6 +300,7 @@ export function awaitingCodeState(row: AwaitingCodeRow | null | undefined, now: 
  * 3 kode ditolak situs (reason code_rejected). Keduanya belum terkirim dan bisa dijalankan ulang.
  */
 export function isCodeTimeout(row: Pick<AwaitingCodeRow, "log_status" | "reason"> | null | undefined): boolean {
+  // Berhenti karena kode tidak dimasukkan atau ditolak (status ready dengan alasan code_timeout atau code_rejected).
   return !!row && row.log_status === "ready" && (row.reason === "code_timeout" || row.reason === "code_rejected");
 }
 
@@ -294,7 +315,9 @@ export function isCodeTimeout(row: Pick<AwaitingCodeRow, "log_status" | "reason"
  */
 /** Jeda muat ulang status agen: 5 detik bila ada agen yang menunggu kode, selain itu 15 detik. */
 export function pollIntervalMs(rows: Iterable<AwaitingCodeRow | null | undefined>, now: number = Date.now()): number {
+  // Ada baris yang menunggu kode: polling cepat (5 detik).
   for (const row of rows) if (awaitingCodeState(row, now).waiting) return CODE_POLL_MS;
+  // Selain itu polling santai (15 detik).
   return AGENT_POLL_MS;
 }
 
@@ -306,9 +329,13 @@ export function pollIntervalMs(rows: Iterable<AwaitingCodeRow | null | undefined
  */
 /** Detik -> "mm:ss" (tidak pernah negatif). */
 export function formatCountdown(seconds: number): string {
+  // Detik bulat tidak negatif.
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  // Menit dua digit.
   const mm = String(Math.floor(total / 60)).padStart(2, "0");
+  // Detik dua digit.
   const ss = String(total % 60).padStart(2, "0");
+  // Format mm:ss.
   return `${mm}:${ss}`;
 }
 
@@ -321,6 +348,7 @@ export function formatCountdown(seconds: number): string {
  */
 /** Jawaban 202 dari backend: hanya { accepted: true } yang berarti kode diteruskan ke agen. */
 export function codeAccepted(res: unknown): boolean {
+  // Diterima hanya bila accepted persis true.
   return typeof res === "object" && res !== null && (res as { accepted?: unknown }).accepted === true;
 }
 
@@ -341,25 +369,35 @@ export function codeAccepted(res: unknown): boolean {
  * 500. `status` kosong berarti permintaan tidak sampai ke server.
  */
 export function securityCodeErrorMessage(status: number | undefined, error?: string | null): string {
+  // Pesan menurut status HTTP.
   switch (status) {
+    // 400: permintaan salah.
     case 400:
-      return error === "invalid_job" ? "Tugas agen ini tidak dikenali. Muat ulang halaman, lalu coba lagi." : CODE_RANGE_MESSAGE;
+      return error === "invalid_job" ? "Tugas agen ini tidak dikenali. Muat ulang halaman, lalu coba lagi." : CODE_RANGE_MESSAGE; // kode invalid_job: tugas tidak dikenal; selain itu pesan rentang
+    // 401: sesi berakhir.
     case 401:
-      return "Sesi masuk sudah berakhir. Masuk lagi, lalu kirim kodenya.";
+      return "Sesi masuk sudah berakhir. Masuk lagi, lalu kirim kodenya."; // pesan
+    // 404: tugas tidak ditemukan.
     case 404:
-      return "Tugas agen tidak ditemukan. Muat ulang halaman, lalu coba lagi.";
+      return "Tugas agen tidak ditemukan. Muat ulang halaman, lalu coba lagi."; // pesan
+    // 409: agen tidak menunggu kode lagi.
     case 409:
-      return "Agen sudah tidak menunggu kode. Bila lamaran belum terkirim, jalankan agen lagi untuk meminta kode baru.";
+      return "Agen sudah tidak menunggu kode. Bila lamaran belum terkirim, jalankan agen lagi untuk meminta kode baru."; // pesan
+    // 429: terlalu sering.
     case 429:
+      // Batas kode per percobaan tercapai.
       return error === "too_many_codes"
-        ? `Batas ${MAX_CODES_PER_ATTEMPT} kode untuk percobaan ini sudah tercapai.`
-        : "Terlalu sering mencoba. Tunggu sebentar, lalu kirim lagi.";
+        ? `Batas ${MAX_CODES_PER_ATTEMPT} kode untuk percobaan ini sudah tercapai.` // pesan batas kode
+        : "Terlalu sering mencoba. Tunggu sebentar, lalu kirim lagi."; // pesan terlalu sering
+    // 503: fitur belum aktif di server.
     case 503:
-      return "Fitur kode keamanan belum aktif di server.";
+      return "Fitur kode keamanan belum aktif di server."; // pesan
+    // Tanpa status: server tidak terjangkau.
     case undefined:
-      return "Server belum bisa dihubungi. Periksa koneksimu, lalu coba lagi.";
+      return "Server belum bisa dihubungi. Periksa koneksimu, lalu coba lagi."; // pesan
+    // Status lain.
     default:
-      return "Kode belum bisa dikirim. Coba lagi sebentar lagi.";
+      return "Kode belum bisa dikirim. Coba lagi sebentar lagi."; // pesan umum
   }
 }
 
@@ -379,17 +417,25 @@ export function securityCodeErrorMessage(status: number | undefined, error?: str
  * pengguna. Hanya kode galat dari server (`error`) yang dibaca; teks mentahnya tidak pernah ditampilkan.
  */
 export function describeSecurityCodeError(err: unknown): string {
+  // Ambil status dan pesan dari galat.
   const e = err as { status?: unknown; message?: unknown } | null | undefined;
+  // Status HTTP bila angka.
   const status = typeof e?.status === "number" ? e.status : undefined;
+  // Kode galat dari server (null bila tidak ada).
   let error: string | null = null;
+  // Pesan galat berisi JSON dari server:
   if (typeof e?.message === "string") {
-    try {
+    try { // parse JSON bisa gagal
+      // Parse isi pesan.
       const body: unknown = JSON.parse(e.message);
+      // Ambil properti error.
       const value = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined;
+      // Bila teks: simpan.
       if (typeof value === "string") error = value;
-    } catch {
+    } catch { // bukan JSON
       /* bukan JSON */
     }
   }
+  // Pesan akhir sesuai status dan kode.
   return securityCodeErrorMessage(status, error);
 }

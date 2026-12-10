@@ -94,9 +94,9 @@ import { rememberExtensionLink, rememberExtensionTokenExpiry, readExtensionLink,
  * sambung berakhir `no_extension`.
  */
 export const EXT_BRIDGE_TOKEN = "applify:ext-token";
-export const EXT_BRIDGE_PING = "applify:ext-ping";
-export const EXT_BRIDGE_ACK = "applify:ext-ack";
-export const EXT_BRIDGE_HELLO = "applify:ext-hello";
+export const EXT_BRIDGE_PING = "applify:ext-ping"; // pesan ping dari halaman ke ekstensi
+export const EXT_BRIDGE_ACK = "applify:ext-ack"; // pesan balasan (ack) dari ekstensi atas token
+export const EXT_BRIDGE_HELLO = "applify:ext-hello"; // pesan sapaan dari ekstensi atas ping
 
 /**
  * [EXT_ACK_TIMEOUT_MS]
@@ -149,9 +149,9 @@ const ERROR_CODES: readonly string[] = ["invalid_token", "untrusted_sender", "ex
  * - no_extension: tidak ada jawaban dalam batas waktu.
  */
 export type PushResult =
-  | { status: "connected"; version: string | null }
-  | { status: "rejected"; error: ExtensionLinkError }
-  | { status: "no_extension" };
+  | { status: "connected"; version: string | null } // tersambung (dengan versi ekstensi bila ada)
+  | { status: "rejected"; error: ExtensionLinkError } // ekstensi menolak token (dengan kode galat)
+  | { status: "no_extension" }; // tidak ada jawaban dari ekstensi
 
 /**
  * Bentuk minimal event "message" yang dibutuhkan jembatan: pengirim (`source`), asal (`origin`), isi (`data`). `unknown`
@@ -159,9 +159,9 @@ export type PushResult =
  * objek biasa.
  */
 export interface BridgeMessageEventLike {
-  source: unknown;
-  origin: string;
-  data: unknown;
+  source: unknown; // jendela pengirim pesan
+  origin: string; // origin pengirim
+  data: unknown; // isi pesan
 }
 
 /**
@@ -171,10 +171,10 @@ export interface BridgeMessageEventLike {
  */
 /** Bagian `window` yang dipakai jembatan; tes memakai tiruan. */
 export interface BridgeHost {
-  location: { origin: string };
-  addEventListener(type: "message", listener: (event: BridgeMessageEventLike) => void): void;
-  removeEventListener(type: "message", listener: (event: BridgeMessageEventLike) => void): void;
-  postMessage(message: unknown, targetOrigin: string): void;
+  location: { origin: string }; // origin halaman ini
+  addEventListener(type: "message", listener: (event: BridgeMessageEventLike) => void): void; // pasang pendengar pesan
+  removeEventListener(type: "message", listener: (event: BridgeMessageEventLike) => void): void; // lepas pendengar pesan
+  postMessage(message: unknown, targetOrigin: string): void; // kirim pesan ke jendela ini sendiri, hanya ke origin yang sama
 }
 
 /**
@@ -184,11 +184,11 @@ export interface BridgeHost {
  * - setTimer/clearTimer: ganti setTimeout/clearTimeout (tes memakai penghitung waktu palsu).
  */
 export interface BridgeOptions {
-  timeoutMs?: number;
+  timeoutMs?: number; // batas waktu menunggu balasan
   /** Hanya untuk tes. */
   nonce?: string;
-  setTimer?: (fn: () => void, ms: number) => unknown;
-  clearTimer?: (handle: unknown) => void;
+  setTimer?: (fn: () => void, ms: number) => unknown; // pemasang timer (diganti saat tes)
+  clearTimer?: (handle: unknown) => void; // pembatal timer (diganti saat tes)
 }
 
 /**
@@ -199,8 +199,11 @@ export interface BridgeOptions {
  * Kalau diubah: nonce yang mudah ditebak melemahkan pencocokan balasan.
  */
 function makeNonce(): string {
+  // Ambil crypto global bila ada.
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  // Pakai randomUUID bila tersedia.
   if (c?.randomUUID) return `n-${c.randomUUID()}`;
+  // Cadangan: waktu sekarang ditambah angka acak.
   return `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -210,6 +213,7 @@ function makeNonce(): string {
  * BridgeHost. Hanya pernyataan bagi compiler; tidak ada pengubahan di runtime.
  */
 function currentHost(): BridgeHost | null {
+  // Di server (tanpa window): null; selain itu window dipakai sebagai host.
   return typeof window === "undefined" ? null : (window as unknown as BridgeHost);
 }
 
@@ -240,31 +244,36 @@ function currentHost(): BridgeHost | null {
  */
 /** Satu pertukaran pesan: kirim `message`, tunggu balasan bertipe `replyType` dengan nonce yang sama, atau habis waktu. */
 function exchange<T>(
-  host: BridgeHost,
-  message: Record<string, unknown>,
-  replyType: string,
-  nonce: string,
-  timeoutMs: number,
-  onReply: (data: Record<string, unknown>) => T,
-  onTimeout: () => T,
-  opts: BridgeOptions,
-): Promise<T> {
+  host: BridgeHost, // jendela yang dipakai
+  message: Record<string, unknown>, // pesan yang dikirim
+  replyType: string, // jenis balasan yang ditunggu
+  nonce: string, // nonce pencocok balasan
+  timeoutMs: number, // batas waktu (ms)
+  onReply: (data: Record<string, unknown>) => T, // pengubah balasan menjadi hasil
+  onTimeout: () => T, // hasil bila waktu habis
+  opts: BridgeOptions, // opsi (pemasang timer untuk tes)
+): Promise<T> { // hasil berupa Promise
   // `new Promise((resolve) => ...)` membungkus pekerjaan berbasis callback (event + timer) menjadi sesuatu yang bisa
   // di-`await`. `resolve(nilai)` menyelesaikan Promise; hanya panggilan pertama yang berlaku.
   return new Promise<T>((resolve) => {
     // `a ?? b` = pakai a kecuali a null/undefined. Bila tes tidak menyuntikkan timer, dipakai setTimeout/clearTimeout asli.
     const setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-    const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
+    const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>)); // pembatal timer bawaan
     // Penjaga satu-kali: balasan dan timeout bisa hampir bersamaan; yang kedua tidak boleh melakukan apa-apa.
     let done = false;
-    let timer: unknown;
+    let timer: unknown; // pegangan timer
     // `finish` memakai `listener` yang dideklarasikan sesudahnya dengan `const`. Aman, karena finish baru dipanggil setelah
     // listener ada (closure membaca variabel saat dipanggil, bukan saat didefinisikan).
     const finish = (value: T) => {
+      // Sudah selesai: abaikan panggilan berikutnya.
       if (done) return;
+      // Tandai selesai.
       done = true;
+      // Lepas pendengar pesan.
       host.removeEventListener("message", listener);
+      // Batalkan timer.
       clearTimer(timer);
+      // Selesaikan Promise dengan hasil.
       resolve(value);
     };
     // Pendengar event "message". Pesan yang tidak memenuhi syarat diabaikan diam-diam (return), bukan dianggap galat,
@@ -273,21 +282,27 @@ function exchange<T>(
       // Syarat 1 dan 2: pengirim harus jendela ini sendiri (event.source === host) dan origin harus sama. Mencegah iframe
       // atau jendela lain memalsukan balasan.
       if (event.source !== host || event.origin !== host.location.origin) return;
+      // Data pesan.
       const data = event.data;
       // Syarat 3: data harus objek biasa. `typeof null` juga "object", makanya `!data` diperiksa dulu; array dikecualikan.
       if (!data || typeof data !== "object" || Array.isArray(data)) return;
+      // Anggap sebagai objek biasa.
       const d = data as Record<string, unknown>;
       // Syarat 4: jenis balasan dan nonce harus cocok dengan yang kita tunggu.
       if (d.type !== replyType || d.nonce !== nonce) return;
+      // Balasan cocok: selesaikan dengan hasil dari onReply.
       finish(onReply(d));
     };
+    // Pasang pendengar pesan.
     host.addEventListener("message", listener);
+    // Pasang timer: bila waktu habis, selesaikan dengan hasil timeout.
     timer = setTimer(() => finish(onTimeout()), timeoutMs);
-    try {
+    try { // kirim bisa melempar galat
       // Argumen kedua = targetOrigin. Dengan origin halaman sendiri (bukan "*"), pesan berisi token tidak bisa dibaca
       // jendela dengan origin lain.
       host.postMessage(message, host.location.origin);
-    } catch {
+    } catch { // gagal mengirim
+      // Anggap tidak ada jawaban.
       finish(onTimeout());
     }
   });
@@ -313,24 +328,27 @@ function exchange<T>(
  * (ekstensi tidak terpasang, versi lama tanpa jembatan, atau halaman dibuka sebelum ekstensi dimuat ulang).
  */
 export function pushTokenToExtension(token: string, host: BridgeHost | null = currentHost(), opts: BridgeOptions = {}): Promise<PushResult> {
+  // Tanpa host atau token kosong: tidak ada ekstensi.
   if (!host || typeof token !== "string" || token === "") return Promise.resolve({ status: "no_extension" });
+  // Nonce dari opsi (tes) atau dibuat baru.
   const nonce = opts.nonce ?? makeNonce();
+  // Kirim token lewat pertukaran pesan dan tunggu balasan ack.
   return exchange<PushResult>(
-    host,
-    { type: EXT_BRIDGE_TOKEN, token, nonce },
-    EXT_BRIDGE_ACK,
-    nonce,
-    opts.timeoutMs ?? EXT_ACK_TIMEOUT_MS,
+    host, // jendela
+    { type: EXT_BRIDGE_TOKEN, token, nonce }, // pesan token
+    EXT_BRIDGE_ACK, // jenis balasan ack
+    nonce, // nonce
+    opts.timeoutMs ?? EXT_ACK_TIMEOUT_MS, // batas waktu ack
     // Callback onReply: mengubah data balasan menjadi PushResult. Ternary bersarang: ok === true -> connected; selain itu
     // rejected, dengan kode galat yang divalidasi lewat ERROR_CODES (kode di luar daftar dipaksa menjadi "save_failed").
     // `d.error as ExtensionLinkError` hanya pernyataan tipe untuk compiler setelah pemeriksaan includes di atasnya.
     (d) =>
-      d.ok === true
-        ? { status: "connected", version: typeof d.version === "string" ? d.version : null }
-        : { status: "rejected", error: typeof d.error === "string" && ERROR_CODES.includes(d.error) ? (d.error as ExtensionLinkError) : "save_failed" },
+      d.ok === true // ok true: tersambung (dengan versi)
+        ? { status: "connected", version: typeof d.version === "string" ? d.version : null } // tersambung dengan versi bila berupa teks
+        : { status: "rejected", error: typeof d.error === "string" && ERROR_CODES.includes(d.error) ? (d.error as ExtensionLinkError) : "save_failed" }, // selain itu: ditolak dengan kode galat yang dikenal
     // Callback onTimeout: tidak ada jawaban sama sekali.
     () => ({ status: "no_extension" }),
-    opts,
+    opts, // opsi
   );
 }
 
@@ -341,10 +359,10 @@ export function pushTokenToExtension(token: string, host: BridgeHost | null = cu
  * - version: versi ekstensi, atau null.
  */
 export interface PingResult {
-  present: boolean;
+  present: boolean; // ekstensi terdeteksi
   /** Ekstensi sudah punya token tersimpan (belum tentu masih berlaku). Hanya ada bila `present`. */
   connected: boolean;
-  version: string | null;
+  version: string | null; // versi ekstensi
 }
 
 /**
@@ -355,20 +373,24 @@ export interface PingResult {
  */
 /** Tanya apakah ekstensi ada, tanpa mengirim token. */
 export function pingExtension(host: BridgeHost | null = currentHost(), opts: BridgeOptions = {}): Promise<PingResult> {
+  // Hasil bila ekstensi tidak ada.
   const absent: PingResult = { present: false, connected: false, version: null };
+  // Tanpa host: tidak ada.
   if (!host) return Promise.resolve(absent);
+  // Nonce.
   const nonce = opts.nonce ?? makeNonce();
+  // Kirim ping dan tunggu sapaan.
   return exchange<PingResult>(
-    host,
-    { type: EXT_BRIDGE_PING, nonce },
-    EXT_BRIDGE_HELLO,
-    nonce,
-    opts.timeoutMs ?? EXT_PING_TIMEOUT_MS,
+    host, // jendela
+    { type: EXT_BRIDGE_PING, nonce }, // pesan ping
+    EXT_BRIDGE_HELLO, // jenis balasan sapaan
+    nonce, // nonce
+    opts.timeoutMs ?? EXT_PING_TIMEOUT_MS, // batas waktu ping
     // Callback onReply untuk ping: ekstensi menjawab "hello", jadi present true. `connected` true hanya bila balasan
     // menyatakannya persis `true`; versi dipakai bila berupa string.
     (d) => ({ present: true, connected: d.connected === true, version: typeof d.version === "string" ? d.version : null }),
-    () => absent,
-    opts,
+    () => absent, // bila waktu habis: ekstensi tidak ada
+    opts, // opsi
   );
 }
 
@@ -377,9 +399,9 @@ export function pingExtension(host: BridgeHost | null = currentHost(), opts: Bri
  * automationApi.createExtensionToken.
  */
 export interface MintedToken {
-  token: string;
-  expiresAt: string;
-  scope?: string;
+  token: string; // token mentah (jangan dicatat di log)
+  expiresAt: string; // waktu habis token
+  scope?: string; // cakupan token (opsional)
 }
 
 /**
@@ -392,13 +414,13 @@ export interface MintedToken {
  * - userId: akun yang sedang login.
  */
 export interface ConnectDeps {
-  mint(): Promise<MintedToken>;
-  push(token: string): Promise<PushResult>;
+  mint(): Promise<MintedToken>; // buat token baru lewat backend
+  push(token: string): Promise<PushResult>; // dorong token ke ekstensi
   /** Simpan waktu habis token (metadata, bukan token). */
   rememberExpiry(expiresAt: string): void;
   /** Catat ack ekstensi untuk akun ini (metadata). */
   rememberAck(userId: string): void;
-  userId: string;
+  userId: string; // id pengguna yang tersambung
 }
 
 /**
@@ -409,10 +431,10 @@ export interface ConnectDeps {
  * - mint_failed: backend gagal membuat token (galat disimpan di `error`).
  */
 export type ConnectOutcome =
-  | { status: "connected"; expiresAt: string }
+  | { status: "connected"; expiresAt: string } // tersambung
   /** Ekstensi tidak menjawab atau menolak: pemanggil menampilkan token untuk salin tempel (hanya di memori komponen). */
   | { status: "manual"; reason: "no_extension" | "rejected"; error?: ExtensionLinkError; token: string; expiresAt: string }
-  | { status: "mint_failed"; error: unknown };
+  | { status: "mint_failed"; error: unknown }; // pembuatan token gagal
 
 /**
  * Variabel tingkat modul (satu salinan untuk seluruh aplikasi) yang menyimpan Promise connectExtension yang sedang berjalan.
@@ -441,40 +463,52 @@ let inFlight: Promise<ConnectOutcome> | null = null;
  * mendapat hasil yang sama (tombol ditekan dua kali, atau kartu dan pembaruan senyap bersamaan).
  */
 export function connectExtension(deps: ConnectDeps): Promise<ConnectOutcome> {
+  // Sudah ada proses berjalan: pakai yang sama (cegah dobel).
   if (inFlight) return inFlight;
   // Fungsi async yang langsung dipanggil (IIFE: "immediately invoked function expression", tanda kurung pembuka dan
   // penutup `)()`). Hasilnya Promise yang disimpan di `run`.
   const run = (async (): Promise<ConnectOutcome> => {
+    // Token yang dibuat.
     let minted: MintedToken;
-    try {
+    try { // pembuatan bisa gagal
+      // Minta token baru.
       minted = await deps.mint();
-    } catch (error) {
+    } catch (error) { // pembuatan gagal
+      // Kembalikan status gagal.
       return { status: "mint_failed", error };
     }
     // Waktu habis dicatat segera: kartu persetujuan memakainya untuk alasan token habis, apa pun hasil pushnya.
     deps.rememberExpiry(minted.expiresAt);
+    // Dorong token ke ekstensi.
     const pushed = await deps.push(minted.token);
+    // Tersambung:
     if (pushed.status === "connected") {
+      // Catat ack untuk akun ini.
       deps.rememberAck(deps.userId);
+      // Kembalikan tersambung.
       return { status: "connected", expiresAt: minted.expiresAt };
     }
+    // Selain itu: salin token manual.
     return {
-      status: "manual",
-      reason: pushed.status === "rejected" ? "rejected" : "no_extension",
+      status: "manual", // status manual
+      reason: pushed.status === "rejected" ? "rejected" : "no_extension", // alasan: ditolak atau tidak ada ekstensi
       // Spread bersyarat: bila ditolak, sisipkan properti `error`; kalau tidak, sisipkan objek kosong (tidak ada properti).
       // Dengan begini `error` benar-benar tidak ada (bukan undefined) pada hasil "no_extension".
       ...(pushed.status === "rejected" ? { error: pushed.error } : {}),
-      token: minted.token,
-      expiresAt: minted.expiresAt,
+      token: minted.token, // token untuk disalin manual
+      expiresAt: minted.expiresAt, // waktu habis token
     };
-  })();
+  })(); // akhir fungsi async yang langsung dipanggil
   // Simpan proses yang sedang berjalan agar panggilan berikutnya memakainya.
   inFlight = run;
+  // Pembersih: kosongkan penanda bila masih proses ini.
   const clear = () => {
+    // Hapus hanya bila belum diganti proses lain.
     if (inFlight === run) inFlight = null;
   };
   // `then(onOk, onErr)`: fungsi `clear` dipasang untuk dua kemungkinan (berhasil atau gagal), sehingga `inFlight` pasti dikosongkan.
   run.then(clear, clear);
+  // Kembalikan proses.
   return run;
 }
 
@@ -485,7 +519,9 @@ export function connectExtension(deps: ConnectDeps): Promise<ConnectOutcome> {
  */
 /** Hanya untuk tes: lepaskan penjaga satu-proses. */
 export function resetExtensionLinkState(): void {
+  // Kosongkan proses berjalan (untuk tes).
   inFlight = null;
+  // Kosongkan catatan percobaan perpanjangan.
   lastRenewAttemptAt = null;
 }
 
@@ -498,13 +534,13 @@ export function resetExtensionLinkState(): void {
  * - lastAttemptAt: waktu percobaan pembaruan terakhir (ms), atau null.
  */
 export interface RenewInput {
-  userId: string;
-  now: number;
+  userId: string; // id pengguna
+  now: number; // waktu sekarang (ms)
   /** Akun yang terakhir dijawab ack di browser ini. null = belum pernah tersambung lewat jembatan. */
   linkUserId: string | null;
   /** Waktu habis token terakhir yang dibuat di browser ini (ms), atau null bila tidak diketahui. */
   tokenExpiresAtMs: number | null;
-  lastAttemptAt: number | null;
+  lastAttemptAt: number | null; // waktu percobaan perpanjangan terakhir
 }
 
 /**
@@ -523,9 +559,13 @@ export interface RenewInput {
  * diketahui dianggap perlu), dan percobaan sebelumnya tidak baru saja gagal.
  */
 export function shouldRenewExtensionToken(input: RenewInput): boolean {
+  // Hanya akun yang pernah tersambung lewat jembatan yang diperpanjang.
   if (!input.userId || input.linkUserId !== input.userId) return false;
+  // Percobaan terakhir kurang dari 5 menit lalu: tunggu.
   if (input.lastAttemptAt !== null && input.now - input.lastAttemptAt < EXT_RENEW_RETRY_MS) return false;
+  // Waktu habis tidak diketahui: perpanjang.
   if (input.tokenExpiresAtMs === null || !Number.isFinite(input.tokenExpiresAtMs)) return true;
+  // Perpanjang bila sisa waktu 1 jam atau kurang.
   return input.tokenExpiresAtMs - input.now <= EXT_RENEW_BEFORE_MS;
 }
 
@@ -537,10 +577,10 @@ export function shouldRenewExtensionToken(input: RenewInput): boolean {
  * - readTokenExpiresAtMs(): waktu habis token tersimpan.
  */
 export interface RenewDeps extends ConnectDeps {
-  ping(): Promise<PingResult>;
-  now(): number;
-  readLinkUserId(): string | null;
-  readTokenExpiresAtMs(): number | null;
+  ping(): Promise<PingResult>; // ping ekstensi
+  now(): number; // waktu sekarang
+  readLinkUserId(): string | null; // id akun yang terakhir tersambung
+  readTokenExpiresAtMs(): number | null; // waktu habis token tersimpan
 }
 
 /**
@@ -574,23 +614,34 @@ let lastRenewAttemptAt: number | null = null;
  * Ekstensi yang tidak ada tidak membuat token terbuang tiap lima menit.
  */
 export async function renewExtensionIfNeeded(deps: RenewDeps): Promise<RenewOutcome> {
+  // Waktu sekarang.
   const now = deps.now();
+  // Perlu perpanjangan?
   const needed = shouldRenewExtensionToken({
-    userId: deps.userId,
-    now,
-    linkUserId: deps.readLinkUserId(),
-    tokenExpiresAtMs: deps.readTokenExpiresAtMs(),
-    lastAttemptAt: lastRenewAttemptAt,
+    userId: deps.userId, // id pengguna
+    now, // waktu
+    linkUserId: deps.readLinkUserId(), // akun tersambung terakhir
+    tokenExpiresAtMs: deps.readTokenExpiresAtMs(), // waktu habis token
+    lastAttemptAt: lastRenewAttemptAt, // percobaan terakhir
   });
+  // Tidak perlu: lewati.
   if (!needed) return "skipped";
+  // Catat percobaan.
   lastRenewAttemptAt = now;
+  // Ping ekstensi.
   const ping = await deps.ping();
+  // Tidak ada ekstensi: berhenti.
   if (!ping.present) return "no_extension";
+  // Buat token baru dan dorong.
   const outcome = await connectExtension(deps);
+  // Berhasil:
   if (outcome.status === "connected") {
+    // Hapus catatan percobaan.
     lastRenewAttemptAt = null;
+    // Perpanjangan berhasil.
     return "renewed";
   }
+  // Gagal membuat token atau butuh manual.
   return outcome.status === "mint_failed" ? "mint_failed" : "manual_needed";
 }
 
@@ -604,19 +655,20 @@ export async function renewExtensionIfNeeded(deps: RenewDeps): Promise<RenewOutc
  */
 /** Dependensi nyata untuk komponen: `window`, localStorage, dan pembuat token dari API. */
 export function browserLinkDeps(
-  userId: string,
-  mint: () => Promise<MintedToken>,
+  userId: string, // id pengguna
+  mint: () => Promise<MintedToken>, // pembuat token
 ): RenewDeps {
+  // Susun dependensi dengan fungsi browser nyata.
   return {
-    userId,
-    mint,
-    push: (token) => pushTokenToExtension(token),
-    ping: () => pingExtension(),
-    rememberExpiry: (expiresAt) => rememberExtensionTokenExpiry(expiresAt),
-    rememberAck: (id) => rememberExtensionLink(id),
-    now: () => Date.now(),
-    readLinkUserId: () => readExtensionLink()?.userId ?? null,
-    readTokenExpiresAtMs: () => readStoredExtensionTokenExpiry(),
+    userId, // id pengguna
+    mint, // pembuat token
+    push: (token) => pushTokenToExtension(token), // dorong lewat jendela
+    ping: () => pingExtension(), // ping lewat jendela
+    rememberExpiry: (expiresAt) => rememberExtensionTokenExpiry(expiresAt), // simpan waktu habis token
+    rememberAck: (id) => rememberExtensionLink(id), // simpan ack akun
+    now: () => Date.now(), // jam sekarang
+    readLinkUserId: () => readExtensionLink()?.userId ?? null, // id akun tersambung
+    readTokenExpiresAtMs: () => readStoredExtensionTokenExpiry(), // waktu habis token tersimpan
   };
 }
 
@@ -631,17 +683,20 @@ export function browserLinkDeps(
  */
 /** Teks untuk pengguna awam. Tanpa istilah teknis. */
 export const EXTENSION_CONNECTED_TEXT = "Ekstensi tersambung.";
-export const EXTENSION_AUTO_RENEW_NOTE = "Sambungan diperbarui otomatis selama Applify terbuka di browser ini.";
+export const EXTENSION_AUTO_RENEW_NOTE = "Sambungan diperbarui otomatis selama Applify terbuka di browser ini."; // teks penjelasan perpanjangan otomatis
 export const EXTENSION_NOT_REACHED_TEXT =
-  "Ekstensi Applify tidak menjawab. Pastikan ekstensinya sudah terpasang dan dinyalakan di Chrome atau Edge ini, lalu muat ulang halaman ini dan coba lagi. Atau sambungkan sendiri dengan token di bawah.";
+  "Ekstensi Applify tidak menjawab. Pastikan ekstensinya sudah terpasang dan dinyalakan di Chrome atau Edge ini, lalu muat ulang halaman ini dan coba lagi. Atau sambungkan sendiri dengan token di bawah."; // isi teks: ekstensi tidak menjawab
 export const EXTENSION_REJECTED_TEXT =
-  "Ekstensi menolak token ini. Muat ulang halaman ini lalu coba lagi. Bila tetap gagal, pasang versi ekstensi terbaru atau sambungkan sendiri dengan token di bawah.";
-export const EXTENSION_RECONNECT_LABEL = "Hubungkan ulang ekstensi";
-export const EXTENSION_RECONNECTING_LABEL = "Menyambungkan...";
+  "Ekstensi menolak token ini. Muat ulang halaman ini lalu coba lagi. Bila tetap gagal, pasang versi ekstensi terbaru atau sambungkan sendiri dengan token di bawah."; // isi teks: ekstensi menolak token
+export const EXTENSION_RECONNECT_LABEL = "Hubungkan ulang ekstensi"; // label tombol
+export const EXTENSION_RECONNECTING_LABEL = "Menyambungkan..."; // label saat berjalan
+// Teks setelah tersambung kembali.
 export const EXTENSION_RECONNECTED_TEXT =
-  "Ekstensi tersambung kembali. Ekstensi mengambil tugas ini sebentar lagi; kamu tidak perlu menyalin token.";
+  "Ekstensi tersambung kembali. Ekstensi mengambil tugas ini sebentar lagi; kamu tidak perlu menyalin token."; // isi teks
+// Teks bila hubungkan ulang gagal.
 export const EXTENSION_RECONNECT_FAILED_TEXT =
-  "Ekstensi Applify tidak menjawab. Pastikan ekstensinya terpasang dan dinyalakan di Chrome atau Edge ini, lalu muat ulang halaman ini dan coba lagi. Bila tetap gagal, sambungkan sendiri dari Pengaturan.";
+  "Ekstensi Applify tidak menjawab. Pastikan ekstensinya terpasang dan dinyalakan di Chrome atau Edge ini, lalu muat ulang halaman ini dan coba lagi. Bila tetap gagal, sambungkan sendiri dari Pengaturan."; // isi teks
+// Teks bila token gagal dibuat.
 export const EXTENSION_RECONNECT_MINT_FAILED_TEXT =
-  "Sambungan belum bisa dibuat. Periksa koneksi internetmu lalu tekan Hubungkan ulang ekstensi lagi.";
-export const EXTENSION_OPEN_SETTINGS_LABEL = "Buka Pengaturan";
+  "Sambungan belum bisa dibuat. Periksa koneksi internetmu lalu tekan Hubungkan ulang ekstensi lagi."; // isi teks
+export const EXTENSION_OPEN_SETTINGS_LABEL = "Buka Pengaturan"; // label tombol buka Pengaturan

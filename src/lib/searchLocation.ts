@@ -61,7 +61,7 @@ export const LOCATION_ANY = "any";
 // persis (Indonesia + remote yang bisa diambil dari Indonesia) dan cara melonggarkannya (ketik any). String panjang
 // dipotong ke baris baru hanya demi tata letak kode; nilainya satu kalimat utuh. Tes memeriksa kata Indonesia, remote, dan any.
 export const LOCATION_HINT_DEFAULT =
-  "Kosong = lowongan di Indonesia dan lowongan remote yang bisa diambil dari Indonesia (remote khusus negara lain tidak ikut). Ketik any untuk semua lokasi.";
+  "Kosong = lowongan di Indonesia dan lowongan remote yang bisa diambil dari Indonesia (remote khusus negara lain tidak ikut). Ketik any untuk semua lokasi."; // isi petunjuk: lokasi kosong berarti Indonesia dan remote yang bisa diambil dari Indonesia
 
 /**
  * cleaned: pembantu pribadi (tidak diekspor) yang mengubah masukan apa pun menjadi teks rapi.
@@ -93,8 +93,8 @@ const cleaned = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
  */
 /** Penjelasan di bawah kolom lokasi. `savedLocation` = search_location dari Pengaturan Agen. */
 export function locationHint(savedLocation?: unknown): string {
-  const saved = cleaned(savedLocation);
-  if (!saved) return LOCATION_HINT_DEFAULT;
+  const saved = cleaned(savedLocation); // lokasi tersimpan yang dirapikan
+  if (!saved) return LOCATION_HINT_DEFAULT; // tanpa lokasi tersimpan: petunjuk bawaan
   // Regex /^(any|all|semua)$/i : ^ awal teks, $ akhir teks, (a|b|c) = salah satu dari tiga kata, flag i = abaikan
   // huruf besar kecil. Jadi "Any" atau "SEMUA" cocok, tetapi "any city" tidak.
   if (/^(any|all|semua)$/i.test(saved)) return "Kosong = semua lokasi, sesuai Pengaturan Agen.";
@@ -124,12 +124,12 @@ export function locationHint(savedLocation?: unknown): string {
  * (bukan "any"), supaya pengguna tahu cara melonggarkannya, bukan mengira lowongannya memang tidak ada.
  */
 export function noResultLocationTip(typedLocation?: unknown, savedLocation?: unknown): string {
-  const typed = cleaned(typedLocation);
+  const typed = cleaned(typedLocation); // lokasi yang diketik
   // `||` (OR logis) di sini memilih nilai pertama yang tidak kosong: teks "" dianggap salah (falsy), jadi jatuh ke lokasi tersimpan.
   const effective = typed || cleaned(savedLocation);
-  if (/^(any|all|semua)$/i.test(effective)) return "";
-  if (!effective) return " Pencarian tadi hanya memuat lowongan di Indonesia dan remote yang bisa diambil dari Indonesia. Ketik any di kolom lokasi untuk melihat semua lokasi.";
-  return ` Pencarian tadi dibatasi ke lokasi: ${effective}. Ketik any di kolom lokasi untuk melihat semua lokasi.`;
+  if (/^(any|all|semua)$/i.test(effective)) return ""; // lokasi any, all, atau semua berarti tanpa saringan: tanpa saran
+  if (!effective) return " Pencarian tadi hanya memuat lowongan di Indonesia dan remote yang bisa diambil dari Indonesia. Ketik any di kolom lokasi untuk melihat semua lokasi."; // tanpa lokasi: saran bahwa pencarian dibatasi Indonesia dan remote
+  return ` Pencarian tadi dibatasi ke lokasi: ${effective}. Ketik any di kolom lokasi untuk melihat semua lokasi.`; // saran bahwa pencarian dibatasi ke lokasi tertentu
 }
 
 // Dua konstanta untuk kolom "Lokasi pencarian" di halaman Pengaturan Agen (src/routes/automation-settings.tsx). Berbeda dengan
@@ -137,4 +137,4 @@ export function noResultLocationTip(typedLocation?: unknown, savedLocation?: unk
 // halaman Lowongan menimpa isian ini (urutan prioritas ada di komentar header file ini).
 export const SETTINGS_LOCATION_PLACEHOLDER = "Mis. Jakarta, Remote, atau any";
 export const SETTINGS_LOCATION_HINT =
-  "Pisahkan beberapa tempat dengan koma, mis. Jakarta, Remote. Kosong = Indonesia dan remote yang bisa diambil dari Indonesia. Ketik any untuk semua lokasi. Kolom kota di halaman Lowongan mengalahkan isian ini.";
+  "Pisahkan beberapa tempat dengan koma, mis. Jakarta, Remote. Kosong = Indonesia dan remote yang bisa diambil dari Indonesia. Ketik any untuk semua lokasi. Kolom kota di halaman Lowongan mengalahkan isian ini."; // isi petunjuk: pisahkan beberapa tempat dengan koma

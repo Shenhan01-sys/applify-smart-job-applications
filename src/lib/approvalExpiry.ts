@@ -84,6 +84,7 @@ export function liveApprovalIds(approvals: unknown, now: number = Date.now()): S
     // `Number.isFinite` menyaring `NaN`. Persetujuan masuk himpunan hanya bila waktu kedaluwarsanya masih di masa depan.
     if (Number.isFinite(exp) && exp > now) ids.add(row.id);
   }
+  // Kembalikan himpunan id persetujuan yang masih berlaku.
   return ids;
 }
 
@@ -91,7 +92,7 @@ export function liveApprovalIds(approvals: unknown, now: number = Date.now()): S
 // (lihat juga komentar lama tepat di bawah).
 /** Teks bila lamaran punya percobaan agen yang menunggu jawaban atau kode, tetapi persetujuannya sudah tidak berlaku. */
 export const STALE_APPROVAL_TEXT =
-  "Persetujuan untuk percobaan ini sudah kedaluwarsa atau ditutup, jadi pertanyaan, kode, dan langkahnya tidak bisa dilanjutkan lagi. Ajukan lagi ke Persetujuan supaya agen mengisi ulang.";
+  "Persetujuan untuk percobaan ini sudah kedaluwarsa atau ditutup, jadi pertanyaan, kode, dan langkahnya tidak bisa dilanjutkan lagi. Ajukan lagi ke Persetujuan supaya agen mengisi ulang."; // kalimat yang tampil bila persetujuan percobaan sudah kedaluwarsa atau ditutup
 
 /**
  * Menulis keterangan masa berlaku untuk kartu persetujuan.
@@ -109,7 +110,9 @@ export const STALE_APPROVAL_TEXT =
  * Tanggal yang sudah lewat ditulis "Masa berlaku habis ...". Waktu rusak atau kosong tidak menghasilkan teks.
  */
 export function approvalExpiryNote(expiresAt: unknown, now: number = Date.now()): string | null {
+  // Ubah expiresAt (teks tanggal) menjadi milidetik; NaN bila bukan teks.
   const t = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+  // Bukan tanggal yang valid: tidak ada catatan (null).
   if (!Number.isFinite(t)) return null;
   // `toLocaleString("id-ID", opsi)` memformat tanggal menurut adat Indonesia. Opsi: tanggal (`day`), bulan singkat (`month: "short"`),
   // jam dan menit dua digit. Hasilnya mis. "5 Des, 10.30" (bentuk tepat tergantung peramban).

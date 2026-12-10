@@ -70,18 +70,18 @@ import { isCodeTimeout } from "./securityCode.ts";
 // yang sama persis. LABEL = nama singkat pada lencana; HEADING = judul kotak; INTRO = penjelasan; STEPS = langkah
 // bernomor; dua LABEL terakhir = teks tombol.
 export const NEEDS_CHECK_LABEL = "Perlu dicek";
-export const NEEDS_CHECK_HEADING = "Perlu dicek: kode keamanan dari situs lowongan";
-export const NEEDS_CHECK_INTRO =
-  "Situs lowongan mengirim kode keamanan ke emailmu dan kodenya tidak sampai ke agen, jadi hasilnya perlu kamu periksa sendiri. Lamaran ini belum dihitung terkirim sebelum ada bukti pengiriman.";
+export const NEEDS_CHECK_HEADING = "Perlu dicek: kode keamanan dari situs lowongan"; // judul kartu perlu dicek
+export const NEEDS_CHECK_INTRO = // kalimat pengantar (bagian 1)
+  "Situs lowongan mengirim kode keamanan ke emailmu dan kodenya tidak sampai ke agen, jadi hasilnya perlu kamu periksa sendiri. Lamaran ini belum dihitung terkirim sebelum ada bukti pengiriman."; // kalimat pengantar (bagian 2)
 // `readonly string[]` = daftar teks yang tidak boleh diubah (push/splice dilarang oleh TypeScript). Komponen
 // memetakannya (`.map`) menjadi daftar bernomor.
 export const NEEDS_CHECK_STEPS: readonly string[] = [
-  "Buka emailmu dan cari kode keamanan dari situs lowongan.",
-  "Buka formulir lowongan, masukkan kodenya di halaman situs, lalu kirim lamarannya sendiri. Bila kodenya sudah kedaluwarsa, minta kode baru lewat tombol Jalankan agen lagi di halaman Persetujuan.",
-  "Simpan email konfirmasi dari perusahaan. Status Terkirim di Applify hanya diisi oleh agen atau email, jadi kartu ini tetap di Perlu tindak lanjut sampai ada bukti pengiriman.",
+  "Buka emailmu dan cari kode keamanan dari situs lowongan.", // langkah 1: cari kode keamanan di email
+  "Buka formulir lowongan, masukkan kodenya di halaman situs, lalu kirim lamarannya sendiri. Bila kodenya sudah kedaluwarsa, minta kode baru lewat tombol Jalankan agen lagi di halaman Persetujuan.", // langkah 2: masukkan kode di situs lalu kirim sendiri
+  "Simpan email konfirmasi dari perusahaan. Status Terkirim di Applify hanya diisi oleh agen atau email, jadi kartu ini tetap di Perlu tindak lanjut sampai ada bukti pengiriman.", // langkah 3: simpan email konfirmasi
 ];
-export const NEEDS_CHECK_OPEN_FORM_LABEL = "Buka formulir lowongan";
-export const NEEDS_CHECK_APPROVALS_LABEL = "Buka Persetujuan";
+export const NEEDS_CHECK_OPEN_FORM_LABEL = "Buka formulir lowongan"; // label tombol buka formulir
+export const NEEDS_CHECK_APPROVALS_LABEL = "Buka Persetujuan"; // label tombol buka persetujuan
 
 /** Kolom papan tempat kartu "Perlu dicek" ditampilkan (status asli di database tetap `ready`). */
 /*
@@ -95,8 +95,8 @@ export const NEEDS_CHECK_BOARD_COLUMN = "follow_up";
 // Bentuk minimal dengan semua properti opsional dan boleh null (kolom log yang mungkin kosong), supaya dua tipe
 // lain di proyek (AgentLogFacts dan AgentApplyRow) bisa langsung dipakai tanpa konversi (structural typing).
 export interface NeedsCheckFacts {
-  log_status?: string | null;
-  reason?: string | null;
+  log_status?: string | null; // status log percobaan
+  reason?: string | null; // alasan berhenti
   /** details.manual === true: log lama yang ditandai terkirim oleh pengguna. */
   manual?: boolean | null;
 }
@@ -112,7 +112,7 @@ export interface NeedsCheckFacts {
  * terkirim manual tetap tampil sebagai "Perlu dicek".
  */
 export function isNeedsCheckLog(facts: NeedsCheckFacts | null | undefined): boolean {
-  return !!facts && facts.manual !== true && isCodeTimeout(facts);
+  return !!facts && facts.manual !== true && isCodeTimeout(facts); // bukan kirim manual dan penyebabnya kode keamanan kedaluwarsa
 }
 
 /**
@@ -129,11 +129,11 @@ export function isNeedsCheckLog(facts: NeedsCheckFacts | null | undefined): bool
  * `app.status === "ready"` membuat lamaran yang sudah `submitted` masih tampil "Perlu dicek".
  */
 export function isNeedsCheckApplication(
-  app: { status?: string | null } | null | undefined,
-  facts: NeedsCheckFacts | null | undefined,
-  hasAttempt: boolean,
-): boolean {
-  return !!app && app.status === "ready" && hasAttempt && isNeedsCheckLog(facts);
+  app: { status?: string | null } | null | undefined, // aplikasi dan statusnya
+  facts: NeedsCheckFacts | null | undefined, // fakta log percobaan
+  hasAttempt: boolean, // ada percobaan agen
+): boolean { // hasil: true bila perlu dicek
+  return !!app && app.status === "ready" && hasAttempt && isNeedsCheckLog(facts); // status ready, ada percobaan, dan log menunjukkan perlu dicek
 }
 
 /** Kolom papan sebuah lamaran: kolom `follow_up` untuk "Perlu dicek", selain itu status aslinya. */
@@ -145,7 +145,7 @@ export function isNeedsCheckApplication(
  * ikut berpindah kolom.
  */
 export function boardColumnOf(status: string | null | undefined, needsCheck: boolean): string {
-  return needsCheck && status === "ready" ? NEEDS_CHECK_BOARD_COLUMN : (status ?? "");
+  return needsCheck && status === "ready" ? NEEDS_CHECK_BOARD_COLUMN : (status ?? ""); // ready dan perlu dicek: kolom khusus, selain itu status apa adanya
 }
 
 /**
@@ -167,16 +167,16 @@ export function boardColumnOf(status: string | null | undefined, needsCheck: boo
  * Bila tahap (2) tidak menyaring, kartu itu muncul dua kali: di kolom `ready` dan di `follow_up`.
  */
 export function groupForBoard<T extends { status?: string | null }>(
-  rows: ReadonlyArray<T> | null | undefined,
-  needsCheck: (row: T) => boolean,
-): Record<DashStatus, T[]> {
+  rows: ReadonlyArray<T> | null | undefined, // daftar lamaran
+  needsCheck: (row: T) => boolean, // fungsi penentu perlu dicek
+): Record<DashStatus, T[]> { // hasil: kelompok per kolom papan
   // `rows ?? []` = bila null/undefined, pakai array kosong supaya loop di bawah aman.
-  const all = rows ?? [];
+  const all = rows ?? []; // daftar kosong bila tidak ada baris
   // Tahap 2: buang baris yang akan dipindah, lalu kelompokkan sisanya menurut status aslinya.
-  const groups = groupByStatus(all.filter((r) => !(r && needsCheck(r) && r.status === "ready")));
+  const groups = groupByStatus(all.filter((r) => !(r && needsCheck(r) && r.status === "ready"))); // kelompokkan yang bukan perlu dicek menurut status
   // Tahap 3: baris yang dibuang tadi dimasukkan ke kolom tujuan, di akhir kolom (urutan masukan terjaga).
-  for (const r of all) {
-    if (r && r.status === "ready" && needsCheck(r)) groups[NEEDS_CHECK_BOARD_COLUMN].push(r);
+  for (const r of all) { // tiap baris
+    if (r && r.status === "ready" && needsCheck(r)) groups[NEEDS_CHECK_BOARD_COLUMN].push(r); // ready dan perlu dicek: masukkan ke kolom khusus
   }
-  return groups;
+  return groups; // kembalikan kelompok
 }

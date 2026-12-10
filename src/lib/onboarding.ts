@@ -109,7 +109,7 @@ export type PostLoginTarget = { to: "/profile"; search: { welcome: 1 } } | { to:
 export function postLoginTarget(summary: ProfileSummary | null): PostLoginTarget {
   // `summary && ...`: bila summary null, bagian kanan tidak dijalankan (short-circuit), jadi aman.
   if (summary && needsOnboarding(summary)) return { to: "/profile", search: { welcome: 1 } };
-  return { to: "/dashboard" };
+  return { to: "/dashboard" }; // profil sudah memenuhi syarat: ke beranda
 }
 
 /** Hal wajib yang belum ada untuk AI Apply. Kosong berarti boleh memakai kuota. Pengalaman tidak wajib. */
@@ -123,7 +123,7 @@ export function postLoginTarget(summary: ProfileSummary | null): PostLoginTarget
  * Pemakai: AIApplyModal.tsx membaca panjang array ini untuk menentukan state "blocked" atau "ok".
  */
 export function applyBlockers(p: ProfileSummary): string[] {
-  return profileGaps(p).missing;
+  return profileGaps(p).missing; // bagian profil yang wajib dilengkapi
 }
 
 /** Tiga langkah yang dijelaskan di banner sambutan halaman Profil. */
@@ -135,7 +135,7 @@ export function applyBlockers(p: ProfileSummary): string[] {
  * tampilan tidak berubah.
  */
 export const WELCOME_STEPS = [
-  "Isi data dasar: nama lengkap dan jabatan atau bidang yang kamu tuju.",
-  "Tambahkan pengalaman, pendidikan, dan skill. Setiap perubahan langsung tersimpan.",
-  "Tekan Simpan & Selesai di langkah terakhir, lalu cari lowongan.",
-] as const;
+  "Isi data dasar: nama lengkap dan jabatan atau bidang yang kamu tuju.", // langkah 1: data dasar
+  "Tambahkan pengalaman, pendidikan, dan skill. Setiap perubahan langsung tersimpan.", // langkah 2: pengalaman, pendidikan, dan skill
+  "Tekan Simpan & Selesai di langkah terakhir, lalu cari lowongan.", // langkah 3: simpan dan selesai
+] as const; // as const: nilai dibaca sebagai konstanta

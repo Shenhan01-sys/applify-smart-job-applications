@@ -90,7 +90,9 @@ export const BOARD_TOUCH_CONSTRAINT = { delay: 250, tolerance: 8 } as const;
  */
 /** Status kolom dari `data` sebuah droppable (`{ status }`); null bila bukan kolom papan yang dikenal. */
 export function boardStatusOf(data: unknown): BoardStatus | null {
+  // Ambil `status` dari data kolom tujuan bila berupa objek.
   const status = data && typeof data === "object" ? (data as { status?: unknown }).status : undefined;
+  // Hanya status yang ada di BOARD_STATUSES diterima; selain itu null.
   return typeof status === "string" && (BOARD_STATUSES as readonly string[]).includes(status) ? (status as BoardStatus) : null;
 }
 
@@ -98,8 +100,8 @@ export function boardStatusOf(data: unknown): BoardStatus | null {
  * Bentuk minimal event "seretan berakhir" dari dnd-kit: `active` = kartu yang diseret, `over` = area tempat dilepas (null bila dilepas di luar kolom).
  */
 export interface BoardDragEndInput {
-  active: { id: string | number };
-  over: { data: { current?: unknown } } | null;
+  active: { id: string | number }; // kartu yang diseret (id)
+  over: { data: { current?: unknown } } | null; // kolom tujuan (datanya memuat status); null bila dijatuhkan di luar kolom
 }
 
 /**
@@ -115,8 +117,11 @@ export interface BoardDragEndInput {
  * sesuatu yang bukan kolom. Pindah ke kolom yang sama ditangani pemanggil (moveApplication mengabaikannya).
  */
 export function dragEndMove(event: BoardDragEndInput): { appId: string; status: BoardStatus } | null {
+  // Dijatuhkan di luar kolom: tidak ada pemindahan.
   if (!event.over) return null;
+  // Status kolom tujuan.
   const status = boardStatusOf(event.over.data.current);
+  // Kolom sah: kembalikan id lamaran (teks) dan status baru; selain itu null.
   return status ? { appId: String(event.active.id), status } : null;
 }
 
@@ -130,13 +135,13 @@ export function dragEndMove(event: BoardDragEndInput): { appId: string; status: 
 
 // Bentuk persegi dan wadah secukupnya yang dibutuhkan fungsi deteksi tabrakan. Hanya bidang yang dipakai yang dideklarasikan (structural typing), supaya mudah dibuat palsu di tes.
 interface RectLike { left: number; right: number; top: number; bottom: number }
-interface ContainerLike { id: string | number; disabled?: boolean }
+interface ContainerLike { id: string | number; disabled?: boolean } // kolom penerima: id dan penanda nonaktif
 
 export interface BoardCollisionArgs {
-  droppableContainers: readonly ContainerLike[];
-  droppableRects: { get(id: string | number): RectLike | undefined };
-  pointerCoordinates: { x: number; y: number } | null;
-  collisionRect: RectLike | null;
+  droppableContainers: readonly ContainerLike[]; // daftar kolom penerima
+  droppableRects: { get(id: string | number): RectLike | undefined }; // kotak posisi tiap kolom
+  pointerCoordinates: { x: number; y: number } | null; // posisi kursor atau jari (null bila tidak ada)
+  collisionRect: RectLike | null; // kotak kartu yang diseret
 }
 
 /**
@@ -145,8 +150,11 @@ export interface BoardCollisionArgs {
  */
 /** Luas irisan dua persegi; 0 bila tidak bersinggungan. */
 function overlapArea(a: RectLike, b: RectLike): number {
+  // Lebar irisan kedua kotak.
   const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  // Tinggi irisan kedua kotak.
   const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  // Luas irisan bila keduanya positif; selain itu 0.
   return w > 0 && h > 0 ? w * h : 0;
 }
 
@@ -171,23 +179,32 @@ function overlapArea(a: RectLike, b: RectLike): number {
 export function boardCollisionDetection(args: BoardCollisionArgs): { id: string | number }[] {
   // Destructuring objek: mengambil empat bidang dari `args` menjadi variabel lokal bernama sama.
   const { droppableContainers, droppableRects, pointerCoordinates, collisionRect } = args;
+  // Daftar kolom aktif beserta kotaknya.
   const columns: { id: string | number; rect: RectLike }[] = [];
+  // Telusuri tiap kolom penerima.
   for (const c of droppableContainers) {
+    // Kotak kolom.
     const rect = droppableRects.get(c.id);
+    // Hanya kolom yang punya kotak dan tidak nonaktif.
     if (rect && !c.disabled) columns.push({ id: c.id, rect });
   }
+  // Bila posisi pointer diketahui:
   if (pointerCoordinates) {
+    // Ambil koordinat x dan y.
     const { x, y } = pointerCoordinates;
+    // Kembalikan kolom yang kotaknya memuat titik pointer.
     return columns
-      .filter(({ rect }) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)
-      .map(({ id }) => ({ id }));
+      .filter(({ rect }) => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) // titik berada di dalam kotak
+      .map(({ id }) => ({ id })); // hanya id yang dikembalikan
   }
+  // Tanpa pointer dan tanpa kotak kartu: tidak ada tabrakan.
   if (!collisionRect) return [];
+  // Cadangan: hitung luas irisan kartu dengan tiap kolom.
   return columns
-    .map(({ id, rect }) => ({ id, area: overlapArea(collisionRect, rect) }))
-    .filter((c) => c.area > 0)
-    .sort((a, b) => b.area - a.area)
-    .map(({ id }) => ({ id }));
+    .map(({ id, rect }) => ({ id, area: overlapArea(collisionRect, rect) })) // pasangan id dan luas irisan
+    .filter((c) => c.area > 0) // buang yang tidak beririsan
+    .sort((a, b) => b.area - a.area) // urutkan dari irisan terbesar
+    .map(({ id }) => ({ id })); // hanya id yang dikembalikan
 }
 
 // ---- status "Terkirim" hanya lewat konfirmasi -------------------------------------------------------------
@@ -206,6 +223,7 @@ export function boardCollisionDetection(args: BoardCollisionArgs): { id: string 
  * Pindah dari "Terkirim" ke kolom lain tetap boleh.
  */
 export function dropIntoSubmittedBlocked(fromStatus: string | undefined, toStatus: BoardStatus | string): boolean {
+  // True bila tujuan "submitted" dan asalnya bukan "submitted": status Terkirim hanya diisi Applify.
   return toStatus === "submitted" && fromStatus !== "submitted";
 }
 
@@ -214,11 +232,12 @@ export function dropIntoSubmittedBlocked(fromStatus: string | undefined, toStatu
  * oleh `assertClientStatusChangeAllowed`.
  */
 export const SUBMITTED_BLOCKED_TEXT = {
-  title: "Status Terkirim diisi oleh Applify",
+  title: "Status Terkirim diisi oleh Applify", // judul peringatan
+  // Isi penjelasan peringatan.
   description:
-    "Kartu pindah ke Terkirim sendiri setelah agen benar-benar mengirim lamaran. Untuk mengirim, setujui lamarannya di halaman Persetujuan.",
-  ok: "Mengerti",
-} as const;
+    "Kartu pindah ke Terkirim sendiri setelah agen benar-benar mengirim lamaran. Untuk mengirim, setujui lamarannya di halaman Persetujuan.", // kalimat: kartu pindah sendiri setelah agen mengirim
+  ok: "Mengerti", // label tombol penutup
+} as const; // objek tetap (as const)
 
 /**
  * Penjaga tingkat layanan: melempar galat bila kode klien mencoba menulis status `submitted` langsung ke database.
@@ -232,7 +251,9 @@ export const SUBMITTED_BLOCKED_TEXT = {
  * maupun memicu notifikasi Telegram/email tanpa bukti pengiriman agen atau email resmi.
  */
 export function assertClientStatusChangeAllowed(targetStatus: string): void {
+  // Menolak perubahan manual ke "submitted".
   if (targetStatus === "submitted") {
+    // Lempar galat berisi alasan.
     throw new Error(SUBMITTED_BLOCKED_TEXT.description);
   }
 }
@@ -243,7 +264,7 @@ export function assertClientStatusChangeAllowed(targetStatus: string): void {
  * Petunjuk untuk pembaca layar (diberikan ke dnd-kit lewat prop `accessibility`). Bawaan dnd-kit berbahasa Inggris, jadi diganti dengan teks Indonesia.
  */
 export const BOARD_SCREEN_READER_INSTRUCTIONS =
-  "Untuk memindahkan kartu, tekan Spasi atau Enter, geser dengan tombol panah, lalu tekan Spasi atau Enter lagi untuk menjatuhkannya di kolom. Tekan Esc untuk membatalkan.";
+  "Untuk memindahkan kartu, tekan Spasi atau Enter, geser dengan tombol panah, lalu tekan Spasi atau Enter lagi untuk menjatuhkannya di kolom. Tekan Esc untuk membatalkan."; // teks petunjuk untuk pembaca layar
 
 /**
  * Deskripsi peran elemen untuk pembaca layar (atribut ARIA `roleDescription`) pada kartu yang bisa diseret.
@@ -252,8 +273,8 @@ export const BOARD_ROLE_DESCRIPTION = "kartu yang bisa dipindahkan";
 
 // Bentuk event seretan secukupnya untuk pengumuman: kartu aktif, dan area tempat penunjuk berada (boleh kosong).
 interface DragRef {
-  active: { id: string | number };
-  over?: { id: string | number } | null;
+  active: { id: string | number }; // kartu yang diseret
+  over?: { id: string | number } | null; // kolom di bawahnya (bila ada)
 }
 
 /**
@@ -266,12 +287,15 @@ interface DragRef {
  */
 /** Pengumuman seretan berbahasa Indonesia; `titleOf` memberi judul kartu, label kolom dari statusLabels. */
 export function boardAnnouncements(titleOf: (id: string) => string) {
+  // Judul kartu dari id.
   const title = (e: DragRef) => titleOf(String(e.active.id));
+  // Nama kolom (label status, atau id bila tak dikenal); kosong bila tidak di atas kolom.
   const column = (e: DragRef) => (e.over ? APPLICATION_STATUS_LABEL[String(e.over.id)] ?? String(e.over.id) : "");
+  // Kembalikan teks pengumuman untuk pembaca layar.
   return {
-    onDragStart: (e: DragRef) => `Kartu ${title(e)} diangkat.`,
-    onDragOver: (e: DragRef) => (e.over ? `Kartu ${title(e)} ada di atas kolom ${column(e)}.` : `Kartu ${title(e)} tidak berada di atas kolom mana pun.`),
-    onDragEnd: (e: DragRef) => (e.over ? `Kartu ${title(e)} dijatuhkan di kolom ${column(e)}.` : `Kartu ${title(e)} dikembalikan ke tempat semula.`),
-    onDragCancel: (e: DragRef) => `Pemindahan dibatalkan. Kartu ${title(e)} kembali ke tempat semula.`,
+    onDragStart: (e: DragRef) => `Kartu ${title(e)} diangkat.`, // kartu diangkat
+    onDragOver: (e: DragRef) => (e.over ? `Kartu ${title(e)} ada di atas kolom ${column(e)}.` : `Kartu ${title(e)} tidak berada di atas kolom mana pun.`), // kartu di atas kolom atau tidak di atas kolom
+    onDragEnd: (e: DragRef) => (e.over ? `Kartu ${title(e)} dijatuhkan di kolom ${column(e)}.` : `Kartu ${title(e)} dikembalikan ke tempat semula.`), // kartu dijatuhkan atau dikembalikan
+    onDragCancel: (e: DragRef) => `Pemindahan dibatalkan. Kartu ${title(e)} kembali ke tempat semula.`, // pemindahan dibatalkan
   };
 }

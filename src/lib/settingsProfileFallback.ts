@@ -34,6 +34,7 @@
  */
 // `import type` = impor khusus tipe (dihapus saat kompilasi). `AutomationSettings` adalah bentuk objek pengaturan agen (semua bidang opsional).
 // `@/` adalah alias folder `src/` (diatur di konfigurasi Vite dan TypeScript), jadi `@/services/automationApi` berarti `src/services/automationApi`.
+// AutomationSettings = tipe pengaturan otomasi (nama depan, nama belakang, telepon, kota, dan lain-lain) dari services/automationApi.ts. `import type` = hanya tipe, tidak ikut dimuat saat jalan.
 import type { AutomationSettings } from "@/services/automationApi";
 
 /**
@@ -41,11 +42,11 @@ import type { AutomationSettings } from "@/services/automationApi";
  * diperiksa dulu sebelum dipakai; `?` berarti bidang boleh tidak ada.
  */
 export interface ProfileIdentityRow {
-  full_name?: unknown;
-  phone?: unknown;
-  location?: unknown;
-  linkedin_url?: unknown;
-  portfolio_url?: unknown;
+  full_name?: unknown; // nama lengkap di profil
+  phone?: unknown; // nomor telepon di profil
+  location?: unknown; // lokasi di profil, misalnya "Yogyakarta, Indonesia"
+  linkedin_url?: unknown; // tautan LinkedIn
+  portfolio_url?: unknown; // tautan portofolio
 }
 
 /**
@@ -69,9 +70,13 @@ const isBlank = (v: unknown): boolean => typeof v !== "string" || v.trim().lengt
  */
 /** Ambil nama kota dari teks lokasi (segmen pertama sebelum koma), tanpa menebak negara. */
 function cityFromLocation(location: unknown): string {
+  // Rapikan lokasi menjadi teks yang di-trim (kosong bila bukan teks).
   const raw = cleanText(location);
+  // Kosong berarti tidak ada kota.
   if (!raw) return "";
+  // Ambil bagian sebelum koma pertama ("Yogyakarta, Indonesia" menjadi "Yogyakarta").
   const first = raw.split(",")[0]?.trim() ?? "";
+  // Kembalikan kotanya.
   return first;
 }
 
@@ -97,45 +102,56 @@ function cityFromLocation(location: unknown): string {
  * Kolom yang sudah diisi di Pengaturan Agen selalu menang, dan kolom numerik gaji/notice period tidak disentuh.
  */
 export function mergeIdentityFromProfile(
-  settings: AutomationSettings | null | undefined,
-  profile: ProfileIdentityRow | null | undefined,
-): { settings: AutomationSettings; syncedFields: string[] } {
+  settings: AutomationSettings | null | undefined, // pengaturan yang sudah tersimpan (boleh null)
+  profile: ProfileIdentityRow | null | undefined, // baris profil yang jadi sumber isian
+): { settings: AutomationSettings; syncedFields: string[] } { // hasil: pengaturan gabungan dan daftar nama kolom yang diisi dari profil
+  // Salinan dangkal (spread) supaya objek asli tidak diubah.
   const base: AutomationSettings = { ...(settings ?? {}) };
+  // Tanpa profil: kembalikan pengaturan apa adanya, tidak ada yang tersinkron.
   if (!profile) return { settings: base, syncedFields: [] };
 
+  // Daftar kolom yang akan terisi dari profil.
   const syncedFields: string[] = [];
+  // Nama lengkap dirapikan; spasi ganda jadi satu.
   const fullName = cleanText(profile.full_name).replace(/\s+/g, " ");
+  // Hanya bila nama lengkap ada dan nama depan serta nama belakang di pengaturan sama-sama kosong (tidak menimpa isian pengguna).
   if (fullName && isBlank(base.first_name) && isBlank(base.last_name)) {
     // Destructuring dengan "rest": `first` = elemen pertama array, `rest` = array berisi sisanya. Dari "Hans Gunawan" -> first "Hans", rest ["Gunawan"].
     const [first, ...rest] = fullName.split(" ");
+    // Ada nama depan:
     if (first) {
-      base.first_name = first;
-      syncedFields.push("first_name");
+      base.first_name = first; // isi first_name
+      syncedFields.push("first_name"); // catat bahwa first_name tersinkron
     }
+    // Ada sisa kata sesudah nama depan:
     if (rest.length > 0) {
-      base.last_name = rest.join(" ");
-      syncedFields.push("last_name");
+      base.last_name = rest.join(" "); // gabungkan sisa kata menjadi last_name
+      syncedFields.push("last_name"); // catat bahwa last_name tersinkron
     }
   }
 
   // Tupel `[kunci, nilai]`: tipe `[keyof AutomationSettings, unknown]` berarti elemen pertama harus nama bidang yang valid di `AutomationSettings`
   // (TypeScript menolak salah ketik), elemen kedua boleh apa saja.
   const pairs: Array<[keyof AutomationSettings, unknown]> = [
-    ["phone_number", profile.phone],
-    ["current_city", cityFromLocation(profile.location)],
-    ["linkedin_url", profile.linkedin_url],
-    ["website", profile.portfolio_url],
+    ["phone_number", profile.phone], // telepon dari profile.phone
+    ["current_city", cityFromLocation(profile.location)], // kota dari bagian pertama lokasi
+    ["linkedin_url", profile.linkedin_url], // tautan LinkedIn
+    ["website", profile.portfolio_url], // website diisi dari tautan portofolio
   ];
+  // Telusuri pasangan [kunci, nilai mentah] (destructuring).
   for (const [key, raw] of pairs) {
+    // Rapikan nilai.
     const val = cleanText(raw);
+    // Isi hanya bila nilai profil ada dan kolom pengaturan masih kosong.
     if (val && isBlank(base[key])) {
       // Type assertion `as Record<string, unknown>`: memberi tahu TypeScript bahwa `base` boleh diberi nilai lewat kunci dinamis. Perlu karena tiap kolom
       // `AutomationSettings` punya tipe berbeda (teks atau angka), sehingga TypeScript tidak mengizinkan penugasan dinamis tanpa pelonggaran ini. `String(key)`
       // mengubah kunci menjadi teks untuk daftar `syncedFields`.
       (base as Record<string, unknown>)[key] = val;
-      syncedFields.push(String(key));
+      syncedFields.push(String(key)); // catat nama kolom yang terisi
     }
   }
 
+  // Kembalikan pengaturan gabungan dan daftar kolom tersinkron.
   return { settings: base, syncedFields };
 }

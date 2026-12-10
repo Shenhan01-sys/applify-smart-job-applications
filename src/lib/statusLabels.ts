@@ -49,8 +49,8 @@
 // - `describeExtensionWait` dan `extensionWaitHint`: menjelaskan mengapa tugas ekstensi masih menunggu (ekstensi tidak aktif, izin situs, dll.).
 // - `STATUS_TERM`: kamus kata resmi, supaya kata untuk keadaan yang sama sama di semua halaman.
 import { EMAIL_TEST_MODE_HINT, EMAIL_TEST_MODE_LABEL } from "./emailTestMode.ts";
-import { describeExtensionWait, extensionWaitHint } from "./extensionWaitReason.ts";
-import { STATUS_TERM } from "./statusVocabulary.ts";
+import { describeExtensionWait, extensionWaitHint } from "./extensionWaitReason.ts"; // dua fungsi penjelas alasan tugas Ekstensi belum jalan
+import { STATUS_TERM } from "./statusVocabulary.ts"; // istilah status baku agar teks tombol dan kartu seragam
 
 /**
  * Label kolom `approval_requests.status`. `Record<string, string>` = objek dengan kunci teks dan nilai teks. Kalau diubah: mengganti teks mengubah tampilan di
@@ -58,10 +58,10 @@ import { STATUS_TERM } from "./statusVocabulary.ts";
  */
 /** approval_requests.status */
 export const APPROVAL_STATUS_LABEL: Record<string, string> = {
-  pending: "Menunggu persetujuan",
-  approved: "Disetujui",
-  rejected: "Ditolak",
-  expired: "Kedaluwarsa",
+  pending: "Menunggu persetujuan", // status approval pending
+  approved: "Disetujui", // status approval approved
+  rejected: "Ditolak", // status approval rejected
+  expired: "Kedaluwarsa", // status approval expired (status turunan, tidak disimpan di database)
 };
 
 /**
@@ -82,11 +82,11 @@ export const APPROVAL_STATUS_LABEL: Record<string, string> = {
  * lewat dijelaskan terpisah oleh panel email (lib/emailApply.ts).
  */
 export function effectiveApprovalStatus(status: string, expiresAt: string | null | undefined, now: number = Date.now()): string {
-  if (status === "pending" && expiresAt) {
-    const t = new Date(expiresAt).getTime();
-    if (Number.isFinite(t) && t <= now) return "expired";
+  if (status === "pending" && expiresAt) { // hanya approval pending yang punya batas waktu
+    const t = new Date(expiresAt).getTime(); // batas waktu dalam milidetik
+    if (Number.isFinite(t) && t <= now) return "expired"; // batas sudah lewat: tampil sebagai expired
   }
-  return status;
+  return status; // selain itu: status apa adanya
 }
 
 /**
@@ -95,12 +95,12 @@ export function effectiveApprovalStatus(status: string, expiresAt: string | null
  */
 /** ai_applications.status */
 export const APPLICATION_STATUS_LABEL: Record<string, string> = {
-  draft: "Draf",
-  ready: "Siap dikirim",
-  submitted: "Terkirim",
-  follow_up: STATUS_TERM.followUp,
-  responded: STATUS_TERM.responded,
-  closed: "Ditutup",
+  draft: "Draf", // aplikasi masih draf
+  ready: "Siap dikirim", // aplikasi siap dikirim
+  submitted: "Terkirim", // aplikasi sudah terkirim
+  follow_up: STATUS_TERM.followUp, // istilah baku tindak lanjut
+  responded: STATUS_TERM.responded, // istilah baku sudah dibalas
+  closed: "Ditutup", // aplikasi ditutup
 };
 
 /**
@@ -108,10 +108,10 @@ export const APPLICATION_STATUS_LABEL: Record<string, string> = {
  */
 /** automation_queue.status */
 export const QUEUE_STATUS_LABEL: Record<string, string> = {
-  pending: STATUS_TERM.waitingTurn,
-  processing: STATUS_TERM.processing,
-  completed: "Selesai",
-  failed: "Gagal",
+  pending: STATUS_TERM.waitingTurn, // antrean menunggu giliran
+  processing: STATUS_TERM.processing, // antrean sedang diproses
+  completed: "Selesai", // antrean selesai
+  failed: "Gagal", // antrean gagal
 };
 
 /**
@@ -120,11 +120,11 @@ export const QUEUE_STATUS_LABEL: Record<string, string> = {
  */
 /** automation_queue.job_type */
 export const QUEUE_TYPE_LABEL: Record<string, string> = {
-  apply: "Isi formulir lowongan",
-  extension_apply: "Isi formulir via Ekstensi Browser",
-  email_apply: "Kirim lamaran lewat email",
-  search: "Cari lowongan",
-  company_insight: "Analisis perusahaan",
+  apply: "Isi formulir lowongan", // tugas isi formulir oleh agen server
+  extension_apply: "Isi formulir via Ekstensi Browser", // tugas isi formulir oleh Ekstensi Browser
+  email_apply: "Kirim lamaran lewat email", // tugas kirim lewat email
+  search: "Cari lowongan", // tugas cari lowongan
+  company_insight: "Analisis perusahaan", // tugas analisis perusahaan
 };
 
 /**
@@ -136,16 +136,16 @@ export const QUEUE_TYPE_LABEL: Record<string, string> = {
  * Kalau diubah: menghapus `(${key})` menyembunyikan kode status baru yang belum didaftarkan.
  */
 function pick(map: Record<string, string>, key: string | null | undefined, unknown: string): string {
-  if (!key) return unknown;
-  return map[key] ?? `${unknown} (${key})`;
+  if (!key) return unknown; // kunci kosong: pakai teks bawaan
+  return map[key] ?? `${unknown} (${key})`; // kunci tidak dikenal: tampilkan teks bawaan beserta kuncinya
 }
 
 // Empat pembungkus `pick` untuk tiap kamus. Fungsi panah satu baris: `(s?: string | null) => ...` menerima nilai yang boleh kosong. Teks cadangan "Status tidak diketahui" untuk
 // status, dan "Tugas agen" untuk jenis tugas.
 export const approvalStatusLabel = (s?: string | null) => pick(APPROVAL_STATUS_LABEL, s, "Status tidak diketahui");
-export const applicationStatusLabel = (s?: string | null) => pick(APPLICATION_STATUS_LABEL, s, "Status tidak diketahui");
-export const queueStatusLabel = (s?: string | null) => pick(QUEUE_STATUS_LABEL, s, "Status tidak diketahui");
-export const queueTypeLabel = (s?: string | null) => pick(QUEUE_TYPE_LABEL, s, "Tugas agen");
+export const applicationStatusLabel = (s?: string | null) => pick(APPLICATION_STATUS_LABEL, s, "Status tidak diketahui"); // label status approval
+export const queueStatusLabel = (s?: string | null) => pick(QUEUE_STATUS_LABEL, s, "Status tidak diketahui"); // label status aplikasi
+export const queueTypeLabel = (s?: string | null) => pick(QUEUE_TYPE_LABEL, s, "Tugas agen"); // label status antrean
 
 /**
  * True bila tugas gagal karena lowongan tidak punya tautan (pesan dari worker `NonRetryableError`). Bagi pengguna itu bukan kegagalan agen, jadi dilabeli "Dilewati".
@@ -158,7 +158,7 @@ export const queueTypeLabel = (s?: string | null) => pick(QUEUE_TYPE_LABEL, s, "
  * Bagi pengguna itu bukan kegagalan agen, jadi tampil sebagai Dilewati.
  */
 export function isQueueSkipped(status?: string | null, errorMessage?: string | null): boolean {
-  return status === "failed" && /tidak punya tautan/i.test(errorMessage ?? "");
+  return status === "failed" && /tidak punya tautan/i.test(errorMessage ?? ""); // gagal dan pesan galat menyebut tidak punya tautan
 }
 
 /**
@@ -177,7 +177,7 @@ export function isQueueSkipped(status?: string | null, errorMessage?: string | n
  * pencocokan teks pesan. null atau undefined berarti belum diketahui, jadi label tetap "Selesai".
  */
 export function isQueueNeedsManual(status?: string | null, jobType?: string | null, fieldsFilled?: number | null): boolean {
-  return status === "completed" && (jobType === "apply" || jobType === "extension_apply") && fieldsFilled === 0;
+  return status === "completed" && (jobType === "apply" || jobType === "extension_apply") && fieldsFilled === 0; // selesai, jenis isi formulir, dan tidak ada kolom terisi
 }
 
 // Label bila tugas apply selesai tanpa mengisi apa pun. Kata resmi "Perlu diisi sendiri" dari `STATUS_TERM`; sengaja bukan "Selesai".
@@ -193,7 +193,7 @@ export const QUEUE_NEEDS_MANUAL_LABEL = STATUS_TERM.fillYourself;
  * email yang keluar, jadi bukan "Selesai". `emailTestMode` datang dari log (lib/emailTestMode.ts), bukan dari status antrean.
  */
 export function isEmailTestMode(status?: string | null, jobType?: string | null, emailTestMode?: boolean | null): boolean {
-  return status === "completed" && jobType === "email_apply" && emailTestMode === true;
+  return status === "completed" && jobType === "email_apply" && emailTestMode === true; // selesai, jenis email, dan mode uji email aktif
 }
 
 /**
@@ -205,15 +205,15 @@ export function isEmailTestMode(status?: string | null, jobType?: string | null,
  * Kalau diubah: urutan penting; bila pengecekan "mode uji" dipindah ke bawah, tugas email yang tidak mengirim apa pun bisa tampil "Selesai".
  */
 export function queueDisplayLabel(
-  status?: string | null,
-  errorMessage?: string | null,
-  jobType?: string | null,
-  fieldsFilled?: number | null,
-  emailTestMode?: boolean | null,
-): string {
-  if (isEmailTestMode(status, jobType, emailTestMode)) return EMAIL_TEST_MODE_LABEL;
-  if (isQueueNeedsManual(status, jobType, fieldsFilled)) return QUEUE_NEEDS_MANUAL_LABEL;
-  return isQueueSkipped(status, errorMessage) ? "Dilewati" : queueStatusLabel(status);
+  status?: string | null, // status antrean
+  errorMessage?: string | null, // pesan galat dari worker
+  jobType?: string | null, // jenis tugas
+  fieldsFilled?: number | null, // jumlah kolom yang terisi
+  emailTestMode?: boolean | null, // penanda mode uji email
+): string { // hasil: label teks
+  if (isEmailTestMode(status, jobType, emailTestMode)) return EMAIL_TEST_MODE_LABEL; // mode uji email: label khusus
+  if (isQueueNeedsManual(status, jobType, fieldsFilled)) return QUEUE_NEEDS_MANUAL_LABEL; // tidak ada kolom terisi: label isi sendiri
+  return isQueueSkipped(status, errorMessage) ? "Dilewati" : queueStatusLabel(status); // tugas dilewati atau label status biasa
 }
 
 // Label yang sama (kata resmi `STATUS_TERM.fillYourself`) dipakai dalam konteks log: agen tidak berhasil mengisi satu isian pun (`application_logs.details.reason` "no_fields_filled").
@@ -236,13 +236,13 @@ export const FILL_YOURSELF_LABEL = STATUS_TERM.fillYourself;
  * ditulis sebagai yang paling umum, bukan satu-satunya (temuan 27 November 2026: Google Form dengan pertanyaan wajib).
  */
 export const AGENT_STOPPED_BEFORE_SUBMIT_TEXT =
-  "Agen sudah mengisi formulir di peramban server, lalu berhenti sebelum tombol kirim. Penyebab yang paling umum: situs lowongan ini belum ada di daftar situs yang boleh dikirim otomatis, atau ada isian wajib yang masih kosong. Lamaran tidak terkirim dan ada di kolom Siap dikirim.";
+  "Agen sudah mengisi formulir di peramban server, lalu berhenti sebelum tombol kirim. Penyebab yang paling umum: situs lowongan ini belum ada di daftar situs yang boleh dikirim otomatis, atau ada isian wajib yang masih kosong. Lamaran tidak terkirim dan ada di kolom Siap dikirim."; // isi teks: agen berhenti sebelum tombol kirim, kemungkinan penyebabnya
 
 /**
  * Teks bila agen tidak berhasil mengisi satu isian pun: lamaran belum terkirim, pengguna mengisi sendiri di situs lowongan atau mengajukan lagi.
  */
 export const NO_FIELDS_FILLED_TEXT =
-  "Agen belum berhasil mengisi formulir lowongan ini (halaman mungkin meminta masuk dulu). Lamaran belum terkirim. Isi formulirnya sendiri di situs lowongan, atau ajukan lagi.";
+  "Agen belum berhasil mengisi formulir lowongan ini (halaman mungkin meminta masuk dulu). Lamaran belum terkirim. Isi formulirnya sendiri di situs lowongan, atau ajukan lagi."; // isi teks: belum ada kolom terisi, lamaran belum terkirim
 
 /**
  * Teks bila Ekstensi Browser sudah mengisi formulir tetapi berhenti sebelum mengirim (ada CAPTCHA, pertanyaan wajib, atau cek kirim yang gagal). Pengguna menyelesaikannya di tab Ekstensi.
@@ -253,7 +253,7 @@ export const NO_FIELDS_FILLED_TEXT =
  * apa pun (0) dari yang mengisi sebagian atau seluruhnya; null atau kosong berarti belum diketahui.
  */
 export const EXTENSION_STOPPED_BEFORE_SUBMIT_TEXT =
-  "Ekstensi Browser sudah mengisi formulir tetapi berhenti sebelum mengirim karena ada yang perlu kamu tangani, yaitu CAPTCHA, pertanyaan wajib, atau cek kirim yang gagal. Buka tab Ekstensi, selesaikan, lalu klik Kirim Sekarang.";
+  "Ekstensi Browser sudah mengisi formulir tetapi berhenti sebelum mengirim karena ada yang perlu kamu tangani, yaitu CAPTCHA, pertanyaan wajib, atau cek kirim yang gagal. Buka tab Ekstensi, selesaikan, lalu klik Kirim Sekarang."; // isi teks: Ekstensi berhenti karena ada yang perlu ditangani pengguna
 
 /**
  * Penjelasan satu kalimat untuk pengguna awam: apa artinya status antrean ini dan apa yang perlu dilakukan.
@@ -267,46 +267,46 @@ export const EXTENSION_STOPPED_BEFORE_SUBMIT_TEXT =
  * Kalau diubah: kalimat `completed` untuk `apply` sengaja menyebut agen berhenti sebelum tombol kirim; mengganti dengan "Tugas selesai." membuat pengguna mengira lamaran terkirim.
  */
 export function queueStatusHint(
-  status: string | null | undefined,
-  jobType?: string | null,
-  errorMessage?: string | null,
-  fieldsFilled?: number | null,
-  emailTestMode?: boolean | null,
+  status: string | null | undefined, // status antrean
+  jobType?: string | null, // jenis tugas
+  errorMessage?: string | null, // pesan galat dari worker
+  fieldsFilled?: number | null, // jumlah kolom yang terisi
+  emailTestMode?: boolean | null, // penanda mode uji email
   /** `scheduled_at` baris antrean dan jam sekarang: hanya dipakai untuk mengenali ekstensi yang tidak aktif. */
   wait?: { scheduledAt?: string | null; now?: number },
-): string {
-  if (isEmailTestMode(status, jobType, emailTestMode)) return EMAIL_TEST_MODE_HINT;
-  if (isQueueSkipped(status, errorMessage)) {
-    return "Dilewati: lowongan ini tidak punya tautan untuk dilamar. Pilih lowongan lain di halaman Lowongan.";
+): string { // hasil: kalimat petunjuk
+  if (isEmailTestMode(status, jobType, emailTestMode)) return EMAIL_TEST_MODE_HINT; // mode uji email: petunjuk khusus
+  if (isQueueSkipped(status, errorMessage)) { // tugas dilewati karena tidak ada tautan:
+    return "Dilewati: lowongan ini tidak punya tautan untuk dilamar. Pilih lowongan lain di halaman Lowongan."; // isi petunjuk: pilih lowongan lain
   }
-  const isExt = jobType === "extension_apply";
-  switch (status) {
-    case "pending": {
-      if (isExt) {
+  const isExt = jobType === "extension_apply"; // apakah tugas lewat Ekstensi Browser
+  switch (status) { // petunjuk menurut status antrean
+    case "pending": { // menunggu giliran:
+      if (isExt) { // tugas Ekstensi:
         // Ekstensi sudah mencoba tetapi tertahan (izin situs), atau tidak ada ekstensi aktif: sebut penyebabnya.
         const reason = extensionWaitHint(
-          describeExtensionWait({ job_type: jobType, status, error_message: errorMessage, scheduled_at: wait?.scheduledAt }, wait?.now),
+          describeExtensionWait({ job_type: jobType, status, error_message: errorMessage, scheduled_at: wait?.scheduledAt }, wait?.now), // tanya penjelas alasan tugas Ekstensi belum jalan
         );
-        if (reason) return reason;
+        if (reason) return reason; // ada alasan khusus: pakai alasan itu
       }
-      return isExt
-        ? "Tugas sudah masuk antrean Ekstensi Browser. Ekstensi akan membuka tab baru di browser kamu dan mengisi formulir di sana. Kamu bisa melihat prosesnya."
-        : "Tugas sudah masuk antrean. Agen akan mengerjakannya begitu gilirannya tiba; kamu tidak perlu melakukan apa-apa.";
+      return isExt // tanpa alasan khusus: petunjuk antrean Ekstensi atau agen
+        ? "Tugas sudah masuk antrean Ekstensi Browser. Ekstensi akan membuka tab baru di browser kamu dan mengisi formulir di sana. Kamu bisa melihat prosesnya." // isi petunjuk antrean Ekstensi
+        : "Tugas sudah masuk antrean. Agen akan mengerjakannya begitu gilirannya tiba; kamu tidak perlu melakukan apa-apa."; // isi petunjuk antrean agen
     }
-    case "processing":
-      return isExt
-        ? "Ekstensi Browser sedang membuka atau mengisi formulir lamaran di tab perambanmu."
-        : "Agen sedang mengerjakan tugas ini. Halaman ini bisa ditinggalkan; hasilnya muncul di sini.";
-    case "completed":
-      if (isQueueNeedsManual(status, jobType, fieldsFilled)) return NO_FIELDS_FILLED_TEXT;
-      if (isExt) return EXTENSION_STOPPED_BEFORE_SUBMIT_TEXT;
-      return jobType === "apply"
-        ? AGENT_STOPPED_BEFORE_SUBMIT_TEXT
-        : "Tugas selesai.";
-    case "failed":
-      return "Tugas tidak berhasil. Kamu bisa mencoba lagi dari halaman Lowongan.";
-    default:
-      return "";
+    case "processing": // sedang diproses
+      return isExt // petunjuk Ekstensi atau agen
+        ? "Ekstensi Browser sedang membuka atau mengisi formulir lamaran di tab perambanmu." // isi petunjuk Ekstensi
+        : "Agen sedang mengerjakan tugas ini. Halaman ini bisa ditinggalkan; hasilnya muncul di sini."; // isi petunjuk agen
+    case "completed": // selesai
+      if (isQueueNeedsManual(status, jobType, fieldsFilled)) return NO_FIELDS_FILLED_TEXT; // tidak ada kolom terisi: teks isi sendiri
+      if (isExt) return EXTENSION_STOPPED_BEFORE_SUBMIT_TEXT; // tugas Ekstensi: teks berhenti sebelum kirim
+      return jobType === "apply" // tugas agen server: teks berhenti sebelum kirim
+        ? AGENT_STOPPED_BEFORE_SUBMIT_TEXT // teks agen berhenti sebelum kirim
+        : "Tugas selesai."; // jenis tugas lain: selesai biasa
+    case "failed": // gagal
+      return "Tugas tidak berhasil. Kamu bisa mencoba lagi dari halaman Lowongan."; // isi petunjuk gagal
+    default: // status lain
+      return ""; // tanpa petunjuk
   }
 }
 
@@ -331,10 +331,10 @@ export const isQueueActive = (status?: string | null) => status === "pending" ||
  * (pemuatan pertama sudah memuat data terbaru, dan status akhirnya tidak berarti baru saja berubah).
  */
 export function applyJobFinished(
-  before: ReadonlyMap<string, string>,
-  items: ReadonlyArray<{ id: string; status: string; job_type?: string | null }>,
-): boolean {
-  return items.some(
-    (i) => (i.job_type === "apply" || i.job_type === "extension_apply") && !isQueueActive(i.status) && isQueueActive(before.get(i.id)),
+  before: ReadonlyMap<string, string>, // status antrean sebelum polling
+  items: ReadonlyArray<{ id: string; status: string; job_type?: string | null }>, // antrean sekarang
+): boolean { // hasil: ada tugas lamaran yang baru selesai
+  return items.some( // cari satu tugas lamaran
+    (i) => (i.job_type === "apply" || i.job_type === "extension_apply") && !isQueueActive(i.status) && isQueueActive(before.get(i.id)), // tugas lamaran, kini tidak aktif, dan sebelumnya aktif
   );
 }

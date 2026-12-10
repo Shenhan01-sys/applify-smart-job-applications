@@ -80,18 +80,18 @@ import { isRequiredQuestion, questionsToAnswer } from "./formQuestions.ts";
  * - updated_at: tanda waktu terakhir baris berubah (opsional, bertanda `?`).
  */
 export interface AgentRunRow {
-  id: string;
-  status: "running" | "awaiting_user" | "finished";
-  outcome: "success" | "partial" | "failed" | "handoff" | null;
-  reason: string | null;
-  summary: string | null;
-  ask_kind: "takeover" | "input" | null;
-  ask_message: string | null;
-  user_replied_at: string | null;
-  input_tokens: number;
-  output_tokens: number;
-  token_budget: number;
-  updated_at?: string | null;
+  id: string; // id run agen
+  status: "running" | "awaiting_user" | "finished"; // tahap run: berjalan, menunggu pengguna, atau selesai
+  outcome: "success" | "partial" | "failed" | "handoff" | null; // hasil akhir bila selesai (sukses, sebagian, gagal, atau dialihkan)
+  reason: string | null; // kode alasan berhenti
+  summary: string | null; // ringkasan dari agen
+  ask_kind: "takeover" | "input" | null; // jenis permintaan agen: ambil alih tab, atau butuh jawaban teks
+  ask_message: string | null; // pesan permintaan dari agen
+  user_replied_at: string | null; // waktu pengguna membalas (null bila belum)
+  input_tokens: number; // token masukan yang terpakai
+  output_tokens: number; // token keluaran yang terpakai
+  token_budget: number; // anggaran token untuk run ini
+  updated_at?: string | null; // waktu pembaruan terakhir (opsional)
 }
 
 /**
@@ -106,14 +106,14 @@ export interface AgentRunRow {
  * `type X = { ... }` setara dengan interface untuk keperluan ini; pilihan gaya saja.
  */
 export type AgentRunCardView = {
-  tone: "info" | "action" | "success" | "warning";
-  title: string;
-  body: string;
+  tone: "info" | "action" | "success" | "warning"; // nada kartu
+  title: string; // judul kartu
+  body: string; // isi penjelasan kartu
   /** Pesan dari agen (teks model), ditampilkan apa adanya sebagai kutipan. */
   agentMessage: string | null;
-  needsInput: boolean;
-  canContinue: boolean;
-  tokenText: string;
+  needsInput: boolean; // apakah kartu meminta jawaban teks
+  canContinue: boolean; // apakah tombol lanjut boleh tampil
+  tokenText: string; // teks pemakaian token
 };
 
 /**
@@ -145,16 +145,16 @@ export const INPUT_INSTRUCTION = "Agen butuh fakta pribadi yang hanya boleh kamu
  * Kode alasan yang tidak ada di kamus tidak menimbulkan galat; kartu hanya tidak menampilkan kalimat alasan.
  */
 const REASON_TEXT: Record<string, string> = {
-  token_budget: "Batas 200.000 token untuk lamaran ini habis.",
-  budget: "Batas 60 langkah atau 15 menit kerja agen tercapai.",
-  stalled: "Halaman tidak berubah walau agen sudah beberapa kali bertindak.",
-  no_effect: "Aksi yang sama tidak berpengaruh pada halaman.",
-  errors: "Lima langkah berturut-turut gagal.",
-  off_site: "Tab berpindah ke situs di luar lowongan, jadi agen berhenti demi keamanan.",
-  user_timeout: "Agen menunggu terlalu lama (15 menit) tanpa jawaban.",
-  driver_limit: "Batas langkah ekstensi tercapai.",
-  queue_time_limit: "Batas waktu tugas antrean (10 menit) hampir habis, jadi agen berhenti lebih dulu.",
-  cancelled: "Jalan agen dihentikan dari ekstensi.",
+  token_budget: "Batas 200.000 token untuk lamaran ini habis.", // kalimat untuk alasan token_budget
+  budget: "Batas 60 langkah atau 15 menit kerja agen tercapai.", // kalimat untuk alasan budget
+  stalled: "Halaman tidak berubah walau agen sudah beberapa kali bertindak.", // kalimat untuk alasan stalled
+  no_effect: "Aksi yang sama tidak berpengaruh pada halaman.", // kalimat untuk alasan no_effect
+  errors: "Lima langkah berturut-turut gagal.", // kalimat untuk alasan errors
+  off_site: "Tab berpindah ke situs di luar lowongan, jadi agen berhenti demi keamanan.", // kalimat untuk alasan off_site
+  user_timeout: "Agen menunggu terlalu lama (15 menit) tanpa jawaban.", // kalimat untuk alasan user_timeout
+  driver_limit: "Batas langkah ekstensi tercapai.", // kalimat untuk alasan driver_limit
+  queue_time_limit: "Batas waktu tugas antrean (10 menit) hampir habis, jadi agen berhenti lebih dulu.", // kalimat untuk alasan queue_time_limit
+  cancelled: "Jalan agen dihentikan dari ekstensi.", // kalimat untuk alasan cancelled
 };
 
 /**
@@ -174,6 +174,7 @@ const fmt = (n: number) => Math.max(0, Math.round(n)).toLocaleString("id-ID");
  * backend.
  */
 export function tokenText(row: Pick<AgentRunRow, "input_tokens" | "output_tokens" | "token_budget">): string {
+  // Pemakaian: token masukan ditambah keluaran, dibanding anggaran (bawaan 200.000); `?? 0` menjaga null.
   return `Token terpakai ${fmt((row.input_tokens ?? 0) + (row.output_tokens ?? 0))} dari ${fmt(row.token_budget ?? 200_000)}`;
 }
 
@@ -225,15 +226,24 @@ const cleanLabel = (v: unknown): string => (typeof v === "string" ? v.trim() : "
  * terjawab (opsional tidak dihitung). Kosong bila log bukan dari ekstensi atau percobaan itu sudah terkirim.
  */
 export function formGapLabels(facts: AgentRunFormFacts | null | undefined): string[] {
+  // Hanya log dari ekstensi yang dibaca; selain itu tidak ada celah formulir.
   if (!facts || facts.channel !== "extension") return [];
+  // Log sudah terkirim atau belum terkonfirmasi: tidak ada celah.
   if (facts.log_status === "success" || facts.log_status === "submit_unverified") return [];
+  // Wadah label.
   const out: string[] = [];
+  // Fungsi kecil `add`: tambah label bila belum ada.
   const add = (v: unknown) => {
+    // Rapikan label.
     const t = cleanLabel(v);
+    // Tambah bila tidak kosong dan belum ada di daftar.
     if (t && !out.includes(t)) out.push(t);
   };
+  // Tambahkan isian wajib yang tersisa dari log.
   for (const l of facts.remaining_required ?? []) add(l);
+  // Tambahkan pertanyaan wajib yang belum dijawab.
   for (const q of questionsToAnswer(facts)) if (isRequiredQuestion(q)) add(q.label);
+  // Kembalikan daftar label.
   return out;
 }
 
@@ -250,8 +260,11 @@ function formLogCoversRun(facts: AgentRunFormFacts, run: AgentRunRow): boolean {
   // `Date.parse` mengubah teks tanggal ISO menjadi angka milidetik sejak 1 Januari 1970. Teks kosong atau tidak valid
   // menghasilkan NaN (bukan angka). `?? ""` menjaga agar null tidak dikirim ke Date.parse.
   const logged = Date.parse(facts.logged_at ?? "");
+  // Waktu run (updated_at) dalam milidetik.
   const ran = Date.parse(run.updated_at ?? "");
+  // Salah satu waktu tidak valid: anggap log berlaku (true).
   if (!Number.isFinite(logged) || !Number.isFinite(ran)) return true;
+  // Log berlaku bila tidak lebih tua dari 2 menit sebelum run.
   return logged >= ran - FORM_LOG_MAX_AGE_BEFORE_RUN_MS;
 }
 
@@ -276,34 +289,40 @@ function formLogCoversRun(facts: AgentRunFormFacts, run: AgentRunRow): boolean {
  * Menghapus cabang 4 mengembalikan bug UAT-055: kartu hijau "selesai" padahal kolom wajib masih kosong.
  */
 export function agentRunCardView(row: AgentRunRow | null | undefined, formFacts?: AgentRunFormFacts | null): AgentRunCardView | null {
+  // Tanpa baris run: tidak ada kartu (null).
   if (!row) return null;
+  // Teks pemakaian token untuk semua cabang.
   const tokens = tokenText(row);
+  // Agen menunggu pengguna:
   if (row.status === "awaiting_user") {
     // Boolean(...) mengubah string tanggal (atau null) menjadi true/false: ada tanggal = pengguna sudah membalas.
     const replied = Boolean(row.user_replied_at);
+    // Agen butuh jawaban teks (input):
     if (row.ask_kind === "input") {
       return {
-        tone: "action",
-        title: replied ? "Jawaban terkirim, agen melanjutkan" : "Agen butuh jawabanmu",
-        body: INPUT_INSTRUCTION,
-        agentMessage: row.ask_message,
-        needsInput: !replied,
-        canContinue: !replied,
-        tokenText: tokens,
+        tone: "action", // nada aksi: pengguna perlu bertindak
+        title: replied ? "Jawaban terkirim, agen melanjutkan" : "Agen butuh jawabanmu", // judul kartu
+        body: INPUT_INSTRUCTION, // isi penjelasan kartu
+        agentMessage: row.ask_message, // pesan dari agen (bila ada)
+        needsInput: !replied, // apakah kartu meminta jawaban teks dari pengguna
+        canContinue: !replied, // apakah tombol lanjut boleh tampil
+        tokenText: tokens, // teks pemakaian token
       };
     }
+    // Selain input: pengambilalihan tab oleh pengguna (takeover).
     return {
-      tone: "action",
-      title: replied ? "Agen melanjutkan di tab lowongan" : "Agen menunggu kamu di tab lowongan",
-      body: TAKEOVER_INSTRUCTION,
-      agentMessage: row.ask_message,
-      needsInput: false,
-      canContinue: !replied,
-      tokenText: tokens,
+      tone: "action", // nada aksi: pengguna perlu bertindak
+      title: replied ? "Agen melanjutkan di tab lowongan" : "Agen menunggu kamu di tab lowongan", // judul kartu
+      body: TAKEOVER_INSTRUCTION, // isi penjelasan kartu
+      agentMessage: row.ask_message, // pesan dari agen (bila ada)
+      needsInput: false, // apakah kartu meminta jawaban teks dari pengguna
+      canContinue: !replied, // apakah tombol lanjut boleh tampil
+      tokenText: tokens, // teks pemakaian token
     };
   }
+  // Agen masih berjalan:
   if (row.status === "running") {
-    return { tone: "info", title: "Agen sedang melengkapi formulir", body: "Biarkan tab lowongan terbuka. Agen tidak menekan tombol kirim akhir.", agentMessage: null, needsInput: false, canContinue: false, tokenText: tokens };
+    return { tone: "info", title: "Agen sedang melengkapi formulir", body: "Biarkan tab lowongan terbuka. Agen tidak menekan tombol kirim akhir.", agentMessage: null, needsInput: false, canContinue: false, tokenText: tokens }; // kartu info: agen sedang melengkapi formulir
   }
   // Pada titik ini status pasti "finished" (cabang awaiting_user dan running sudah kembali lebih dulu), jadi `outcome`
   // sudah bermakna.
@@ -313,42 +332,44 @@ export function agentRunCardView(row: AgentRunRow | null | undefined, formFacts?
     // teks model yang menyebut "sudah lengkap" tidak ditampilkan di samping kenyataan sebaliknya.
     // `a && b ? x : y` dibaca: bila formFacts ada DAN log itu relevan untuk jalan ini, hitung celahnya; kalau tidak, [].
     const gaps = formFacts && formLogCoversRun(formFacts, row) ? formGapLabels(formFacts) : [];
+    // Ada isian wajib kosong walau agen menandai selesai:
     if (gaps.length > 0) {
       // Tampilkan paling banyak 3 label (slice(0, 3) = ambil indeks 0..2) dipisah "; ". Sisanya diringkas sebagai
       // "dan N isian lain" pada baris berikutnya supaya kartu tidak kepanjangan.
       const shown = gaps.slice(0, 3).join("; ");
+      // Sisa yang tidak ditampilkan diringkas "dan N isian lain".
       const more = gaps.length > 3 ? `; dan ${gaps.length - 3} isian lain` : "";
       return {
-        tone: "warning",
-        title: "Agen belum selesai melengkapi formulir",
-        body: `Agen menandai formulir selesai, tetapi pemeriksaan isian masih menemukan kolom wajib yang kosong: ${shown}${more}. Lamaran belum terkirim. Lengkapi isian itu lewat kartu ini atau langsung di tab lowongan.`,
-        agentMessage: null,
-        needsInput: false,
-        canContinue: false,
-        tokenText: tokens,
+        tone: "warning", // nada peringatan
+        title: "Agen belum selesai melengkapi formulir", // judul kartu
+        body: `Agen menandai formulir selesai, tetapi pemeriksaan isian masih menemukan kolom wajib yang kosong: ${shown}${more}. Lamaran belum terkirim. Lengkapi isian itu lewat kartu ini atau langsung di tab lowongan.`, // isi penjelasan kartu
+        agentMessage: null, // pesan dari agen (bila ada)
+        needsInput: false, // apakah kartu meminta jawaban teks dari pengguna
+        canContinue: false, // apakah tombol lanjut boleh tampil
+        tokenText: tokens, // teks pemakaian token
       };
     }
     return {
-      tone: "success",
-      title: "Agen selesai melengkapi formulir",
-      body: "Periksa isian di tab lowongan. Pengiriman tetap menunggu persetujuanmu.",
-      agentMessage: row.summary,
-      needsInput: false,
-      canContinue: false,
-      tokenText: tokens,
+      tone: "success", // nada sukses
+      title: "Agen selesai melengkapi formulir", // judul kartu
+      body: "Periksa isian di tab lowongan. Pengiriman tetap menunggu persetujuanmu.", // isi penjelasan kartu
+      agentMessage: row.summary, // pesan dari agen (bila ada)
+      needsInput: false, // apakah kartu meminta jawaban teks dari pengguna
+      canContinue: false, // apakah tombol lanjut boleh tampil
+      tokenText: tokens, // teks pemakaian token
     };
   }
   // `(row.reason && REASON_TEXT[row.reason]) || null`: bila reason null/kosong atau kodenya tidak dikenal, hasilnya
   // null dan kalimat alasan dilewati (lihat template `${why ? ... : ""}` pada body di bawah).
   const why = (row.reason && REASON_TEXT[row.reason]) || null;
   return {
-    tone: "warning",
-    title: row.outcome === "partial" ? "Agen berhenti sebelum formulir lengkap" : "Agen berhenti",
-    body: `${why ? `${why} ` : ""}Lengkapi sisanya sendiri di tab lowongan, atau jalankan ulang dari kartu ini.`,
-    agentMessage: row.summary,
-    needsInput: false,
-    canContinue: false,
-    tokenText: tokens,
+    tone: "warning", // nada peringatan
+    title: row.outcome === "partial" ? "Agen berhenti sebelum formulir lengkap" : "Agen berhenti", // judul kartu
+    body: `${why ? `${why} ` : ""}Lengkapi sisanya sendiri di tab lowongan, atau jalankan ulang dari kartu ini.`, // isi penjelasan kartu
+    agentMessage: row.summary, // pesan dari agen (bila ada)
+    needsInput: false, // apakah kartu meminta jawaban teks dari pengguna
+    canContinue: false, // apakah tombol lanjut boleh tampil
+    tokenText: tokens, // teks pemakaian token
   };
 }
 
@@ -363,5 +384,6 @@ export function agentRunCardView(row: AgentRunRow | null | undefined, formFacts?
  */
 /** Jalan yang masih aktif perlu dipantau berkala. */
 export function shouldPollAgentRun(row: AgentRunRow | null | undefined): boolean {
+  // Polling hanya selama run belum selesai.
   return Boolean(row && row.status !== "finished");
 }

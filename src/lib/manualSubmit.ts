@@ -100,7 +100,7 @@ export type ManualSubmitKind = "not_allowed" | "required_remaining" | "page_mism
  * "Coba kirim otomatis lagi" masuk akal.
  */
 export interface ManualSubmitState {
-  kind: ManualSubmitKind;
+  kind: ManualSubmitKind; // jenis alasan agen berhenti
   /** Penjelasan singkat dan jujur untuk pengguna. Selalu menyebut bahwa lamaran belum terkirim. */
   text: string;
   /** "Coba kirim otomatis lagi" hanya masuk akal bila situs belum diizinkan: ia bisa berubah, isian wajib tidak. */
@@ -113,35 +113,35 @@ export const MANUAL_HEADING = "Kirim sendiri di situs lowongan";
 // Empat teks penjelasan, satu per `ManualSubmitKind`. Semuanya sengaja menyebut "Lamaran belum terkirim" supaya
 // pengguna tidak mengira lamarannya sudah sampai. Kalau diubah: hanya tampilan; tes mengecek kata "belum terkirim".
 export const MANUAL_NOT_ALLOWED_TEXT =
-  "Situs lowongan ini belum didukung untuk kirim otomatis, jadi agen berhenti sebelum tombol kirim. Lamaran belum terkirim.";
+  "Situs lowongan ini belum didukung untuk kirim otomatis, jadi agen berhenti sebelum tombol kirim. Lamaran belum terkirim."; // isi teks: situs belum didukung kirim otomatis
 export const MANUAL_REQUIRED_REMAINING_TEXT =
-  "Agen berhenti karena masih ada isian wajib yang kosong. Lamaran belum terkirim. Kamu bisa melengkapinya dan mengirimnya sendiri di situs lowongan.";
+  "Agen berhenti karena masih ada isian wajib yang kosong. Lamaran belum terkirim. Kamu bisa melengkapinya dan mengirimnya sendiri di situs lowongan."; // isi teks: ada isian wajib kosong
 export const MANUAL_PAGE_MISMATCH_TEXT =
-  "Halaman lowongan berpindah ke situs lain sebelum tombol kirim, jadi agen berhenti demi keamanan. Lamaran belum terkirim.";
-export const MANUAL_OTHER_TEXT = "Agen berhenti sebelum tombol kirim. Lamaran belum terkirim.";
+  "Halaman lowongan berpindah ke situs lain sebelum tombol kirim, jadi agen berhenti demi keamanan. Lamaran belum terkirim."; // isi teks: halaman pindah ke situs lain
+export const MANUAL_OTHER_TEXT = "Agen berhenti sebelum tombol kirim. Lamaran belum terkirim."; // isi teks: alasan lain
 // Teks langkah dan tombol di panel kirim sendiri: langkah singkat, label tombol buka formulir, dan pesan bila
 // alamat lowongan tidak tersimpan. Hanya tampilan.
 export const MANUAL_STEPS_TEXT = "Buka formulirnya, lalu tempel isian dan cover letter dari agen bila kamu ingin mengirimnya sendiri.";
 
-export const OPEN_FORM_LABEL = "Buka formulir lowongan";
-export const NO_JOB_URL_TEXT = "Alamat lowongan tidak tersimpan. Buka lowongannya dari halaman Lowongan.";
+export const OPEN_FORM_LABEL = "Buka formulir lowongan"; // label tombol buka formulir
+export const NO_JOB_URL_TEXT = "Alamat lowongan tidak tersimpan. Buka lowongannya dari halaman Lowongan."; // teks bila alamat lowongan tidak tersimpan
 
 // Teks tombol salin dan status penyalinan, serta pesan saat cover letter sedang dimuat atau tidak bisa dimuat.
 // `COPY_UNAVAILABLE_TEXT` dipakai `copyText` bila peramban tidak punya Clipboard API atau menolak izin.
 export const COPY_PANEL_LABEL = "Salin isian agen";
-export const COPY_LETTER_LABEL = "Salin cover letter";
-export const COPIED_TEXT = "Tersalin";
+export const COPY_LETTER_LABEL = "Salin cover letter"; // label tombol salin cover letter
+export const COPIED_TEXT = "Tersalin"; // teks setelah berhasil menyalin
 export const COPY_UNAVAILABLE_TEXT =
-  "Peramban ini tidak mengizinkan menyalin otomatis. Pilih teksnya dengan kursor, lalu salin sendiri.";
-export const LETTER_LOADING_TEXT = "Memuat surat lamaran...";
-export const LETTER_UNAVAILABLE_TEXT = "Cover letter yang disetujui belum bisa dimuat.";
+  "Peramban ini tidak mengizinkan menyalin otomatis. Pilih teksnya dengan kursor, lalu salin sendiri."; // isi teks: peramban menolak salin otomatis
+export const LETTER_LOADING_TEXT = "Memuat surat lamaran..."; // teks saat surat dimuat
+export const LETTER_UNAVAILABLE_TEXT = "Cover letter yang disetujui belum bisa dimuat."; // teks bila surat tidak bisa dimuat
 
 // Teks tombol "Coba kirim otomatis lagi": label normal, label saat berjalan, dan catatan sesudah diklik.
 // Tombolnya memakai endpoint rerun yang sudah ada di backend (bukan endpoint baru).
 export const RERUN_LABEL = "Coba kirim otomatis lagi";
-export const RERUN_BUSY_LABEL = "Menjalankan agen...";
+export const RERUN_BUSY_LABEL = "Menjalankan agen..."; // label saat agen berjalan
 export const RERUN_NOTE_TEXT =
-  "Agen berjalan lagi. Bila situs ini masih belum diizinkan, agen akan berhenti lagi sebelum tombol kirim.";
+  "Agen berjalan lagi. Bila situs ini masih belum diizinkan, agen akan berhenti lagi sebelum tombol kirim."; // isi teks: catatan setelah agen dijalankan ulang
 
 /**
  * Daftar nilai `submit_blocked` yang tidak ditangani panel ini karena punya tampilan sendiri di tempat lain (atau
@@ -181,7 +181,7 @@ const OTHER_FLOW_BLOCKS: ReadonlySet<string> = new Set(["prior_unverified", "alr
  * (pertanyaan untuk dijawab, kode keamanan, kode tidak dimasukkan, kirim sebelumnya belum terkonfirmasi, klaim).
  */
 export function manualSubmitState(row: AgentApplyRow | null | undefined): ManualSubmitState | null {
-  if (!row || row.manual === true) return null;
+  if (!row || row.manual === true) return null; // tidak ada baris atau sudah kirim manual: tanpa panel
   // Log "incomplete" page_mismatch (25 November 2026, Datadog): halaman berpindah sebelum kirim. Alamat lowongan bisa
   // diperbaiki di server, jadi pengguna perlu tombol coba lagi; sebelumnya kartu hanya berkata "coba ajukan lagi".
   const pageMismatch = row.log_status === "incomplete" && row.reason === "page_mismatch";
@@ -196,15 +196,15 @@ export function manualSubmitState(row: AgentApplyRow | null | undefined): Manual
   if (row.status && row.status !== "completed") return null;
   // Gerbang 6: pertanyaan yang masih menunggu jawaban pengguna punya formulir sendiri di kartu.
   if (questionsToAnswer(row).length > 0) return null;
-  if (isCodeTimeout(row)) return null;
+  if (isCodeTimeout(row)) return null; // kode keamanan kedaluwarsa: ditangani panel lain
   // `?? null`: `submit_blocked` bisa undefined; diseragamkan jadi null supaya pembandingan di bawah sederhana.
   const blocked = row.submit_blocked ?? null;
-  if (blocked !== null && OTHER_FLOW_BLOCKS.has(blocked)) return null;
+  if (blocked !== null && OTHER_FLOW_BLOCKS.has(blocked)) return null; // penyebab lain punya alur sendiri: tanpa panel
   // Gerbang 7: pilih jenis hasilnya. page_mismatch dicek paling awal karena kasus itu juga `incomplete`, bukan "ready".
   if (pageMismatch) return { kind: "page_mismatch", text: MANUAL_PAGE_MISMATCH_TEXT, canRerun: true };
-  if (blocked === "not_allowed") return { kind: "not_allowed", text: MANUAL_NOT_ALLOWED_TEXT, canRerun: true };
-  if (blocked === "required_remaining") return { kind: "required_remaining", text: MANUAL_REQUIRED_REMAINING_TEXT, canRerun: false };
-  return { kind: "other", text: MANUAL_OTHER_TEXT, canRerun: false };
+  if (blocked === "not_allowed") return { kind: "not_allowed", text: MANUAL_NOT_ALLOWED_TEXT, canRerun: true }; // situs belum didukung: boleh dijalankan ulang
+  if (blocked === "required_remaining") return { kind: "required_remaining", text: MANUAL_REQUIRED_REMAINING_TEXT, canRerun: false }; // isian wajib kosong: tidak boleh ulang
+  return { kind: "other", text: MANUAL_OTHER_TEXT, canRerun: false }; // alasan lain: tanpa ulang
 }
 
 /**
@@ -215,7 +215,7 @@ export function manualSubmitState(row: AgentApplyRow | null | undefined): Manual
  */
 /** Lamaran ini ditandai terkirim oleh pengguna (log success dengan details.manual), dari tombol "Sudah terkirim" atau log lama. */
 export function isManualSent(row: AgentLogFacts | null | undefined): boolean {
-  return !!row && row.log_status === "success" && row.manual === true;
+  return !!row && row.log_status === "success" && row.manual === true; // sukses dan ditandai manual
 }
 
 /**
@@ -239,16 +239,16 @@ export function isManualSent(row: AgentLogFacts | null | undefined): boolean {
  * manual. Isian dan tangkapan layar dari percobaan agen sebelumnya ikut terbawa (keduanya memang dibuat agen).
  */
 export function manualSentRow(previous: AgentApplyRow | undefined, loggedAt: unknown, confirmedBy?: unknown): AgentApplyRow {
-  return {
-    ...previous,
-    ...(confirmedBy === "user" ? { confirmed_by: "user" as const } : {}),
-    status: previous?.status ?? "completed",
-    log_status: "success",
-    manual: true,
-    submit_blocked: null,
-    reason: "manual_submit",
-    questions: [],
-    logged_at: typeof loggedAt === "string" ? loggedAt : (previous?.logged_at ?? null),
+  return { // baris baru berisi data lama
+    ...previous, // salin semua kolom baris sebelumnya
+    ...(confirmedBy === "user" ? { confirmed_by: "user" as const } : {}), // catat konfirmasi pengguna bila ada
+    status: previous?.status ?? "completed", // status antrean tetap, bawaan completed
+    log_status: "success", // log berstatus success
+    manual: true, // tandai kirim manual
+    submit_blocked: null, // hapus penanda kirim terblokir
+    reason: "manual_submit", // alasan: kirim manual
+    questions: [], // kosongkan pertanyaan
+    logged_at: typeof loggedAt === "string" ? loggedAt : (previous?.logged_at ?? null), // waktu dari server bila berupa teks, kalau tidak waktu lama
   };
 }
 
@@ -262,14 +262,14 @@ export function manualSentRow(previous: AgentApplyRow | undefined, loggedAt: unk
  */
 /** Hanya alamat http(s) yang dipakai sebagai tautan; selain itu (javascript:, data:, kosong) null. */
 export function safeJobUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  if (!text || text.length > 2000) return null;
-  try {
-    const url = new URL(text);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
+  if (typeof value !== "string") return null; // bukan teks: tidak ada tautan
+  const text = value.trim(); // buang spasi di tepi
+  if (!text || text.length > 2000) return null; // kosong atau terlalu panjang: tidak sah
+  try { // coba bentuk objek URL
+    const url = new URL(text); // URL sah dibuat dari teks
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null; // hanya http atau https yang diterima
+  } catch { // bentuk URL gagal
+    return null; // tidak ada tautan
   }
 }
 
@@ -279,16 +279,16 @@ export function safeJobUrl(value: unknown): string | null {
  * kompiler memberi error bila ada jenis yang terlewat.
  */
 const KIND_LABEL: Record<FilledFieldKind, string> = {
-  text: "Teks",
-  select: "Pilihan",
-  check: "Kotak centang",
-  upload: "Berkas",
+  text: "Teks", // jenis teks
+  select: "Pilihan", // jenis pilihan
+  check: "Kotak centang", // jenis kotak centang
+  upload: "Berkas", // jenis berkas
 };
 
 /** Satu baris isian agen yang siap ditampilkan dan disalin di panel kirim sendiri. */
 export interface CopyableField {
-  key: string;
-  label: string;
+  key: string; // kunci unik baris
+  label: string; // nama kolom di formulir
   /** Jenis isian dalam bahasa Indonesia. */
   kind: string;
   /** Yang tampil: nilainya, atau penjelasan jenisnya bila nilai tidak dicatat. */
@@ -310,21 +310,21 @@ export interface CopyableField {
  */
 /** Isian yang diisi agen -> baris yang bisa disalin satu per satu. Berkas ditampilkan dengan nama berkasnya. */
 export function copyableFields(fields: readonly AgentFilledField[] | null | undefined): CopyableField[] {
-  if (!Array.isArray(fields)) return [];
+  if (!Array.isArray(fields)) return []; // bukan array: kosong
   // `readonly AgentFilledField[]` = array yang hanya boleh dibaca. Dugaan (alasan pastinya tidak tercatat di kode):
   // `Array.isArray` pada tipe baca-saja kadang membuat TypeScript mempersempit tipenya secara kurang tepat, sehingga
   // baris di bawah menegaskan kembali tipe baca-saja yang benar untuk `list`.
   const list: readonly AgentFilledField[] = fields;
-  return list.map((f, i) => {
-    const value = typeof f.value === "string" ? f.value.trim() : "";
-    return {
+  return list.map((f, i) => { // bentuk satu baris per kolom
+    const value = typeof f.value === "string" ? f.value.trim() : ""; // nilai isian tanpa spasi tepi
+    return { // objek hasil
       // Template literal: `${i}-${f.label}` menyisipkan indeks dan label ke dalam teks.
       key: `${i}-${f.label}`,
-      label: f.label,
+      label: f.label, // nama kolom
       // `??` memberi cadangan "Teks" bila `f.kind` bukan salah satu kunci KIND_LABEL (data tak dipercaya).
       kind: KIND_LABEL[f.kind] ?? KIND_LABEL.text,
-      shown: fieldValueText(f),
-      copy: value || null,
+      shown: fieldValueText(f), // teks isian untuk tampilan
+      copy: value || null, // nilai untuk disalin, null bila kosong
     };
   });
 }
@@ -336,9 +336,9 @@ export function copyableFields(fields: readonly AgentFilledField[] | null | unde
  */
 /** Cover letter yang disetujui, atau null bila kosong atau bukan teks. */
 export function cleanCoverLetter(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const text = value.trim();
-  return text ? text : null;
+  if (typeof value !== "string") return null; // bukan teks: tidak ada
+  const text = value.trim(); // buang spasi di tepi
+  return text ? text : null; // kosong menjadi null
 }
 
 /**
@@ -349,7 +349,7 @@ export type CopyResult = { ok: true } | { ok: false; error: string };
 
 /** Subset navigator yang dipakai, supaya bisa dites tanpa peramban. */
 export interface ClipboardHost {
-  clipboard?: { writeText?: (text: string) => Promise<void> } | null;
+  clipboard?: { writeText?: (text: string) => Promise<void> } | null; // objek browser yang memuat clipboard
 }
 
 /**
@@ -369,12 +369,12 @@ export interface ClipboardHost {
  * peramban lama) atau menolak izin; teksnya tetap bisa dipilih dan disalin pengguna sendiri.
  */
 export async function copyText(text: string, host: ClipboardHost | null | undefined): Promise<CopyResult> {
-  const write = host?.clipboard?.writeText;
-  if (typeof write !== "function") return { ok: false, error: COPY_UNAVAILABLE_TEXT };
-  try {
-    await write.call(host!.clipboard, text);
-    return { ok: true };
-  } catch {
-    return { ok: false, error: COPY_UNAVAILABLE_TEXT };
+  const write = host?.clipboard?.writeText; // fungsi tulis ke clipboard bila ada
+  if (typeof write !== "function") return { ok: false, error: COPY_UNAVAILABLE_TEXT }; // tidak ada fungsi tulis: gagal dengan pesan
+  try { // coba tulis ke clipboard
+    await write.call(host!.clipboard, text); // tulis teks ke clipboard
+    return { ok: true }; // berhasil
+  } catch { // ditolak peramban
+    return { ok: false, error: COPY_UNAVAILABLE_TEXT }; // gagal dengan pesan
   }
 }

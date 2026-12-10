@@ -82,6 +82,7 @@
 //  - isAgentApplyBusy(row, now)    : tugas agen sibuk (sedang bekerja atau baru saja),
 //  - isExtensionJobStale(row, now) : tugas ekstensi tanpa denyut lebih dari 5 menit,
 //  - type AgentApplyRow            : bentuk baris status agen (impor `type` hanya untuk tipe, hilang saat kompilasi).
+// Dari agentApplyStatus.ts: awaitingLoginState = agen menunggu login, describeAgentApply = pandangan siap tampil dari baris agen, isAgentApplyActive/isAgentApplyBusy = agen masih bekerja, isExtensionJobStale = tugas ekstensi tanpa denyut, AgentApplyRow = tipe baris agen.
 import { awaitingLoginState, describeAgentApply, isAgentApplyActive, isAgentApplyBusy, isExtensionJobStale, type AgentApplyRow } from "./agentApplyStatus.ts";
 // Tipe baris antrean email (tugas email_apply). Hanya tipe, tidak ada kode yang ikut dimuat saat dijalankan.
 import type { EmailQueueRow } from "./emailApply.ts";
@@ -120,30 +121,30 @@ export type ApprovalTab = "pending" | "history";
 export type ApprovalStage =
   // tab Menunggu
   | "review"
-  | "checking"
-  | "not_started"
-  | "fill_yourself"
-  | "send_by_email"
-  | "processing"
-  | "needs_action"
-  | "filled_not_sent"
-  | "unverified"
-  | "test_mode"
-  | "failed_retry"
+  | "checking" // status agen belum terbaca atau sedang dimuat
+  | "not_started" // sudah disetujui, menunggu giliran agen (belum mulai)
+  | "fill_yourself" // hanya bisa dilamar sendiri (tidak diantrekan ke agen)
+  | "send_by_email" // lowongan email langsung, dikirim lewat panel Email
+  | "processing" // agen atau tugas email sedang bekerja
+  | "needs_action" // perlu tindakan pengguna (kode, login, pertanyaan, atau izin)
+  | "filled_not_sent" // formulir terisi tetapi belum dikirim
+  | "unverified" // kirim belum terkonfirmasi
+  | "test_mode" // email tidak dikirim karena mode uji
+  | "failed_retry" // gagal, bisa dicoba lagi
   // tab Riwayat
   | "sent"
-  | "rejected"
-  | "expired"
-  | "replaced"
-  | "closed";
+  | "rejected" // ditolak pengguna
+  | "expired" // kedaluwarsa
+  | "replaced" // digantikan persetujuan baru
+  | "closed"; // ditutup pengguna
 
 /**
  * ApprovalPlacement: hasil keputusan untuk satu kartu: tab (Menunggu atau Riwayat), tahap, dan label lencana. Dikembalikan
  * oleh placeApproval().
  */
 export interface ApprovalPlacement {
-  tab: ApprovalTab;
-  stage: ApprovalStage;
+  tab: ApprovalTab; // tab: "pending" (Menunggu) atau "history" (Riwayat)
+  stage: ApprovalStage; // tahap rinci kartu
   /** Label singkat untuk lencana status kartu. */
   label: string;
 }
@@ -155,22 +156,22 @@ export interface ApprovalPlacement {
  * khusus (mis. SENT_BY_USER_LABEL). Kalau diubah: teks label hanya tampilan; tes tests/statusActions.test.ts memeriksa beberapa di antaranya.
  */
 export const STAGE_LABEL: Record<ApprovalStage, string> = {
-  review: "Menunggu persetujuan",
-  checking: "Status belum terbaca",
-  not_started: STATUS_TERM.waitingTurn,
-  fill_yourself: STATUS_TERM.fillYourself,
-  send_by_email: STATUS_TERM.sendByEmail,
-  processing: STATUS_TERM.processing,
-  needs_action: "Perlu tindakanmu",
-  filled_not_sent: "Terisi, belum terkirim",
-  unverified: "Perlu dicek, kirim belum terkonfirmasi",
-  test_mode: EMAIL_TEST_MODE_LABEL,
-  failed_retry: STATUS_TERM.retryable,
-  sent: "Terkirim",
-  rejected: "Ditolak",
-  expired: "Kedaluwarsa",
-  replaced: "Diganti persetujuan baru",
-  closed: "Ditutup",
+  review: "Menunggu persetujuan", // label tahap review
+  checking: "Status belum terbaca", // label tahap checking
+  not_started: STATUS_TERM.waitingTurn, // istilah bersama untuk "menunggu giliran"
+  fill_yourself: STATUS_TERM.fillYourself, // istilah bersama untuk "isi sendiri"
+  send_by_email: STATUS_TERM.sendByEmail, // istilah bersama untuk "kirim lewat email"
+  processing: STATUS_TERM.processing, // istilah bersama untuk "sedang diproses"
+  needs_action: "Perlu tindakanmu", // label tahap needs_action
+  filled_not_sent: "Terisi, belum terkirim", // label tahap filled_not_sent
+  unverified: "Perlu dicek, kirim belum terkonfirmasi", // label tahap unverified
+  test_mode: EMAIL_TEST_MODE_LABEL, // label mode uji dari emailTestMode.ts
+  failed_retry: STATUS_TERM.retryable, // istilah bersama untuk "bisa dicoba lagi"
+  sent: "Terkirim", // label tahap sent
+  rejected: "Ditolak", // label tahap rejected
+  expired: "Kedaluwarsa", // label tahap expired
+  replaced: "Diganti persetujuan baru", // label tahap replaced
+  closed: "Ditutup", // label tahap closed
 };
 
 // SENT_BY_USER_LABEL dipakai di placeApproval bila baris agen punya `confirmed_by === "user"` (pengguna menandai sendiri).
@@ -182,7 +183,7 @@ export const SENT_BY_USER_LABEL = "Terkirim (dikonfirmasi kamu)";
 // dipakai agar maksud di titik pemakaian jelas (gagal vs. tidak terkirim); isi tekstualnya identik.
 /** Persetujuan yang gagal dan masa berlakunya habis: tidak bisa dicoba lagi, jadi ditutup (tahap expired). */
 export const FAILED_CLOSED_LABEL = STATUS_TERM.expiredNotSent;
-export const EXPIRED_NOT_SENT_LABEL = STATUS_TERM.expiredNotSent;
+export const EXPIRED_NOT_SENT_LABEL = STATUS_TERM.expiredNotSent; // sama dengan FAILED_CLOSED_LABEL (STATUS_TERM.expiredNotSent)
 /** Bacaan status agen yang pertama masih berjalan (UAT-055): bukan gagal baca, jadi bukan "Status belum terbaca". */
 export const STATUS_LOADING_LABEL = "Memuat status...";
 /** Masa berlaku habis dan status agen tidak terbaca: ditutup dari Menunggu, tetapi tidak diklaim "belum terkirim". */
@@ -202,7 +203,7 @@ export const EXPIRED_UNKNOWN_LABEL = "Masa berlaku habis, status belum terbaca";
  * Buka formulir lowongan, Tutup), tanpa teks "agen tidak mengirim apa pun": hasilnya tetap tidak pasti.
  */
 export const UNVERIFIED_AGE_OUT_MS = 3 * 24 * 60 * 60 * 1000;
-export const EXPIRED_UNVERIFIED_LABEL = "Kedaluwarsa, kirim belum terkonfirmasi";
+export const EXPIRED_UNVERIFIED_LABEL = "Kedaluwarsa, kirim belum terkonfirmasi"; // label untuk kedaluwarsa yang kirimnya belum terkonfirmasi
 
 // HISTORY_STAGES: himpunan tahap yang masuk tab Riwayat. `ReadonlySet<ApprovalStage>` = Set yang tidak boleh diubah isinya
 // dan hanya menerima nilai tahap yang sah. place() memakainya (`.has(stage)`): tahap di himpunan ini masuk "history",
@@ -215,8 +216,8 @@ const HISTORY_STAGES: ReadonlySet<ApprovalStage> = new Set(["sent", "rejected", 
 // placeApproval bisa dipanggil dari mana saja (mis. objek kartu apa pun yang punya dua properti itu).
 /** Bagian persetujuan (approval_requests) yang dibutuhkan. */
 export interface ApprovalPlacementInput {
-  status?: string | null;
-  expires_at?: string | null;
+  status?: string | null; // status persetujuan (kolom approval_requests.status)
+  expires_at?: string | null; // batas waktu persetujuan (kolom approval_requests.expires_at)
 }
 
 // ApprovalPlacementContext: "bukti tambahan" di luar baris persetujuan. Semua properti opsional; yang tidak diisi dianggap tidak
@@ -269,14 +270,14 @@ export const APPROVAL_HISTORY_LIMIT = 50;
 //  agent: id -> percobaan agen terbaru; used: himpunan id yang punya log success; jobs: id -> tugas email terbaru;
 //  testMode: himpunan id yang email-nya tidak dikirim karena mode uji; notQueued: id -> jalur yang sengaja tidak diantre.
 export interface PlacementSourceData {
-  agent: Record<string, AgentApplyRow>;
-  used: ReadonlySet<string>;
-  jobs: Record<string, EmailQueueRow>;
-  testMode: ReadonlySet<string>;
-  agentKnown: boolean;
+  agent: Record<string, AgentApplyRow>; // peta id persetujuan ke baris status agen
+  used: ReadonlySet<string>; // himpunan id persetujuan yang sudah punya log success (sudah terkirim)
+  jobs: Record<string, EmailQueueRow>; // peta id persetujuan ke tugas email_apply terbaru
+  testMode: ReadonlySet<string>; // himpunan id yang tugas emailnya tidak mengirim karena mode uji
+  agentKnown: boolean; // true bila status agen sudah berhasil dibaca
   /** true = bacaan pertama masih berjalan (UAT-055). Boleh kosong: dibaca sebagai false. */
   agentLoading?: boolean;
-  notQueued: Record<string, NotQueuedRoute>;
+  notQueued: Record<string, NotQueuedRoute>; // peta id persetujuan ke jalur yang tidak diantrekan ("manual" atau "email_direct")
 }
 
 // Fungsi panah yang mengembalikan data kosong. Dibuat sebagai fungsi (bukan objek tetap) agar tiap pemanggil mendapat objek, Set,
@@ -299,14 +300,14 @@ export function placementContextFromData(
   // `=== true` memastikan hasilnya benar-benar boolean walau nilainya kosong atau undefined.
   // `??` berantai: pakai `local.notQueued` bila ada; kalau tidak, `data.notQueued[id]`; kalau tidak, null.
   return {
-    agent: data.agent[id],
-    sent: data.used.has(id),
-    emailJob: data.jobs[id],
-    testMode: data.testMode.has(id),
-    agentKnown: data.agentKnown,
-    agentLoading: data.agentLoading === true,
-    consentRequired: local.consentRequired === true,
-    notQueued: local.notQueued ?? data.notQueued[id] ?? null,
+    agent: data.agent[id], // baris agen milik persetujuan ini (bisa undefined)
+    sent: data.used.has(id), // true bila id ada di himpunan `used` (sudah ada log success)
+    emailJob: data.jobs[id], // tugas email milik persetujuan ini
+    testMode: data.testMode.has(id), // true bila email tidak terkirim karena mode uji
+    agentKnown: data.agentKnown, // salinan penanda agentKnown
+    agentLoading: data.agentLoading === true, // true hanya bila agentLoading persis true (undefined dibaca false)
+    consentRequired: local.consentRequired === true, // true hanya bila consentRequired persis true
+    notQueued: local.notQueued ?? data.notQueued[id] ?? null, // nilai lokal diutamakan, lalu nilai dari data, lalu null (`??` berantai)
   };
 }
 
@@ -318,9 +319,9 @@ export function placementContextFromData(
  * Efek samping: tidak ada. Kalau diubah: tab selalu ditentukan oleh tahap, bukan oleh label, jadi label khusus tidak memindahkan tab.
  */
 const place = (stage: ApprovalStage, label: string = STAGE_LABEL[stage]): ApprovalPlacement => ({
-  tab: HISTORY_STAGES.has(stage) ? "history" : "pending",
-  stage,
-  label,
+  tab: HISTORY_STAGES.has(stage) ? "history" : "pending", // tahap yang ada di HISTORY_STAGES masuk "history", selain itu "pending"
+  stage, // tahap (penulisan singkat `stage: stage`)
+  label, // label tampilan
 });
 
 /**
@@ -329,8 +330,11 @@ const place = (stage: ApprovalStage, label: string = STAGE_LABEL[stage]): Approv
  * (tanggal rusak dianggap belum kedaluwarsa). `t <= now`: tepat pada batas dihitung sudah lewat. Efek samping: tidak ada.
  */
 function isExpiredByTime(expiresAt: string | null | undefined, now: number): boolean {
+  // Tanpa expiresAt dianggap belum kedaluwarsa.
   if (!expiresAt) return false;
+  // Ubah teks tanggal menjadi milidetik.
   const t = Date.parse(expiresAt);
+  // Kedaluwarsa bila tanggal valid dan sudah lewat (t kurang dari atau sama dengan now).
   return Number.isFinite(t) && t <= now;
 }
 
@@ -370,21 +374,32 @@ const isEmailJobActive = (job: EmailQueueRow | null | undefined) => job?.status 
  *   status lain yang tidak dikenal                              -> Riwayat, label statusnya
  */
 export function placeApproval(approval: ApprovalPlacementInput | null | undefined, ctx: ApprovalPlacementContext = {}): ApprovalPlacement {
+  // Waktu acuan: dari konteks (dipakai tes) atau jam sekarang.
   const now = ctx.now ?? Date.now();
+  // Status efektif: status di database, tetapi status yang masih berlaku dan sudah lewat expires_at dianggap "expired" (effectiveApprovalStatus di statusLabels.ts).
   const status = effectiveApprovalStatus(String(approval?.status ?? ""), approval?.expires_at, now);
+  // Urutan `if` di fungsi ini penting: aturan pertama yang cocok menentukan hasil. Masih menunggu keputusan pengguna: tahap review.
   if (status === "pending") return place("review");
+  // Ditolak pengguna: Riwayat.
   if (status === "rejected") return place("rejected");
+  // Kedaluwarsa: Riwayat.
   if (status === "expired") return place("expired");
+  // Status lain yang bukan "approved" (tidak dikenal): Riwayat sebagai expired dengan label statusnya.
   if (status !== "approved") return place("expired", approvalStatusLabel(status));
 
+  // Mulai di sini persetujuan sudah disetujui. Ambil baris agen terbaru (atau null).
   const row = ctx.agent ?? null;
+  // Terjemahkan baris agen menjadi pandangan siap tampil: tone (sent, failed, ready, manual, unverified) dan alasan menunggu.
   const view = describeAgentApply(row, now);
 
+  // Terkirim bila ada log success atau tone "sent"; labelnya khusus bila pengguna sendiri yang mengonfirmasi.
   if (ctx.sent === true || view.tone === "sent") return place("sent", row?.confirmed_by === "user" ? SENT_BY_USER_LABEL : STAGE_LABEL.sent);
   // Pernyataan pengguna ("Belum terkirim, ulangi" atau "Tutup") menutup persetujuan ini, juga bila agen sempat mencatat
   // kirim yang belum terkonfirmasi. Hanya log success yang lebih kuat (cabang di atas).
   if (row?.claim_state === "abandoned") return place("replaced");
+  // Pengguna menutup kartu ini: tahap closed.
   if (row?.claim_state === "closed") return place("closed");
+  // Status agen belum terbaca dan belum ada baris agen:
   if (ctx.agentKnown === false && !row) {
     // Persetujuan yang masa berlakunya sudah habis tidak bisa dijawab, diunggah, atau dilanjutkan lagi, jadi status
     // agen yang tidak terbaca tidak boleh menahannya di Menunggu (uji E2E production 26 November 2026: tab Menunggu
@@ -405,13 +420,15 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
   // Tanpa tugas agen sama sekali (status agen terbaca dan kosong) juga ditutup saat masa berlakunya habis: tidak ada
   // giliran yang ditunggu. Hasil kirimnya tidak diketahui, jadi kartu di Riwayat memberi tiga tindakan.
   const noTaskAtAll = !row && ctx.agentKnown === true && !ctx.emailJob && ctx.testMode !== true;
+  // Tutup sebagai kedaluwarsa bila semua syarat di bawah benar.
   if (
-    (row || idleNotQueued || noTaskAtAll) &&
-    isExpiredByTime(approval?.expires_at, now) &&
-    view.tone !== "unverified" &&
-    !isAgentApplyBusy(row, now) &&
-    !isEmailJobActive(ctx.emailJob)
+    (row || idleNotQueued || noTaskAtAll) && // ada baris agen, atau memang tidak diantrekan, atau memang tidak ada tugas
+    isExpiredByTime(approval?.expires_at, now) && // masa berlaku sudah lewat
+    view.tone !== "unverified" && // kirim belum terkonfirmasi tidak ikut ditutup di sini
+    !isAgentApplyBusy(row, now) && // agen tidak sedang sibuk
+    !isEmailJobActive(ctx.emailJob) // tugas email tidak sedang aktif
   ) {
+    // Gagal: label "ditutup karena gagal"; selain itu label "kedaluwarsa tidak terkirim" (keduanya menunjuk STATUS_TERM.expiredNotSent).
     return view.tone === "failed" || ctx.emailJob?.status === "failed" ? place("expired", FAILED_CLOSED_LABEL) : place("expired", EXPIRED_NOT_SENT_LABEL);
   }
 
@@ -419,66 +436,86 @@ export function placeApproval(approval: ApprovalPlacementInput | null | undefine
   // Kirim belum terkonfirmasi yang persetujuannya sudah kedaluwarsa lebih dari UNVERIFIED_AGE_OUT_MS: pindah ke Riwayat, tindakan tetap.
   // Klaim terkunci (locked_stuck) punya jalan pulih sendiri di LockedClaimBanner dan tidak ikut.
   const expiresMs = approval?.expires_at ? Date.parse(approval.expires_at) : NaN;
+  // Kirim belum terkonfirmasi yang sudah lama ditutup sebagai kedaluwarsa bila semua syarat benar.
   if (
-    row?.log_status === "submit_unverified" &&
-    view.tone === "unverified" &&
-    row.claim_state !== "locked_stuck" &&
-    Number.isFinite(expiresMs) &&
-    now - expiresMs > UNVERIFIED_AGE_OUT_MS &&
-    !isAgentApplyBusy(row, now) &&
-    !isEmailJobActive(ctx.emailJob)
+    row?.log_status === "submit_unverified" && // log terakhir submit_unverified
+    view.tone === "unverified" && // dan tone unverified
+    row.claim_state !== "locked_stuck" && // dan tidak terkunci macet (locked_stuck)
+    Number.isFinite(expiresMs) && // dan tanggal kedaluwarsa valid
+    now - expiresMs > UNVERIFIED_AGE_OUT_MS && // dan sudah lewat lebih dari UNVERIFIED_AGE_OUT_MS (3 hari) sejak batas waktu
+    !isAgentApplyBusy(row, now) && // dan agen tidak sibuk
+    !isEmailJobActive(ctx.emailJob) // dan tugas email tidak aktif
   ) {
+    // Tutup dengan label "Kedaluwarsa, kirim belum terkonfirmasi".
     return place("expired", EXPIRED_UNVERIFIED_LABEL);
   }
 
+  // waitingForUser: true bila ada alasan yang membutuhkan pengguna.
   const waitingForUser =
-    ctx.consentRequired === true ||
-    awaitingCodeState(row, now).waiting ||
-    awaitingLoginState(row, now).waiting ||
-    questionsToAnswer(row).length > 0 ||
+    ctx.consentRequired === true || // izin situs untuk ekstensi belum diberikan
+    awaitingCodeState(row, now).waiting || // atau agen menunggu kode keamanan
+    awaitingLoginState(row, now).waiting || // atau agen menunggu login
+    questionsToAnswer(row).length > 0 || // atau ada pertanyaan formulir yang belum dijawab
     // Tugas ekstensi tanpa denyut lebih dari 5 menit: bukan "Sedang diproses", pengguna perlu bertindak (isExtensionJobStale).
     isExtensionJobStale(row, now) ||
-    !!view.waitReason;
+    !!view.waitReason; // atau pandangan agen punya alasan menunggu (waitReason)
+  // Butuh pengguna: tahap needs_action.
   if (waitingForUser) return place("needs_action");
+  // Agen atau email masih bekerja: tahap processing.
   if (isAgentApplyActive(row) || isEmailJobActive(ctx.emailJob)) return place("processing");
+  // Kirim belum terkonfirmasi: tahap unverified.
   if (view.tone === "unverified") return place("unverified");
+  // Tone manual: needs_action.
   if (view.tone === "manual") return place("needs_action");
+  // Email tidak dikirim karena mode uji: test_mode.
   if (ctx.testMode === true) return place("test_mode");
+  // Formulir terisi, belum dikirim: filled_not_sent.
   if (view.tone === "ready") return place("filled_not_sent");
+  // Agen atau email gagal:
   if (view.tone === "failed" || ctx.emailJob?.status === "failed") {
+    // Sudah lewat masa berlaku: ditutup sebagai kedaluwarsa; kalau belum: bisa dicoba lagi (failed_retry).
     return isExpiredByTime(approval?.expires_at, now) ? place("expired", FAILED_CLOSED_LABEL) : place("failed_retry");
   }
+  // Jalur manual (LinkedIn dan sejenisnya): fill_yourself.
   if (ctx.notQueued === "manual") return place("fill_yourself");
+  // Lowongan email langsung: send_by_email.
   if (ctx.notQueued === "email_direct") return place("send_by_email");
+  // Tidak ada tanda lain: belum mulai (menunggu giliran agen).
   return place("not_started");
 }
 
 /** Kartu Riwayat "Kedaluwarsa, kirim belum terkonfirmasi": hasil kirimnya tidak pasti, jadi bukan kartu "agen tidak mengirim apa pun". */
 export function isAgedUnverified(placement: ApprovalPlacement, row: { log_status?: string | null } | null | undefined): boolean {
+  // True hanya untuk tahap expired berlabel EXPIRED_UNVERIFIED_LABEL dengan log submit_unverified.
   return placement.stage === "expired" && placement.label === EXPIRED_UNVERIFIED_LABEL && row?.log_status === "submit_unverified";
 }
 
+// Satu persetujuan beserta penempatannya (generic T = tipe item apa pun).
 export interface PlacedApproval<T> {
-  item: T;
-  placement: ApprovalPlacement;
+  item: T; // data asli persetujuan
+  placement: ApprovalPlacement; // hasil placeApproval untuk item itu
 }
 
+// Hasil pembagian ke dua tab.
 export interface ApprovalTabs<T> {
-  pending: PlacedApproval<T>[];
-  history: PlacedApproval<T>[];
+  pending: PlacedApproval<T>[]; // kartu tab Menunggu (review dulu, lalu sisanya)
+  history: PlacedApproval<T>[]; // kartu tab Riwayat
 }
 
+// Rincian jumlah isi tab Menunggu.
 export interface PendingBreakdown {
   /** Menunggu keputusanmu: belum disetujui atau ditolak, dan belum kedaluwarsa. Sama dengan hitungan Beranda. */
   review: number;
   /** Sudah disetujui, tetapi belum selesai (antre, diproses, perlu tindakanmu, terisi belum terkirim, dan sejenisnya). */
   inProgress: number;
-  total: number;
+  total: number; // jumlah semua kartu di tab Menunggu
 }
 
 /** Rincian isi tab Menunggu, supaya angkanya bisa dibandingkan dengan hitungan "tindakan" di Beranda. */
 export function pendingBreakdown<T>(tabs: ApprovalTabs<T>): PendingBreakdown {
+  // Hitung kartu yang tahapnya review (menunggu keputusan).
   const review = tabs.pending.filter((p) => p.placement.stage === "review").length;
+  // Sisanya (total dikurangi review) = kartu disetujui yang masih berjalan.
   return { review, inProgress: tabs.pending.length - review, total: tabs.pending.length };
 }
 
@@ -487,19 +524,29 @@ export function pendingBreakdown<T>(tabs: ApprovalTabs<T>): PendingBreakdown {
  * persetujuan yang masih menunggu keputusan pengguna (review) diletakkan di atas yang sudah disetujui.
  */
 export function splitApprovalTabs<T extends ApprovalPlacementInput>(
-  items: readonly T[],
-  contextFor: (item: T) => ApprovalPlacementContext,
-  now: number = Date.now(),
-): ApprovalTabs<T> {
+  items: readonly T[], // daftar persetujuan
+  contextFor: (item: T) => ApprovalPlacementContext, // fungsi pengambil konteks (bukti agen dan email) untuk tiap item
+  now: number = Date.now(), // waktu acuan; bawaannya jam sekarang
+): ApprovalTabs<T> { // hasil dua tab
+  // Kartu review: menunggu keputusan, ditaruh paling atas.
   const review: PlacedApproval<T>[] = [];
+  // Kartu Menunggu lainnya (sudah disetujui, sedang berjalan).
   const rest: PlacedApproval<T>[] = [];
+  // Kartu Riwayat.
   const history: PlacedApproval<T>[] = [];
+  // Untuk tiap item:
   for (const item of items) {
+    // Tentukan penempatan memakai konteks item ditambah waktu acuan (spread objek).
     const placement = placeApproval(item, { ...contextFor(item), now });
+    // Bungkus item bersama penempatannya.
     const entry = { item, placement };
+    // Tab Riwayat: ke history.
     if (placement.tab === "history") history.push(entry);
+    // Tahap review: ke review.
     else if (placement.stage === "review") review.push(entry);
+    // Selain itu: ke rest.
     else rest.push(entry);
   }
+  // Tab Menunggu = review dulu lalu sisanya (spread); Riwayat terpisah.
   return { pending: [...review, ...rest], history };
 }

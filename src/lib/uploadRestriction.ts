@@ -77,7 +77,7 @@
 // Kalau diubah: pola terlalu longgar (mis. membuang `^` atau `$`) membuang pertanyaan asli yang kebetulan memuat
 // angka dan "MB"; pola terlalu ketat membuat petunjuk unggahan kembali bocor ke kartu persetujuan.
 const UPLOAD_RESTRICTION_RE =
-  /^\(?\s*(?:(?:max(?:imum)?|maks(?:imal)?)\.?\s*)?(?:file\s+)?(?:size\s+)?(?:limit\s*:?\s*)?\d+(?:[.,]\d+)?\s*(?:kb|mb|gb)\b(?:\s+(?:size\s+)?(?:limit|max(?:imum)?))?\s*\)?\.?$|^(?:accepted|supported|allowed)\s+(?:file\s+)?(?:types?|formats?)\b/i;
+  /^\(?\s*(?:(?:max(?:imum)?|maks(?:imal)?)\.?\s*)?(?:file\s+)?(?:size\s+)?(?:limit\s*:?\s*)?\d+(?:[.,]\d+)?\s*(?:kb|mb|gb)\b(?:\s+(?:size\s+)?(?:limit|max(?:imum)?))?\s*\)?\.?$|^(?:accepted|supported|allowed)\s+(?:file\s+)?(?:types?|formats?)\b/i; // dua pola: batas ukuran berkas, atau daftar jenis berkas yang diterima
 
 /**
  * Menentukan apakah sebuah label hanyalah petunjuk batas unggahan (bukan pertanyaan).
@@ -91,5 +91,5 @@ const UPLOAD_RESTRICTION_RE =
  */
 /** Teks yang hanya petunjuk batas unggahan: bukan pertanyaan dan bukan kolom wajib. Pertanyaan asli ("How many MB of RAM do you need") tidak cocok. */
 export function isUploadRestrictionText(raw: string): boolean {
-  return UPLOAD_RESTRICTION_RE.test(String(raw ?? "").replace(/\s+/g, " ").trim());
+  return UPLOAD_RESTRICTION_RE.test(String(raw ?? "").replace(/\s+/g, " ").trim()); // rapikan spasi lalu cocokkan pola batas ukuran
 }

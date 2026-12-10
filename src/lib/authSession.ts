@@ -64,7 +64,7 @@
  * `implements` seperti di PHP.
  */
 export interface SessionLike {
-  user?: { id?: string } | null;
+  user?: { id?: string } | null; // pengguna yang login (id), bila ada
 }
 
 /**
@@ -79,9 +79,9 @@ export interface SessionLike {
  *    objek langganan yang punya `unsubscribe()` untuk berhenti mendengarkan.
  */
 export interface AuthClientLike<S extends SessionLike> {
-  auth: {
-    getSession(): Promise<{ data: { session: S | null }; error?: unknown }>;
-    onAuthStateChange(cb: (event: string, session: S | null) => void): { data: { subscription: { unsubscribe(): void } } };
+  auth: { // bagian auth dari klien Supabase
+    getSession(): Promise<{ data: { session: S | null }; error?: unknown }>; // baca sesi sekarang
+    onAuthStateChange(cb: (event: string, session: S | null) => void): { data: { subscription: { unsubscribe(): void } } }; // berlangganan perubahan status login
   };
 }
 
@@ -108,10 +108,10 @@ export interface WaitForSessionOptions {
  * Fungsi ini tidak pernah melempar galat (reject); semua keadaan dilaporkan lewat objek ini.
  */
 export interface WaitForSessionResult<S> {
-  session: S | null;
+  session: S | null; // sesi yang didapat (null bila tidak ada)
   /** Galat dari `getSession()` bila ada. Penantian berhenti pada galat pertama. */
   error: unknown | null;
-  cancelled: boolean;
+  cancelled: boolean; // true bila penantian dibatalkan
 }
 
 /**
@@ -152,7 +152,7 @@ const SESSION_EVENTS = new Set(["SIGNED_IN", "INITIAL_SESSION", "TOKEN_REFRESHED
 export function waitForSession<S extends SessionLike>(client: AuthClientLike<S>, opts: WaitForSessionOptions = {}): Promise<WaitForSessionResult<S>> {
   // Langkah 1. `opts.timeoutMs ?? 9000` = pakai 9000 bila opsi tidak diisi (null/undefined).
   const timeoutMs = Math.max(0, opts.timeoutMs ?? 9000);
-  const pollMs = Math.max(10, opts.pollMs ?? 400);
+  const pollMs = Math.max(10, opts.pollMs ?? 400); // jarak pembacaan berkala, minimal 10 ms
   // `new Promise((resolve) => {...})` membungkus kode berbasis timer/callback menjadi Promise yang bisa di-`await`.
   // `resolve(x)` dipanggil tepat sekali untuk "menyelesaikan" Promise dengan nilai x.
   return new Promise((resolve) => {
@@ -160,26 +160,32 @@ export function waitForSession<S extends SessionLike>(client: AuthClientLike<S>,
     let finished = false;
     // ReturnType<typeof setTimeout>: tipe "pegangan timer" apa pun yang dipakai lingkungan (browser atau Node).
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
-    let deadline: ReturnType<typeof setTimeout> | null = null;
-    let subscription: { unsubscribe(): void } | null = null;
+    let deadline: ReturnType<typeof setTimeout> | null = null; // timer batas waktu
+    let subscription: { unsubscribe(): void } | null = null; // langganan event auth
 
     // Langkah 2: satu-satunya pintu keluar. Idempoten: pemanggilan kedua dan seterusnya tidak berbuat apa-apa.
     const finish = (result: WaitForSessionResult<S>) => {
+      // Sudah selesai: abaikan panggilan kedua dan seterusnya.
       if (finished) return;
+      // Tandai selesai.
       finished = true;
+      // Hentikan timer pembacaan berkala.
       if (pollTimer) clearTimeout(pollTimer);
+      // Hentikan timer batas waktu.
       if (deadline) clearTimeout(deadline);
-      try {
+      try { // melepas langganan bisa melempar galat
         // `?.` (optional chaining): panggil unsubscribe hanya bila subscription tidak null.
         subscription?.unsubscribe();
-      } catch {
+      } catch { // galat saat melepas langganan
         // Melepas langganan yang sudah lepas tidak boleh menggagalkan hasil.
       }
+      // Selesaikan Promise dengan hasil.
       resolve(result);
     };
 
     // Langkah 3: pembatalan. `{ once: true }` membuat listener otomatis dicabut setelah dipanggil satu kali.
     if (opts.signal?.aborted) return finish({ session: null, error: null, cancelled: true });
+    // Pasang pendengar pembatalan sekali pakai.
     opts.signal?.addEventListener("abort", () => finish({ session: null, error: null, cancelled: true }), { once: true });
 
     // Langkah 4: berlangganan event. Callback hanya dipanggil Supabase saat status login berubah.
@@ -188,12 +194,13 @@ export function waitForSession<S extends SessionLike>(client: AuthClientLike<S>,
       // onAuthStateChange mengembalikan { data: { subscription } }; yang disimpan hanya `subscription`
       // supaya bisa dilepas lewat `finish`. `session?.user` memastikan sesi ada DAN punya user (bukan sesi kosong).
       subscription = client.auth.onAuthStateChange((event, session) => {
+        // Event masuk yang sah (SIGNED_IN dan sejenisnya) dengan user: selesai.
         if (SESSION_EVENTS.has(event) && session?.user) finish({ session, error: null, cancelled: false });
-      }).data.subscription;
+      }).data.subscription; // ambil objek subscription dari hasil
       // Callback yang dipanggil sinkron sudah menyelesaikan sebelum langganan tersimpan: lepas sekarang.
       // (Saat itu `finish` sudah jalan tetapi `subscription` masih null, jadi belum sempat melepasnya.)
       if (finished) subscription?.unsubscribe();
-    } catch {
+    } catch { // berlangganan gagal
       // Bila berlangganan gagal, penantian tetap jalan hanya dengan pembacaan berkala di bawah.
       subscription = null;
     }
@@ -203,8 +210,9 @@ export function waitForSession<S extends SessionLike>(client: AuthClientLike<S>,
     // Langkah 5: pembacaan berkala. Fungsi async menjadwalkan dirinya sendiri lagi lewat setTimeout
     // (rekursi lewat timer), bukan setInterval, sehingga dua pembacaan tidak pernah tumpang tindih.
     const poll = async () => {
+      // Sudah selesai: berhenti.
       if (finished) return;
-      try {
+      try { // getSession bisa melempar galat
         // Destructuring: ambil `data` dan `error` dari objek hasil. `await` menunggu Promise getSession selesai.
         const { data, error } = await client.auth.getSession();
         // Selama menunggu jawaban, penantian bisa saja sudah selesai (event atau batal): periksa lagi.
@@ -213,9 +221,10 @@ export function waitForSession<S extends SessionLike>(client: AuthClientLike<S>,
         if (error) return finish({ session: null, error, cancelled: false });
         // `data?.session?.user`: aman bila data atau session null.
         if (data?.session?.user) return finish({ session: data.session, error: null, cancelled: false });
-      } catch (err) {
+      } catch (err) { // getSession melempar galat
         // getSession melempar (bukan mengembalikan galat): laporkan sebagai galat, kecuali sudah selesai.
         if (!finished) return finish({ session: null, error: err, cancelled: false });
+        // Berhenti; tidak menjadwalkan pembacaan lagi.
         return;
       }
       // Belum ada sesi: jadwalkan pembacaan berikutnya setelah pollMs.

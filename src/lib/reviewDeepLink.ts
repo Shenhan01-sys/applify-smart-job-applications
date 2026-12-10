@@ -49,7 +49,7 @@
  * kartunya lagi. Hanya membuka layar periksa; menyetujui tetap klik terpisah di layar itu.
  */
 export interface ReviewSearch {
-  periksa?: string;
+  periksa?: string; // id persetujuan yang ingin dibuka
 }
 
 /**
@@ -71,7 +71,7 @@ const ID = /^[A-Za-z0-9-]{1,64}$/;
  * efek samping antar-panggilan).
  */
 export function validateReviewSearch(search: Record<string, unknown>): ReviewSearch {
-  return typeof search.periksa === "string" && ID.test(search.periksa) ? { periksa: search.periksa } : {};
+  return typeof search.periksa === "string" && ID.test(search.periksa) ? { periksa: search.periksa } : {}; // ambil periksa hanya bila teks yang bentuknya id sah, selain itu objek kosong
 }
 
 /**
@@ -89,6 +89,6 @@ export function validateReviewSearch(search: Record<string, unknown>): ReviewSea
  */
 /** Persetujuan yang dibuka: hanya yang masih menunggu keputusan (status pending). Selain itu null. */
 export function findReviewTarget<T extends { id: string; status?: string | null }>(pending: readonly T[], id: string | undefined): T | null {
-  if (!id) return null;
-  return pending.find((p) => p.id === id && p.status === "pending") ?? null;
+  if (!id) return null; // tanpa id: tidak ada target
+  return pending.find((p) => p.id === id && p.status === "pending") ?? null; // cari persetujuan pending dengan id itu, atau null
 }

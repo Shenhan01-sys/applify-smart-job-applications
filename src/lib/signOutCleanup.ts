@@ -48,9 +48,9 @@
  * tanpa browser. `window.sessionStorage` dan `window.localStorage` otomatis memenuhi bentuk ini.
  */
 export interface BrowserKeyStorage {
-  length: number;
-  key(index: number): string | null;
-  removeItem(key: string): void;
+  length: number; // jumlah kunci tersimpan
+  key(index: number): string | null; // nama kunci pada urutan tertentu
+  removeItem(key: string): void; // hapus satu kunci
 }
 
 /**
@@ -64,9 +64,9 @@ export interface BrowserKeyStorage {
  * (akun berikutnya bisa melihat sisanya).
  */
 const USER_SESSION_PREFIXES = [
-  "applify:approval-draft:",
-  "green_career_draft:",
-  "applify:",
+  "applify:approval-draft:", // draf persetujuan per pengguna
+  "green_career_draft:", // draf asesmen karier hijau
+  "applify:", // kunci Applify lain di sesi
 ];
 
 /**
@@ -78,10 +78,10 @@ const USER_SESSION_PREFIXES = [
  * Kalau diubah: menghapus `applify_ext_` dari daftar membuat akun berikutnya mewarisi status sambungan ekstensi akun lama.
  */
 const USER_LOCAL_PREFIXES = [
-  "applify_profile_welcome_seen",
-  "applify_profile_reminder_dismissed",
-  "applify_subscription",
-  "applify_billing",
+  "applify_profile_welcome_seen", // tanda sambutan profil sudah dilihat
+  "applify_profile_reminder_dismissed", // tanda pengingat profil ditutup
+  "applify_subscription", // data langganan simulasi
+  "applify_billing", // data penagihan
   // UAT-048: metadata sambungan ekstensi (akun, waktu ack, waktu habis token). Bukan token. Akun berikutnya tidak mewarisinya.
   "applify_ext_",
 ];
@@ -99,21 +99,21 @@ const USER_LOCAL_PREFIXES = [
  * Efek samping: mengubah isi sessionStorage/localStorage.
  */
 function clearMatchingKeys(storage: BrowserKeyStorage | null | undefined, prefixes: readonly string[]): void {
-  if (!storage) return;
-  try {
+  if (!storage) return; // tanpa penyimpanan: tidak melakukan apa pun
+  try { // coba baca dan hapus
     // Dikumpulkan dulu, baru dihapus pada loop berikutnya: menghapus saat mengulang menggeser indeks dan melewatkan kunci.
     const toRemove: string[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const k = storage.key(i);
-      if (k && prefixes.some((p) => k.startsWith(p))) {
-        toRemove.push(k);
+    for (let i = 0; i < storage.length; i++) { // telusuri semua kunci
+      const k = storage.key(i); // nama kunci ke-i
+      if (k && prefixes.some((p) => k.startsWith(p))) { // kunci berawalan salah satu prefix:
+        toRemove.push(k); // catat untuk dihapus nanti
       }
     }
     // Loop `for...of` melewati tiap nilai array (berbeda dari `for...in` yang melewati kunci).
     for (const k of toRemove) {
-      storage.removeItem(k);
+      storage.removeItem(k); // hapus (setelah pembacaan selesai agar indeks tidak bergeser)
     }
-  } catch {
+  } catch { // penyimpanan dibatasi
     // Abaikan jika penyimpanan browser dibatasi (mode privat/sandbox).
   }
 }
@@ -130,9 +130,9 @@ function clearMatchingKeys(storage: BrowserKeyStorage | null | undefined, prefix
  * karena itu AuthContext memanggilnya lebih dulu.
  */
 export function clearUserBrowserState(
-  session: BrowserKeyStorage | null = typeof window !== "undefined" ? window.sessionStorage : null,
-  local: BrowserKeyStorage | null = typeof window !== "undefined" ? window.localStorage : null,
-): void {
-  clearMatchingKeys(session, USER_SESSION_PREFIXES);
-  clearMatchingKeys(local, USER_LOCAL_PREFIXES);
+  session: BrowserKeyStorage | null = typeof window !== "undefined" ? window.sessionStorage : null, // sessionStorage bila di browser
+  local: BrowserKeyStorage | null = typeof window !== "undefined" ? window.localStorage : null, // localStorage bila di browser
+): void { // tidak mengembalikan nilai
+  clearMatchingKeys(session, USER_SESSION_PREFIXES); // bersihkan kunci milik pengguna di sessionStorage
+  clearMatchingKeys(local, USER_LOCAL_PREFIXES); // bersihkan kunci milik pengguna di localStorage
 }

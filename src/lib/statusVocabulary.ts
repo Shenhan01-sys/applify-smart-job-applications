@@ -66,8 +66,8 @@ export const STATUS_TERM = {
   expiredNotSent: "Kedaluwarsa, belum terkirim",
   /** ai_applications follow_up dan responded: sama di Kanban dan Beranda. */
   followUp: "Perlu tindak lanjut",
-  responded: "Sudah dibalas",
-} as const;
+  responded: "Sudah dibalas", // istilah baku: sudah dibalas
+} as const; // as const: nilai dibaca sebagai konstanta
 
 /** Label lama yang tidak boleh tampil lagi di layar (dijaga tes). */
 /**
@@ -78,12 +78,12 @@ export const STATUS_TERM = {
  * label lama kembali tanpa terdeteksi.
  */
 export const RETIRED_STATUS_LABELS = [
-  "Disetujui, belum terkirim",
-  "Sedang dikerjakan agen",
-  "Isi sendiri di situs",
-  "Terisi sebagian, belum dikirim",
-  "Ditolak formulir (tidak terkirim)",
-  "Gagal, bisa dicoba lagi",
-  "Gagal, masa berlaku habis",
-  "Perlu follow-up",
-] as const;
+  "Disetujui, belum terkirim", // status: disetujui, belum terkirim
+  "Sedang dikerjakan agen", // status: sedang dikerjakan agen
+  "Isi sendiri di situs", // status: isi sendiri di situs
+  "Terisi sebagian, belum dikirim", // status: terisi sebagian
+  "Ditolak formulir (tidak terkirim)", // status: ditolak formulir
+  "Gagal, bisa dicoba lagi", // status: gagal, bisa dicoba lagi
+  "Gagal, masa berlaku habis", // status: gagal karena masa berlaku habis
+  "Perlu follow-up", // status: perlu tindak lanjut
+] as const; // as const: nilai dibaca sebagai konstanta

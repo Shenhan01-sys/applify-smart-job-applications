@@ -69,6 +69,7 @@
  */
 /** Draf baru untuk lowongan ini hanya boleh dibuat bila lamaran terakhirnya sudah ditutup. */
 export function canStartNewDraft(existingStatus: string | null | undefined): boolean {
+  // Hanya lamaran berstatus "closed" yang membolehkan draf baru; status lain (draft, ready, submitted, dan seterusnya) dianggap masih aktif.
   return existingStatus === "closed";
 }
 
@@ -84,4 +85,4 @@ export const REUSED_DRAFT_NOTICE = "Lowongan ini sudah punya lamaran aktif, jadi
 // Pemisahan string ke baris kedua di bawah hanya soal tata letak kode, nilainya tetap satu kalimat utuh.
 /** Penjelasan di jendela Lamar dengan AI saat lamaran aktif sudah ada dan tombol draf baru tidak ditawarkan. */
 export const ACTIVE_APPLICATION_HINT =
-  "Satu lowongan hanya punya satu lamaran aktif. Untuk membuat draf baru, ubah status lamaran ini menjadi Ditutup lewat Ubah status di Lamaran Saya.";
+  "Satu lowongan hanya punya satu lamaran aktif. Untuk membuat draf baru, ubah status lamaran ini menjadi Ditutup lewat Ubah status di Lamaran Saya."; // teks petunjuk di modal: satu lowongan hanya punya satu lamaran aktif

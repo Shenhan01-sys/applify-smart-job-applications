@@ -69,12 +69,12 @@ export interface PlanSummary {
   allowance: string;
   /** Satu kalimat lengkap untuk layar: "Paket Gratis, 10 draf AI per bulan." */
   sentence: string;
-  note: string;
+  note: string; // catatan tambahan
 }
 
 // Catatan tetap di bawah kalimat paket. Menunjuk ke kartu "Kuota Draf AI" untuk sisa kuota (bukan angka di sini).
 export const PLAN_READONLY_NOTE =
-  "Pembayaran belum dibuka selama masa uji coba, jadi tidak ada tagihan atau tombol upgrade. Sisa kuota bulan ini ada di kartu Kuota Draf AI.";
+  "Pembayaran belum dibuka selama masa uji coba, jadi tidak ada tagihan atau tombol upgrade. Sisa kuota bulan ini ada di kartu Kuota Draf AI."; // isi catatan: pembayaran belum dibuka selama masa uji coba
 
 /**
  * @param quotaPerMonth batas draf bulanan dari database (`get_quota_status`), bila sudah terbaca. Angka dari database
@@ -105,12 +105,12 @@ export function describePlanSummary(tier: PlanSummaryTier, quotaPerMonth: number
   const known = typeof quotaPerMonth === "number" && Number.isFinite(quotaPerMonth) && quotaPerMonth >= 0 ? Math.floor(quotaPerMonth) : null;
   // Angka dari database diutamakan; cadangan hanya untuk free/pro; paket lain tetap null (tidak mengarang angka).
   const count = known ?? (tier === "free" || tier === "pro" ? monthlyQuotaForTier(tier) : null);
-  const allowance = count === null ? "" : `${count} draf AI per bulan`;
-  const heading = `Paket ${label}`;
-  return {
-    heading,
-    allowance,
-    sentence: allowance ? `${heading}, ${allowance}.` : `${heading}.`,
-    note: PLAN_READONLY_NOTE,
+  const allowance = count === null ? "" : `${count} draf AI per bulan`; // teks jatah draf AI per bulan, kosong bila tidak ada angka
+  const heading = `Paket ${label}`; // judul paket
+  return { // hasil ringkasan
+    heading, // judul
+    allowance, // jatah
+    sentence: allowance ? `${heading}, ${allowance}.` : `${heading}.`, // kalimat gabungan judul dan jatah
+    note: PLAN_READONLY_NOTE, // catatan paket
   };
 }

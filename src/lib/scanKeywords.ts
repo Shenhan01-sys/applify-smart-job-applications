@@ -59,10 +59,10 @@
  * lowongan yang dicari. `keywords` selalu teks berisi (normalizeSearchQuery menjamin itu).
  */
 export interface SearchQueryUsed {
-  keywords: string;
+  keywords: string; // kata kunci yang dipakai
   /** Lokasi yang dipakai ("any" = tanpa filter lokasi). */
   location: string;
-  platforms: string[];
+  platforms: string[]; // platform yang dicari
 }
 
 /**
@@ -95,14 +95,14 @@ export const SCAN_KEYWORDS_CHANGE_NOTE = "Isi kolom kata kunci di atas bila hasi
  * pemanggil tidak menampilkan baris kosong (jawaban lama, bentuk salah, atau string polos tidak dianggap kata kunci).
  */
 export function normalizeSearchQuery(raw: unknown): SearchQueryUsed | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const q = raw as Record<string, unknown>;
-  const keywords = typeof q.keywords === "string" ? q.keywords.trim() : "";
-  if (!keywords) return null;
-  return {
-    keywords,
-    location: typeof q.location === "string" ? q.location : "",
-    platforms: Array.isArray(q.platforms) ? q.platforms.filter((p): p is string => typeof p === "string") : [],
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null; // bukan objek: tidak ada
+  const q = raw as Record<string, unknown>; // baca sebagai peta kunci-nilai
+  const keywords = typeof q.keywords === "string" ? q.keywords.trim() : ""; // kata kunci tanpa spasi tepi
+  if (!keywords) return null; // kosong: tidak ada
+  return { // hasil
+    keywords, // kata kunci
+    location: typeof q.location === "string" ? q.location : "", // lokasi, kosong bila tidak ada
+    platforms: Array.isArray(q.platforms) ? q.platforms.filter((p): p is string => typeof p === "string") : [], // platform berupa teks
   };
 }
 
@@ -115,7 +115,7 @@ export function normalizeSearchQuery(raw: unknown): SearchQueryUsed | null {
  */
 /** Ada kata kunci berisi di user_automation_settings.search_keywords (daftar teks). Kosong, spasi, atau bentuk salah = tidak ada. */
 export function hasSavedKeywords(raw: unknown): boolean {
-  return Array.isArray(raw) && raw.some((k) => typeof k === "string" && k.trim() !== "");
+  return Array.isArray(raw) && raw.some((k) => typeof k === "string" && k.trim() !== ""); // array yang punya minimal satu kata kunci tidak kosong
 }
 
 /**
@@ -130,8 +130,8 @@ export function hasSavedKeywords(raw: unknown): boolean {
  * Agen punya kata kunci tersimpan (backend memakainya lebih dulu daripada profil), selain itu `profile`.
  */
 export function scanKeywordsSource(typed: boolean, savedKeywords: boolean): ScanKeywordsSource {
-  if (typed) return "typed";
-  return savedKeywords ? "settings" : "profile";
+  if (typed) return "typed"; // diketik langsung
+  return savedKeywords ? "settings" : "profile"; // dari pengaturan agen bila ada, selain itu dari profil
 }
 
 /**
@@ -142,7 +142,7 @@ export function scanKeywordsSource(typed: boolean, savedKeywords: boolean): Scan
  */
 /** Satu baris untuk pengguna. Kata kunci disisipkan apa adanya (teks polos; React yang meloloskan karakter khusus). */
 export function scanKeywordsLine(source: ScanKeywordsSource, keywords: string): string {
-  if (source === "typed") return `Kata kunci: ${keywords}`;
-  if (source === "settings") return `Kata kunci dari Pengaturan Agen: ${keywords}`;
-  return `Kata kunci dari profilmu: ${keywords}`;
+  if (source === "typed") return `Kata kunci: ${keywords}`; // kalimat untuk kata kunci yang diketik
+  if (source === "settings") return `Kata kunci dari Pengaturan Agen: ${keywords}`; // kalimat untuk kata kunci dari pengaturan agen
+  return `Kata kunci dari profilmu: ${keywords}`; // kalimat untuk kata kunci dari profil
 }

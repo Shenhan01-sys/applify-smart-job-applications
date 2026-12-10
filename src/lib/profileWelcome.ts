@@ -42,28 +42,28 @@
 
 // Dua kunci `localStorage`. Akhiran `_v1` = versi; mengganti ke `_v2` akan membuat semua pengguna melihat banner lagi.
 export const WELCOME_SEEN_KEY = "applify_profile_welcome_seen_v1";
-export const REMINDER_DISMISSED_KEY = "applify_profile_reminder_dismissed_v1";
+export const REMINDER_DISMISSED_KEY = "applify_profile_reminder_dismissed_v1"; // kunci localStorage untuk pengingat profil yang sudah ditutup
 
 // Teks banner sambutan penuh (judul, kalimat pembuka, info CV, jaminan tidak ada lamaran terkirim tanpa persetujuan, label tombol tutup).
 // Dipisahkan sebagai konstanta supaya teksnya bisa dites dan tidak tersebar di komponen.
 export const WELCOME_HEADING = "Selamat datang di Applify";
-export const WELCOME_LEAD = "Agar AI bisa menulis lamaran yang pas untukmu, lengkapi profil dulu. Ini cuma sekali.";
-export const WELCOME_CV_LINE = "Unggah CV PDF untuk mengisi profil otomatis. Kamu periksa hasilnya dulu sebelum masuk ke profil.";
-export const WELCOME_NO_SEND_LINE = "Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui di halaman Persetujuan.";
-export const WELCOME_CLOSE_LABEL = "Mengerti";
+export const WELCOME_LEAD = "Agar AI bisa menulis lamaran yang pas untukmu, lengkapi profil dulu. Ini cuma sekali."; // kalimat pembuka banner sambutan
+export const WELCOME_CV_LINE = "Unggah CV PDF untuk mengisi profil otomatis. Kamu periksa hasilnya dulu sebelum masuk ke profil."; // info unggah CV PDF
+export const WELCOME_NO_SEND_LINE = "Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui di halaman Persetujuan."; // jaminan: tidak ada lamaran terkirim sebelum pengguna menekan Setujui
+export const WELCOME_CLOSE_LABEL = "Mengerti"; // label tombol penutup banner sambutan
 
 // Teks pengingat ringkas bila profil belum lengkap. Daftar bagian yang kurang ditambahkan oleh komponen setelah `REMINDER_LEAD`.
 export const REMINDER_HEADING = "Lanjutkan mengisi profil";
-export const REMINDER_LEAD = "Profilmu belum lengkap, jadi draf lamaran AI belum bisa dibuat. Masih kurang:";
-export const REMINDER_CLOSE_LABEL = "Tutup";
+export const REMINDER_LEAD = "Profilmu belum lengkap, jadi draf lamaran AI belum bisa dibuat. Masih kurang:"; // kalimat pengingat profil belum lengkap
+export const REMINDER_CLOSE_LABEL = "Tutup"; // label tombol penutup pengingat
 
 /**
  * Antarmuka penyimpanan minimal: dua method `getItem` dan `setItem`, sama seperti `window.localStorage`. Karena TypeScript memeriksa bentuk
  * (structural typing), `localStorage` memenuhi antarmuka ini tanpa perlu dinyatakan, dan penyimpanan palsu di tes pun bisa dipakai.
  */
 export interface FlagStore {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+  getItem(key: string): string | null; // baca nilai menurut kunci, null bila tidak ada
+  setItem(key: string, value: string): void; // simpan nilai menurut kunci
 }
 
 /**
@@ -75,10 +75,13 @@ export interface FlagStore {
  */
 /** localStorage bila bisa dipakai, selain itu null. Mengaksesnya saja bisa melempar galat (penyimpanan diblokir). */
 export function browserStore(): FlagStore | null {
-  try {
+  try { // akses localStorage bisa melempar galat (mode privat atau diblokir)
+    // Di server (tanpa window) atau tanpa localStorage: tidak ada penyimpanan.
     if (typeof window === "undefined" || !window.localStorage) return null;
+    // Pakai localStorage browser sebagai FlagStore.
     return window.localStorage;
-  } catch {
+  } catch { // galat saat mengakses penyimpanan
+    // Anggap tidak ada penyimpanan.
     return null;
   }
 }
@@ -87,10 +90,13 @@ export function browserStore(): FlagStore | null {
  * Membaca penanda boolean. Nilai kembali: true hanya bila nilai tersimpan tepat "1". Galat apa pun, atau `store` null, dianggap false.
  */
 export function readFlag(store: FlagStore | null, key: string): boolean {
+  // Tanpa penyimpanan: bendera dianggap belum menyala.
   if (!store) return false;
-  try {
+  try { // pembacaan bisa gagal
+    // Bendera menyala hanya bila nilainya persis "1".
     return store.getItem(key) === "1";
-  } catch {
+  } catch { // galat baca
+    // Anggap bendera belum menyala.
     return false;
   }
 }
@@ -100,10 +106,12 @@ export function readFlag(store: FlagStore | null, key: string): boolean {
  * tetapi halaman tetap berjalan.
  */
 export function writeFlag(store: FlagStore | null, key: string): void {
+  // Tanpa penyimpanan tidak ada yang dikerjakan.
   if (!store) return;
-  try {
+  try { // penulisan bisa gagal
+    // Simpan "1" sebagai tanda banner sudah dilihat atau ditutup.
     store.setItem(key, "1");
-  } catch {
+  } catch { // galat tulis, diabaikan (lihat catatan di bawah)
     // Penyimpanan penuh atau diblokir: banner boleh muncul lagi, halaman tetap jalan.
   }
 }
@@ -128,7 +136,10 @@ export type WelcomeMode = "full" | "reminder" | "none";
  * pengingat ringkas, hanya bila profil belum lengkap dan pengingat belum ditutup.
  */
 export function welcomeMode(input: { welcomeParam: boolean; seen: boolean; reminderDismissed: boolean; incomplete: boolean }): WelcomeMode {
+  // Datang dari pendaftaran (parameter welcome di URL) dan belum pernah dilihat: banner penuh.
   if (input.welcomeParam && !input.seen) return "full";
+  // Profil belum lengkap dan pengingat belum ditutup: pengingat ringkas.
   if (input.incomplete && !input.reminderDismissed) return "reminder";
+  // Selain itu tidak tampil apa-apa.
   return "none";
 }

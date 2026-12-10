@@ -67,14 +67,15 @@ import { SENT_STALE_ATTEMPT_HINT } from "./agentApplyStatus.ts";
 // STALE_ATTEMPT_TOGGLE_LABEL: teks tombol yang membuka isian lama (isinya ditutup secara bawaan).
 // Kalau diubah: hanya teks tampilan; tests/staleAttempt.test.ts memeriksa label dan hint, jadi tes ikut disesuaikan.
 export const STALE_ATTEMPT_LABEL = "Percobaan agen sebelumnya (tidak dikirim)";
+// Kalimat bila persetujuan kedaluwarsa atau ditutup tetapi catatan percobaan lama masih ada.
 export const STALE_ATTEMPT_EXPIRED_HINT =
-  "Persetujuan untuk percobaan ini sudah kedaluwarsa atau ditutup. Isian di bawah hanya catatan percobaan lama yang berhenti sebelum kirim, dan tidak dikirim.";
-export const STALE_ATTEMPT_TOGGLE_LABEL = "Lihat catatan percobaan lama";
+  "Persetujuan untuk percobaan ini sudah kedaluwarsa atau ditutup. Isian di bawah hanya catatan percobaan lama yang berhenti sebelum kirim, dan tidak dikirim."; // isi kalimat
+export const STALE_ATTEMPT_TOGGLE_LABEL = "Lihat catatan percobaan lama"; // label tombol buka catatan percobaan lama
 
 /** Hasil penilaian: judul blok (`label`) dan kalimat penjelasan di bawahnya (`hint`). */
 export interface StaleAttemptNote {
-  label: string;
-  hint: string;
+  label: string; // judul catatan
+  hint: string; // kalimat penjelasan
 }
 
 /*
@@ -100,8 +101,8 @@ export function staleAttemptNote(input: {
   applicationSent: boolean;
   /** false = persetujuan percobaan itu sudah tidak berlaku. null atau true = berlaku atau belum diketahui. */
   approvalLive?: boolean | null;
-  facts: Pick<AgentLogFacts, "log_status"> | null | undefined;
-}): StaleAttemptNote | null {
+  facts: Pick<AgentLogFacts, "log_status"> | null | undefined; // fakta log percobaan terakhir
+}): StaleAttemptNote | null { // hasil: catatan, atau null bila tidak perlu
   // `input.facts?.log_status`: tanda tanya titik = bila facts null/undefined hasilnya undefined (tanpa galat).
   const status = input.facts?.log_status;
   // Tidak ada log, atau log yang MEMANG bukti kirim / hasil belum pasti: bukan percobaan basi.
@@ -110,5 +111,5 @@ export function staleAttemptNote(input: {
   if (input.applicationSent) return { label: STALE_ATTEMPT_LABEL, hint: SENT_STALE_ATTEMPT_HINT };
   // `=== false` (bukan `!approvalLive`): hanya false eksplisit yang berarti "sudah tidak berlaku"; null = belum diketahui.
   if (input.approvalLive === false) return { label: STALE_ATTEMPT_LABEL, hint: STALE_ATTEMPT_EXPIRED_HINT };
-  return null;
+  return null; // tidak perlu catatan
 }

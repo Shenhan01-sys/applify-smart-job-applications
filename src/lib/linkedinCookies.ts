@@ -82,23 +82,23 @@ const NEED_LI_AT = "Cookie li_at tidak ditemukan. Cookie ini wajib ada. Lihat ta
 export function parseCookieInput(raw: string): CookieParse {
   // `raw ?? ""` melindungi dari null/undefined saat runtime walau tipenya string (data berasal dari kolom UI).
   const text = (raw ?? "").trim();
-  if (!text) return { ok: false, message: "Tempel cookie LinkedIn dulu di kolom yang tersedia." };
+  if (!text) return { ok: false, message: "Tempel cookie LinkedIn dulu di kolom yang tersedia." }; // kosong: pesan agar menempel cookie
 
   // Wadah hasil: `Record<string, string>` = objek nama->nilai, mirip array asosiatif PHP.
   const cookies: Record<string, string> = {};
   // `unknown` = tipe "belum tahu isinya"; TypeScript memaksa kita memeriksa dulu sebelum memakainya.
   let parsed: unknown;
-  let isJson = true;
+  let isJson = true; // anggap JSON dulu
   // try/catch: `JSON.parse` melempar galat bila teks bukan JSON valid. Galat itu tidak dipakai (cukup tahu
   // bahwa gagal), jadi `catch` tanpa variabel; jalur teks `name=value` dicoba sesudahnya.
   try {
-    parsed = JSON.parse(text);
-  } catch {
-    isJson = false;
+    parsed = JSON.parse(text); // coba baca sebagai JSON
+  } catch { // bukan JSON
+    isJson = false; // berarti teks name=value
   }
 
-  if (isJson) {
-    if (Array.isArray(parsed)) {
+  if (isJson) { // kasus JSON:
+    if (Array.isArray(parsed)) { // array objek cookie
       // Format ekstensi cookie: [{"name":"li_at","value":"..."}, ...]. Elemen yang bukan objek dilewati.
       for (const item of parsed) {
         // Type assertion: kita beri tahu TypeScript bentuk yang kita harapkan; pengecekan `typeof` di baris
@@ -107,33 +107,33 @@ export function parseCookieInput(raw: string): CookieParse {
         // `c &&` mencegah galat pada null; `c.name` (tanpa isi) dibuang supaya kunci "" tidak masuk peta.
         if (c && typeof c.name === "string" && typeof c.value === "string" && c.name) cookies[c.name] = c.value;
       }
-    } else if (parsed && typeof parsed === "object") {
+    } else if (parsed && typeof parsed === "object") { // objek peta nama ke nilai
       // Format peta: {"li_at":"...","JSESSIONID":"..."}. `Object.entries` mengubah objek menjadi daftar
       // pasangan [kunci, nilai]; destructuring `[k, v]` memecah tiap pasangan menjadi dua variabel.
       for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-        if (typeof v === "string" && k) cookies[k] = v;
+        if (typeof v === "string" && k) cookies[k] = v; // ambil nilai berupa teks dengan nama tidak kosong
       }
-    } else {
+    } else { // bentuk lain: tolak
       // JSON valid tetapi bukan daftar/peta, misalnya `123`, `"teks"`, atau `null`.
       return { ok: false, message: "Isian bukan daftar cookie. Pakai format JSON dari panduan atau teks name=value." };
     }
-  } else if (text.includes("=")) {
+  } else if (text.includes("=")) { // bukan JSON tetapi memuat tanda sama dengan:
     // Format header Cookie: "li_at=AAA; JSESSIONID=BBB". Pecah per titik koma.
     for (const part of text.split(";")) {
       // Posisi tanda `=` PERTAMA. `-1` (tidak ada) atau `0` (nama kosong) berarti bagian ini tidak valid.
       const i = part.indexOf("=");
-      if (i <= 0) continue;
+      if (i <= 0) continue; // tanpa nama: lewati
       // Nama = sebelum `=`; nilai = semua sesudah `=` pertama (sehingga `=` di dalam nilai tetap utuh).
       const name = part.slice(0, i).trim();
-      const value = part.slice(i + 1).trim();
-      if (name && value) cookies[name] = value;
+      const value = part.slice(i + 1).trim(); // nilai setelah tanda sama dengan
+      if (name && value) cookies[name] = value; // simpan bila nama dan nilai terisi
     }
-  } else {
+  } else { // format tidak dikenali
     // Bukan JSON dan tidak ada `=`: tidak ada yang bisa diurai.
     return { ok: false, message: "Format tidak dikenali. Tempel JSON cookie atau teks seperti li_at=...; JSESSIONID=..." };
   }
 
   // Cookie wajib: tanpa `li_at` sesi LinkedIn tidak berguna. `!cookies["li_at"]` juga true untuk string kosong.
   if (!cookies["li_at"]) return { ok: false, message: NEED_LI_AT };
-  return { ok: true, cookies };
+  return { ok: true, cookies }; // sukses dengan daftar cookie
 }

@@ -55,18 +55,18 @@
 // - matchCaption(m): keterangan dasar skor, misalnya "3 dari 5 skill cocok".
 // - `type MatchJobInput`: tipe data masukan lowongan (title, description, requirements, skill_matches); impor khusus tipe.
 import {
-  NO_JOB_SKILLS_TEXT,
-  NO_PROFILE_SKILLS_TEXT,
-  computeMatch,
-  matchCaption,
-  type MatchJobInput,
+  NO_JOB_SKILLS_TEXT, // teks lowongan tanpa skill terbaca
+  NO_PROFILE_SKILLS_TEXT, // teks profil tanpa skill
+  computeMatch, // hitung kecocokan skill
+  matchCaption, // teks ringkasan skor
+  type MatchJobInput, // tipe masukan lowongan
 } from "./matchScore.ts";
 
 /**
  * Dua teks tetap: tampil saat skill profil sedang dimuat, dan saat skill profil gagal dimuat (sehingga skor tidak bisa dihitung).
  */
 export const GREEN_MATCH_LOADING_TEXT = "Menghitung kecocokan...";
-export const GREEN_MATCH_UNAVAILABLE_TEXT = "Kecocokan belum bisa dihitung. Skill profilmu belum termuat.";
+export const GREEN_MATCH_UNAVAILABLE_TEXT = "Kecocokan belum bisa dihitung. Skill profilmu belum termuat."; // teks bila skill profil gagal dimuat
 
 /**
  * Lima keadaan label kecocokan pada satu kartu. Setiap anggota punya properti `kind` pembeda (discriminated union), jadi
@@ -108,17 +108,17 @@ export type GreenMatchView =
  * (dibedakan oleh `loadFailed`); daftar kosong berarti profil memang tanpa skill.
  */
 export function greenMatchView(job: MatchJobInput, profileSkills: readonly string[] | null, loadFailed = false): GreenMatchView {
-  if (profileSkills === null) {
-    return loadFailed
-      ? { kind: "unavailable", text: GREEN_MATCH_UNAVAILABLE_TEXT }
-      : { kind: "loading", text: GREEN_MATCH_LOADING_TEXT };
+  if (profileSkills === null) { // skill profil belum ada:
+    return loadFailed // gagal memuat atau masih memuat
+      ? { kind: "unavailable", text: GREEN_MATCH_UNAVAILABLE_TEXT } // gagal: tampilan tidak tersedia
+      : { kind: "loading", text: GREEN_MATCH_LOADING_TEXT }; // masih memuat: tampilan memuat
   }
-  const m = computeMatch(job, profileSkills);
-  if (m.status === "ok" && m.score !== null) {
-    return { kind: "score", score: m.score, caption: matchCaption(m), matched: m.matched };
+  const m = computeMatch(job, profileSkills); // hitung kecocokan
+  if (m.status === "ok" && m.score !== null) { // ada skor:
+    return { kind: "score", score: m.score, caption: matchCaption(m), matched: m.matched }; // tampilan skor
   }
-  if (m.status === "no-profile-skills") return { kind: "no-profile-skills", text: NO_PROFILE_SKILLS_TEXT };
-  return { kind: "no-job-skills", text: NO_JOB_SKILLS_TEXT };
+  if (m.status === "no-profile-skills") return { kind: "no-profile-skills", text: NO_PROFILE_SKILLS_TEXT }; // profil tanpa skill
+  return { kind: "no-job-skills", text: NO_JOB_SKILLS_TEXT }; // lowongan tanpa skill terbaca
 }
 
 /**
@@ -130,6 +130,6 @@ export function greenMatchView(job: MatchJobInput, profileSkills: readonly strin
  */
 /** Skor 0..100 untuk mengurutkan kartu, atau null bila tidak bisa dihitung (diurutkan paling akhir). */
 export function greenMatchScore(job: MatchJobInput, profileSkills: readonly string[] | null): number | null {
-  const view = greenMatchView(job, profileSkills);
-  return view.kind === "score" ? view.score : null;
+  const view = greenMatchView(job, profileSkills); // tampilan kecocokan
+  return view.kind === "score" ? view.score : null; // skor bila tampilan berjenis skor, selain itu null
 }

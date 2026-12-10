@@ -72,12 +72,12 @@ import { useAuth } from "@/contexts/AuthContext";
  * - `quota`     : ringkasan kuota draf bulan ini, atau `null` bila belum diketahui.
  */
 export interface AccountPlan {
-  tier: PlanTier;
+  tier: PlanTier; // paket aktif: "free", "pro", atau "kampus"
   /** akhir periode langganan dari `subscriptions.expires_at`, bila ada */
   periodEnd: string | null;
-  loading: boolean;
-  error: string;
-  reload: () => void;
+  loading: boolean; // true selama data sedang dibaca
+  error: string; // pesan galat; string kosong berarti tidak ada galat
+  reload: () => void; // fungsi untuk memuat ulang data
   /** kuota draf AI bulan ini dari RPC get_quota_status; null = belum diketahui */
   quota: QuotaSummary | null;
 }
@@ -118,10 +118,10 @@ export function useSubscription(): AccountPlan {
   // Pola `const [nilai, setNilai] = useState(awal)`: `nilai` dibaca saat render, `setNilai(baru)` mengubahnya dan memicu render
   // ulang. `<PlanTier>` = generic TypeScript yang menyatakan tipe nilai state. Awal "free" supaya UI punya nilai aman sebelum data tiba.
   const [tier, setTier] = useState<PlanTier>("free");
-  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
-  const [quota, setQuota] = useState<QuotaSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null); // akhir periode langganan (kolom expires_at); null bila tidak ada
+  const [quota, setQuota] = useState<QuotaSummary | null>(null); // ringkasan kuota draf AI bulan ini; null = belum diketahui
+  const [loading, setLoading] = useState(true); // awal true karena efek di bawah langsung membaca data
+  const [error, setError] = useState(""); // pesan galat; awal kosong
   // Pencacah pemicu muat ulang. Dipakai sebagai dependensi efek; menaikkannya (lewat `reload`) menjalankan efek lagi.
   const [nonce, setNonce] = useState(0);
 
@@ -133,25 +133,27 @@ export function useSubscription(): AccountPlan {
     let alive = true;
     // IIFE (fungsi yang langsung dipanggil) bertipe async, agar bisa memakai `await` di dalam efek.
     (async () => {
-      setLoading(true);
-      setError("");
-      try {
+      setLoading(true); // mulai memuat: nyalakan penanda loading
+      setError(""); // hapus galat dari pembacaan sebelumnya
+      try { // coba baca; galat apa pun ditangkap di catch
         // Mode demo: pakai data contoh, jangan sentuh server. `remaining` dihitung dari kuota bulanan dikurangi yang terpakai.
         if (isMockMode()) {
+          // Efek ini sudah diganti sebelum selesai: jangan menulis state lagi.
           if (!alive) return;
-          setTier(planFromRow(mockSubscription));
-          setQuota({ quota: mockSubscription.monthly_quota, used: mockSubscription.used_quota, remaining: mockSubscription.monthly_quota - mockSubscription.used_quota, allowed: true });
-          return;
+          setTier(planFromRow(mockSubscription)); // paket dari data contoh
+          setQuota({ quota: mockSubscription.monthly_quota, used: mockSubscription.used_quota, remaining: mockSubscription.monthly_quota - mockSubscription.used_quota, allowed: true }); // kuota contoh: sisa = kuota bulanan dikurangi terpakai
+          return; // selesai tanpa menyentuh server
         }
         // Tidak ada pengguna login: kembalikan state ke nilai bawaan lalu keluar (tanpa permintaan jaringan).
         // `user?.id` = optional chaining: bila `user` null/undefined hasilnya undefined, bukan galat.
         // BS-07: bersihkan state paket & kuota segera ketika sesi logout / berpindah akun.
         if (!user?.id) {
+          // Efek sudah diganti: hentikan.
           if (!alive) return;
-          setTier("free");
-          setPeriodEnd(null);
-          setQuota(null);
-          return;
+          setTier("free"); // kembali ke paket bawaan "free"
+          setPeriodEnd(null); // tidak ada tanggal akhir periode
+          setQuota(null); // kuota tidak diketahui
+          return; // selesai: tidak ada yang dibaca dari server
         }
         // Destructuring array hasil `Promise.all`: dua permintaan jalan paralel; `sub` = hasil kueri paket, `q` = hasil RPC kuota.
         // Hasil Supabase berbentuk `{ data, error }` (tidak melempar sendiri), jadi galat dicek manual setelahnya.
@@ -160,6 +162,8 @@ export function useSubscription(): AccountPlan {
           // `.maybeSingle()` = hasil boleh 0 baris (data null) atau 1 baris; lebih dari 1 baris menjadi galat.
           // Kolom produksi bernama expires_at. current_period_end hanya ada di database/schema.sql (drift tercatat di
           // database/snapshots/schema-diff-2026-10-03.txt); memintanya membuat PostgREST menjawab 400 dan kartu kuota gagal.
+          // Kalau diubah: menghapus `.eq("user_id", user.id)` membuat query tidak lagi dibatasi ke pengguna ini di sisi aplikasi (pembatasan RLS di database tidak dicek di file ini). Mengganti `.maybeSingle()` dengan `.single()` membuat pengguna tanpa baris langganan mendapat galat, bukan null.
+          // Cara lain yang hasilnya sama: `.then()` berantai menggantikan `await Promise.all`; await dipilih agar kode terbaca berurutan.
           supabase.from("subscriptions").select("plan_name, ai_model_tier, expires_at").eq("user_id", user.id).maybeSingle(),
           // RPC = memanggil fungsi Postgres. Padanan: SELECT * FROM get_quota_status(:user_id). Fungsinya didefinisikan di
           // database/rpc.sql dan mengembalikan satu baris (allowed, used, limit_qty, remaining).
@@ -167,26 +171,28 @@ export function useSubscription(): AccountPlan {
         ]);
         // Galat membaca paket dilempar ke `catch` di bawah supaya `error` terisi dan pengguna tahu pembacaan gagal.
         if (sub.error) throw new Error(sub.error.message);
+        // Efek sudah diganti selagi menunggu jawaban: buang hasil ini agar tidak menimpa data yang lebih baru.
         if (!alive) return;
-        setTier(planFromRow(sub.data));
+        setTier(planFromRow(sub.data)); // paket ditentukan dari baris langganan (kosong berarti "free")
         // `as { ... } | null` = type assertion: memberi tahu TypeScript bentuk datanya (tipe hasil query tidak menyebut `expires_at`).
         // `?.` ambil properti hanya bila objeknya ada; `?? null` = bila hasilnya undefined/null pakai null (beda dari `||`, yang juga menimpa 0 dan "").
         setPeriodEnd((sub.data as { expires_at?: string | null } | null)?.expires_at ?? null);
         // Galat RPC tidak dilempar: kuota jadi `null` ("belum diketahui") sementara paket tetap tampil. Ternary `? :` = if/else satu baris.
         setQuota(q.error ? null : parseQuotaStatus(q.data));
-      } catch (err) {
+      } catch (err) { // galat dari blok try
         // Galat apa pun dari blok `try` (termasuk yang dilempar di atas) diterjemahkan ke kalimat Indonesia dan disimpan di `error`.
         if (alive) setError(describeError(err, "Paket dan kuotamu belum bisa dimuat."));
-      } finally {
+      } finally { // selalu jalan, sukses maupun gagal
         // `finally` selalu jalan, juga setelah `return` di dalam `try` (mode demo, tanpa pengguna). Karena itu `loading` selalu dimatikan.
         if (alive) setLoading(false);
       }
-    })();
+    })(); // akhir fungsi async yang langsung dipanggil (tanda kurung kosong di belakang)
     // Fungsi pembersih efek: dipanggil React sebelum efek berikutnya atau saat komponen dilepas.
     return () => {
+      // Tandai efek ini tidak berlaku lagi.
       alive = false;
     };
-  }, [nonce, user?.id]);
+  }, [nonce, user?.id]); // efek jalan ulang bila nonce (tombol muat ulang) atau id pengguna berubah (login atau logout)
 
   // `useCallback(fungsi, [])` menjaga `reload` tetap objek fungsi yang sama di semua render (array dependensi kosong).
   // Gunanya: komponen yang memakai `reload` sebagai dependensi efek tidak terpicu terus. `(n) => n + 1` = updater

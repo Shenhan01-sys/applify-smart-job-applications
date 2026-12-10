@@ -89,16 +89,16 @@ export type DashStatus = (typeof APPLICATION_STATUS_VALUES)[number];
  * `jobs` = hasil join ke tabel jobs (padanan with('job') di Eloquent), dipakai untuk judul dan perusahaan.
  */
 export interface DashApplication {
-  id?: string;
-  status?: string | null;
-  submitted_at?: string | null;
-  created_at?: string | null;
-  jobs?: { title?: string | null; company?: string | null } | null;
+  id?: string; // id lamaran (applications.id)
+  status?: string | null; // status lamaran, salah satu dari APPLICATION_STATUS_VALUES atau null
+  submitted_at?: string | null; // waktu kirim (teks ISO), kosong bila belum dikirim
+  created_at?: string | null; // waktu lamaran dibuat (teks ISO)
+  jobs?: { title?: string | null; company?: string | null } | null; // data lowongan hasil join ke tabel jobs: judul dan perusahaan
 }
 
 /** Angka ringkasan untuk kartu hitungan di Beranda. Hasil summarizeApplications. */
 export interface DashStats {
-  total: number;
+  total: number; // jumlah semua lamaran yang statusnya dikenali
   /** status draft only, the same rows as the "Draf" column of the Lamaran Saya board */
   drafts: number;
   /** status ready only, the same rows as the "Siap dikirim" column of the board */
@@ -107,7 +107,7 @@ export interface DashStats {
   sent: number;
   /** submitted and past its follow-up date (status follow_up) */
   followUp: number;
-  responded: number;
+  responded: number; // jumlah lamaran yang sudah dibalas perusahaan (status responded)
 }
 
 // Kamus status -> teks tampilan bahasa Indonesia. `Record<DashStatus, string>` memaksa SEMUA enam status punya
@@ -115,12 +115,12 @@ export interface DashStats {
 // Kalau diubah: mengganti teks di sini tanpa mengubah statusLabels.ts membuat tes kesetaraan gagal (lihat komentar di bawah).
 // Same wording as the board columns (lib/statusLabels.ts APPLICATION_STATUS_LABEL); a test keeps them equal.
 export const STATUS_LABEL: Record<DashStatus, string> = {
-  draft: "Draf",
-  ready: "Siap dikirim",
-  submitted: "Terkirim",
-  follow_up: STATUS_TERM.followUp,
-  responded: STATUS_TERM.responded,
-  closed: "Ditutup",
+  draft: "Draf", // label kolom draf
+  ready: "Siap dikirim", // label kolom siap dikirim
+  submitted: "Terkirim", // label lamaran terkirim
+  follow_up: STATUS_TERM.followUp, // istilah bersama dari statusVocabulary.ts supaya tulisan sama di seluruh aplikasi
+  responded: STATUS_TERM.responded, // istilah bersama untuk status "sudah dibalas"
+  closed: "Ditutup", // label lamaran ditutup
 };
 
 /**
@@ -159,6 +159,7 @@ export function groupByStatus<T extends { status?: string | null }>(rows: Readon
     // `r &&` menyaring baris null; isStatus(r.status) menyaring status kosong/asing; setelah itu r.status bertipe DashStatus.
     if (r && isStatus(r.status)) groups[r.status].push(r);
   }
+  // Kembalikan peta lengkap: setiap status punya daftar (kosong bila tidak ada baris).
   return groups;
 }
 
@@ -190,12 +191,14 @@ const SENT_STATUSES: ReadonlySet<string> = new Set(["submitted", "follow_up", "r
  * `closed` is sent only when the application was submitted before it was closed.
  */
 export function isApplicationSent(row: { status?: string | null; submitted_at?: string | null } | null | undefined): boolean {
+  // Tanpa baris sama sekali tentu belum terkirim.
   if (!row) return false;
   // `row.status as string`: status bisa null/undefined, tetapi Set<string>.has hanya menerima string. Cast ini aman
   // karena null/undefined tidak ada di himpunan, jadi hasilnya false.
   if (SENT_STATUSES.has(row.status as string)) return true;
   // Closed hanya dihitung terkirim bila ada tanggal kirim berupa teks tidak kosong (setelah trim).
   if (row.status === "closed") return typeof row.submitted_at === "string" && row.submitted_at.trim() !== "";
+  // Status lain (draft, ready) berarti belum terkirim.
   return false;
 }
 
@@ -209,9 +212,13 @@ export function isApplicationSent(row: { status?: string | null; submitted_at?: 
  */
 /** Whole days since `iso`, never negative; null for a missing or invalid date. */
 function daysSince(iso: string | null | undefined, now: Date): number | null {
+  // Tanpa tanggal, jumlah hari tidak bisa dihitung: kembalikan null.
   if (!iso) return null;
+  // Ubah teks ISO menjadi milidetik sejak 1 Januari 1970 (getTime). Teks tidak valid menghasilkan NaN.
   const t = new Date(iso).getTime();
+  // NaN bukan angka terhingga, artinya tanggal rusak: kembalikan null.
   if (!Number.isFinite(t)) return null;
+  // Selisih milidetik dibagi 86.400.000 (24 x 60 x 60 x 1000 = milidetik dalam sehari), dibulatkan ke bawah. Math.max(0, ...) mencegah hasil negatif bila tanggal ada di masa depan.
   return Math.max(0, Math.floor((now.getTime() - t) / 86400000));
 }
 
@@ -232,9 +239,13 @@ export const NOT_SENT_NOTE = "Belum dikirim";
  *   tampil "Terkirim", padahal belum.
  */
 export function applicationSentNote(row: { status?: string | null; submitted_at?: string | null } | null | undefined, now: Date = new Date()): string {
+  // Belum terkirim: kembalikan teks "Belum dikirim".
   if (!isApplicationSent(row)) return NOT_SENT_NOTE;
+  // Hitung berapa hari sejak submitted_at (`?.` aman bila row null, tetapi di titik ini row pasti ada).
   const days = daysSince(row?.submitted_at, now);
+  // Terkirim tetapi tanggalnya kosong atau rusak.
   if (days === null) return "Terkirim (waktu tidak tercatat)";
+  // 0 hari: "Terkirim hari ini"; selain itu "Terkirim N hari lalu" (template literal dengan ${days}).
   return days === 0 ? "Terkirim hari ini" : `Terkirim ${days} hari lalu`;
 }
 
@@ -253,25 +264,28 @@ export function applicationSentNote(row: { status?: string | null; submitted_at?
  * Kalau diubah: mengganti `known` dengan `rows` membuat baris berstatus asing ikut dihitung di total.
  */
 export function summarizeApplications(rows: ReadonlyArray<DashApplication> | null | undefined): DashStats {
+  // Kelompokkan semua baris per status lebih dulu.
   const g = groupByStatus(rows);
+  // flatMap = map lalu ratakan: gabungkan semua kelompok status yang dikenali menjadi satu array. Baris dengan status tak dikenal tidak ikut.
   const known = APPLICATION_STATUS_VALUES.flatMap((s) => g[s]);
+  // Susun objek hasil ringkasan.
   return {
-    total: known.length,
-    drafts: g.draft.length,
-    ready: g.ready.length,
-    sent: known.filter((r) => isApplicationSent(r)).length,
-    followUp: g.follow_up.length,
-    responded: g.responded.length,
+    total: known.length, // jumlah semua baris yang statusnya dikenali
+    drafts: g.draft.length, // banyaknya baris berstatus draft
+    ready: g.ready.length, // banyaknya baris berstatus ready
+    sent: known.filter((r) => isApplicationSent(r)).length, // banyaknya baris yang terhitung terkirim menurut isApplicationSent()
+    followUp: g.follow_up.length, // banyaknya baris berstatus follow_up
+    responded: g.responded.length, // banyaknya baris berstatus responded
   };
 }
 
 /** Satu baris daftar "Aktivitas terbaru" di Beranda: judul, perusahaan, status, teks status, dan waktu kejadian. */
 export interface ActivityRow {
-  id: string;
-  title: string;
-  company: string;
-  status: DashStatus;
-  label: string;
+  id: string; // id lamaran (atau "row-<nomor>" bila kosong)
+  title: string; // judul lowongan
+  company: string; // nama perusahaan
+  status: DashStatus; // status lamaran
+  label: string; // label status dalam bahasa Indonesia
   /** when it happened: the submission time, else the creation time */
   at: string | undefined;
 }
@@ -297,19 +311,21 @@ export interface ActivityRow {
  */
 /** Newest first, at most `limit`, with a readable title even when the job row is missing. */
 export function recentActivity(rows: ReadonlyArray<DashApplication> | null | undefined, limit = 6): ActivityRow[] {
+  // stamp = fungsi kecil: waktu yang dipakai untuk mengurutkan = submitted_at, kalau kosong created_at, kalau kosong string kosong.
   const stamp = (r: DashApplication) => r.submitted_at || r.created_at || "";
+  // Mulai dari rows (atau array kosong bila null), lalu rantai tiga langkah: filter, map, sort, slice.
   return (rows ?? [])
-    .filter((r): r is DashApplication & { status: DashStatus } => !!r && isStatus(r.status))
-    .map((r, i) => ({
-      id: r.id ?? `row-${i}`,
-      title: r.jobs?.title?.trim() || "Lowongan tidak tersedia",
-      company: r.jobs?.company?.trim() || "",
-      status: r.status,
-      label: STATUS_LABEL[r.status],
-      at: stamp(r) || undefined,
+    .filter((r): r is DashApplication & { status: DashStatus } => !!r && isStatus(r.status)) // buang baris null atau berstatus tak dikenal; `r is ...` (type guard) memberi tahu TypeScript bahwa status pasti DashStatus
+    .map((r, i) => ({ // ubah tiap baris menjadi ActivityRow; i = nomor urut cadangan untuk id
+      id: r.id ?? `row-${i}`, // id lamaran; bila tidak ada dipakai "row-<nomor>"
+      title: r.jobs?.title?.trim() || "Lowongan tidak tersedia", // judul lowongan setelah trim; bila kosong "Lowongan tidak tersedia"
+      company: r.jobs?.company?.trim() || "", // nama perusahaan setelah trim; bila kosong string kosong
+      status: r.status, // status apa adanya
+      label: STATUS_LABEL[r.status], // teks status bahasa Indonesia dari STATUS_LABEL
+      at: stamp(r) || undefined, // waktu kejadian; string kosong dijadikan undefined
     }))
-    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
-    .slice(0, limit);
+    .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")) // urutkan terbaru dulu: bandingkan waktu ISO sebagai teks (format ISO bisa diurut alfabet), b dibanding a berarti menurun
+    .slice(0, limit); // ambil sebanyak `limit` teratas (bawaan 6)
 }
 
 /*
@@ -323,13 +339,22 @@ export function recentActivity(rows: ReadonlyArray<DashApplication> | null | und
  */
 /** "baru saja", "5 mnt lalu", "3 jam lalu", "2 hari lalu"; empty for a missing or invalid date. */
 export function relativeTime(iso: string | null | undefined, now: Date = new Date()): string {
+  // Tanpa waktu: kembalikan string kosong.
   if (!iso) return "";
+  // Ubah teks ISO menjadi milidetik.
   const t = new Date(iso).getTime();
+  // Waktu rusak (NaN): kembalikan string kosong.
   if (!Number.isFinite(t)) return "";
+  // Selisih menit = (sekarang dikurangi waktu) dibagi 60.000 milidetik, dibulatkan ke bawah.
   const minutes = Math.floor((now.getTime() - t) / 60000);
+  // Kurang dari 1 menit: "baru saja".
   if (minutes < 1) return "baru saja";
+  // Kurang dari 60 menit: "N mnt lalu".
   if (minutes < 60) return `${minutes} mnt lalu`;
+  // Selebihnya hitung jam = menit dibagi 60, dibulatkan ke bawah.
   const hours = Math.floor(minutes / 60);
+  // Kurang dari 24 jam: "N jam lalu".
   if (hours < 24) return `${hours} jam lalu`;
+  // Selebihnya hitung hari = jam dibagi 24: "N hari lalu".
   return `${Math.floor(hours / 24)} hari lalu`;
 }

@@ -85,9 +85,9 @@
  */
 /** A usable 0..100 score; anything else (null, undefined, NaN, text) is "not measured". */
 export function scoreOrNull(v: unknown): number | null {
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  if (typeof n !== "number" || !Number.isFinite(n)) return null;
-  return Math.min(100, Math.max(0, Math.round(n)));
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v; // teks angka diubah menjadi angka, kosong tetap apa adanya
+  if (typeof n !== "number" || !Number.isFinite(n)) return null; // bukan angka terhingga: tidak ada skor
+  return Math.min(100, Math.max(0, Math.round(n))); // bulatkan dan batasi ke 0 sampai 100
 }
 
 /**
@@ -101,19 +101,19 @@ export function scoreOrNull(v: unknown): number | null {
  */
 /** Always an array: jsonb columns come back as null, a string, or an object when a source wrote them badly. */
 export function listOrEmpty<T = unknown>(v: unknown): T[] {
-  return Array.isArray(v) ? (v as T[]) : [];
+  return Array.isArray(v) ? (v as T[]) : []; // array dipakai apa adanya, selain itu kosong
 }
 
 /** Bentuk longgar satu entri `skill_matches`: nama skill dan tingkat kecocokan (kedua properti opsional karena data tak dipercaya). */
 export interface SkillMatchLike {
-  skill?: string;
-  level?: number;
+  skill?: string; // nama skill
+  level?: number; // tingkat penguasaan
 }
 
 /** Satu titik grafik radar: nama sumbu (mis. "Tech") dan nilainya 0..100. */
 export interface RadarPoint {
-  name: string;
-  value: number;
+  name: string; // nama sumbu
+  value: number; // nilai 0 sampai 100
 }
 
 /**
@@ -123,12 +123,12 @@ export interface RadarPoint {
  * grafik (jumlah sudut), dan komponen grafik di JobCard.tsx mengikuti panjang array yang dikembalikan.
  */
 const AXES: Array<{ name: string; key: string }> = [
-  { name: "Tech", key: "Tech" },
-  { name: "Exp", key: "Experience" },
-  { name: "Edu", key: "Education" },
-  { name: "Soft", key: "Soft" },
-  { name: "Lang", key: "Language" },
-  { name: "Tools", key: "Tools" },
+  { name: "Tech", key: "Tech" }, // sumbu teknis
+  { name: "Exp", key: "Experience" }, // sumbu pengalaman
+  { name: "Edu", key: "Education" }, // sumbu pendidikan
+  { name: "Soft", key: "Soft" }, // sumbu soft skill
+  { name: "Lang", key: "Language" }, // sumbu bahasa
+  { name: "Tools", key: "Tools" }, // sumbu alat
 ];
 
 /**
@@ -153,12 +153,12 @@ const AXES: Array<{ name: string; key: string }> = [
  * made-up numbers. An axis with no match of its own is 0, so the shape shows what was measured.
  */
 export function radarFromMatches(matches: unknown): RadarPoint[] | null {
-  const list = listOrEmpty<SkillMatchLike>(matches).filter((m) => m && typeof m.skill === "string");
-  if (list.length === 0) return null;
+  const list = listOrEmpty<SkillMatchLike>(matches).filter((m) => m && typeof m.skill === "string"); // ambil hanya butir yang punya nama skill berupa teks
+  if (list.length === 0) return null; // tanpa butir: tidak ada grafik
   // Destructuring `{ name, key }` di parameter arrow function mengambil dua properti objek sumbu langsung jadi variabel.
   return AXES.map(({ name, key }) => ({
-    name,
-    value: scoreOrNull(list.find((m) => m.skill!.includes(key))?.level) ?? 0,
+    name, // nama sumbu
+    value: scoreOrNull(list.find((m) => m.skill!.includes(key))?.level) ?? 0, // nilai dari skill pertama yang namanya memuat kunci, 0 bila tidak ada
   }));
 }
 
@@ -176,14 +176,14 @@ export function radarFromMatches(matches: unknown): RadarPoint[] | null {
  */
 /** Date to print on the card: the posting date, else the day the row was saved; null when neither is valid. */
 export function postedDate(row: { posted_at?: unknown; created_at?: unknown }): Date | null {
-  for (const raw of [row.posted_at, row.created_at]) {
-    if (typeof raw === "string" && raw) {
+  for (const raw of [row.posted_at, row.created_at]) { // coba posted_at lalu created_at
+    if (typeof raw === "string" && raw) { // hanya teks tidak kosong
       const d = new Date(raw);
       // `new Date("sembarang")` tidak melempar error, melainkan menghasilkan "Invalid Date" yang getTime()-nya NaN.
       if (Number.isFinite(d.getTime())) return d;
     }
   }
-  return null;
+  return null; // tidak ada tanggal valid
 }
 
 /**
@@ -206,14 +206,14 @@ export function postedDate(row: { posted_at?: unknown; created_at?: unknown }): 
  * Keep non-empty, unique, trimmed strings (an object contributes its `skill` or `message`).
  */
 export function cleanStringList(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const x of raw) {
-    const text = typeof x === "string" ? x : x && typeof x === "object" ? String((x as any).skill ?? (x as any).message ?? "") : "";
-    const t = text.trim();
-    if (t && !out.includes(t)) out.push(t);
+  if (!Array.isArray(raw)) return []; // bukan array: kosong
+  const out: string[] = []; // wadah hasil
+  for (const x of raw) { // tiap butir
+    const text = typeof x === "string" ? x : x && typeof x === "object" ? String((x as any).skill ?? (x as any).message ?? "") : ""; // teks langsung, atau kolom skill atau message dari objek
+    const t = text.trim(); // buang spasi di tepi
+    if (t && !out.includes(t)) out.push(t); // simpan bila tidak kosong dan belum ada
   }
-  return out;
+  return out; // kembalikan daftar
 }
 
 /**
@@ -235,13 +235,13 @@ export function cleanStringList(raw: unknown): string[] {
  * tidak menampilkan tautan.
  */
 export function safeExternalHref(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  if (!text || text.length > 2000) return null;
-  try {
-    const url = new URL(text);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
-  } catch {
-    return null;
+  if (typeof raw !== "string") return null; // bukan teks: tidak aman
+  const text = raw.trim(); // buang spasi di tepi
+  if (!text || text.length > 2000) return null; // kosong atau terlalu panjang: tidak aman
+  try { // coba bentuk objek URL
+    const url = new URL(text); // URL sah dibuat dari teks
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null; // hanya http atau https yang boleh dibuka
+  } catch { // bentuk URL gagal
+    return null; // tidak aman
   }
 }

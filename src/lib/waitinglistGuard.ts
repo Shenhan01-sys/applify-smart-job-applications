@@ -53,5 +53,5 @@ export const WAITLIST_HONEYPOT_NAME = "applify_hp_confirm";
  */
 /** Mengembalikan true hanya jika kolom jebakan diisi teks non-kosong. */
 export function shouldBlockHoneypot(value: string): boolean {
-  return typeof value === "string" && value.trim().length > 0;
+  return typeof value === "string" && value.trim().length > 0; // kolom jebakan terisi berarti pengirim kemungkinan bot
 }

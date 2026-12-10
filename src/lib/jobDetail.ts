@@ -73,24 +73,24 @@ export type JobDetailState = "pending" | "complete" | "unavailable";
  * Bagian baris `jobs` yang dibutuhkan fungsi di file ini. Semua bidang opsional dan sebagian `unknown` karena data dari database tidak dipercaya; tiap fungsi memeriksa tipenya sendiri.
  */
 export interface JobDetailInput {
-  detail_state?: JobDetailState | null;
-  platform_source?: unknown;
-  description?: unknown;
-  requirements?: unknown;
-  external_url?: unknown;
-  status?: unknown;
+  detail_state?: JobDetailState | null; // status pengambilan detail
+  platform_source?: unknown; // sumber platform
+  description?: unknown; // deskripsi lowongan
+  requirements?: unknown; // daftar syarat
+  external_url?: unknown; // tautan lowongan di situs asal
+  status?: unknown; // status lowongan (open atau closed)
 }
 
 // Nilai `jobs.status` yang ditulis server saat situs asal menyatakan lowongan sudah ditutup, dan catatan untuk pengguna.
 /** Nilai jobs.status yang ditulis server saat situs asal menyatakan lowongan sudah ditutup. */
 export const CLOSED_JOB_STATUS = "closed";
-export const CLOSED_JOB_NOTE = "Lowongan ini sudah ditutup di situs asal, jadi tidak bisa dilamar lagi.";
+export const CLOSED_JOB_NOTE = "Lowongan ini sudah ditutup di situs asal, jadi tidak bisa dilamar lagi."; // kalimat penjelasan lowongan ditutup
 
 /**
  * True bila lowongan sudah ditandai ditutup (`status === "closed"`).
  */
 export function isClosedJob(job: JobDetailInput): boolean {
-  return job.status === CLOSED_JOB_STATUS;
+  return job.status === CLOSED_JOB_STATUS; // true bila status lowongan closed
 }
 
 /**
@@ -103,14 +103,14 @@ const platformOf = (job: JobDetailInput): string => (typeof job.platform_source 
  */
 /** Panjang deskripsi tanpa tag HTML dan spasi di tepi. */
 function descriptionLength(description: unknown): number {
-  return typeof description === "string" ? description.replace(/<[^>]*>/g, " ").trim().length : 0;
+  return typeof description === "string" ? description.replace(/<[^>]*>/g, " ").trim().length : 0; // teks tanpa tag HTML dihitung panjangnya, selain teks nol
 }
 
 /**
  * True bila `requirements` array yang memuat minimal satu teks tidak kosong (`some(...)` = cukup satu elemen yang memenuhi).
  */
 function hasRequirements(requirements: unknown): boolean {
-  return Array.isArray(requirements) && requirements.some((r) => typeof r === "string" && r.trim() !== "");
+  return Array.isArray(requirements) && requirements.some((r) => typeof r === "string" && r.trim() !== ""); // array yang punya minimal satu syarat berupa teks tidak kosong
 }
 
 /**
@@ -118,7 +118,7 @@ function hasRequirements(requirements: unknown): boolean {
  */
 /** Deskripsi pendek atau requirements kosong: kartu ini baru berisi ringkasan. Berlaku untuk semua sumber. */
 export function isThinDetail(job: JobDetailInput): boolean {
-  return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH || !hasRequirements(job.requirements);
+  return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH || !hasRequirements(job.requirements); // tipis bila deskripsi pendek atau tanpa syarat
 }
 
 /**
@@ -131,7 +131,7 @@ export function isThinDetail(job: JobDetailInput): boolean {
  * kamus skill-nya sama; yang berbeda hanya teks yang dibaca.
  */
 export function isProvisionalMatch(job: Pick<JobDetailInput, "description">): boolean {
-  return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH;
+  return descriptionLength(job.description) < DETAIL_MIN_DESCRIPTION_LENGTH; // deskripsi di bawah batas panjang: skor masih perkiraan
 }
 
 /**
@@ -145,12 +145,12 @@ export function isProvisionalMatch(job: Pick<JobDetailInput, "description">): bo
 // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** Kriteria ringkasan untuk penanda pending, selaras dengan detail yang diharapkan backend. */
 export function isPendingDetail(job: JobDetailInput): boolean {
-  if (job.detail_state !== "pending") return false;
-  if (isProvisionalMatch(job) || !Array.isArray(job.requirements)) return true;
-  return !job.requirements.some((item) => {
-    if (typeof item !== "string") return false;
-    const requirement = item.trim();
-    return requirement.length > 30 || requirement.split(/\s+/).length > 3;
+  if (job.detail_state !== "pending") return false; // bukan berstatus pending: tidak menunggu detail
+  if (isProvisionalMatch(job) || !Array.isArray(job.requirements)) return true; // deskripsi pendek atau syarat bukan array: menunggu detail
+  return !job.requirements.some((item) => { // menunggu bila tidak ada syarat yang terlihat sungguhan
+    if (typeof item !== "string") return false; // butir bukan teks: bukan syarat
+    const requirement = item.trim(); // syarat tanpa spasi tepi
+    return requirement.length > 30 || requirement.split(/\s+/).length > 3; // syarat sungguhan: lebih dari 30 karakter atau lebih dari 3 kata
   });
 }
 
@@ -165,7 +165,7 @@ export const PROVISIONAL_MATCH_NOTE = "Perkiraan: teks lowongan masih pendek, ja
 // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
 /** True bila detail layak diambil dari server: sumbernya didukung dan isinya masih ringkasan. */
 export function needsDetail(job: JobDetailInput): boolean {
-  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) && (isThinDetail(job) || isPendingDetail(job));
+  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) && (isThinDetail(job) || isPendingDetail(job)); // platform yang didukung dan detail masih tipis atau menunggu
 }
 
 /**
@@ -178,9 +178,9 @@ export function needsDetail(job: JobDetailInput): boolean {
  * lowongan masih dibuka (JobStreet tetap menampilkan halaman lowongan yang sudah Expired).
  */
 export function shouldCheckSource(job: JobDetailInput): boolean {
-  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job))
+  return (DETAIL_PLATFORMS as readonly string[]).includes(platformOf(job)) // platform yang didukung
     && typeof job.external_url === "string" && job.external_url.startsWith("https://")
-    && !isClosedJob(job);
+    && !isClosedJob(job); // dan lowongan belum ditutup
 }
 
 /**
@@ -188,7 +188,7 @@ export function shouldCheckSource(job: JobDetailInput): boolean {
  */
 /** True bila lowongan Glints masih berisi ringkasan: detailnya tidak bisa diambil, jadi pengguna diarahkan ke situs asal. */
 export function needsGlintsNote(job: JobDetailInput): boolean {
-  return platformOf(job) === "glints" && isThinDetail(job);
+  return platformOf(job) === "glints" && isThinDetail(job); // Glints dengan detail tipis
 }
 
 /**
@@ -198,18 +198,18 @@ export function needsGlintsNote(job: JobDetailInput): boolean {
  */
 /** Catatan singkat saat detail tidak bisa diambil; alasan dari server ditampilkan bila ada. */
 export function enrichFailureNote(reason?: unknown): string {
-  const text = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ") : "";
-  if (!text) return "Detail lengkap belum bisa diambil.";
-  return `Detail lengkap belum bisa diambil: ${text.length > 160 ? `${text.slice(0, 157)}...` : text}`;
+  const text = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ") : ""; // alasan dirapikan
+  if (!text) return "Detail lengkap belum bisa diambil."; // tanpa alasan: kalimat umum
+  return `Detail lengkap belum bisa diambil: ${text.length > 160 ? `${text.slice(0, 157)}...` : text}`; // alasan dipotong 160 karakter agar tidak terlalu panjang
 }
 
 /**
  * Bentuk jawaban `POST /api/jobs/:id/enrich`: `job` (baris terbaru), `enriched` (berhasil dilengkapi), `reason` (alasan bila tidak).
  */
 export interface EnrichJobResult {
-  job?: Record<string, unknown> | null;
-  enriched?: boolean;
-  reason?: string;
+  job?: Record<string, unknown> | null; // baris lowongan terbaru dari server
+  enriched?: boolean; // apakah detail berhasil diperkaya
+  reason?: string; // alasan bila gagal
 }
 
 /**
@@ -223,12 +223,12 @@ export interface EnrichJobResult {
  */
 /** Baris lowongan terbaru dari server di atas baris lama; kolom yang tidak dikirim server dipertahankan. */
 export function mergeJobUpdate<T extends { id: string }>(current: T, row: unknown): T {
-  if (!row || typeof row !== "object" || Array.isArray(row)) return current;
-  const next = row as Record<string, unknown>;
-  if (next.id !== current.id) return current;
-  const merged: Record<string, unknown> = { ...current };
-  for (const [k, v] of Object.entries(next)) if (v !== undefined) merged[k] = v;
-  return merged as T;
+  if (!row || typeof row !== "object" || Array.isArray(row)) return current; // bukan objek: baris lama dipertahankan
+  const next = row as Record<string, unknown>; // baris terbaru
+  if (next.id !== current.id) return current; // id berbeda: baris lama dipertahankan
+  const merged: Record<string, unknown> = { ...current }; // salin baris lama
+  for (const [k, v] of Object.entries(next)) if (v !== undefined) merged[k] = v; // timpa dengan kolom baru yang tidak undefined
+  return merged as T; // kembalikan hasil gabungan
 }
 
 // ---- penulisan gaji -------------------------------------------------------------------------------------
@@ -237,10 +237,10 @@ export function mergeJobUpdate<T extends { id: string }>(current: T, row: unknow
  * Bagian baris `jobs` terkait gaji: `salary_min`, `salary_max`, `salary_currency`, `salary_period`.
  */
 export interface SalaryInput {
-  salary_min?: unknown;
-  salary_max?: unknown;
-  salary_currency?: unknown;
-  salary_period?: unknown;
+  salary_min?: unknown; // gaji minimum
+  salary_max?: unknown; // gaji maksimum
+  salary_currency?: unknown; // mata uang
+  salary_period?: unknown; // periode gaji
 }
 
 /**
@@ -248,8 +248,8 @@ export interface SalaryInput {
  */
 /** Angka positif dari number atau teks angka; selain itu null (0, null, dan teks bukan angka berarti "tidak ada"). */
 function positive(v: unknown): number | null {
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v; // teks angka diubah menjadi angka
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null; // hanya angka terhingga di atas nol
 }
 
 /**
@@ -262,14 +262,14 @@ const currencyOf = (v: unknown): string => (typeof v === "string" && v.trim() !=
  */
 /** 8,5 (satu desimal, koma), tanpa ",0". */
 function decimal(n: number): string {
-  return (Math.round(n * 10) / 10).toString().replace(".", ",");
+  return (Math.round(n * 10) / 10).toString().replace(".", ","); // bulatkan satu desimal, koma desimal Indonesia
 }
 
 /**
  * Pemisah ribuan titik: "1234567" menjadi "1.234.567". Regex `/\B(?=(\d{3})+(?!\d))/g`: `\B` = posisi di dalam deretan angka (bukan batas kata); `(?=(\d{3})+(?!\d))` (lookahead) = dari posisi ini ke kanan tersisa kelipatan tiga digit sampai akhir angka; di posisi seperti itu disisipkan ".".
  */
 function group(n: number): string {
-  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); // bulatkan lalu titik pemisah ribuan
 }
 
 /**
@@ -277,10 +277,10 @@ function group(n: number): string {
  */
 /** Rupiah ringkas: 8.500.000 menjadi { num: "8,5", unit: "jt" }. */
 function compactRupiah(n: number): { num: string; unit: string } {
-  if (n >= 1e9) return { num: decimal(n / 1e9), unit: "M" };
-  if (n >= 1e6) return { num: decimal(n / 1e6), unit: "jt" };
-  if (n >= 1e3) return { num: decimal(n / 1e3), unit: "rb" };
-  return { num: group(n), unit: "" };
+  if (n >= 1e9) return { num: decimal(n / 1e9), unit: "M" }; // miliar: singkatan M
+  if (n >= 1e6) return { num: decimal(n / 1e6), unit: "jt" }; // juta: singkatan jt
+  if (n >= 1e3) return { num: decimal(n / 1e3), unit: "rb" }; // ribu: singkatan rb
+  return { num: group(n), unit: "" }; // di bawah ribu: angka biasa
 }
 
 /**
@@ -288,9 +288,9 @@ function compactRupiah(n: number): { num: string; unit: string } {
  */
 /** "Rp 8,5 jt" untuk rupiah; mata uang lain ditulis lengkap: "USD 3.000". */
 export function formatMoney(amount: number, currency = "IDR"): string {
-  if (currency !== "IDR") return `${currency} ${group(amount)}`;
-  const { num, unit } = compactRupiah(amount);
-  return `Rp ${num}${unit ? ` ${unit}` : ""}`;
+  if (currency !== "IDR") return `${currency} ${group(amount)}`; // bukan rupiah: kode mata uang dan angka
+  const { num, unit } = compactRupiah(amount); // rupiah: bentuk ringkas
+  return `Rp ${num}${unit ? ` ${unit}` : ""}`; // tulis Rp dan satuannya
 }
 
 /**
@@ -299,30 +299,30 @@ export function formatMoney(amount: number, currency = "IDR"): string {
  */
 /** "Rp 5–7 jt" (satuan sama ditulis sekali), "Rp 500 rb–2 jt", atau satu angka bila kedua ujung sama. */
 export function formatMoneyRange(a: number, b: number, currency = "IDR"): string {
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-  if (currency !== "IDR") return lo === hi ? formatMoney(lo, currency) : `${currency} ${group(lo)}–${group(hi)}`;
-  const x = compactRupiah(lo);
-  const y = compactRupiah(hi);
-  if (x.num === y.num && x.unit === y.unit) return formatMoney(lo, currency);
-  if (x.unit === y.unit) return `Rp ${x.num}–${y.num}${x.unit ? ` ${x.unit}` : ""}`;
-  return `Rp ${x.num}${x.unit ? ` ${x.unit}` : ""}–${y.num}${y.unit ? ` ${y.unit}` : ""}`;
+  const lo = Math.min(a, b); // nilai terkecil
+  const hi = Math.max(a, b); // nilai terbesar
+  if (currency !== "IDR") return lo === hi ? formatMoney(lo, currency) : `${currency} ${group(lo)}–${group(hi)}`; // bukan rupiah: tulis kode mata uang dan rentang
+  const x = compactRupiah(lo); // bentuk ringkas nilai terkecil
+  const y = compactRupiah(hi); // bentuk ringkas nilai terbesar
+  if (x.num === y.num && x.unit === y.unit) return formatMoney(lo, currency); // kedua nilai sama: tulis satu angka
+  if (x.unit === y.unit) return `Rp ${x.num}–${y.num}${x.unit ? ` ${x.unit}` : ""}`; // satuan sama: satuan ditulis sekali di akhir
+  return `Rp ${x.num}${x.unit ? ` ${x.unit}` : ""}–${y.num}${y.unit ? ` ${y.unit}` : ""}`; // satuan berbeda: tulis satuan masing-masing
 }
 
 // Peta satuan periode gaji dari bahasa Inggris (data situs) ke kata Indonesia. Beberapa kunci menunjuk kata yang sama (hourly dan hour).
 const PERIOD_LABELS: Record<string, string> = {
-  hourly: "jam",
-  hour: "jam",
-  daily: "hari",
-  day: "hari",
-  weekly: "minggu",
-  week: "minggu",
-  monthly: "bulan",
-  month: "bulan",
-  yearly: "tahun",
-  year: "tahun",
-  annual: "tahun",
-  annually: "tahun",
+  hourly: "jam", // per jam
+  hour: "jam", // per jam
+  daily: "hari", // per hari
+  day: "hari", // per hari
+  weekly: "minggu", // per minggu
+  week: "minggu", // per minggu
+  monthly: "bulan", // per bulan
+  month: "bulan", // per bulan
+  yearly: "tahun", // per tahun
+  year: "tahun", // per tahun
+  annual: "tahun", // per tahun
+  annually: "tahun", // per tahun
 };
 
 /**
@@ -343,19 +343,19 @@ const periodKey = (v: unknown): string => (typeof v === "string" ? v.trim().toLo
  * tidak mencantumkan gaji sama sekali. Satuan waktu hanya ditulis bila diketahui.
  */
 export function salaryText(job: SalaryInput): string | null {
-  const min = positive(job.salary_min);
-  const max = positive(job.salary_max);
-  if (min === null && max === null) return null;
-  const currency = currencyOf(job.salary_currency);
-  const body =
-    min !== null && max !== null
-      ? formatMoneyRange(min, max, currency)
-      : min !== null
-        ? `Mulai ${formatMoney(min, currency)}`
-        : `Hingga ${formatMoney(max as number, currency)}`;
-  const raw = typeof job.salary_period === "string" ? job.salary_period.trim() : "";
-  const period = PERIOD_LABELS[periodKey(raw)] ?? raw;
-  return period ? `${body} / ${period}` : body;
+  const min = positive(job.salary_min); // gaji minimum
+  const max = positive(job.salary_max); // gaji maksimum
+  if (min === null && max === null) return null; // keduanya kosong: tanpa teks gaji
+  const currency = currencyOf(job.salary_currency); // mata uang
+  const body = // isi teks gaji menurut data yang ada
+    min !== null && max !== null // ada rentang
+      ? formatMoneyRange(min, max, currency) // tulis rentang
+      : min !== null // hanya minimum
+        ? `Mulai ${formatMoney(min, currency)}` // tulis Mulai
+        : `Hingga ${formatMoney(max as number, currency)}`; // hanya maksimum: tulis Hingga
+  const raw = typeof job.salary_period === "string" ? job.salary_period.trim() : ""; // periode gaji
+  const period = PERIOD_LABELS[periodKey(raw)] ?? raw; // label periode, atau teks asli
+  return period ? `${body} / ${period}` : body; // gabungkan isi dan periode
 }
 
 // ---- pembanding gaji --------------------------------------------------------------------------------------
@@ -370,14 +370,14 @@ export const BENCHMARK_MIN_SAMPLES = 5;
  * Bentuk jawaban `GET /api/jobs/:id/salary-benchmark`: jumlah sampel `n`, persentil p25, median, p75 (null bila tidak ada), mata uang, periode, kata kunci pencarian, dan `sufficient` (cukup sampel).
  */
 export interface SalaryBenchmarkResult {
-  n: number;
-  p25: number | null;
-  median: number | null;
-  p75: number | null;
-  currency: string;
-  period: string;
-  keywords: string[];
-  sufficient: boolean;
+  n: number; // jumlah lowongan pembanding
+  p25: number | null; // persentil 25
+  median: number | null; // median
+  p75: number | null; // persentil 75
+  currency: string; // mata uang
+  period: string; // periode
+  keywords: string[]; // kata kunci pencarian pembanding
+  sufficient: boolean; // cukup sampel untuk dibandingkan
 }
 
 /**
@@ -390,30 +390,30 @@ export type BenchmarkPosition = "below" | "within" | "above";
  * Periksa `kind` dulu supaya TypeScript tahu bidang mana yang ada.
  */
 export type BenchmarkView =
-  | {
-      kind: "compare";
+  | { // kasus: gaji lowongan dibandingkan dengan pasar
+      kind: "compare"; // jenis tampilan
       /** below: di bawah p25; above: di atas p75; within: di antaranya. Dibandingkan dengan titik tengah gaji lowongan. */
       position: BenchmarkPosition;
-      n: number;
-      p25: number;
-      median: number;
-      p75: number;
-      currency: string;
+      n: number; // jumlah lowongan pembanding
+      p25: number; // persentil 25
+      median: number; // median
+      p75: number; // persentil 75
+      currency: string; // mata uang
       /** Rentang gaji lowongan per bulan; satu angka (min = max) bila lowongan hanya menulis satu batas. */
       jobMin: number;
-      jobMax: number;
+      jobMax: number; // gaji maksimum lowongan per bulan
     }
-  | {
-      kind: "market-only";
-      n: number;
-      p25: number;
-      median: number;
-      p75: number;
-      currency: string;
+  | { // kasus: hanya data pasar yang ditampilkan
+      kind: "market-only"; // jenis tampilan
+      n: number; // jumlah lowongan pembanding
+      p25: number; // persentil 25
+      median: number; // median
+      p75: number; // persentil 75
+      currency: string; // mata uang
       /** false bila lowongan menulis gaji dalam satuan yang tidak bisa dibandingkan langsung (per jam, mata uang lain). */
       jobHasSalary: boolean;
     }
-  | { kind: "insufficient"; n: number };
+  | { kind: "insufficient"; n: number }; // kasus: sampel belum cukup
 
 /**
  * Type guard `v is number`: true untuk angka hingga (bukan NaN atau Infinity); TypeScript lalu menganggap `v` bertipe number.
@@ -425,10 +425,10 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  */
 /** Pengali ke gaji per bulan; null bila satuannya tidak bisa dibandingkan dengan median bulanan. */
 function monthlyFactor(period: unknown): number | null {
-  const key = periodKey(period);
-  if (key === "" || key === "monthly" || key === "month") return 1;
-  if (key === "yearly" || key === "year" || key === "annual" || key === "annually") return 1 / 12;
-  return null;
+  const key = periodKey(period); // kunci periode gaji
+  if (key === "" || key === "monthly" || key === "month") return 1; // kosong atau bulanan: faktor 1
+  if (key === "yearly" || key === "year" || key === "annual" || key === "annually") return 1 / 12; // tahunan: dibagi 12
+  return null; // periode lain tidak bisa dikonversi
 }
 
 /**
@@ -449,29 +449,29 @@ function monthlyFactor(period: unknown): number | null {
  * null bila hasil endpoint tidak ada atau tidak terbaca (kartu menampilkan "belum tersedia").
  */
 export function benchmarkView(job: SalaryInput, bench: unknown): BenchmarkView | null {
-  if (!bench || typeof bench !== "object") return null;
-  const b = bench as Partial<SalaryBenchmarkResult>;
-  const n = finite(b.n) && b.n > 0 ? Math.floor(b.n) : 0;
-  if (b.sufficient !== true || !finite(b.median)) return { kind: "insufficient", n };
+  if (!bench || typeof bench !== "object") return null; // bukan objek: tidak ada tampilan
+  const b = bench as Partial<SalaryBenchmarkResult>; // anggap sebagai hasil benchmark
+  const n = finite(b.n) && b.n > 0 ? Math.floor(b.n) : 0; // jumlah pembanding bulat positif
+  if (b.sufficient !== true || !finite(b.median)) return { kind: "insufficient", n }; // sampel kurang atau tanpa median: tidak cukup
 
-  const median = b.median;
-  const p25 = finite(b.p25) ? b.p25 : median;
-  const p75 = finite(b.p75) ? b.p75 : median;
-  const currency = currencyOf(b.currency);
+  const median = b.median; // median
+  const p25 = finite(b.p25) ? b.p25 : median; // persentil 25, bila kosong pakai median
+  const p75 = finite(b.p75) ? b.p75 : median; // persentil 75, bila kosong pakai median
+  const currency = currencyOf(b.currency); // mata uang
 
-  const min = positive(job.salary_min);
-  const max = positive(job.salary_max);
-  if (min === null && max === null) return { kind: "market-only", n, p25, median, p75, currency, jobHasSalary: false };
+  const min = positive(job.salary_min); // gaji minimum lowongan
+  const max = positive(job.salary_max); // gaji maksimum lowongan
+  if (min === null && max === null) return { kind: "market-only", n, p25, median, p75, currency, jobHasSalary: false }; // lowongan tanpa gaji: hanya data pasar
 
-  const factor = monthlyFactor(job.salary_period);
-  if (factor === null || currencyOf(job.salary_currency) !== currency) {
-    return { kind: "market-only", n, p25, median, p75, currency, jobHasSalary: true };
+  const factor = monthlyFactor(job.salary_period); // faktor konversi ke per bulan
+  if (factor === null || currencyOf(job.salary_currency) !== currency) { // periode tak bisa dikonversi atau mata uang berbeda:
+    return { kind: "market-only", n, p25, median, p75, currency, jobHasSalary: true }; // hanya data pasar, lowongan punya gaji
   }
-  const jobMin = (min ?? (max as number)) * factor;
-  const jobMax = (max ?? (min as number)) * factor;
-  const mid = (jobMin + jobMax) / 2;
-  const position: BenchmarkPosition = mid < p25 ? "below" : mid > p75 ? "above" : "within";
-  return { kind: "compare", position, n, p25, median, p75, currency, jobMin, jobMax };
+  const jobMin = (min ?? (max as number)) * factor; // gaji minimum per bulan
+  const jobMax = (max ?? (min as number)) * factor; // gaji maksimum per bulan
+  const mid = (jobMin + jobMax) / 2; // titik tengah gaji lowongan
+  const position: BenchmarkPosition = mid < p25 ? "below" : mid > p75 ? "above" : "within"; // di bawah persentil 25, di atas persentil 75, atau di antaranya
+  return { kind: "compare", position, n, p25, median, p75, currency, jobMin, jobMax }; // tampilan perbandingan lengkap
 }
 
 /**
@@ -480,21 +480,21 @@ export function benchmarkView(job: SalaryInput, bench: unknown): BenchmarkView |
  */
 /** Kalimat penjelas pembanding gaji, dipakai sebagai teks di bawah batang dan sebagai label pembaca layar. */
 export function benchmarkText(view: BenchmarkView): string {
-  if (view.kind === "insufficient") {
-    const found = view.n > 0 ? `Baru ada ${view.n} lowongan serupa` : "Belum ada lowongan serupa";
-    return `${found} yang mencantumkan gaji, belum cukup untuk dibandingkan (butuh minimal ${BENCHMARK_MIN_SAMPLES}).`;
+  if (view.kind === "insufficient") { // sampel belum cukup:
+    const found = view.n > 0 ? `Baru ada ${view.n} lowongan serupa` : "Belum ada lowongan serupa"; // kalimat jumlah lowongan serupa
+    return `${found} yang mencantumkan gaji, belum cukup untuk dibandingkan (butuh minimal ${BENCHMARK_MIN_SAMPLES}).`; // kalimat penjelasan batas minimum
   }
-  const median = formatMoney(view.median, view.currency);
-  const band = formatMoneyRange(view.p25, view.p75, view.currency);
-  if (view.kind === "market-only") {
-    const lead = view.jobHasSalary
-      ? "Gaji lowongan ini memakai satuan yang tidak bisa dibandingkan langsung."
-      : "Lowongan ini tidak mencantumkan gaji.";
-    return `${lead} Median ${view.n} lowongan serupa: ${median} per bulan (rentang tengah ${band}).`;
+  const median = formatMoney(view.median, view.currency); // median sebagai uang
+  const band = formatMoneyRange(view.p25, view.p75, view.currency); // rentang tengah sebagai uang
+  if (view.kind === "market-only") { // hanya data pasar:
+    const lead = view.jobHasSalary // kalimat pembuka menurut ada tidaknya gaji lowongan
+      ? "Gaji lowongan ini memakai satuan yang tidak bisa dibandingkan langsung." // gaji ada tetapi satuannya tidak bisa dibandingkan
+      : "Lowongan ini tidak mencantumkan gaji."; // lowongan tanpa gaji
+    return `${lead} Median ${view.n} lowongan serupa: ${median} per bulan (rentang tengah ${band}).`; // kalimat median dan rentang tengah
   }
-  if (view.position === "above") return `Gaji lowongan ini di atas median ${view.n} lowongan serupa (${median} per bulan). Rentang tengahnya ${band}.`;
-  if (view.position === "below") return `Gaji lowongan ini di bawah median ${view.n} lowongan serupa (${median} per bulan). Rentang tengahnya ${band}.`;
-  return `Gaji lowongan ini berada di rentang tengah ${view.n} lowongan serupa (${band}). Mediannya ${median} per bulan.`;
+  if (view.position === "above") return `Gaji lowongan ini di atas median ${view.n} lowongan serupa (${median} per bulan). Rentang tengahnya ${band}.`; // di atas median
+  if (view.position === "below") return `Gaji lowongan ini di bawah median ${view.n} lowongan serupa (${median} per bulan). Rentang tengahnya ${band}.`; // di bawah median
+  return `Gaji lowongan ini berada di rentang tengah ${view.n} lowongan serupa (${band}). Mediannya ${median} per bulan.`; // di dalam rentang tengah
 }
 
 /**
@@ -503,10 +503,10 @@ export function benchmarkText(view: BenchmarkView): string {
 export interface BenchmarkScale {
   /** Semua nilai dalam persen lebar batang (0..100). */
   bandLeft: number;
-  bandWidth: number;
-  medianAt: number;
-  jobLeft: number;
-  jobWidth: number;
+  bandWidth: number; // lebar pita persentil 25 sampai 75
+  medianAt: number; // posisi median
+  jobLeft: number; // posisi kiri penanda gaji lowongan
+  jobWidth: number; // lebar penanda gaji lowongan
 }
 
 /**
@@ -519,21 +519,21 @@ export interface BenchmarkScale {
  */
 /** Posisi batang pembanding: pita p25–p75, garis median, dan rentang gaji lowongan pada satu skala. */
 export function benchmarkScale(view: Extract<BenchmarkView, { kind: "compare" }>): BenchmarkScale {
-  const lo = Math.min(view.p25, view.jobMin, view.median);
-  const hi = Math.max(view.p75, view.jobMax, view.median);
-  const pad = (hi - lo) * 0.15 || hi * 0.1 || 1;
-  const d0 = Math.max(0, lo - pad);
-  const d1 = hi + pad;
-  const pct = (v: number) => Math.min(100, Math.max(0, ((v - d0) / (d1 - d0)) * 100));
-  const jobLeft = pct(view.jobMin);
+  const lo = Math.min(view.p25, view.jobMin, view.median); // batas bawah sumbu
+  const hi = Math.max(view.p75, view.jobMax, view.median); // batas atas sumbu
+  const pad = (hi - lo) * 0.15 || hi * 0.1 || 1; // ruang kosong di tepi sumbu
+  const d0 = Math.max(0, lo - pad); // awal sumbu (tidak di bawah nol)
+  const d1 = hi + pad; // akhir sumbu
+  const pct = (v: number) => Math.min(100, Math.max(0, ((v - d0) / (d1 - d0)) * 100)); // ubah nilai menjadi persen posisi pada sumbu (0 sampai 100)
+  const jobLeft = pct(view.jobMin); // posisi kiri gaji lowongan
   // satu angka gaji tetap terlihat sebagai penanda kecil
   const jobWidth = Math.max(pct(view.jobMax) - jobLeft, 1.5);
-  return {
-    bandLeft: pct(view.p25),
-    bandWidth: Math.max(pct(view.p75) - pct(view.p25), 1.5),
-    medianAt: pct(view.median),
-    jobLeft: Math.min(jobLeft, 100 - jobWidth),
-    jobWidth,
+  return { // hasil posisi semua penanda
+    bandLeft: pct(view.p25), // tepi kiri pita
+    bandWidth: Math.max(pct(view.p75) - pct(view.p25), 1.5), // lebar pita (minimal 1,5 persen agar terlihat)
+    medianAt: pct(view.median), // posisi median
+    jobLeft: Math.min(jobLeft, 100 - jobWidth), // penanda gaji tidak melewati tepi kanan
+    jobWidth, // lebar penanda gaji
   };
 }
 
@@ -543,18 +543,18 @@ export function benchmarkScale(view: Extract<BenchmarkView, { kind: "compare" }>
  * Bentuk minimal hasil kecocokan skill: `status`, daftar skill `matched` dan `missing`.
  */
 export interface MatchLike {
-  status?: string;
-  matched?: readonly string[];
-  missing?: readonly string[];
+  status?: string; // status hasil kecocokan
+  matched?: readonly string[]; // skill yang cocok
+  missing?: readonly string[]; // skill yang belum dimiliki
 }
 
 /**
  * Hitungan untuk grafik donat: jumlah cocok, kurang, total, dan bagian cocok `share` (0..1).
  */
 export interface MatchBreakdown {
-  matched: number;
-  missing: number;
-  total: number;
+  matched: number; // jumlah cocok
+  missing: number; // jumlah belum ada
+  total: number; // jumlah seluruhnya
   /** Bagian skill yang cocok, 0..1. */
   share: number;
 }
@@ -564,12 +564,12 @@ export interface MatchBreakdown {
  */
 /** Hitungan untuk grafik donat. null bila tidak ada skill yang dihitung (status bukan "ok"): tidak ada grafik nol. */
 export function matchBreakdown(match: MatchLike | null | undefined): MatchBreakdown | null {
-  if (!match || match.status !== "ok") return null;
-  const matched = match.matched?.length ?? 0;
-  const missing = match.missing?.length ?? 0;
-  const total = matched + missing;
-  if (total === 0) return null;
-  return { matched, missing, total, share: matched / total };
+  if (!match || match.status !== "ok") return null; // tanpa hasil sah: tidak ada ringkasan
+  const matched = match.matched?.length ?? 0; // jumlah cocok
+  const missing = match.missing?.length ?? 0; // jumlah belum dimiliki
+  const total = matched + missing; // total skill
+  if (total === 0) return null; // tanpa skill: tidak ada ringkasan
+  return { matched, missing, total, share: matched / total }; // kembalikan angka dan porsi cocok
 }
 
 /**
@@ -577,16 +577,16 @@ export function matchBreakdown(match: MatchLike | null | undefined): MatchBreakd
  */
 /** Penjelasan di bagian "Analisis kecocokan skill" saat belum ada grafik. */
 export function skillAnalysisNote(opts: {
-  status: string | null;
-  unavailable?: string;
-  loadingDetail?: boolean;
-  thinDetail?: boolean;
-}): string {
-  if (opts.status === null) return opts.unavailable ?? "Menghitung kecocokan skill...";
-  if (opts.status === "no-profile-skills") return "Lengkapi skill di Profil untuk melihat analisis kecocokan.";
-  if (opts.loadingDetail) return "Mengambil detail lengkap untuk membaca skill yang diminta...";
-  if (opts.thinDetail) {
-    return "Lowongan ini baru menampilkan ringkasan, jadi skill yang diminta belum terbaca. Buka lowongan di situs asal untuk deskripsi lengkap.";
+  status: string | null; // status kecocokan, null bila belum dihitung
+  unavailable?: string; // teks bila tidak tersedia
+  loadingDetail?: boolean; // sedang mengambil detail
+  thinDetail?: boolean; // detail lowongan masih tipis
+}): string { // hasil: teks keterangan
+  if (opts.status === null) return opts.unavailable ?? "Menghitung kecocokan skill..."; // belum dihitung: teks cadangan atau teks sedang menghitung
+  if (opts.status === "no-profile-skills") return "Lengkapi skill di Profil untuk melihat analisis kecocokan."; // profil tanpa skill
+  if (opts.loadingDetail) return "Mengambil detail lengkap untuk membaca skill yang diminta..."; // sedang mengambil detail lengkap
+  if (opts.thinDetail) { // detail tipis:
+    return "Lowongan ini baru menampilkan ringkasan, jadi skill yang diminta belum terbaca. Buka lowongan di situs asal untuk deskripsi lengkap."; // teks: lowongan hanya berupa ringkasan
   }
-  return "Deskripsi lowongan ini tidak menyebut skill yang bisa dikenali.";
+  return "Deskripsi lowongan ini tidak menyebut skill yang bisa dikenali."; // teks: tidak ada skill yang dikenali
 }

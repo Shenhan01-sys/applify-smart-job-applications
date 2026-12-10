@@ -71,6 +71,7 @@ export const MAX_PERSONAL_LABEL_LENGTH = 40;
 // Catatan: karena pencocokannya per kata, label "City / Country" cocok (ada kata city dan country). Pemilahan label ambigu
 // seperti itu dilakukan di personalDataFields.ts, bukan di sini.
 const PERSONAL_LABEL =
+  // Isi regex: kata kunci label data pribadi dalam bahasa Inggris dan Indonesia (nama, telepon, kota, alamat, kode pos, negara).
   /\b(first name|last name|given name|family name|surname|phone|mobile|telephone|city|address|zip|postal|post code|country|nama depan|nama belakang|telepon|telpon|no\.? ?hp|nomor hp|kota|alamat|kode pos|negara)\b/i;
 
 /**
@@ -91,12 +92,12 @@ const PERSONAL_LABEL =
  */
 /** true untuk label isian yang diisi dari Data Pribadi di Pengaturan Agen. Email tidak termasuk (dari akun). */
 export function isPersonalDataLabel(label: unknown): boolean {
-  if (typeof label !== "string") return false;
-  const text = label.trim();
-  if (!text || text.length > MAX_PERSONAL_LABEL_LENGTH) return false;
+  if (typeof label !== "string") return false; // bukan teks: bukan label data pribadi
+  const text = label.trim(); // label tanpa spasi tepi
+  if (!text || text.length > MAX_PERSONAL_LABEL_LENGTH) return false; // kosong atau terlalu panjang: bukan label isian pendek
   // /e-?mail/i : "e", tanda hubung opsional (-?), lalu "mail"; cocok "email" dan "e-mail" tanpa membedakan huruf besar kecil.
   if (/e-?mail/i.test(text)) return false;
-  return PERSONAL_LABEL.test(text);
+  return PERSONAL_LABEL.test(text); // cocok bila memuat salah satu kata kunci
 }
 
 /**
@@ -115,18 +116,18 @@ export function isPersonalDataLabel(label: unknown): boolean {
  */
 /** Subset label yang berasal dari Data Pribadi, urutan asli dijaga, kembar dibuang. */
 export function personalDataLabels(labels: ReadonlyArray<unknown> | null | undefined): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of labels ?? []) {
-    if (!isPersonalDataLabel(item)) continue;
+  const seen = new Set<string>(); // himpunan label yang sudah muncul
+  const out: string[] = []; // wadah hasil
+  for (const item of labels ?? []) { // tiap butir
+    if (!isPersonalDataLabel(item)) continue; // bukan label data pribadi: lewati
     // `(item as string)` = type assertion: memberi tahu TypeScript bahwa item pasti string. Aman karena isPersonalDataLabel
     // sudah memastikan itu teks, tetapi tipe `unknown` tidak menyempit otomatis lewat pemanggilan fungsi biasa.
     const label = (item as string).trim();
-    if (seen.has(label)) continue;
-    seen.add(label);
-    out.push(label);
+    if (seen.has(label)) continue; // label sama sudah ada: lewati
+    seen.add(label); // catat label
+    out.push(label); // simpan label
   }
-  return out;
+  return out; // kembalikan daftar
 }
 
 /** Berapa label yang disebut di petunjuk; sisanya cukup dihitung. */
@@ -151,11 +152,11 @@ export const MAX_HINT_LABELS = 3;
  */
 /** "Country dan Phone", "Country, Phone, dan City", "Country, Phone, City, dan 2 lainnya". */
 export function listPersonalLabels(labels: readonly string[]): string {
-  const shown = labels.slice(0, MAX_HINT_LABELS);
-  const rest = labels.length - shown.length;
-  if (rest > 0) return `${shown.join(", ")}, dan ${rest} lainnya`;
-  if (shown.length <= 1) return shown.join("");
-  return `${shown.slice(0, -1).join(", ")} dan ${shown[shown.length - 1]}`;
+  const shown = labels.slice(0, MAX_HINT_LABELS); // tampilkan paling banyak tiga label
+  const rest = labels.length - shown.length; // sisa label yang tidak ditampilkan
+  if (rest > 0) return `${shown.join(", ")}, dan ${rest} lainnya`; // ada sisa: sebut jumlahnya
+  if (shown.length <= 1) return shown.join(""); // satu label atau kurang: tulis apa adanya
+  return `${shown.slice(0, -1).join(", ")} dan ${shown[shown.length - 1]}`; // beberapa label: pisah koma dan kata dan sebelum yang terakhir
 }
 
 /**
@@ -170,9 +171,9 @@ export function listPersonalLabels(labels: readonly string[]): string {
  */
 /** Petunjuk singkat di bawah daftar isian kosong. "" bila tidak ada isian data pribadi di daftar. */
 export function personalDataHint(labels: ReadonlyArray<unknown> | null | undefined): string {
-  const personal = personalDataLabels(labels);
-  if (personal.length === 0) return "";
-  return `${listPersonalLabels(personal)} diisi dari Data Pribadi di Pengaturan Agen. Isi sekali di sana, lalu agen memakainya di semua lamaran.`;
+  const personal = personalDataLabels(labels); // label data pribadi dari daftar
+  if (personal.length === 0) return ""; // tidak ada: tanpa petunjuk
+  return `${listPersonalLabels(personal)} diisi dari Data Pribadi di Pengaturan Agen. Isi sekali di sana, lalu agen memakainya di semua lamaran.`; // kalimat petunjuk isi dari Data Pribadi
 }
 
 // Teks tautan yang dipasang pada <Link to="/automation-settings"> di ApprovalReviewModal.tsx dan applications.tsx.

@@ -52,9 +52,9 @@ export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
  */
 /** MIME yang diterima bucket `resumes`, dipetakan ke ekstensi berkas. */
 export const RESUME_TYPES: Record<string, string> = {
-  "application/pdf": "pdf",
-  "application/msword": "doc",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/pdf": "pdf", // tipe MIME untuk PDF
+  "application/msword": "doc", // tipe MIME untuk DOC
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", // tipe MIME untuk DOCX
 };
 
 /**
@@ -73,18 +73,18 @@ const FILE_EXT = /\.(pdf|doc|docx)$/;
 
 // Kebalikan `RESUME_TYPES`: dari ekstensi ke tipe MIME. Dipakai bila browser tidak mengisi MIME berkas tetapi namanya berakhiran .pdf/.doc/.docx.
 const CONTENT_TYPE_BY_EXT: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pdf: "application/pdf", // PDF
+  doc: "application/msword", // DOC
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // DOCX
 };
 
 /**
  * Bagian minimal objek `File` yang dibutuhkan validasi: nama, ukuran, tipe MIME. Memudahkan tes dengan objek biasa.
  */
 export interface ResumeFileInfo {
-  name: string;
-  size: number;
-  type: string;
+  name: string; // nama berkas
+  size: number; // ukuran dalam byte
+  type: string; // tipe MIME dari browser
 }
 
 /**
@@ -98,13 +98,13 @@ export type ResumeValidation = { ok: true; ext: string; contentType: string } | 
 export interface ResumeRef {
   /** Path objek di bucket: `<user_id>/<nama-berkas>`. */
   path: string;
-  fileName: string;
+  fileName: string; // nama berkas
 }
 
 // Tiga alasan penolakan untuk ditampilkan ke pengguna: berkas kosong, format salah, ukuran terlalu besar.
 export const RESUME_REASON_EMPTY = "Berkas CV kosong. Pilih berkas lain.";
-export const RESUME_REASON_TYPE = "Format CV harus PDF, DOC, atau DOCX.";
-export const RESUME_REASON_SIZE = "Ukuran CV terlalu besar, maksimal 5 MB.";
+export const RESUME_REASON_TYPE = "Format CV harus PDF, DOC, atau DOCX."; // alasan: format salah
+export const RESUME_REASON_SIZE = "Ukuran CV terlalu besar, maksimal 5 MB."; // alasan: ukuran terlalu besar
 
 /**
  * Memeriksa berkas pilihan pengguna (ukuran dan jenis).
@@ -125,25 +125,25 @@ export const RESUME_REASON_SIZE = "Ukuran CV terlalu besar, maksimal 5 MB.";
  * berkasnya berakhiran .pdf, .doc, atau .docx tanpa membedakan huruf besar dan kecil.
  */
 export function validateResumeFile(file: ResumeFileInfo): ResumeValidation {
-  const size = Number(file?.size);
-  if (!Number.isFinite(size) || size <= 0) return { ok: false, reason: RESUME_REASON_EMPTY };
+  const size = Number(file?.size); // ukuran berkas
+  if (!Number.isFinite(size) || size <= 0) return { ok: false, reason: RESUME_REASON_EMPTY }; // kosong atau bukan angka: tolak
 
-  const mime = String(file?.type ?? "").split(";")[0].trim().toLowerCase();
-  let ext = "";
-  let contentType = "";
-  if (Object.prototype.hasOwnProperty.call(RESUME_TYPES, mime)) {
-    ext = RESUME_TYPES[mime];
-    contentType = mime;
-  } else if (mime === "" || mime === "application/octet-stream") {
-    const fromName = FILE_EXT.exec(String(file?.name ?? "").trim().toLowerCase());
-    if (fromName) {
-      ext = fromName[1];
-      contentType = CONTENT_TYPE_BY_EXT[ext];
+  const mime = String(file?.type ?? "").split(";")[0].trim().toLowerCase(); // tipe MIME tanpa parameter tambahan
+  let ext = ""; // ekstensi hasil
+  let contentType = ""; // tipe konten hasil
+  if (Object.prototype.hasOwnProperty.call(RESUME_TYPES, mime)) { // tipe MIME dikenal:
+    ext = RESUME_TYPES[mime]; // ekstensi dari kamus
+    contentType = mime; // tipe konten dari browser
+  } else if (mime === "" || mime === "application/octet-stream") { // tipe kosong atau umum: andalkan nama berkas
+    const fromName = FILE_EXT.exec(String(file?.name ?? "").trim().toLowerCase()); // baca ekstensi dari nama berkas
+    if (fromName) { // ada ekstensi sah:
+      ext = fromName[1]; // ambil ekstensi
+      contentType = CONTENT_TYPE_BY_EXT[ext]; // tipe konten dari kamus ekstensi
     }
   }
-  if (!ext) return { ok: false, reason: RESUME_REASON_TYPE };
-  if (size > RESUME_MAX_BYTES) return { ok: false, reason: RESUME_REASON_SIZE };
-  return { ok: true, ext, contentType };
+  if (!ext) return { ok: false, reason: RESUME_REASON_TYPE }; // format tidak dikenali: tolak
+  if (size > RESUME_MAX_BYTES) return { ok: false, reason: RESUME_REASON_SIZE }; // terlalu besar: tolak
+  return { ok: true, ext, contentType }; // lolos
 }
 
 /**
@@ -154,9 +154,9 @@ export const RESUME_HEAD_BYTES = 5;
 
 // Dua alasan penolakan tambahan untuk pemeriksaan isi. Tanda `+` menyambung dua string panjang agar tidak satu baris sangat panjang.
 export const RESUME_REASON_NOT_PDF =
-  "Isi berkas ini bukan PDF yang sah (tidak diawali tanda %PDF-), jadi tidak diunggah dan CV yang sudah tersimpan tidak diubah. " +
-  "Pilih berkas PDF lain, atau ekspor ulang CV dari aplikasi tempat kamu membuatnya.";
-export const RESUME_REASON_UNREADABLE = "Berkas CV tidak bisa dibaca. Pilih berkas lain atau coba lagi.";
+  "Isi berkas ini bukan PDF yang sah (tidak diawali tanda %PDF-), jadi tidak diunggah dan CV yang sudah tersimpan tidak diubah. " + // alasan: isi bukan PDF sah (bagian 1)
+  "Pilih berkas PDF lain, atau ekspor ulang CV dari aplikasi tempat kamu membuatnya."; // alasan: isi bukan PDF sah (bagian 2)
+export const RESUME_REASON_UNREADABLE = "Berkas CV tidak bisa dibaca. Pilih berkas lain atau coba lagi."; // alasan: berkas tidak terbaca
 
 // Kode byte ASCII (heksadesimal): 0x25 = "%", 0x50 = "P", 0x44 = "D", 0x46 = "F", 0x2d = "-". Setiap PDF sah diawali urutan ini.
 const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
@@ -167,8 +167,8 @@ const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
  */
 /** True bila byte awal berkas adalah `%PDF-`. */
 export function hasPdfSignature(head: ArrayLike<number> | null | undefined): boolean {
-  if (!head || head.length < PDF_SIGNATURE.length) return false;
-  return PDF_SIGNATURE.every((byte, i) => head[i] === byte);
+  if (!head || head.length < PDF_SIGNATURE.length) return false; // terlalu sedikit byte: bukan PDF
+  return PDF_SIGNATURE.every((byte, i) => head[i] === byte); // lima byte awal harus %PDF-
 }
 
 /**
@@ -184,8 +184,8 @@ export function hasPdfSignature(head: ArrayLike<number> | null | undefined): boo
  * tergantikan berkas yang tidak sah. DOC dan DOCX tidak diperiksa isinya.
  */
 export function validateResumeContent(ext: string, head: ArrayLike<number> | null | undefined): { ok: true } | { ok: false; reason: string } {
-  if (String(ext).toLowerCase() !== "pdf") return { ok: true };
-  return hasPdfSignature(head) ? { ok: true } : { ok: false, reason: RESUME_REASON_NOT_PDF };
+  if (String(ext).toLowerCase() !== "pdf") return { ok: true }; // bukan PDF: tidak perlu cek isi
+  return hasPdfSignature(head) ? { ok: true } : { ok: false, reason: RESUME_REASON_NOT_PDF }; // PDF: cek tanda tangan berkas
 }
 
 /**
@@ -194,7 +194,7 @@ export function validateResumeContent(ext: string, head: ArrayLike<number> | nul
  */
 /** Path objek untuk CV baru. Nama memuat waktu unggah, jadi CV baru tidak menimpa yang lama sebelum penggantian berhasil. */
 export function resumeObjectPath(userId: string, ext: string, now: number): string {
-  return `${userId}/cv-${now}.${ext.toLowerCase()}`;
+  return `${userId}/cv-${now}.${ext.toLowerCase()}`; // jalur: id pengguna/cv-waktu.ekstensi
 }
 
 /**
@@ -213,13 +213,13 @@ export function resumeObjectPath(userId: string, ext: string, now: number): stri
  * Nilai lain (URL, subfolder, milik pengguna lain, kosong) menghasilkan null.
  */
 export function parseResumePath(value: unknown, userId: string): ResumeRef | null {
-  if (typeof value !== "string" || !userId) return null;
-  const parts = value.split("/");
-  if (parts.length !== 2) return null;
-  const [folder, fileName] = parts;
-  if (folder !== userId) return null;
-  if (!FILE_NAME.test(fileName) || fileName.includes("..") || !FILE_EXT.test(fileName)) return null;
-  return { path: value, fileName };
+  if (typeof value !== "string" || !userId) return null; // bukan teks atau tanpa id pengguna: tidak sah
+  const parts = value.split("/"); // pecah jalur menjadi folder dan nama berkas
+  if (parts.length !== 2) return null; // harus tepat dua bagian
+  const [folder, fileName] = parts; // folder dan nama berkas
+  if (folder !== userId) return null; // folder harus milik pengguna ini
+  if (!FILE_NAME.test(fileName) || fileName.includes("..") || !FILE_EXT.test(fileName)) return null; // nama berkas harus pola aman tanpa "..", dan berakhiran pdf, doc, atau docx
+  return { path: value, fileName }; // jalur sah
 }
 
 /**
@@ -227,7 +227,7 @@ export function parseResumePath(value: unknown, userId: string): ResumeRef | nul
  */
 /** Nama berkas untuk ditampilkan: segmen terakhir path. */
 export function resumeFileLabel(path: string): string {
-  if (typeof path !== "string") return "";
-  const parts = path.split("/");
-  return parts[parts.length - 1] ?? "";
+  if (typeof path !== "string") return ""; // bukan teks: kosong
+  const parts = path.split("/"); // pecah jalur
+  return parts[parts.length - 1] ?? ""; // nama berkas terakhir
 }

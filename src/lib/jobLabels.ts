@@ -63,58 +63,58 @@
 export const JOB_LABELS = {
   /** jobs.type */
   type: {
-    "full-time": "Penuh waktu",
-    "part-time": "Paruh waktu",
-    contract: "Kontrak",
-    internship: "Magang",
-    freelance: "Freelance",
-    temporary: "Sementara",
-  } as Record<string, string>,
+    "full-time": "Penuh waktu", // nilai database full-time
+    "part-time": "Paruh waktu", // nilai database part-time
+    contract: "Kontrak", // nilai database contract
+    internship: "Magang", // nilai database internship
+    freelance: "Freelance", // nilai database freelance
+    temporary: "Sementara", // nilai database temporary
+  } as Record<string, string>, // as Record: kamus kunci teks ke teks
   /** jobs.workplace_type */
   workplace: {
-    remote: "Remote",
-    hybrid: "Hybrid",
-    "on-site": "Di kantor",
-    onsite: "Di kantor",
-  } as Record<string, string>,
+    remote: "Remote", // kerja jarak jauh
+    hybrid: "Hybrid", // campuran kantor dan rumah
+    "on-site": "Di kantor", // ejaan dengan tanda hubung
+    onsite: "Di kantor", // ejaan tanpa tanda hubung
+  } as Record<string, string>, // as Record: kamus kunci teks ke teks
   /** jobs.salary_period, dipakai setelah garis miring: "/bulan" */
   salaryPeriod: {
-    hourly: "jam",
-    daily: "hari",
-    weekly: "minggu",
-    monthly: "bulan",
-    month: "bulan",
-    yearly: "tahun",
-    year: "tahun",
-    annual: "tahun",
-    annually: "tahun",
-  } as Record<string, string>,
+    hourly: "jam", // per jam
+    daily: "hari", // per hari
+    weekly: "minggu", // per minggu
+    monthly: "bulan", // per bulan
+    month: "bulan", // ejaan lain bulan
+    yearly: "tahun", // per tahun
+    year: "tahun", // ejaan lain tahun
+    annual: "tahun", // ejaan lain tahun
+    annually: "tahun", // ejaan lain tahun
+  } as Record<string, string>, // as Record: kamus kunci teks ke teks
   /** Teks tetap di kartu lowongan. */
   card: {
-    matchLabel: "Cocok",
-    matchBadge: "Cocok denganmu",
-    sourcePrefix: "Sumber:",
-    seeDetail: "Lihat detail",
-    collapse: "Ringkas",
-    apply: "Lamar dengan AI",
-    closed: "Lowongan sudah ditutup",
-    salaryMissing: "Gaji tidak dicantumkan",
-    strategy: "Strategi AI",
-    skillAnalysis: "Analisis kecocokan skill",
-    matchBasis: "Dihitung dari skill di profilmu dan skill yang disebut lowongan.",
-    skillsMatched: "Skill yang cocok",
-    skillsMissing: "Skill yang belum ada di profilmu",
-    skillGaps: "Skill yang belum ada di profilmu:",
-    salaryBenchmark: "Pembanding gaji",
-    marketAverage: "Rata-rata pasar",
-    percentile: "persentil",
-    aboveMarket: "Di atas pasar",
-    atMarket: "Setara pasar",
-    belowMarket: "Di bawah pasar",
-    plan: "Rencana lamaran AI",
-    requirements: "Persyaratan utama",
+    matchLabel: "Cocok", // label skor kecocokan
+    matchBadge: "Cocok denganmu", // lencana kecocokan tinggi
+    sourcePrefix: "Sumber:", // awalan nama sumber
+    seeDetail: "Lihat detail", // tombol buka rincian
+    collapse: "Ringkas", // tombol tutup rincian
+    apply: "Lamar dengan AI", // tombol buat draf lamaran
+    closed: "Lowongan sudah ditutup", // keterangan lowongan ditutup
+    salaryMissing: "Gaji tidak dicantumkan", // keterangan gaji tidak ada
+    strategy: "Strategi AI", // judul bagian strategi AI
+    skillAnalysis: "Analisis kecocokan skill", // judul analisis kecocokan skill
+    matchBasis: "Dihitung dari skill di profilmu dan skill yang disebut lowongan.", // penjelasan cara skor dihitung
+    skillsMatched: "Skill yang cocok", // judul skill yang cocok
+    skillsMissing: "Skill yang belum ada di profilmu", // judul skill yang belum dimiliki
+    skillGaps: "Skill yang belum ada di profilmu:", // judul daftar kesenjangan skill
+    salaryBenchmark: "Pembanding gaji", // judul pembanding gaji
+    marketAverage: "Rata-rata pasar", // label rata-rata pasar
+    percentile: "persentil", // kata persentil
+    aboveMarket: "Di atas pasar", // posisi gaji di atas pasar
+    atMarket: "Setara pasar", // posisi gaji setara pasar
+    belowMarket: "Di bawah pasar", // posisi gaji di bawah pasar
+    plan: "Rencana lamaran AI", // judul rencana lamaran
+    requirements: "Persyaratan utama", // judul persyaratan utama
   },
-} as const;
+} as const; // as const: nilai dibaca sebagai konstanta
 
 /**
  * Menormalkan nilai menjadi kunci pencarian kamus.
@@ -127,7 +127,7 @@ export const JOB_LABELS = {
  */
 /** "Full_Time ", "full time" dan "full-time" menjadi kunci yang sama. */
 function key(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLowerCase().replace(/[\s_]+/g, "-") : "";
+  return typeof value === "string" ? value.trim().toLowerCase().replace(/[\s_]+/g, "-") : ""; // huruf kecil, spasi dan garis bawah menjadi tanda hubung; bukan teks menjadi kosong
 }
 
 /**
@@ -138,9 +138,9 @@ function key(value: unknown): string {
  * Efek samping: tidak ada. Kalau diubah: bila cadangan dibuang, kode lowongan baru yang belum ada di kamus tampil kosong.
  */
 function lookup(map: Record<string, string>, value: unknown): string {
-  const k = key(value);
-  if (!k) return "";
-  return map[k] ?? (typeof value === "string" ? value.trim() : "");
+  const k = key(value); // kunci pencarian yang sudah dirapikan
+  if (!k) return ""; // kosong: tanpa label
+  return map[k] ?? (typeof value === "string" ? value.trim() : ""); // label dari kamus, atau teks asli bila tidak dikenal
 }
 
 /** Label jenis pekerjaan dari `jobs.type` (mis. "full-time" menjadi "Penuh waktu"). Dipakai di JobCard. */
@@ -158,7 +158,7 @@ export const salaryPeriodLabel = (value: unknown): string => lookup(JOB_LABELS.s
  */
 /** Ranking pasar dari persentil gaji: label untuk teks di bawah batang gaji. */
 export function marketPositionLabel(percentile: number): string {
-  if (percentile >= 75) return JOB_LABELS.card.aboveMarket;
-  if (percentile >= 50) return JOB_LABELS.card.atMarket;
-  return JOB_LABELS.card.belowMarket;
+  if (percentile >= 75) return JOB_LABELS.card.aboveMarket; // persentil 75 ke atas: di atas pasar
+  if (percentile >= 50) return JOB_LABELS.card.atMarket; // persentil 50 ke atas: setara pasar
+  return JOB_LABELS.card.belowMarket; // di bawah 50: di bawah pasar
 }

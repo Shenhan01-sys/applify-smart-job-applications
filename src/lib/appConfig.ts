@@ -55,9 +55,9 @@
  * Nilai saklar selalu teks ("true" untuk menyala).
  */
 export interface AppEnv {
-  VITE_API_URL?: string;
-  VITE_MOCK_MODE?: string;
-  VITE_ENABLE_BILLING?: string;
+  VITE_API_URL?: string; // alamat dasar API backend
+  VITE_MOCK_MODE?: string; // "true" berarti mode demo (data contoh)
+  VITE_ENABLE_BILLING?: string; // "true" berarti fitur tagihan tampil
   /** Kunci API sendiri (BYOK) di antarmuka. Bawaan mati sejak REQ-049 (3 Des 2026). */
   VITE_ENABLE_BYOK_UI?: string;
   /** true hanya pada `vite dev`; false pada build produksi */
@@ -77,12 +77,16 @@ export const DEV_API_URL = "http://localhost:4000";
  */
 /** Dilempar saat build produksi tidak punya VITE_API_URL. Pesannya dibaca pengguna, jadi berbahasa Indonesia. */
 export class ApiConfigError extends Error {
+  // Kode tetap "api_not_configured" supaya describeApiError mengenalinya.
   code = "api_not_configured";
+  // Konstruktor tanpa parameter: pesannya tetap.
   constructor() {
+    // Teruskan pesan ke kelas induk Error.
     super(
-      "Alamat server Applify belum diatur pada versi aplikasi ini (VITE_API_URL kosong), jadi fitur yang butuh server tidak bisa dipakai. " +
-        "Ini masalah konfigurasi, bukan kesalahanmu. Hubungi pengelola aplikasi.",
+      "Alamat server Applify belum diatur pada versi aplikasi ini (VITE_API_URL kosong), jadi fitur yang butuh server tidak bisa dipakai. " + // kalimat pertama: VITE_API_URL kosong, fitur server tidak jalan
+        "Ini masalah konfigurasi, bukan kesalahanmu. Hubungi pengelola aplikasi.", // kalimat kedua: ini masalah konfigurasi, bukan salah pengguna
     );
+    // Nama kelas untuk pemeriksaan galat.
     this.name = "ApiConfigError";
   }
 }
@@ -116,6 +120,7 @@ export function resolveApiBaseUrl(env: AppEnv): string | null {
   if (fromEnv) return fromEnv.replace(/\/+$/, "");
   // `DEV` bernilai true hanya saat `vite dev`; pada build produksi bernilai false.
   if (env.DEV) return DEV_API_URL;
+  // Tanpa alamat dan bukan mode dev: null (alamat tidak ditebak).
   return null;
 }
 
@@ -151,7 +156,7 @@ export const isBillingEnabled = (): boolean => flagOn(readEnv().VITE_ENABLE_BILL
  * menampilkannya lagi cukup set variabel ini saat build.
  */
 export const byokUiEnabled = (env: AppEnv): boolean => flagOn(env.VITE_ENABLE_BYOK_UI);
-export const isByokUiEnabled = (): boolean => byokUiEnabled(readEnv());
+export const isByokUiEnabled = (): boolean => byokUiEnabled(readEnv()); // versi tanpa argumen: baca env aktif lalu cek
 
 /**
  * Alamat dasar server otomasi untuk dipakai membangun URL, mis. `${getApiBaseUrl()}/api/automation/search`.
@@ -160,7 +165,10 @@ export const isByokUiEnabled = (): boolean => byokUiEnabled(readEnv());
  */
 /** Alamat dasar server otomasi, atau lempar ApiConfigError bila build produksi tidak mengaturnya. */
 export function getApiBaseUrl(): string {
+  // Cari alamat dasar dari env aktif.
   const url = resolveApiBaseUrl(readEnv());
+  // Tanpa alamat: lempar ApiConfigError (pesan jelas, bukan fetch ke alamat yang salah).
   if (!url) throw new ApiConfigError();
+  // Kembalikan alamat.
   return url;
 }

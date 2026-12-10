@@ -70,14 +70,14 @@ export type InAppBrowser = "WhatsApp" | "Instagram" | "Facebook" | "LINE" | "Tik
  * menghapus `(?!.*Safari\/)` membuat Safari iPhone biasa ikut dianggap WebView sehingga peringatan muncul salah.
  */
 const RULES: ReadonlyArray<[RegExp, InAppBrowser]> = [
-  [/\bWhatsApp\b/i, "WhatsApp"],
-  [/\bInstagram\b/i, "Instagram"],
-  [/\bFBAN\b|\bFBAV\b|\bFB_IAB\b|\bFBIOS\b/i, "Facebook"],
-  [/\bLine\/\d/i, "LINE"],
-  [/\bmusical_ly\b|\bBytedanceWebview\b|\bTikTok\b/i, "TikTok"],
-  [/\bTelegram\b/i, "Telegram"],
-  [/\bTwitter\b/i, "X"],
-  [/\bLinkedInApp\b/i, "LinkedIn"],
+  [/\bWhatsApp\b/i, "WhatsApp"], // WhatsApp
+  [/\bInstagram\b/i, "Instagram"], // Instagram
+  [/\bFBAN\b|\bFBAV\b|\bFB_IAB\b|\bFBIOS\b/i, "Facebook"], // Facebook (beberapa penanda)
+  [/\bLine\/\d/i, "LINE"], // LINE
+  [/\bmusical_ly\b|\bBytedanceWebview\b|\bTikTok\b/i, "TikTok"], // TikTok (beberapa penanda)
+  [/\bTelegram\b/i, "Telegram"], // Telegram
+  [/\bTwitter\b/i, "X"], // X (Twitter)
+  [/\bLinkedInApp\b/i, "LinkedIn"], // LinkedIn
   // WebView Android generik: penanda "; wv)" dari Chrome WebView.
   [/; wv\)/i, "WebView"],
   // WebView iOS (WKWebView) generik: iPhone/iPad + AppleWebKit tanpa penanda peramban penuh (Safari/CriOS/FxiOS/EdgiOS/OPiOS/DuckDuckGo).
@@ -99,9 +99,9 @@ const RULES: ReadonlyArray<[RegExp, InAppBrowser]> = [
  */
 /** Nama aplikasi bila `userAgent` milik peramban bawaan aplikasi, atau null untuk peramban biasa. */
 export function detectInAppBrowser(userAgent: unknown): InAppBrowser | null {
-  if (typeof userAgent !== "string" || !userAgent) return null;
-  for (const [re, name] of RULES) if (re.test(userAgent)) return name;
-  return null;
+  if (typeof userAgent !== "string" || !userAgent) return null; // bukan teks atau kosong: bukan browser dalam aplikasi
+  for (const [re, name] of RULES) if (re.test(userAgent)) return name; // nama pertama yang polanya cocok
+  return null; // tidak cocok: browser biasa
 }
 
 /*
@@ -113,6 +113,6 @@ export function detectInAppBrowser(userAgent: unknown): InAppBrowser | null {
  */
 /** Teks peringatan untuk halaman masuk. */
 export function inAppBrowserWarning(app: InAppBrowser): string {
-  const where = app === "WebView" ? "peramban bawaan aplikasi" : `peramban bawaan ${app}`;
-  return `Halaman ini terbuka di ${where}. Google biasanya menolak masuk dari sini. Ketuk menu titik tiga lalu pilih Buka di Chrome (Android) atau Buka di Safari (iPhone), atau masuk dengan email dan kata sandi.`;
+  const where = app === "WebView" ? "peramban bawaan aplikasi" : `peramban bawaan ${app}`; // tempat halaman terbuka
+  return `Halaman ini terbuka di ${where}. Google biasanya menolak masuk dari sini. Ketuk menu titik tiga lalu pilih Buka di Chrome (Android) atau Buka di Safari (iPhone), atau masuk dengan email dan kata sandi.`; // kalimat peringatan lengkap
 }

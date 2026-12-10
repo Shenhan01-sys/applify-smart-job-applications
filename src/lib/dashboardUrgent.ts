@@ -50,6 +50,7 @@
 
 // canShowQuestions = apakah formulir pertanyaan agen boleh ditampilkan (sembunyikan pertanyaan lama bila ada tugas
 // ulang yang sedang berjalan).
+// canShowQuestions(row, now) = apakah pertanyaan formulir boleh ditampilkan untuk baris agen ini (file agentApplyStatus.ts).
 import { canShowQuestions } from "./agentApplyStatus.ts";
 // Dari approvalTabs.ts (aturan penempatan kartu Persetujuan, dipakai bersama halaman Persetujuan):
 //  - emptyPlacementData        : data penempatan kosong (status agen dianggap belum terbaca);
@@ -57,12 +58,12 @@ import { canShowQuestions } from "./agentApplyStatus.ts";
 //  - splitApprovalTabs         : membagi persetujuan ke tab Menunggu dan Riwayat sambil menentukan tahap tiap kartu;
 //  - ApprovalStage, PlacementSourceData : hanya tipe (kata `type`), hilang saat kompilasi.
 import {
-  emptyPlacementData,
-  placementContextFromData,
-  splitApprovalTabs,
-  type ApprovalStage,
-  type PlacementSourceData,
-} from "./approvalTabs.ts";
+  emptyPlacementData, // fungsi: data penempatan kosong (nilai awal sebelum data agen dimuat)
+  placementContextFromData, // fungsi: ambil konteks penempatan satu persetujuan dari data agen
+  splitApprovalTabs, // fungsi: membagi persetujuan menjadi tab Menunggu dan Riwayat beserta tahapnya
+  type ApprovalStage, // tipe: nama tahap sebuah kartu (review, needs_action, sent, dan seterusnya)
+  type PlacementSourceData, // tipe: bentuk data sumber penempatan; salah satu isinya peta `agent`
+} from "./approvalTabs.ts"; // asal impor di atas: approvalTabs.ts
 // questionsToAnswer = daftar pertanyaan formulir yang masih menunggu jawaban pengguna (tanpa kolom rahasia/berkas).
 import { questionsToAnswer } from "./formQuestions.ts";
 // awaitingCodeState = apakah agen sedang menunggu kode keamanan dari email; isCodeTimeout = apakah percobaan
@@ -96,7 +97,7 @@ export interface UrgentActionsSummary {
   failedRetryCount: number;
   /** Tahap "Belum dikirim (mode uji)": email tidak dikirim karena pengiriman nyata dimatikan. */
   testModeCount: number;
-  total: number;
+  total: number; // jumlah semua kelompok di atas (dihitung di summarizeUrgentActions)
 }
 
 // `keyof X` = gabungan nama semua properti X; `Exclude<A, B>` = buang anggota B dari gabungan A. Hasilnya: semua nama
@@ -105,18 +106,18 @@ export type UrgentCountField = Exclude<keyof UrgentActionsSummary, "total">;
 
 // Nilai awal/cadangan: semua kelompok 0. Dipakai Beranda saat data belum dimuat atau gagal dimuat (banner kosong).
 export const EMPTY_URGENT_SUMMARY: UrgentActionsSummary = {
-  pendingApprovalsCount: 0,
-  awaitingCodeCount: 0,
-  pendingQuestionsCount: 0,
-  codeFailedCount: 0,
-  otherActionCount: 0,
-  unverifiedCount: 0,
-  fillYourselfCount: 0,
-  sendByEmailCount: 0,
-  filledNotSentCount: 0,
-  failedRetryCount: 0,
-  testModeCount: 0,
-  total: 0,
+  pendingApprovalsCount: 0, // draf menunggu persetujuan
+  awaitingCodeCount: 0, // menunggu kode keamanan dari email
+  pendingQuestionsCount: 0, // menunggu jawaban pertanyaan formulir
+  codeFailedCount: 0, // kode keamanan tidak dimasukkan atau ditolak
+  otherActionCount: 0, // berhenti karena sebab lain (login, CAPTCHA, isian wajib)
+  unverifiedCount: 0, // kirim belum terkonfirmasi
+  fillYourselfCount: 0, // harus diisi sendiri oleh pengguna
+  sendByEmailCount: 0, // harus dikirim lewat panel Email
+  filledNotSentCount: 0, // terisi tetapi belum terkirim
+  failedRetryCount: 0, // gagal tetapi bisa dicoba lagi
+  testModeCount: 0, // belum dikirim karena mode uji
+  total: 0, // total semua kelompok
 };
 
 /**
@@ -133,17 +134,17 @@ export const EMPTY_URGENT_SUMMARY: UrgentActionsSummary = {
  * `summarizeUrgentActions`, dan satu entri di sini.
  */
 export const URGENT_LINES: ReadonlyArray<{ field: UrgentCountField; text: (n: number) => string }> = [
-  { field: "pendingApprovalsCount", text: (n) => `${n} draf menunggu persetujuanmu.` },
-  { field: "awaitingCodeCount", text: (n) => `${n} lamaran menunggu kode keamanan dari emailmu.` },
-  { field: "pendingQuestionsCount", text: (n) => `${n} lamaran menunggu jawaban pertanyaan formulir untuk agen.` },
-  { field: "codeFailedCount", text: (n) => `${n} lamaran perlu dicek: kode keamanan tidak dimasukkan atau ditolak.` },
-  { field: "otherActionCount", text: (n) => `${n} lamaran berhenti dan perlu tindakanmu (login, CAPTCHA, atau isian wajib).` },
-  { field: "unverifiedCount", text: (n) => `${n} lamaran perlu dicek: kirim belum terkonfirmasi.` },
-  { field: "fillYourselfCount", text: (n) => `${n} lamaran perlu diisi sendiri.` },
-  { field: "sendByEmailCount", text: (n) => `${n} lamaran perlu dikirim lewat panel Email.` },
-  { field: "filledNotSentCount", text: (n) => `${n} lamaran terisi, belum terkirim.` },
-  { field: "failedRetryCount", text: (n) => `${n} lamaran belum terkirim, bisa dicoba lagi.` },
-  { field: "testModeCount", text: (n) => `${n} lamaran belum dikirim (mode uji).` },
+  { field: "pendingApprovalsCount", text: (n) => `${n} draf menunggu persetujuanmu.` }, // banner draf menunggu persetujuan
+  { field: "awaitingCodeCount", text: (n) => `${n} lamaran menunggu kode keamanan dari emailmu.` }, // banner menunggu kode keamanan
+  { field: "pendingQuestionsCount", text: (n) => `${n} lamaran menunggu jawaban pertanyaan formulir untuk agen.` }, // banner menunggu jawaban pertanyaan formulir
+  { field: "codeFailedCount", text: (n) => `${n} lamaran perlu dicek: kode keamanan tidak dimasukkan atau ditolak.` }, // banner kode keamanan bermasalah
+  { field: "otherActionCount", text: (n) => `${n} lamaran berhenti dan perlu tindakanmu (login, CAPTCHA, atau isian wajib).` }, // banner agen berhenti dan perlu tindakan
+  { field: "unverifiedCount", text: (n) => `${n} lamaran perlu dicek: kirim belum terkonfirmasi.` }, // banner kirim belum terkonfirmasi
+  { field: "fillYourselfCount", text: (n) => `${n} lamaran perlu diisi sendiri.` }, // banner perlu diisi sendiri
+  { field: "sendByEmailCount", text: (n) => `${n} lamaran perlu dikirim lewat panel Email.` }, // banner perlu dikirim lewat panel Email
+  { field: "filledNotSentCount", text: (n) => `${n} lamaran terisi, belum terkirim.` }, // banner terisi, belum terkirim
+  { field: "failedRetryCount", text: (n) => `${n} lamaran belum terkirim, bisa dicoba lagi.` }, // banner belum terkirim, bisa dicoba lagi
+  { field: "testModeCount", text: (n) => `${n} lamaran belum dikirim (mode uji).` }, // banner belum dikirim (mode uji)
 ];
 
 /** Baris banner yang perlu tampil: hanya kelompok yang jumlahnya lebih dari nol. */
@@ -157,6 +158,7 @@ export const URGENT_LINES: ReadonlyArray<{ field: UrgentCountField; text: (n: nu
  * semua kelompok.
  */
 export function urgentLines(summary: UrgentActionsSummary): { field: UrgentCountField; text: string }[] {
+  // filter menyisakan kelompok yang jumlahnya lebih dari 0, lalu map menyusun { field, text } dengan memanggil fungsi `text` memakai jumlah kelompok itu.
   return URGENT_LINES.filter((l) => summary[l.field] > 0).map((l) => ({ field: l.field, text: l.text(summary[l.field]) }));
 }
 
@@ -190,17 +192,23 @@ type AgentRow = PlacementSourceData["agent"][string] | undefined;
  * sebagai pertanyaan; menukar urutan mengubah kelompok kartu dan teks banner.
  */
 function needsActionField(row: AgentRow, now: number): UrgentCountField {
+  // Tanpa baris status agen penyebabnya tidak diketahui: masuk kelompok "lain-lain".
   if (!row) return "otherActionCount";
+  // Agen sedang menunggu kode keamanan dari email: masuk kelompok kode.
   if (awaitingCodeState(row, now).waiting) return "awaitingCodeCount";
+  // Pertanyaan formulir menunggu bila keempat syarat berikut sekaligus benar.
   if (
-    row.log_status !== "success" &&
-    row.log_status !== "submit_unverified" &&
-    canShowQuestions(row, now) &&
-    (questionsToAnswer(row).length > 0 || (row.questions_pending ?? 0) > 0)
+    row.log_status !== "success" && // percobaan belum berstatus "success"
+    row.log_status !== "submit_unverified" && // dan bukan "submit_unverified" (kirim belum terkonfirmasi)
+    canShowQuestions(row, now) && // dan pertanyaan boleh ditampilkan (canShowQuestions)
+    (questionsToAnswer(row).length > 0 || (row.questions_pending ?? 0) > 0) // dan ada pertanyaan belum terjawab: dari questionsToAnswer atau penghitung questions_pending (`?? 0` bila kosong)
   ) {
+    // Penyebabnya pertanyaan formulir yang belum dijawab.
     return "pendingQuestionsCount";
   }
+  // Kode keamanan kedaluwarsa atau gagal: kelompok "kode bermasalah".
   if (isCodeTimeout(row)) return "codeFailedCount";
+  // Selain semua di atas: login, CAPTCHA, isian wajib, atau dialihkan.
   return "otherActionCount";
 }
 
@@ -222,35 +230,36 @@ function needsActionField(row: AgentRow, now: number): UrgentCountField {
  * menghapus cabang `default` membuat TypeScript tidak lagi memberi peringatan saat tahap baru ditambahkan.
  */
 export function urgentFieldForStage(stage: ApprovalStage, row: AgentRow, now: number): UrgentCountField | null {
+  // Pilih kelompok banner menurut tahap kartu.
   switch (stage) {
-    case "review":
-      return "pendingApprovalsCount";
-    case "needs_action":
-      return needsActionField(row, now);
-    case "unverified":
-      return "unverifiedCount";
-    case "fill_yourself":
-      return "fillYourselfCount";
-    case "send_by_email":
-      return "sendByEmailCount";
-    case "filled_not_sent":
-      return "filledNotSentCount";
-    case "failed_retry":
-      return "failedRetryCount";
-    case "test_mode":
-      return "testModeCount";
-    case "processing":
-    case "not_started":
-    case "checking":
-    case "sent":
-    case "rejected":
-    case "expired":
-    case "replaced":
-    case "closed":
-      return null;
+    case "review": // tahap review: draf menunggu keputusan pengguna
+      return "pendingApprovalsCount"; // masuk kelompok draf menunggu persetujuan
+    case "needs_action": // tahap needs_action: agen berhenti dan butuh pengguna
+      return needsActionField(row, now); // sebabnya dipecah lebih lanjut oleh needsActionField
+    case "unverified": // tahap unverified: kirim belum terkonfirmasi
+      return "unverifiedCount"; // masuk kelompok kirim belum terkonfirmasi
+    case "fill_yourself": // tahap fill_yourself: hanya bisa dilamar sendiri
+      return "fillYourselfCount"; // masuk kelompok perlu diisi sendiri
+    case "send_by_email": // tahap send_by_email: lowongan email langsung
+      return "sendByEmailCount"; // masuk kelompok kirim lewat panel Email
+    case "filled_not_sent": // tahap filled_not_sent: agen berhenti sebelum tombol kirim
+      return "filledNotSentCount"; // masuk kelompok terisi belum terkirim
+    case "failed_retry": // tahap failed_retry: gagal tetapi bisa dicoba lagi
+      return "failedRetryCount"; // masuk kelompok bisa dicoba lagi
+    case "test_mode": // tahap test_mode: pengiriman nyata dimatikan
+      return "testModeCount"; // masuk kelompok mode uji
+    case "processing": // agen sedang bekerja (latar belakang)
+    case "not_started": // belum dimulai (latar belakang)
+    case "checking": // status agen sedang diperiksa (latar belakang)
+    case "sent": // sudah terkirim (Riwayat)
+    case "rejected": // ditolak pengguna (Riwayat)
+    case "expired": // kedaluwarsa (Riwayat)
+    case "replaced": // sudah diganti draf lain (Riwayat)
+    case "closed": // ditutup (Riwayat)
+      return null; // delapan tahap di atas tidak butuh tindakan, jadi tidak masuk hitungan banner (null)
     default: {
-      const unreachable: never = stage;
-      return unreachable;
+      const unreachable: never = stage; // pemeriksaan kelengkapan: bila ada tahap baru yang belum ditangani, TypeScript menolak kompilasi karena tipe `never`
+      return unreachable; // tidak pernah tercapai selama semua tahap sudah ditangani di atas
     }
   }
 }
@@ -264,10 +273,10 @@ export function urgentFieldForStage(stage: ApprovalStage, row: AgentRow, now: nu
  * Kalau diubah: tanpa penyaring ini, respons backend yang rusak (mis. berisi null) bisa melempar galat saat
  * `splitApprovalTabs` membaca `item.id`.
  */
-const asList = (value: unknown): Record<string, unknown>[] =>
-  Array.isArray(value)
-    ? value.filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string")
-    : [];
+const asList = (value: unknown): Record<string, unknown>[] => // penyaring tipe; menerima nilai apa pun (unknown)
+  Array.isArray(value) // kalau berupa array
+    ? value.filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string") // simpan hanya elemen objek yang punya `id` bertipe string (type guard `x is ...`)
+    : []; // kalau bukan array: kembalikan array kosong
 
 /**
  * Merangkum tindakan mendesak di Beranda (E2E-06) dari kartu yang sama dengan tab Menunggu di halaman Persetujuan.
@@ -306,36 +315,41 @@ export function summarizeUrgentActions(input: {
   history?: unknown;
   /** Hasil `loadEmailApplyData(history, { placementOnly: true })`. Tanpanya, status agen dianggap belum terbaca. */
   data?: PlacementSourceData;
-  now?: number;
-}): UrgentActionsSummary {
+  now?: number; // waktu acuan dalam milidetik (untuk tes); bila kosong dipakai Date.now()
+}): UrgentActionsSummary { // hasilnya satu objek ringkasan
+  // Waktu acuan: dari input (dipakai tes) atau jam sekarang.
   const now = input.now ?? Date.now();
+  // Data penempatan: dari input, atau kosong bila belum dimuat.
   const data = input.data ?? emptyPlacementData();
   // Spread `[...a, ...b]` menggabungkan dua array menjadi satu. `as {...}[]` meyakinkan TypeScript bahwa elemennya
   // punya `id` (sudah dijamin `asList`) serta `status` dan `expires_at` yang opsional.
   const tabs = splitApprovalTabs(
-    [...asList(input.pendingApprovals), ...asList(input.history)] as { id: string; status?: string | null; expires_at?: string | null }[],
-    (a) => placementContextFromData(data, a.id),
-    now,
+    [...asList(input.pendingApprovals), ...asList(input.history)] as { id: string; status?: string | null; expires_at?: string | null }[], // gabungan persetujuan pending dan riwayat menjadi satu array (spread), dipaksa bertipe daftar yang punya id, status, expires_at
+    (a) => placementContextFromData(data, a.id), // fungsi yang mengambil konteks penempatan tiap persetujuan menurut id-nya
+    now, // waktu acuan untuk menentukan kedaluwarsa
   );
 
+  // Wadah hitungan per kelompok, semua mulai 0 (tanpa `total`).
   const counts: Record<UrgentCountField, number> = {
-    pendingApprovalsCount: 0,
-    awaitingCodeCount: 0,
-    pendingQuestionsCount: 0,
-    codeFailedCount: 0,
-    otherActionCount: 0,
-    unverifiedCount: 0,
-    fillYourselfCount: 0,
-    sendByEmailCount: 0,
-    filledNotSentCount: 0,
-    failedRetryCount: 0,
-    testModeCount: 0,
+    pendingApprovalsCount: 0, // draf menunggu persetujuan
+    awaitingCodeCount: 0, // menunggu kode keamanan
+    pendingQuestionsCount: 0, // menunggu jawaban pertanyaan
+    codeFailedCount: 0, // kode keamanan bermasalah
+    otherActionCount: 0, // berhenti karena sebab lain
+    unverifiedCount: 0, // kirim belum terkonfirmasi
+    fillYourselfCount: 0, // harus diisi sendiri
+    sendByEmailCount: 0, // kirim lewat panel Email
+    filledNotSentCount: 0, // terisi belum terkirim
+    failedRetryCount: 0, // bisa dicoba lagi
+    testModeCount: 0, // mode uji
   };
   // Hanya tab "Menunggu" yang dihitung. `data.agent[item.id]` = baris status agen untuk persetujuan ini (bisa undefined).
   for (const { item, placement } of tabs.pending) {
+    // Tentukan kelompok banner untuk kartu ini dari tahapnya dan baris agennya.
     const field = urgentFieldForStage(placement.stage, data.agent[item.id], now);
     // `null` = tahap latar belakang yang tidak dihitung, jadi dilewati.
     if (field) counts[field] += 1;
   }
+  // Kembalikan semua hitungan ditambah total; reduce menjumlahkan seluruh nilai mulai dari 0.
   return { ...counts, total: Object.values(counts).reduce((sum, n) => sum + n, 0) };
 }

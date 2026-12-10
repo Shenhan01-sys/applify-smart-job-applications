@@ -73,9 +73,9 @@ export type OutcomePreset = (typeof OUTCOME_PRESETS)[number];
  * - jobs             : data lowongan hasil join (judul dan perusahaan), setara relasi belongsTo di Eloquent.
  */
 export interface FilterableApp {
-  status?: string | null;
-  company_response?: string | null;
-  jobs?: { title?: string | null; company?: string | null } | null;
+  status?: string | null; // status lamaran
+  company_response?: string | null; // catatan balasan perusahaan
+  jobs?: { title?: string | null; company?: string | null } | null; // data lowongan (judul dan perusahaan)
 }
 
 /**
@@ -99,14 +99,19 @@ export interface FilterableApp {
  * cocok sekaligus, yang tidak mungkin terjadi karena ketiga kata berawalan beda.
  */
 export function extractOutcomeTag(companyResponse: string | null | undefined): OutcomePreset | null {
+  // Rapikan catatan.
   const text = (companyResponse ?? "").trim();
+  // Kosong: tidak ada tag.
   if (!text) return null;
   // `${preset}:` adalah template literal: nilai preset disisipkan ke dalam teks, mis. "Wawancara:".
   for (const preset of OUTCOME_PRESETS) {
+    // Cocok bila persis preset, atau diawali "preset:", "preset -", atau "preset —".
     if (text === preset || text.startsWith(`${preset}:`) || text.startsWith(`${preset} -`) || text.startsWith(`${preset} —`)) {
+      // Kembalikan preset yang cocok.
       return preset;
     }
   }
+  // Tidak ada yang cocok: null.
   return null;
 }
 
@@ -132,14 +137,19 @@ export function extractOutcomeTag(companyResponse: string | null | undefined): O
  * Kalau diubah: bila langkah 4 dihapus, penanda lama tidak terbuang dan catatan bisa jadi "Ditolak: Tawaran: ...".
  */
 export function applyOutcomePreset(currentNote: string | null | undefined, preset: OutcomePreset): string {
+  // Rapikan catatan saat ini.
   const raw = (currentNote ?? "").trim();
+  // Kosong: catatan menjadi preset saja.
   if (!raw) return preset;
+  // Tag yang sudah ada di catatan (bila ada).
   const existing = extractOutcomeTag(raw);
+  // Belum ada tag: tambahkan di depan sebagai "preset: catatan".
   if (!existing) return `${preset}: ${raw}`;
   // Regex pada baris di bawah : ^ = awal teks; [...] = satu karakter dari kelompok ini (titik dua, spasi, tanda pisah
   // panjang (em dash), tanda hubung "-", yang terakhir ditaruh paling belakang agar dibaca sebagai karakter biasa, bukan rentang);
   // + = satu atau lebih berturut-turut. Jadi yang dibuang hanya pemisah di depan sisa catatan.
   const rest = raw.slice(existing.length).replace(/^[:\s—-]+/, "").trim();
+  // Ada sisa catatan: "preset: sisa"; tanpa sisa: preset saja.
   return rest ? `${preset}: ${rest}` : preset;
 }
 
@@ -172,23 +182,32 @@ export function applyOutcomePreset(currentNote: string | null | undefined, prese
  * ke dalam array `hay` (mis. ai_notes) membuat kolom itu ikut dicari; field itu perlu ditambahkan ke FilterableApp.
  */
 export function filterApplications<T extends FilterableApp>(
-  apps: readonly T[],
-  opts: { query?: string; status?: string },
-): T[] {
+  apps: readonly T[], // daftar lamaran
+  opts: { query?: string; status?: string }, // opsi: kata kunci dan status
+): T[] { // hasil: lamaran yang lolos saringan
+  // Kata kunci huruf kecil.
   const q = (opts.query ?? "").trim().toLowerCase();
+  // Status saringan (bawaan "all").
   const status = (opts.status ?? "all").trim();
+  // Saring tiap lamaran.
   return apps.filter((app) => {
+    // Status "active": semua kecuali yang ditutup.
     if (status === "active") {
+      // Tolak yang berstatus closed.
       if (app.status === "closed") return false;
+    // Status tertentu selain all:
     } else if (status && status !== "all") {
+      // Tolak yang statusnya berbeda.
       if (app.status !== status) return false;
     }
+    // Tanpa kata kunci: lolos.
     if (!q) return true;
     // Satu "jerami" teks gabungan (haystack) tempat kata kunci dicari. Array disambung dengan spasi supaya akhir satu
     // kolom dan awal kolom berikutnya tidak menyatu menjadi kata palsu.
     const hay = [app.jobs?.title ?? "", app.jobs?.company ?? "", app.company_response ?? ""]
-      .join(" ")
-      .toLowerCase();
+      .join(" ") // gabung dengan spasi
+      .toLowerCase(); // ubah ke huruf kecil
+    // Lolos bila teks gabungan memuat kata kunci.
     return hay.includes(q);
   });
 }

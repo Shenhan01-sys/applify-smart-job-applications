@@ -51,14 +51,14 @@ export type ScanStageType = "info" | "success" | "analysis" | "error";
  * Satu baris panel: `message` (teks) dan `type` (jenis, menentukan warna dan perlakuan).
  */
 export interface ScanStage {
-  message: string;
-  type: ScanStageType;
+  message: string; // teks tahap
+  type: ScanStageType; // jenis tahap (info, sukses, atau error)
 }
 
 // Dua angka persen bilah kemajuan (0 sampai 100) untuk tahap pencarian yang sedang berjalan. Nilai awal 20 diset saat pencarian dimulai.
 /** Persen bilah kemajuan: sesudah menghubungi situs, sesudah semua situs menjawab. */
 export const SCAN_PROGRESS_STARTED = 20;
-export const SCAN_PROGRESS_SEARCHED = 60;
+export const SCAN_PROGRESS_SEARCHED = 60; // persen progres setelah pencarian selesai
 
 /**
  * Hasil akhir pencarian: `found` (ada lowongan), `empty` (selesai tetapi tidak ada yang cocok), `failed` (gagal), `cancelled`
@@ -80,7 +80,7 @@ export type ScanOutcome = "found" | "empty" | "failed" | "cancelled" | "error";
  */
 // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
 export function finalScanProgress(outcome: ScanOutcome): number {
-  return outcome === "found" || outcome === "empty" ? 100 : 0;
+  return outcome === "found" || outcome === "empty" ? 100 : 0; // ditemukan atau kosong: 100 persen, selain itu 0
 }
 
 // Batas banyak baris kemajuan (bukan galat) yang disimpan. Baris lebih lama dibuang lewat `.slice(-5)` di `appendScanStage`.
@@ -103,11 +103,11 @@ export const MAX_SCAN_PROGRESS_LINES = 5;
  */
 /** Tambah satu baris kemajuan. Galat disimpan terpisah dan selalu tampil di bawah baris kemajuan. */
 export function appendScanStage(prev: readonly ScanStage[], message: string, type: ScanStageType = "info"): ScanStage[] {
-  const errs = prev.filter((s) => s.type === "error");
-  const others = prev.filter((s) => s.type !== "error");
-  const nextOthers = type === "error" ? others : [...others, { message, type }].slice(-MAX_SCAN_PROGRESS_LINES);
-  const nextErrs = type === "error" ? [...errs, { message, type }] : errs;
-  return [...nextOthers, ...nextErrs];
+  const errs = prev.filter((s) => s.type === "error"); // tahap error yang sudah ada
+  const others = prev.filter((s) => s.type !== "error"); // tahap bukan error
+  const nextOthers = type === "error" ? others : [...others, { message, type }].slice(-MAX_SCAN_PROGRESS_LINES); // tahap baru bukan error ditambahkan lalu dibatasi jumlah barisnya
+  const nextErrs = type === "error" ? [...errs, { message, type }] : errs; // tahap error ditambahkan ke daftar error
+  return [...nextOthers, ...nextErrs]; // tahap biasa lebih dulu, error di akhir
 }
 
 /**
@@ -126,7 +126,7 @@ export function appendScanStage(prev: readonly ScanStage[], message: string, typ
  * sudah ada, sedangkan hasil galat (gagal, tanpa hasil) ditambahkan ke daftar galat.
  */
 export function settleScanStages(prev: readonly ScanStage[], message: string, type: ScanStageType): ScanStage[] {
-  const errs = prev.filter((s) => s.type === "error");
-  if (type === "error") return [...errs, { message, type }];
-  return [{ message, type }, ...errs];
+  const errs = prev.filter((s) => s.type === "error"); // tahap error yang sudah ada
+  if (type === "error") return [...errs, { message, type }]; // tahap akhir berupa error: tambahkan ke daftar error
+  return [{ message, type }, ...errs]; // selain itu hasil akhir di atas, error tetap di bawah
 }

@@ -120,7 +120,9 @@ const isRecord = (v: unknown): v is RawRow => typeof v === "object" && v !== nul
  */
 /** Waktu baris sebagai angka; tidak terbaca = -Infinity, jadi kalah dari baris yang terbaca. */
 function timeOf(row: unknown): number {
+  // Ambil created_at sebagai milidetik bila row berupa objek dan created_at berupa teks; selain itu NaN.
   const t = isRecord(row) && typeof row.created_at === "string" ? Date.parse(row.created_at) : NaN;
+  // NaN dijadikan -Infinity supaya baris tanpa waktu dianggap paling lama.
   return Number.isNaN(t) ? -Infinity : t;
 }
 
@@ -147,16 +149,24 @@ const ACTIVE_QUEUE_STATUSES: ReadonlySet<string> = new Set(["pending", "processi
  */
 /** Tugas apply terbaru per persetujuan (kunci: approval_request_id). Baris yang sama waktunya: yang lebih dulu di daftar menang. */
 function latestQueueByApproval(queueRows: unknown): Map<string, RawRow> {
+  // Peta hasil: id persetujuan ke tugas antrean terbaru.
   const out = new Map<string, RawRow>();
+  // Bukan array: kembalikan peta kosong.
   if (!Array.isArray(queueRows)) return out;
+  // Telusuri tiap baris antrean.
   for (const row of queueRows) {
+    // Lewati baris yang bukan objek atau payload-nya bukan objek.
     if (!isRecord(row) || !isRecord(row.payload)) continue;
+    // Id persetujuan disimpan di payload.approval_request_id.
     const approvalId = row.payload.approval_request_id;
     // `row.id == null` memakai kesamaan longgar: true bila id null ATAU undefined (satu pemeriksaan untuk keduanya).
     if (typeof approvalId !== "string" || !approvalId || row.id == null) continue;
+    // Baris terbaik yang sudah tersimpan untuk persetujuan ini.
     const current = out.get(approvalId);
+    // Simpan baris ini bila belum ada atau created_at-nya lebih baru.
     if (!current || timeOf(row) > timeOf(current)) out.set(approvalId, row);
   }
+  // Kembalikan peta.
   return out;
 }
 
@@ -170,15 +180,24 @@ function latestQueueByApproval(queueRows: unknown): Map<string, RawRow> {
  */
 /** Tugas worker (bukan extension_apply) terbaru per persetujuan. Dipakai bila tugas terbarunya extension_apply hasil pengalihan. */
 function latestWorkerQueueByApproval(queueRows: unknown): Map<string, RawRow> {
+  // Peta hasil: id persetujuan ke tugas worker terbaru.
   const out = new Map<string, RawRow>();
+  // Bukan array: kembalikan peta kosong.
   if (!Array.isArray(queueRows)) return out;
+  // Telusuri tiap baris antrean.
   for (const row of queueRows) {
+    // Lewati baris tanpa payload objek dan lewati tugas extension_apply (fungsi ini hanya untuk tugas worker).
     if (!isRecord(row) || !isRecord(row.payload) || row.job_type === "extension_apply") continue;
+    // Id persetujuan di payload.
     const approvalId = row.payload.approval_request_id;
+    // Lewati bila id persetujuan atau id tugas tidak ada.
     if (typeof approvalId !== "string" || !approvalId || row.id == null) continue;
+    // Baris terbaik yang sudah tersimpan.
     const current = out.get(approvalId);
+    // Simpan bila belum ada atau lebih baru.
     if (!current || timeOf(row) > timeOf(current)) out.set(approvalId, row);
   }
+  // Kembalikan peta.
   return out;
 }
 
@@ -190,7 +209,7 @@ function latestWorkerQueueByApproval(queueRows: unknown): Map<string, RawRow> {
  */
 /** Tugas extension_apply yang masih berjalan atau menunggu ekstensi, tanpa memandang siapa yang mengantrekannya. */
 const isActiveExtensionJob = (row: RawRow | undefined): boolean =>
-  !!row && row.job_type === "extension_apply" && ACTIVE_QUEUE_STATUSES.has(String(row.status));
+  !!row && row.job_type === "extension_apply" && ACTIVE_QUEUE_STATUSES.has(String(row.status)); // true bila ada baris, jenisnya extension_apply, dan statusnya pending atau processing
 
 /**
  * Menentukan id tugas antrean mana yang LOG-nya perlu diambil dari `application_logs`.
@@ -213,14 +232,20 @@ const isActiveExtensionJob = (row: RawRow | undefined): boolean =>
  * masih aktif (pengalihan dari worker), tugas worker sebelumnya juga: lognya memuat alasan dan pertanyaan yang kosong.
  */
 export function latestQueueJobIds(queueRows: unknown): string[] {
+  // Himpunan id tugas (Set tidak menyimpan duplikat).
   const ids = new Set<string>();
+  // Peta tugas worker terbaru per persetujuan.
   const worker = latestWorkerQueueByApproval(queueRows);
   // Destructuring `[approvalId, row]`: iterasi Map menghasilkan pasangan [kunci, nilai], langsung dipecah ke dua variabel.
   for (const [approvalId, row] of latestQueueByApproval(queueRows)) {
+    // Masukkan id tugas terbaru (apa pun jenisnya).
     ids.add(String(row.id));
+    // Cari tugas worker sebelumnya untuk persetujuan yang sama.
     const prior = worker.get(approvalId);
+    // Bila tugas terbaru adalah tugas ekstensi yang masih aktif dan ada tugas worker sebelumnya, id tugas worker itu ikut dimasukkan (lognya dibutuhkan untuk konteks pengalihan).
     if (isActiveExtensionJob(row) && prior) ids.add(String(prior.id));
   }
+  // Ubah Set menjadi array dengan spread.
   return [...ids];
 }
 
@@ -239,15 +264,24 @@ export function latestQueueJobIds(queueRows: unknown): string[] {
  */
 /** Log terbaru per kunci. Waktu sama: yang lebih dulu di daftar menang (kueri mengurutkan terbaru dulu). */
 function newestBy(rows: unknown, keyOf: (details: RawRow) => string | null): Map<string, RawRow> {
+  // Peta hasil: kunci pengelompokan ke baris log terbaru.
   const out = new Map<string, RawRow>();
+  // Bukan array: kembalikan peta kosong.
   if (!Array.isArray(rows)) return out;
+  // Telusuri tiap baris log.
   for (const row of rows) {
+    // Lewati baris yang tidak punya objek `details` (kolom jsonb berisi rincian log).
     if (!isRecord(row) || !isRecord(row.details)) continue;
+    // Hitung kunci pengelompokan dari details dengan fungsi keyOf dari pemanggil.
     const key = keyOf(row.details);
+    // Tanpa kunci: lewati.
     if (!key) continue;
+    // Baris terbaik yang sudah tersimpan untuk kunci ini.
     const current = out.get(key);
+    // Simpan bila belum ada atau lebih baru.
     if (!current || timeOf(row) > timeOf(current)) out.set(key, row);
   }
+  // Kembalikan peta.
   return out;
 }
 
@@ -275,9 +309,13 @@ const stringOrNull = (v: unknown): string | null => (typeof v === "string" && v 
  * (migrasi lease belum dijalankan): kueri antrean diulang tanpa kolom itu, bukan dianggap gagal.
  */
 export function isMissingQueueTimingColumn(error: unknown): boolean {
+  // Galat bukan objek: bukan galat kolom hilang.
   if (error === null || typeof error !== "object") return false;
+  // Ambil kode galat sebagai teks.
   const code = String((error as { code?: unknown }).code ?? "");
+  // 42703 (undefined_column di Postgres) atau PGRST204 (kolom tidak ada di schema cache PostgREST): kolom memang belum ada.
   if (code === "42703" || code === "PGRST204") return true;
+  // Atau pesan galat menyebut kolom heartbeat_at atau updated_at.
   return /\b(?:heartbeat_at|updated_at)\b/.test(String((error as { message?: unknown }).message ?? ""));
 }
 
@@ -292,7 +330,9 @@ export function isMissingQueueTimingColumn(error: unknown): boolean {
  */
 /** Alasan pengalihan dari log percobaan worker; null bila percobaan itu bukan pengalihan ke ekstensi. */
 function handoffContextOf(facts: ReturnType<typeof agentLogFacts>): AgentHandoffContext | null {
+  // Bukan baris pengalihan ke ekstensi: tidak ada konteks.
   if (!isExtensionHandoffRow(facts)) return null;
+  // Susun konteks pengalihan: alasan, alasan pengalihan, dan label untuk pengguna.
   return { reason: facts.reason ?? null, handoff_reason: facts.handoff_reason ?? null, labels: handoffLabels(facts) };
 }
 
@@ -328,17 +368,25 @@ function handoffContextOf(facts: ReturnType<typeof agentLogFacts>): AgentHandoff
  * Status klaim (ditutup, diganti) tetap diambil dari pemuatan baru karena dibaca dari backend, bukan antrean.
  */
 export function keepAgentRowsWhenUnreadable<T extends { agent: Record<string, AgentApplyRow>; agentKnown: boolean }>(previous: T, next: T): T {
+  // Bila bacaan baru berhasil, atau sebelumnya memang belum pernah terbaca: pakai bacaan baru apa adanya.
   if (next.agentKnown || !previous.agentKnown) return next;
+  // Mulai dari salinan data lama (spread).
   const agent: Record<string, AgentApplyRow> = { ...previous.agent };
   // Object.entries mengubah objek jadi array pasangan [kunci, nilai], mirip `foreach ($arr as $id => $row)` di PHP.
   for (const [id, row] of Object.entries(next.agent)) {
+    // Baris lama untuk id ini.
     const prior = agent[id];
+    // Tidak ada baris lama:
     if (!prior) {
+      // pakai baris baru.
       agent[id] = row;
+    // Ada baris lama dan baris baru membawa claim_state (status klaim):
     } else if (row.claim_state) {
+      // Timpa hanya claim_state dan claim_channel di baris lama; sisanya tetap dari data lama.
       agent[id] = { ...prior, claim_state: row.claim_state, claim_channel: row.claim_channel ?? null };
     }
   }
+  // Kembalikan gabungan dan tandai bahwa data agen sudah terbaca.
   return { ...next, agent, agentKnown: true };
 }
 
@@ -382,29 +430,33 @@ export function keepAgentRowsWhenUnreadable<T extends { agent: Record<string, Ag
 export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, extensionLogs: unknown): Record<string, AgentApplyRow> {
   // `out` = hasil akhir. Dibangun bertahap: langkah 1 membuat baris dasar, langkah 3 sampai 6 melengkapinya.
   const out: Record<string, AgentApplyRow> = {};
+  // Peta tugas antrean terbaru per persetujuan.
   const queue = latestQueueByApproval(queueRows);
   // Peta kebalikan: id tugas antrean -> id persetujuan. Dipakai di langkah 2 untuk mengaitkan log worker
   // (yang hanya membawa queue_job_id) kembali ke persetujuannya.
   const queueIdToApproval = new Map<string, string>();
   // LANGKAH 1: baris dasar dari tugas antrean terbaru tiap persetujuan.
   for (const [approvalId, row] of queue) {
+    // Jenis tugas bila berupa teks.
     const jobType = stringOrNull(row.job_type);
+    // Baris dasar untuk persetujuan ini.
     out[approvalId] = {
       // `as string | null | undefined` = pernyataan tipe: kita yakin kolom ini teks/null, tetapi tipe asal `unknown`.
       status: row.status as string | null | undefined,
-      error_message: row.error_message as string | null | undefined,
+      error_message: row.error_message as string | null | undefined, // pesan galat tugas
       // Belum ada hasil percobaan pada tahap ini; nilai sebenarnya (jumlah isian) diisi dari log di langkah 5.
       fields_filled: null,
-      queue_job_id: String(row.id),
+      queue_job_id: String(row.id), // id tugas antrean dijadikan teks
       // Pola `...(kondisi ? { kunci: nilai } : {})`: menyebar (spread) objek kecil bila kondisi benar, dan
       // objek kosong bila salah. Hasilnya properti opsional hanya ADA bila nilainya ada (bukan berisi null).
       ...(jobType ? { job_type: jobType } : {}),
-      ...(stringOrNull(row.scheduled_at) ? { scheduled_at: stringOrNull(row.scheduled_at) } : {}),
+      ...(stringOrNull(row.scheduled_at) ? { scheduled_at: stringOrNull(row.scheduled_at) } : {}), // tambahkan scheduled_at bila ada
       // Awal tugas dan penanda aktivitas terakhirnya: bahan membedakan tugas ekstensi yang macet (agentApplyStatus.ts, isExtensionJobStale).
       ...(stringOrNull(row.created_at) ? { queue_created_at: stringOrNull(row.created_at) } : {}),
-      ...(stringOrNull(row.heartbeat_at) ? { heartbeat_at: stringOrNull(row.heartbeat_at) } : {}),
-      ...(stringOrNull(row.updated_at) ? { queue_updated_at: stringOrNull(row.updated_at) } : {}),
+      ...(stringOrNull(row.heartbeat_at) ? { heartbeat_at: stringOrNull(row.heartbeat_at) } : {}), // tambahkan heartbeat_at (denyut terakhir) bila ada
+      ...(stringOrNull(row.updated_at) ? { queue_updated_at: stringOrNull(row.updated_at) } : {}), // tambahkan updated_at tugas bila ada
     };
+    // Catat pemetaan id tugas ke id persetujuan untuk langkah 2.
     queueIdToApproval.set(String(row.id), approvalId);
   }
 
@@ -413,10 +465,15 @@ export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, ext
   // lewat `queueIdToApproval`. Log yang tugasnya bukan tugas terbaru (id tidak ada di peta) dibuang.
   // `(d) => stringOrNull(d.queue_job_id)` = arrow function: menerima `details` dan mengembalikan kuncinya.
   const workerNewest = new Map<string, RawRow>();
+  // Untuk tiap log worker terbaru per queue_job_id:
   for (const [queueId, row] of newestBy(workerLogs, (d) => stringOrNull(d.queue_job_id))) {
+    // Cari persetujuan pemilik tugas itu.
     const approvalId = queueIdToApproval.get(queueId);
+    // Tidak ketemu: lewati.
     if (!approvalId) continue;
+    // Log terbaru yang sudah tersimpan untuk persetujuan itu.
     const current = workerNewest.get(approvalId);
+    // Simpan bila belum ada atau lebih baru.
     if (!current || timeOf(row) > timeOf(current)) workerNewest.set(approvalId, row);
   }
 
@@ -424,14 +481,21 @@ export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, ext
   // baris utamanya tetap tugas ekstensi, tetapi alasan dan pertanyaan yang kosong dibawa dari log tugas worker sebelumnya.
   // LANGKAH 3 (kode di bawah komentar di atas ini): bila tugas terbaru sebuah persetujuan adalah extension_apply
   // yang masih aktif, cari tugas worker sebelumnya + lognya, lalu tempelkan `handoff_context` ke baris itu.
+  // Peta tugas worker (bukan ekstensi) terbaru per persetujuan.
   const workerQueue = latestWorkerQueueByApproval(queueRows);
+  // Peta log worker per id tugas.
   const workerLogByQueueId = newestBy(workerLogs, (d) => stringOrNull(d.queue_job_id));
+  // Telusuri tugas terbaru tiap persetujuan.
   for (const [approvalId, latest] of queue) {
+    // Hanya tugas ekstensi yang masih aktif yang perlu konteks pengalihan.
     if (!isActiveExtensionJob(latest)) continue;
+    // Tugas worker sebelumnya untuk persetujuan yang sama.
     const prior = workerQueue.get(approvalId);
     // Operator ternary: kalau ada tugas worker sebelumnya, ambil lognya dari Map; kalau tidak, undefined.
     const log = prior ? workerLogByQueueId.get(String(prior.id)) : undefined;
+    // Tanpa log worker: lewati.
     if (!log) continue;
+    // Susun konteks pengalihan dari fakta log itu (null bila bukan pengalihan).
     const context = handoffContextOf(agentLogFacts(log));
     // Spread `{ ...out[approvalId], handoff_context: context }` = salin baris dasar lalu tambah satu properti.
     if (context) out[approvalId] = { ...out[approvalId], handoff_context: context };
@@ -446,17 +510,24 @@ export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, ext
   // Object.assign(target, sumber) menyalin properti `sumber` ke `target` (mengubah objek `out[approvalId]` di tempat).
   // `out[approvalId]` pasti ada: `workerNewest` hanya berisi persetujuan yang punya tugas antrean (lihat langkah 2).
   for (const [approvalId, worker] of workerNewest) {
+    // Log ekstensi terbaru untuk persetujuan ini.
     const ext = extensionNewest.get(approvalId);
+    // Log ekstensi lebih baru dari log worker: biarkan langkah 6 yang memakainya.
     if (ext && timeOf(ext) > timeOf(worker)) continue;
+    // Salin fakta log worker ke baris dasar (Object.assign mengubah objek yang sudah ada).
     Object.assign(out[approvalId], agentLogFacts(worker));
   }
 
   // LANGKAH 6: log ekstensi yang lebih baru daripada log worker (atau log worker tidak ada).
   // Di sini `>=` pada log worker: bila waktunya sama persis, log worker tetap menang dan ekstensi dilewati.
   for (const [approvalId, ext] of extensionNewest) {
+    // Log worker untuk persetujuan ini.
     const worker = workerNewest.get(approvalId);
+    // Log worker sama baru atau lebih baru: lewati.
     if (worker && timeOf(worker) >= timeOf(ext)) continue;
+    // Fakta dari log ekstensi.
     const facts = agentLogFacts(ext);
+    // Baris dasar yang mungkin sudah ada dari antrean.
     const base = out[approvalId];
     // Tugas masih aktif (pending/processing) DAN log ekstensi menyatakan menunggu login: tugasnya memang belum selesai.
     const awaitingLoginActive = !!base && ACTIVE_QUEUE_STATUSES.has(String(base.status)) && facts.log_status === "awaiting_login";
@@ -465,16 +536,20 @@ export function buildAgentApplyRows(queueRows: unknown, workerLogs: unknown, ext
     const newerActiveJob = !!base && ACTIVE_QUEUE_STATUSES.has(String(base.status)) && (awaitingLoginActive || timeOf(queue.get(approvalId)) > timeOf(ext));
     // `as const` mengunci nilai literal "extension_apply" (bukan tipe `string` umum) agar cocok dengan tipe job_type.
     const extType = base?.job_type === "extension_apply" ? { job_type: "extension_apply" as const } : {};
+    // Ada tugas aktif yang lebih baru:
     if (newerActiveJob) {
       // Pertahankan status antrean (dari `base`), tetapi fakta log ekstensi ditumpuk di atasnya.
       out[approvalId] = { ...base, ...facts };
+    // Tidak ada baris dasar dan log menunggu login:
     } else if (!base && facts.log_status === "awaiting_login") {
       // Hanya log ekstensi yang menunggu login, tanpa tugas antrean: dianggap masih berjalan (processing).
       out[approvalId] = { ...facts, status: "processing", error_message: null };
+    // Kasus lain:
     } else {
       // Kasus umum: ekstensi melapor sesudah selesai, jadi status dibuat `completed`.
       out[approvalId] = { ...facts, ...extType, status: "completed", error_message: null };
     }
   }
+  // Kembalikan peta lengkap.
   return out;
 }

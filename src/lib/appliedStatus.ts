@@ -80,16 +80,16 @@
  * kodenya yang ikut berjalan di browser.
  */
 export interface AppliedSentMarker {
-  kind: "same_job" | "same_company";
-  submitted_at: string | null;
+  kind: "same_job" | "same_company"; // jenis penanda: lowongan sama atau perusahaan sama
+  submitted_at: string | null; // waktu kirim (teks ISO)
   /** Tanggal WIB berbahasa Indonesia dari server ("29 November 2026"); kosong bila tanggal tidak terbaca. */
   date_label: string;
   /** Nama perusahaan seperti yang dilihat pengguna pada kartu ini. */
   company: string;
   /** Hanya same_company: lowongan yang sudah dilamar. */
   prior_company: string | null;
-  prior_title: string | null;
-  application_id: string;
+  prior_title: string | null; // judul lowongan yang sudah dilamar
+  application_id: string; // id lamaran yang sudah terkirim
 }
 
 /**
@@ -105,10 +105,10 @@ export type AppliedStage = "pending_approval" | "ready" | "draft";
  * server tidak selalu punya keduanya (misalnya draf belum punya approval). `expires_at` = batas waktu persetujuan.
  */
 export interface AppliedProgressMarker {
-  stage: AppliedStage;
-  application_id: string | null;
-  approval_id: string | null;
-  expires_at: string | null;
+  stage: AppliedStage; // tahap lamaran yang sedang berjalan
+  application_id: string | null; // id lamaran
+  approval_id: string | null; // id persetujuan
+  expires_at: string | null; // batas waktu persetujuan
 }
 
 /**
@@ -118,8 +118,8 @@ export interface AppliedProgressMarker {
  * (pembacaan nilainya dibuktikan oleh tests/appliedStatus.test.ts).
  */
 export interface JobAppliedStatus {
-  sent: AppliedSentMarker | null;
-  in_progress: AppliedProgressMarker | null;
+  sent: AppliedSentMarker | null; // penanda sudah terkirim (atau null)
+  in_progress: AppliedProgressMarker | null; // penanda sedang berjalan (atau null)
   /** Tombol "Lamar dengan AI" sebaiknya dinonaktifkan: drafnya pasti ditolak saat Setujui. */
   blocks_apply: boolean;
   /** Penjaga kirim berlaku di kanal lowongan ini (worker atau ekstensi). */
@@ -139,8 +139,8 @@ export type AppliedStatusMap = Record<string, JobAppliedStatus>;
 // - isRecord: type guard (`v is Record<...>`): bila true, TypeScript menganggap v objek biasa sehingga propertinya
 //   boleh dibaca. Array sengaja ditolak karena di JavaScript array juga bertipe "object".
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const strOrNull = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const strOrNull = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null); // teks tidak kosong atau null
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v); // pemeriksa objek biasa (bukan array dan bukan null)
 
 /**
  * Membersihkan satu objek `sent` dari server menjadi AppliedSentMarker yang tipenya pasti benar.
@@ -154,19 +154,22 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
  * lencananya tidak tergambar (cabang `if (sent?.kind === ...)` di sana tidak cocok dengan keduanya).
  */
 function parseSent(raw: unknown): AppliedSentMarker | null {
+  // Bukan objek: null.
   if (!isRecord(raw)) return null;
   // Operator ternary `kondisi ? a : b`. Setelah dua perbandingan `===` di sisi kiri, TypeScript menyempitkan
   // tipe `raw.kind` menjadi union literal "same_job" | "same_company", jadi `kind` bertipe benar tanpa casting.
   const kind = raw.kind === "same_job" || raw.kind === "same_company" ? raw.kind : null;
+  // Jenis tidak dikenal: null.
   if (!kind) return null;
+  // Susun penanda terkirim dari data mentah.
   return {
-    kind,
-    submitted_at: strOrNull(raw.submitted_at),
-    date_label: str(raw.date_label),
-    company: str(raw.company),
-    prior_company: strOrNull(raw.prior_company),
-    prior_title: strOrNull(raw.prior_title),
-    application_id: str(raw.application_id),
+    kind, // jenis penanda
+    submitted_at: strOrNull(raw.submitted_at), // waktu kirim
+    date_label: str(raw.date_label), // label tanggal dari server
+    company: str(raw.company), // nama perusahaan
+    prior_company: strOrNull(raw.prior_company), // perusahaan lowongan lama
+    prior_title: strOrNull(raw.prior_title), // judul lowongan lama
+    application_id: str(raw.application_id), // id lamaran
   };
 }
 
@@ -177,14 +180,18 @@ function parseSent(raw: unknown): AppliedSentMarker | null {
  * APPLIED_STAGE_TEXT, dan PROGRESS_LINK; kalau tidak, tahap itu dianggap rusak dan lencananya hilang.
  */
 function parseProgress(raw: unknown): AppliedProgressMarker | null {
+  // Bukan objek: null.
   if (!isRecord(raw)) return null;
+  // Tahap hanya boleh salah satu dari tiga nilai sah.
   const stage = raw.stage === "pending_approval" || raw.stage === "ready" || raw.stage === "draft" ? raw.stage : null;
+  // Tahap tidak sah: null.
   if (!stage) return null;
+  // Susun penanda berjalan.
   return {
-    stage,
-    application_id: strOrNull(raw.application_id),
-    approval_id: strOrNull(raw.approval_id),
-    expires_at: strOrNull(raw.expires_at),
+    stage, // tahap
+    application_id: strOrNull(raw.application_id), // id lamaran
+    approval_id: strOrNull(raw.approval_id), // id persetujuan
+    expires_at: strOrNull(raw.expires_at), // batas waktu persetujuan
   };
 }
 
@@ -204,19 +211,25 @@ function parseProgress(raw: unknown): AppliedProgressMarker | null {
 export function parseAppliedStatuses(raw: unknown): AppliedStatusMap {
   // `a && b ? x : y`: dua type guard berurutan. Bila lolos keduanya, raw.statuses dijamin objek.
   const statuses = isRecord(raw) && isRecord(raw.statuses) ? raw.statuses : null;
+  // Tanpa objek statuses: peta kosong.
   if (!statuses) return {};
+  // Wadah hasil.
   const out: AppliedStatusMap = {};
   // Object.entries(obj) = daftar pasangan [kunci, nilai], seperti foreach ($arr as $jobId => $value) di PHP.
   // `[jobId, value]` adalah destructuring: memecah pasangan itu langsung ke dua variabel.
   for (const [jobId, value] of Object.entries(statuses)) {
+    // Lewati nilai yang bukan objek.
     if (!isRecord(value)) continue;
+    // Penanda terkirim.
     const sent = parseSent(value.sent);
+    // Penanda berjalan.
     const inProgress = parseProgress(value.in_progress);
     // Lowongan tanpa penanda sama sekali tidak perlu disimpan di peta.
     if (!sent && !inProgress) continue;
+    // Simpan penanda untuk lowongan ini.
     out[jobId] = {
-      sent,
-      in_progress: inProgress,
+      sent, // penanda terkirim
+      in_progress: inProgress, // penanda berjalan
       // `=== true`: hanya boolean true yang memblokir. Nilai lain (hilang, null, "true" string) dianggap tidak
       // memblokir. Itu pilihan aman: tombol tetap aktif, dan server tetap menolak lamaran ganda saat Setujui.
       blocks_apply: value.blocks_apply === true,
@@ -225,6 +238,7 @@ export function parseAppliedStatuses(raw: unknown): AppliedStatusMap {
       guard_applies: value.guard_applies !== false,
     };
   }
+  // Kembalikan peta hasil.
   return out;
 }
 
@@ -236,7 +250,7 @@ export type AppliedTone = "sent" | "company" | "progress";
 
 /** Satu lencana yang siap digambar: nada, teks utama, kalimat tambahan, dan tautan opsional. */
 export interface AppliedBadge {
-  tone: AppliedTone;
+  tone: AppliedTone; // nada lencana
   /** Teks lencana, mis. "Sudah dilamar pada 3 Desember 2026". */
   text: string;
   /** Kalimat tambahan di bawah lencana (lowongan yang sebelumnya dilamar), bila ada. */
@@ -250,7 +264,7 @@ export interface AppliedBadge {
  * JobCard dan AIApplyModal tinggal membaca field-nya tanpa perlu tahu aturan di baliknya.
  */
 export interface AppliedView {
-  badges: AppliedBadge[];
+  badges: AppliedBadge[]; // lencana yang akan digambar
   /** Mengganti teks tombol "Lamar dengan AI". null = teks bawaan. */
   applyLabel: string | null;
   /** Tombol dinonaktifkan: drafnya pasti ditolak saat Setujui, jadi kuota AI tidak dipakai. */
@@ -276,6 +290,7 @@ export const EMPTY_APPLIED_VIEW: AppliedView = { badges: [], applyLabel: null, a
  */
 /** "Sudah dilamar pada 3 Desember 2026"; tanpa tanggal: "Sudah dilamar". */
 export function sentJobText(sent: Pick<AppliedSentMarker, "date_label">): string {
+  // Dengan tanggal: "Sudah dilamar pada <tanggal>"; tanpa tanggal: "Sudah dilamar".
   return sent.date_label ? `Sudah dilamar pada ${sent.date_label}` : "Sudah dilamar";
 }
 
@@ -283,6 +298,7 @@ export function sentJobText(sent: Pick<AppliedSentMarker, "date_label">): string
 export function sentCompanyText(sent: Pick<AppliedSentMarker, "company" | "date_label">): string {
   // `a || b`: kalau nama perusahaan kosong (string kosong dianggap salah), pakai kata pengganti "perusahaan ini".
   const name = sent.company.trim() || "perusahaan ini";
+  // Nama perusahaan (cadangan "perusahaan ini"); kalimat dengan atau tanpa tanggal.
   return sent.date_label ? `Sudah melamar ke ${name} pada ${sent.date_label}` : `Sudah melamar ke ${name} sebelumnya`;
 }
 
@@ -297,10 +313,15 @@ export function sentCompanyText(sent: Pick<AppliedSentMarker, "company" | "date_
  */
 /** Lowongan yang dulu dilamar, bila penulisannya membantu pengguna mengenalinya. */
 function priorDetail(sent: AppliedSentMarker): string | null {
+  // Judul lowongan lama.
   const title = sent.prior_title?.trim();
+  // Tanpa judul: tidak ada detail.
   if (!title) return null;
+  // Perusahaan lowongan lama.
   const prior = sent.prior_company?.trim();
+  // Dianggap nama sama bila kosong atau sama dengan perusahaan di kartu.
   const sameName = !prior || prior.toLowerCase() === sent.company.trim().toLowerCase();
+  // Detail dengan atau tanpa nama perusahaan.
   return sameName ? `Lowongan yang dilamar: ${title}.` : `Lowongan yang dilamar: ${title} di ${prior}.`;
 }
 
@@ -310,9 +331,9 @@ function priorDetail(sent: AppliedSentMarker): string | null {
  * dan kamus ini lupa diisi, TypeScript langsung menolak saat kompilasi.
  */
 export const APPLIED_STAGE_TEXT: Record<AppliedStage, string> = {
-  pending_approval: "Menunggu persetujuanmu",
-  ready: "Lamaran siap dikirim, belum terkirim",
-  draft: "Draf sudah dibuat, belum diajukan",
+  pending_approval: "Menunggu persetujuanmu", // teks tahap menunggu persetujuan
+  ready: "Lamaran siap dikirim, belum terkirim", // teks tahap siap dikirim
+  draft: "Draf sudah dibuat, belum diajukan", // teks tahap draf
 };
 
 /**
@@ -321,9 +342,9 @@ export const APPLIED_STAGE_TEXT: Record<AppliedStage, string> = {
  * yang memakainya. Tipe `to` dibatasi ke dua rute ini agar tidak ada typo path.
  */
 const PROGRESS_LINK: Record<AppliedStage, { to: "/approvals" | "/applications"; label: string }> = {
-  pending_approval: { to: "/approvals", label: "Buka Persetujuan" },
-  ready: { to: "/approvals", label: "Lihat di Persetujuan" },
-  draft: { to: "/applications", label: "Lihat draf di Lamaran Saya" },
+  pending_approval: { to: "/approvals", label: "Buka Persetujuan" }, // tautan ke halaman Persetujuan
+  ready: { to: "/approvals", label: "Lihat di Persetujuan" }, // tautan ke halaman Persetujuan
+  draft: { to: "/applications", label: "Lihat draf di Lamaran Saya" }, // tautan ke halaman Lamaran Saya
 };
 
 /*
@@ -336,15 +357,16 @@ const PROGRESS_LINK: Record<AppliedStage, { to: "/approvals" | "/applications"; 
  *   perusahaan") bertentangan dengan aturan baru, jadi sebaiknya dibaca sebagai peninggalan.
  */
 export const SAME_JOB_REASON =
-  "Lamaran ke lowongan ini sudah terkirim. Applify tidak mengirim dua kali ke lowongan yang sama, jadi kuota AI tidak dipakai.";
+  "Lamaran ke lowongan ini sudah terkirim. Applify tidak mengirim dua kali ke lowongan yang sama, jadi kuota AI tidak dipakai."; // isi alasan: tidak mengirim dua kali ke lowongan yang sama
+// Alasan tombol dinonaktifkan untuk perusahaan yang sama.
 export const SAME_COMPANY_REASON =
-  "Applify hanya mengirim satu lamaran per perusahaan agar tidak dobel. Draf untuk lowongan ini akan ditolak saat disetujui, jadi kuota AI tidak dipakai.";
+  "Applify hanya mengirim satu lamaran per perusahaan agar tidak dobel. Draf untuk lowongan ini akan ditolak saat disetujui, jadi kuota AI tidak dipakai."; // isi alasan: satu lamaran per perusahaan
 // SAME_COMPANY_WARNING (dijelaskan di atas penanda STATUS agar penanda tetap menempel di kodenya): kalimat peringatan
 // kuning yang TIDAK memblokir. Tampil saat perusahaan sama pernah dilamar tetapi posisinya berbeda (blocks_apply false).
 // Kalau diubah: hanya mengubah teks; perilaku tombol ditentukan di appliedView.
 // STATUS UAT-065: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E BELUM
 export const SAME_COMPANY_WARNING =
-  "Kamu sudah pernah melamar posisi lain di perusahaan ini. Selama posisinya berbeda, kamu tetap boleh melamar.";
+  "Kamu sudah pernah melamar posisi lain di perusahaan ini. Selama posisinya berbeda, kamu tetap boleh melamar."; // isi peringatan: posisi berbeda tetap boleh dilamar
 /** Teks tombol saat sudah ada draf atau persetujuan berjalan: pengguna melanjutkan, bukan membuat draf baru. */
 export const CONTINUE_APPLICATION_LABEL = "Lanjutkan lamaran";
 
@@ -372,6 +394,7 @@ export function appliedView(status: JobAppliedStatus | null | undefined): Applie
   // Dua keadaan "tidak ada apa-apa": status tidak ada, atau ada tetapi dua penandanya kosong.
   if (!status || (!status.sent && !status.in_progress)) return EMPTY_APPLIED_VIEW;
 
+  // Wadah lencana.
   const badges: AppliedBadge[] = [];
   // Destructuring dengan ganti nama: ambil `sent` apa adanya, dan `in_progress` ditampung sebagai variabel `progress`.
   const { sent, in_progress: progress } = status;
@@ -379,10 +402,11 @@ export function appliedView(status: JobAppliedStatus | null | undefined): Applie
   // `sent?.kind`: tanda tanya titik = jika sent null, hasilnya undefined (tidak melempar galat), jadi dua cabang di
   // bawah otomatis dilewati.
   if (sent?.kind === "same_job") {
-    badges.push({ tone: "sent", text: sentJobText(sent), detail: null, link: null });
-  } else if (sent?.kind === "same_company") {
-    badges.push({ tone: "company", text: sentCompanyText(sent), detail: priorDetail(sent), link: null });
+    badges.push({ tone: "sent", text: sentJobText(sent), detail: null, link: null }); // lencana: sudah dilamar ke lowongan ini
+  } else if (sent?.kind === "same_company") { // perusahaan sama
+    badges.push({ tone: "company", text: sentCompanyText(sent), detail: priorDetail(sent), link: null }); // lencana: sudah melamar ke perusahaan ini
   }
+  // Ada lamaran berjalan: tambahkan lencana progres.
   if (progress) {
     // Kurung siku pada objek kamus = mencari nilai berdasar kunci, seperti $arr[$stage] di PHP.
     badges.push({ tone: "progress", text: APPLIED_STAGE_TEXT[progress.stage], detail: null, link: PROGRESS_LINK[progress.stage] });
@@ -390,28 +414,30 @@ export function appliedView(status: JobAppliedStatus | null | undefined): Applie
 
   // `let` karena nilainya bisa diganti di percabangan di bawah; defaultnya = tombol bawaan yang aktif.
   let applyLabel: string | null = null;
-  let applyDisabled = false;
-  let applyReason: string | null = null;
-  let warning: string | null = null;
+  let applyDisabled = false; // tombol aktif di awal
+  let applyReason: string | null = null; // tanpa alasan di awal
+  let warning: string | null = null; // tanpa peringatan di awal
 
+  // Sudah terkirim dan server menyatakan tombol harus diblokir: matikan tombol.
   if (sent && status.blocks_apply) {
     // Server menyatakan draf baru PASTI ditolak saat Setujui, jadi nonaktifkan tombol agar kuota AI tidak terbuang.
     applyDisabled = true;
-    applyLabel = sent.kind === "same_job" ? "Sudah dilamar" : "Perusahaan sudah dilamar";
-    applyReason = sent.kind === "same_job" ? SAME_JOB_REASON : SAME_COMPANY_REASON;
-  } else if (sent?.kind === "same_company") {
+    applyLabel = sent.kind === "same_job" ? "Sudah dilamar" : "Perusahaan sudah dilamar"; // label tombol sesuai jenis penanda
+    applyReason = sent.kind === "same_job" ? SAME_JOB_REASON : SAME_COMPANY_REASON; // alasan sesuai jenis penanda
+  } else if (sent?.kind === "same_company") { // perusahaan sama tetapi tidak memblokir: cukup peringatan
     // Perusahaan sama tetapi posisi lain: tidak memblokir, cukup diberi peringatan.
     warning = SAME_COMPANY_WARNING;
   }
   // Draf atau persetujuan yang sudah ada dibuka kembali (jendela menampilkan draf yang ada tanpa memakai kuota).
   if (!applyDisabled && progress) applyLabel = CONTINUE_APPLICATION_LABEL;
 
+  // Kembalikan tampilan lengkap.
   return { badges, applyLabel, applyDisabled, applyReason, warning };
 }
 
 /** Pesan saat penanda gagal dimuat: tidak adanya penanda tidak boleh dibaca sebagai "belum dilamar". */
 export const APPLIED_LOAD_ERROR =
-  "Penanda lowongan yang sudah dilamar belum bisa dimuat, jadi lowongan tanpa penanda belum tentu belum dilamar. Server tetap menolak lamaran ganda saat Setujui.";
+  "Penanda lowongan yang sudah dilamar belum bisa dimuat, jadi lowongan tanpa penanda belum tentu belum dilamar. Server tetap menolak lamaran ganda saat Setujui."; // isi pesan: tidak ada penanda tidak berarti belum dilamar
 
 // APPLIED_LOAD_ERROR dipakai routes/jobs.tsx (fungsi loadApplied, blok catch) saat getAppliedStatus melempar galat.
 // Penanda lama tetap dipertahankan di layar; pesan ini hanya memperingatkan bahwa daftar mungkin belum lengkap.

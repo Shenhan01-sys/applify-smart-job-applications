@@ -75,18 +75,18 @@ export const SAVED_JOB_UNKNOWN = "Tidak diketahui";
 // tipenya sebelum dipakai. Nama field mengikuti kolom tabel `jobs`.
 /** Bagian baris lowongan yang dibaca; cocok dengan JobData dan dengan baris mentah dari tabel `jobs`. */
 export interface SavedJobSource {
-  id?: unknown;
-  title?: unknown;
-  company?: unknown;
-  platform_source?: unknown;
-  external_url?: unknown;
-  location?: unknown;
-  type?: unknown;
-  requirements?: unknown;
-  salary_min?: unknown;
-  salary_max?: unknown;
-  salary_currency?: unknown;
-  salary_period?: unknown;
+  id?: unknown; // id lowongan
+  title?: unknown; // judul
+  company?: unknown; // nama perusahaan
+  platform_source?: unknown; // sumber platform
+  external_url?: unknown; // tautan lowongan
+  location?: unknown; // lokasi
+  type?: unknown; // jenis pekerjaan
+  requirements?: unknown; // daftar syarat
+  salary_min?: unknown; // gaji minimum
+  salary_max?: unknown; // gaji maksimum
+  salary_currency?: unknown; // mata uang gaji
+  salary_period?: unknown; // periode gaji
 }
 
 /**
@@ -95,16 +95,16 @@ export interface SavedJobSource {
  * Kolom lain (is_blind, is_golden_window, notes, saved_at) tidak ada di sini karena memakai nilai bawaan database.
  */
 export interface SavedJobRow {
-  user_id: string;
-  job_id: string;
-  company_name: string;
-  role_title: string;
-  platform: string;
-  job_url: string | null;
-  salary_range: string | null;
-  location: string | null;
-  job_type: string | null;
-  requirements: string[] | null;
+  user_id: string; // id pengguna
+  job_id: string; // id lowongan
+  company_name: string; // nama perusahaan
+  role_title: string; // judul posisi
+  platform: string; // nama platform
+  job_url: string | null; // tautan lowongan
+  salary_range: string | null; // rentang gaji sebagai teks
+  location: string | null; // lokasi
+  job_type: string | null; // jenis pekerjaan (sesuai batasan database)
+  requirements: string[] | null; // daftar syarat
 }
 
 // JOB_TYPE_CHECK : kamus (objek) dari tipe pekerjaan huruf kecil di tabel `jobs` ke ejaan persis yang diminta CHECK di
@@ -112,10 +112,10 @@ export interface SavedJobRow {
 // Kalau diubah: nilai di kanan WAJIB sama dengan daftar di CHECK database; salah ketik berarti INSERT ditolak.
 /** Nilai job_type yang diterima CHECK `saved_jobs_job_type_check`, dengan kunci jobs.type huruf kecil. */
 const JOB_TYPE_CHECK: Record<string, string> = {
-  "full-time": "Full-time",
-  "part-time": "Part-time",
-  contract: "Contract",
-  internship: "Internship",
+  "full-time": "Full-time", // nilai yang diterima database untuk full-time
+  "part-time": "Part-time", // nilai yang diterima database untuk part-time
+  contract: "Contract", // nilai yang diterima database untuk kontrak
+  internship: "Internship", // nilai yang diterima database untuk magang
 };
 
 /*
@@ -124,7 +124,7 @@ const JOB_TYPE_CHECK: Record<string, string> = {
  * is_string($v) ? trim($v) : ''. Dipakai oleh required, optional, savedJobType, dan savedJobPlatform.
  */
 function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+  return typeof value === "string" ? value.trim() : ""; // teks tanpa spasi tepi, selain teks menjadi kosong
 }
 
 /*
@@ -133,7 +133,7 @@ function text(value: unknown): string {
  */
 /** Teks tidak kosong atau pengganti. Dipakai untuk kolom NOT NULL, supaya tidak pernah null atau kosong. */
 function required(value: unknown): string {
-  return text(value) || SAVED_JOB_UNKNOWN;
+  return text(value) || SAVED_JOB_UNKNOWN; // teks wajib: bila kosong pakai Tidak diketahui
 }
 
 /*
@@ -142,7 +142,7 @@ function required(value: unknown): string {
  */
 /** Teks tidak kosong atau null. Dipakai untuk kolom yang boleh kosong. */
 function optional(value: unknown): string | null {
-  return text(value) || null;
+  return text(value) || null; // teks opsional: bila kosong menjadi null
 }
 
 /*
@@ -161,8 +161,8 @@ function optional(value: unknown): string | null {
  * karena kolomnya boleh kosong dan lebih baik kosong daripada membuat seluruh simpanan ditolak.
  */
 export function savedJobType(type: unknown): string | null {
-  const key = text(type).toLowerCase().replace(/[\s_]+/g, "-");
-  return JOB_TYPE_CHECK[key] ?? null;
+  const key = text(type).toLowerCase().replace(/[\s_]+/g, "-"); // kunci huruf kecil dengan tanda hubung
+  return JOB_TYPE_CHECK[key] ?? null; // nilai yang cocok, null bila tidak dikenal
 }
 
 /*
@@ -173,8 +173,8 @@ export function savedJobType(type: unknown): string | null {
  */
 /** Nama sumber untuk kolom platform: label tampilan (JobStreet), atau pengganti bila sumbernya tidak ada. */
 export function savedJobPlatform(source: unknown): string {
-  const raw = text(source);
-  return raw ? platformLabel(raw) : SAVED_JOB_UNKNOWN;
+  const raw = text(source); // sumber tanpa spasi tepi
+  return raw ? platformLabel(raw) : SAVED_JOB_UNKNOWN; // label platform, atau Tidak diketahui
 }
 
 /*
@@ -196,19 +196,19 @@ export function savedJobPlatform(source: unknown): string {
  */
 /** Baris yang dimasukkan ke `saved_jobs` saat pengguna menyimpan lowongan. */
 export function buildSavedJobRow(userId: string, job: SavedJobSource, jobId: string = String(job.id ?? "")): SavedJobRow {
-  const requirements = Array.isArray(job.requirements)
-    ? job.requirements.filter((r): r is string => typeof r === "string" && r.trim() !== "").map((r) => r.trim())
-    : [];
-  return {
-    user_id: userId,
-    job_id: jobId,
-    company_name: required(job.company),
-    role_title: required(job.title),
-    platform: savedJobPlatform(job.platform_source),
-    job_url: optional(job.external_url),
-    salary_range: salaryText(job),
-    location: optional(job.location),
-    job_type: savedJobType(job.type),
-    requirements: requirements.length > 0 ? requirements : null,
+  const requirements = Array.isArray(job.requirements) // ambil hanya syarat berupa teks tidak kosong
+    ? job.requirements.filter((r): r is string => typeof r === "string" && r.trim() !== "").map((r) => r.trim()) // rapikan tiap syarat
+    : []; // bukan array: kosong
+  return { // baris siap disimpan
+    user_id: userId, // pemilik baris
+    job_id: jobId, // lowongan asal
+    company_name: required(job.company), // perusahaan (wajib)
+    role_title: required(job.title), // posisi (wajib)
+    platform: savedJobPlatform(job.platform_source), // nama platform
+    job_url: optional(job.external_url), // tautan lowongan (opsional)
+    salary_range: salaryText(job), // rentang gaji sebagai teks
+    location: optional(job.location), // lokasi (opsional)
+    job_type: savedJobType(job.type), // jenis pekerjaan (null bila tidak cocok batasan)
+    requirements: requirements.length > 0 ? requirements : null, // null bila daftar syarat kosong
   };
 }

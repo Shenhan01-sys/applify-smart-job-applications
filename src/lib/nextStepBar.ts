@@ -48,10 +48,10 @@ import type { Checklist, ChecklistStep } from "./onboardingChecklist.ts";
  * `showButton` (tombol tujuan ditampilkan atau tidak).
  */
 export interface NextStepBarState {
-  step: ChecklistStep;
+  step: ChecklistStep; // langkah checklist berikutnya
   /** Nomor langkah, mulai 1. */
   number: number;
-  total: number;
+  total: number; // jumlah seluruh langkah
   /** false bila pengguna sudah berada di halaman tujuan langkah itu: cukup teksnya, tanpa tombol. */
   showButton: boolean;
 }
@@ -68,7 +68,7 @@ export const NEXT_STEP_HIDDEN_PATHS: readonly string[] = ["/dashboard"];
  * Kalau diubah: tanpa garis miring itu, rute yang hanya berawalan sama ikut dianggap cocok.
  */
 function onPath(path: string, to: string): boolean {
-  return path === to || path.startsWith(`${to}/`);
+  return path === to || path.startsWith(`${to}/`); // path sama atau di bawahnya
 }
 
 /**
@@ -92,15 +92,15 @@ function onPath(path: string, to: string): boolean {
  * checklist di Beranda.
  */
 export function nextStepBarState(checklist: Checklist | null, path: string, hiddenStepId: string | null): NextStepBarState | null {
-  if (!checklist || checklist.complete || !checklist.next) return null;
-  if (NEXT_STEP_HIDDEN_PATHS.some((p) => onPath(path, p))) return null;
-  const step = checklist.next;
-  if (hiddenStepId === step.id) return null;
-  return {
-    step,
-    number: checklist.steps.findIndex((s) => s.id === step.id) + 1,
-    total: checklist.total,
-    showButton: !onPath(path, step.to),
+  if (!checklist || checklist.complete || !checklist.next) return null; // tanpa checklist, sudah lengkap, atau tanpa langkah berikutnya: bar disembunyikan
+  if (NEXT_STEP_HIDDEN_PATHS.some((p) => onPath(path, p))) return null; // halaman yang tidak menampilkan bar
+  const step = checklist.next; // langkah berikutnya
+  if (hiddenStepId === step.id) return null; // pengguna sudah menutup bar untuk langkah ini
+  return { // keadaan bar
+    step, // langkah yang ditampilkan
+    number: checklist.steps.findIndex((s) => s.id === step.id) + 1, // nomor langkah (mulai 1)
+    total: checklist.total, // jumlah langkah
+    showButton: !onPath(path, step.to), // tombol hanya tampil bila pengguna belum di halaman tujuan langkah
   };
 }
 
@@ -121,6 +121,6 @@ export function nextStepBarState(checklist: Checklist | null, path: string, hidd
  * tampil (di sanalah langkah itu biasanya diselesaikan, mis. unggah CV di Profil). Review sesi utama REQ-053.
  */
 export function shouldRefreshChecklist(previousPath: string | null, path: string, shownStepTo: string | null): boolean {
-  if (!previousPath || !shownStepTo || previousPath === path) return false;
-  return onPath(previousPath, shownStepTo) && !onPath(path, shownStepTo);
+  if (!previousPath || !shownStepTo || previousPath === path) return false; // tanpa halaman sebelumnya, tanpa langkah, atau halaman sama: bukan perpindahan
+  return onPath(previousPath, shownStepTo) && !onPath(path, shownStepTo); // baru meninggalkan halaman tujuan langkah
 }

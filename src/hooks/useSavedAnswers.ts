@@ -59,7 +59,7 @@ import { AnswersTableMissingError, listAnswers, type SavedAnswer } from "@/servi
 export interface SavedAnswersState {
   /** Jawaban tersimpan milik pengguna; null selama belum dimuat atau bila muatannya milik percobaan sebelumnya. */
   rows: SavedAnswer[] | null;
-  tableMissing: boolean;
+  tableMissing: boolean; // true bila tabel jawaban tersimpan belum ada di database (migrasinya belum dijalankan)
 }
 
 /**
@@ -109,26 +109,29 @@ export function useSavedAnswers(enabled: boolean, reloadKey: string): SavedAnswe
     // `.then(...).catch(...)` = Promise (padanan "callback sukses" dan "callback gagal"). Sama maksudnya dengan
     // try/catch di sekitar `await`, hanya ditulis dengan rantai.
     listAnswers()
-      .then((rows) => {
+      .then((rows) => { // sukses: rows = daftar jawaban tersimpan dari server
         // Sukses: simpan daftar dan catat milik percobaan mana (`key`). Hanya bila efek ini belum diganti.
         if (alive) setState({ rows, tableMissing: false, key: reloadKey });
       })
-      .catch((err) => {
+      .catch((err) => { // gagal: err = galat dari pemanggilan
+        // Efek sudah diganti atau komponen sudah dilepas: abaikan jawaban terlambat ini.
         if (!alive) return;
         // `instanceof` memeriksa apakah galat ini objek dari kelas `AnswersTableMissingError`. Bila ya, tabel belum dimigrasi:
         // kembalikan daftar kosong dan tandai `tableMissing: true` supaya antarmuka bisa menjelaskannya.
         if (err instanceof AnswersTableMissingError) setState({ rows: [], tableMissing: true, key: reloadKey });
-        else {
+        else { // galat jenis lain
           // Galat lain (jaringan, izin, dsb.): jangan ganggu pengguna. Catat di konsol, lalu anggap daftar kosong.
           console.warn("[agentQuestions] jawaban tersimpan belum bisa dimuat:", err);
+          // Anggap daftar kosong, tabel dianggap ada.
           setState({ rows: [], tableMissing: false, key: reloadKey });
         }
       });
     // Fungsi pembersih: React memanggilnya sebelum efek berikutnya berjalan dan saat komponen dilepas.
     return () => {
+      // Tandai efek ini tidak berlaku lagi, jadi jawaban yang datang sesudahnya diabaikan.
       alive = false;
     };
-  }, [enabled, reloadKey]);
+  }, [enabled, reloadKey]); // efek jalan ulang bila `enabled` atau `reloadKey` berubah
   // Penjaga terakhir: data hanya diberikan bila memang milik `reloadKey` saat ini. Bila tidak (mis. percobaan baru
   // belum selesai dimuat), kembalikan `rows: null` sehingga data percobaan sebelumnya tidak tampil keliru.
   // Operator `? :` = ternary (seperti `@if ... @else` satu baris).

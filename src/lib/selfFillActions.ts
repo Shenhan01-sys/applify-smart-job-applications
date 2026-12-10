@@ -37,8 +37,8 @@
 //   sendiri (dikurangi yang jawabannya sudah tersimpan); `PanelInput` dan `StatusActionId`: tipe masukan dan tipe id tombol.
 // STATUS UAT-055: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat055ElevenLabsCard.test.ts) | E2E BELUM
 import { isAgentApplyBusy } from "./agentApplyStatus.ts";
-import { questionsToAnswer } from "./formQuestions.ts";
-import { panelActions, questionsWithOwnForm, type PanelInput, type StatusActionId } from "./outcomeActions.ts";
+import { questionsToAnswer } from "./formQuestions.ts"; // soal yang masih harus dijawab pengguna
+import { panelActions, questionsWithOwnForm, type PanelInput, type StatusActionId } from "./outcomeActions.ts"; // aksi kartu menurut tahap dan status
 
 /**
  * Kartu yang memberi tahu pengguna "lengkapi langsung di tab lowongan lalu kirim" (log Ekstensi Browser terisi sebagian,
@@ -69,9 +69,9 @@ import { panelActions, questionsWithOwnForm, type PanelInput, type StatusActionI
  * muncul untuk persetujuan yang belum disetujui.
  */
 export function canFinishByHand(input: PanelInput): boolean {
-  const { stage, row } = input;
-  if (stage !== "needs_action" || input.approvalStatus !== "approved" || !row) return false;
-  if (isAgentApplyBusy(row, input.now)) return false;
+  const { stage, row } = input; // tahap dan baris agen
+  if (stage !== "needs_action" || input.approvalStatus !== "approved" || !row) return false; // hanya tahap butuh tindakan dengan persetujuan disetujui dan baris agen ada
+  if (isAgentApplyBusy(row, input.now)) return false; // agen masih sibuk: jangan tawarkan isi sendiri
   // STATUS REQ-056: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/req056WorkerFallback.test.ts) | E2E BELUM
   // Agen server gagal dan ekstensi tidak tersambung: kartu tetap menawarkan "Sudah terkirim" bagi yang mengirim sendiri.
   if (row.handoff_reason === "worker_failed" && row.handoff_skipped === "extension_not_connected") return true;
@@ -80,11 +80,11 @@ export function canFinishByHand(input: PanelInput): boolean {
   // STATUS UAT-067: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/uat067WorkerAnsweredKeys.test.ts) | E2E BELUM
   // Semua pertanyaan terbuka sudah dijawab tetapi tetap tidak terisi: kartu "Isi sendiri di halaman lowongan", juga pada log worker.
   const onlyAnsweredLeftAny = questionsToAnswer(row).length > 0 && questionsWithOwnForm(row, input.answeredKeys).length === 0;
-  if (row.channel !== "extension") return onlyAnsweredLeftAny;
-  const partlyFilled = row.log_status === "incomplete" && row.reason === "partly_filled" && (row.remaining_required?.length ?? 0) > 0;
+  if (row.channel !== "extension") return onlyAnsweredLeftAny; // bukan jalur Ekstensi: hanya bila tersisa soal yang sudah dijawab
+  const partlyFilled = row.log_status === "incomplete" && row.reason === "partly_filled" && (row.remaining_required?.length ?? 0) > 0; // Ekstensi mengisi sebagian dan masih ada isian wajib tersisa
   // Semua pertanyaan terbuka sudah dijawab sebelum percobaan ini tetapi tetap tidak terisi: tidak ada kolom jawaban lagi.
   const onlyAnsweredLeft = questionsToAnswer(row).length > 0 && questionsWithOwnForm(row, input.answeredKeys).length === 0;
-  return partlyFilled || onlyAnsweredLeft;
+  return partlyFilled || onlyAnsweredLeft; // isi sendiri bila sebagian terisi atau tersisa soal yang sudah dijawab
 }
 
 /**
@@ -104,10 +104,10 @@ export function canFinishByHand(input: PanelInput): boolean {
  * Kalau diubah: mengganti urutan sisip memindahkan posisi tombol; menghapus pemeriksaan "confirm_sent" yang sudah ada membuat tombol ganda.
  */
 export function cardActions(input: PanelInput): StatusActionId[] {
-  const actions = panelActions(input);
-  if (actions.includes("confirm_sent") || !canFinishByHand(input)) return actions;
-  const next = [...actions];
-  const at = next.indexOf("close");
-  next.splice(at >= 0 ? at : next.length, 0, "confirm_sent");
-  return next;
+  const actions = panelActions(input); // aksi dasar dari panel hasil
+  if (actions.includes("confirm_sent") || !canFinishByHand(input)) return actions; // sudah ada aksi konfirmasi kirim, atau tidak perlu isi sendiri: aksi dasar
+  const next = [...actions]; // salin daftar aksi
+  const at = next.indexOf("close"); // posisi aksi tutup
+  next.splice(at >= 0 ? at : next.length, 0, "confirm_sent"); // sisipkan konfirmasi kirim sebelum tutup (atau di akhir)
+  return next; // kembalikan daftar aksi
 }

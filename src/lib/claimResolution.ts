@@ -63,8 +63,8 @@ export type ClaimResolveFailureKind = "in_progress" | "already_done" | "other";
  * `message` sudah berbahasa Indonesia dan siap tampil.
  */
 export interface ClaimResolveFailure {
-  kind: ClaimResolveFailureKind;
-  message: string;
+  kind: ClaimResolveFailureKind; // jenis kegagalan
+  message: string; // pesan untuk pengguna
 }
 
 /**
@@ -92,15 +92,18 @@ const ALREADY_DONE_CODES = new Set(["already_resolved", "already_logged", "claim
  * pengiriman masih berjalan sehingga pengguna bisa membuat lamaran ganda.
  */
 export function classifyClaimResolveError(err: unknown, fallback: string): ClaimResolveFailure {
+  // Bongkar galat menjadi status, code, dan lainnya.
   const parsed = parseApiError(err);
   // 409 Conflict: server menolak karena keadaan klaim, bukan karena galat teknis.
   if (parsed.status === 409) {
+    // Kode claim_in_progress: pengiriman masih berjalan.
     if (parsed.code === "claim_in_progress") return { kind: "in_progress", message: describeApiError(err, fallback) };
     // `parsed.code &&` memastikan code bukan undefined sebelum dipakai di `.has()` (kebutuhan tipe TypeScript).
     if (parsed.code && ALREADY_DONE_CODES.has(parsed.code)) {
-      return { kind: "already_done", message: describeApiError(err, fallback) };
+      return { kind: "already_done", message: describeApiError(err, fallback) }; // kode yang berarti klaim sudah selesai sebelumnya
     }
   }
+  // Selain itu: galat umum.
   return { kind: "other", message: describeApiError(err, fallback) };
 }
 
@@ -118,9 +121,11 @@ export function classifyClaimResolveError(err: unknown, fallback: string): Claim
  */
 /** Keadaan banner sesudah dua status klaim: hanya `locked_stuck` tanpa log kirim yang menampilkan tombol pemulihan. */
 export function shouldShowLockedClaimBanner(
-  claimState: string | null | undefined,
-  logStatus: string | null | undefined,
-): boolean {
+  claimState: string | null | undefined, // status klaim
+  logStatus: string | null | undefined, // status log agen terbaru
+): boolean { // hasil true bila banner tampil
+  // Hanya klaim terkunci macet (locked_stuck) yang memunculkan banner.
   if (claimState !== "locked_stuck") return false;
+  // Tidak tampil bila log sudah sukses atau kirim belum terkonfirmasi (keduanya punya tampilan sendiri).
   return logStatus !== "success" && logStatus !== "submit_unverified";
 }

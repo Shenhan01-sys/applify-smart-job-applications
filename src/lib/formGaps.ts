@@ -102,9 +102,9 @@ export type FormGaps = {
 export type ApplyAttempt = {
   /** application_logs.status: ready, incomplete, success, atau nilai lain yang ditulis worker. */
   status: string;
-  at: string;
-  reason: string | null;
-  fieldsFilled: number | null;
+  at: string; // waktu log percobaan
+  reason: string | null; // alasan berhenti
+  fieldsFilled: number | null; // jumlah isian yang terisi
   /** details.application_status: "ready", "submitted", atau "unchanged"; null pada log lama. */
   applicationStatus: string | null;
   /** details.queue_job_id: id baris automation_queue yang menjalankan percobaan ini; null pada log lama. */
@@ -152,11 +152,17 @@ export const MAX_GAP_LABEL_LENGTH = 400;
  */
 /** Label sepanjang-panjangnya `max` karakter. Yang lebih panjang dipotong di batas kata dan diakhiri "…", tidak di tengah kata. */
 export function shortenGapLabel(label: string, max: number = MAX_GAP_LABEL_LENGTH): string {
+  // Rapikan label.
   const text = label.trim();
+  // Cukup pendek: apa adanya.
   if (text.length <= max) return text;
+  // Ruang yang tersedia: max dikurangi 1 (untuk tanda "…").
   const room = text.slice(0, max - 1);
+  // Posisi spasi terakhir di ruang itu.
   const lastSpace = room.lastIndexOf(" ");
+  // Potong di spasi bila cukup jauh (lebih dari 60% batas), selain itu potong paksa.
   const cut = lastSpace > max * 0.6 ? room.slice(0, lastSpace) : room;
+  // Buang tanda baca di ujung lalu tambahkan "…".
   return `${cut.trimEnd().replace(/[,;:.\-]+$/, "")}…`;
 }
 
@@ -176,17 +182,28 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
  * Efek samping: tidak ada.
  */
 function cleanRemaining(value: unknown): string[] {
+  // Bukan array: kosong.
   if (!Array.isArray(value)) return [];
+  // Himpunan label (cegah duplikat).
   const seen = new Set<string>();
+  // Wadah hasil.
   const out: string[] = [];
+  // Telusuri tiap butir.
   for (const item of value) {
+    // Lewati yang bukan teks.
     if (typeof item !== "string") continue;
+    // Rapikan dan pendekkan label.
     const label = shortenGapLabel(item);
+    // Lewati label kosong atau duplikat.
     if (!label || seen.has(label)) continue;
+    // Catat.
     seen.add(label);
+    // Simpan.
     out.push(label);
+    // Berhenti bila mencapai batas (20).
     if (out.length >= MAX_GAP_ITEMS) break;
   }
+  // Kembalikan daftar.
   return out;
 }
 
@@ -196,12 +213,19 @@ function cleanRemaining(value: unknown): string[] {
  * Kalau diubah: null dan false sengaja dibedakan; menjadikannya sama membuat log lama tampak "CV tidak terlampir".
  */
 function cvAttachedFrom(details: Record<string, unknown>): boolean | null {
+  // Rincian jumlah isian per jenis.
   const kinds = details.fields_by_kind;
+  // Bukan objek: tidak tahu.
   if (!isRecord(kinds)) return null;
+  // Jumlah isian berjenis unggah.
   const upload = kinds.upload;
+  // Bukan angka terhingga: tidak tahu.
   if (typeof upload !== "number" || !Number.isFinite(upload)) return null;
+  // Ada unggahan: CV terlampir.
   if (upload > 0) return true;
+  // Nol unggahan: CV tidak terlampir.
   if (upload === 0) return false;
+  // Selain itu: tidak tahu.
   return null;
 }
 
@@ -211,8 +235,11 @@ function cvAttachedFrom(details: Record<string, unknown>): boolean | null {
  * `r || null`: teks kosong ("") dianggap false sehingga hasilnya null.
  */
 function cleanReason(value: unknown): string | null {
+  // Bukan teks: null.
   if (typeof value !== "string") return null;
+  // Potong 40 karakter.
   const r = value.trim().slice(0, 40);
+  // Kosong: null.
   return r || null;
 }
 
@@ -221,11 +248,13 @@ function cleanReason(value: unknown): string | null {
  * dibulatkan ke bawah (`Math.floor`). Selain itu null (bedakan dari 0 yang valid).
  */
 function cleanCount(value: unknown): number | null {
+  // Angka terhingga dan tidak negatif dibulatkan ke bawah; selain itu null.
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }
 
 /** Membersihkan id teks (mis. queue_job_id): trim, maksimal 80 karakter, kosong atau bukan teks menjadi null. */
 function cleanId(value: unknown): string | null {
+  // Teks tidak kosong dipotong 80 karakter; selain itu null.
   return typeof value === "string" && value.trim() ? value.trim().slice(0, 80) : null;
 }
 
@@ -244,21 +273,31 @@ function cleanId(value: unknown): string | null {
  */
 /** Baris log terbaru untuk satu lowongan (kueri sudah mengurutkan terbaru dulu, jadi waktu sama: yang lebih dulu menang). */
 export function newestRow(rows: unknown, jobId: string): Record<string, unknown> | null {
+  // Bukan array atau jobId kosong: null.
   if (!Array.isArray(rows) || typeof jobId !== "string" || !jobId) return null;
+  // Baris terbaru sejauh ini.
   let newest: Record<string, unknown> | null = null;
   // -Infinity: nilai yang lebih kecil dari semua waktu, jadi baris pertama yang valid selalu menjadi calon.
   let newestTime = -Infinity;
+  // Telusuri tiap baris.
   for (const row of rows) {
+    // Lewati baris yang bukan objek atau bukan milik lowongan ini.
     if (!isRecord(row) || row.job_id !== jobId) continue;
+    // Lewati baris tanpa created_at teks.
     if (typeof row.created_at !== "string") continue;
     // Date.parse: teks tanggal ISO menjadi milidetik; NaN bila tidak terbaca.
     const time = Date.parse(row.created_at);
+    // Lewati waktu yang tidak valid.
     if (Number.isNaN(time)) continue;
+    // Lebih baru dari yang tersimpan:
     if (time > newestTime) {
+      // Simpan baris ini.
       newest = row;
+      // Simpan waktunya.
       newestTime = time;
     }
   }
+  // Kembalikan baris terbaru (atau null).
   return newest;
 }
 
@@ -278,16 +317,19 @@ export function newestRow(rows: unknown, jobId: string): Record<string, unknown>
  * percobaan itu (reason, fields_filled) walau tidak ada kekurangan isian yang bisa didaftar.
  */
 export function latestApplyAttempt(rows: unknown, jobId: string): ApplyAttempt | null {
+  // Baris log terbaru.
   const newest = newestRow(rows, jobId);
+  // Tidak ada: null.
   if (!newest) return null;
+  // Rincian log bila objek.
   const details = isRecord(newest.details) ? newest.details : {};
   return {
-    status: typeof newest.status === "string" ? newest.status : "",
-    at: newest.created_at as string,
-    reason: cleanReason(details.reason),
-    fieldsFilled: cleanCount(details.fields_filled),
-    applicationStatus: cleanReason(details.application_status),
-    queueJobId: cleanId(details.queue_job_id),
+    status: typeof newest.status === "string" ? newest.status : "", // status log
+    at: newest.created_at as string, // waktu log
+    reason: cleanReason(details.reason), // alasan berhenti
+    fieldsFilled: cleanCount(details.fields_filled), // jumlah isian terisi
+    applicationStatus: cleanReason(details.application_status), // status lamaran
+    queueJobId: cleanId(details.queue_job_id), // id tugas antrean
   };
 }
 
@@ -317,13 +359,18 @@ export function latestApplyAttempt(rows: unknown, jobId: string): ApplyAttempt |
  * "Lamaran ke-N dari M", lib/applicationCards.ts).
  */
 export function attemptForApplication(
-  attempt: ApplyAttempt | null | undefined,
-  application: { created_at?: unknown } | null | undefined,
-): ApplyAttempt | undefined {
+  attempt: ApplyAttempt | null | undefined, // percobaan terbaru
+  application: { created_at?: unknown } | null | undefined, // lamaran yang dibandingkan
+): ApplyAttempt | undefined { // hasil: percobaan atau undefined
+  // Data tidak lengkap: tidak ada.
   if (!attempt || !application || typeof application.created_at !== "string") return undefined;
+  // Waktu percobaan.
   const made = Date.parse(attempt.at);
+  // Waktu lamaran dibuat.
   const created = Date.parse(application.created_at);
+  // Waktu tidak valid: tidak ada.
   if (Number.isNaN(made) || Number.isNaN(created)) return undefined;
+  // Percobaan dihitung bila terjadi sesudah atau saat lamaran dibuat; log lama dari lamaran sebelumnya diabaikan.
   return made >= created ? attempt : undefined;
 }
 
@@ -350,6 +397,7 @@ export function attemptForApplication(
  * tidak dianggap gagal: lebih baik tanpa lencana daripada lencana yang tidak bisa dibuktikan.
  */
 export function needsFillYourself(attempt: ApplyAttempt | null | undefined): boolean {
+  // Perlu diisi sendiri bila log incomplete dan tidak ada isian terisi (alasan no_fields_filled atau jumlahnya 0).
   return !!attempt && attempt.status === "incomplete" && (attempt.reason === REASON_NO_FIELDS_FILLED || attempt.fieldsFilled === 0);
 }
 
@@ -368,7 +416,9 @@ export function needsFillYourself(attempt: ApplyAttempt | null | undefined): boo
  * `fields_filled` apa adanya; 0 pada log yang bukan "incomplete" menjadi null (belum diketahui, tetap "Selesai").
  */
 export function fieldsFilledForQueue(attempt: ApplyAttempt): number | null {
+  // Perlu diisi sendiri: nol isian.
   if (needsFillYourself(attempt)) return 0;
+  // Jumlah 0 diganti null (tidak diketahui); selain itu apa adanya.
   return attempt.fieldsFilled === 0 ? null : attempt.fieldsFilled;
 }
 
@@ -382,8 +432,11 @@ export function fieldsFilledForQueue(attempt: ApplyAttempt): number | null {
  */
 /** Id tugas antrean -> isian terisi (fieldsFilledForQueue), dari percobaan terbaru per lowongan; tugas tanpa log tidak ikut. */
 export function fieldsFilledByQueueJob(attempts: Record<string, ApplyAttempt>): Record<string, number | null> {
+  // Peta hasil: id tugas ke jumlah isian.
   const out: Record<string, number | null> = {};
+  // Isi untuk tiap percobaan yang punya id tugas.
   for (const a of Object.values(attempts)) if (a.queueJobId) out[a.queueJobId] = fieldsFilledForQueue(a);
+  // Kembalikan peta.
   return out;
 }
 
@@ -400,10 +453,13 @@ export function fieldsFilledByQueueJob(attempts: Record<string, ApplyAttempt>): 
  * Panel Antrean Agen memakainya supaya tugas yang sudah terkirim tidak berlabel "belum terkirim" (25 November 2026).
  */
 export function sentQueueJobIds(attempts: Record<string, ApplyAttempt>): Record<string, true> {
+  // Peta hasil: id tugas yang sudah terkirim.
   const out: Record<string, true> = {};
   for (const a of Object.values(attempts)) {
+    // Tandai bila log success atau status lamaran submitted.
     if (a.queueJobId && (a.status === "success" || a.applicationStatus === "submitted")) out[a.queueJobId] = true;
   }
+  // Kembalikan peta.
   return out;
 }
 
@@ -434,17 +490,22 @@ export function sentQueueJobIds(attempts: Record<string, ApplyAttempt>): Record<
 export function latestFormGaps(rows: unknown, jobId: string): FormGaps | null {
   // Langkah 1: hanya percobaan terbaru dengan status "ready" atau "incomplete" yang punya kekurangan untuk ditampilkan.
   const newest = newestRow(rows, jobId);
+  // Hanya log berstatus ready atau incomplete yang punya celah formulir.
   if (!newest || (newest.status !== "ready" && newest.status !== "incomplete")) return null;
 
   // Langkah 2: `details` (jsonb) harus objek; `isRecord` juga mempersempit tipenya untuk baris-baris berikutnya.
   const details = newest.details;
+  // Rincian harus berupa objek.
   if (!isRecord(details)) return null;
+  // Alasan berhenti.
   const reason = cleanReason(details.reason);
+  // Jumlah isian terisi.
   const fieldsFilled = cleanCount(details.fields_filled);
   // Langkah 3: agen tidak mengisi apa pun, jadi tidak ada daftar "sisa"; layar memakai needsFillYourself.
   if (newest.status === "incomplete" && (reason === REASON_NO_FIELDS_FILLED || fieldsFilled === 0)) return null;
   // Langkah 4: label dibersihkan, tanpa duplikat, maksimal 20.
   const remaining = cleanRemaining(details.remaining_required);
+  // Tidak ada label sisa: tidak ada celah.
   if (remaining.length === 0) return null;
 
   // Langkah 5: `newest.created_at as string` aman karena newestRow sudah memastikan created_at bertipe teks.
@@ -465,15 +526,24 @@ export function latestFormGaps(rows: unknown, jobId: string): FormGaps | null {
  */
 /** Kekurangan isian untuk banyak lowongan sekaligus; lowongan tanpa kekurangan tidak ikut di hasil. */
 export function gapsByJob(rows: unknown, jobIds: unknown): Record<string, FormGaps> {
+  // Bukan array: kosong.
   if (!Array.isArray(jobIds)) return {};
+  // Wadah pasangan [id, celah].
   const entries: [string, FormGaps][] = [];
+  // Himpunan id yang sudah diproses.
   const done = new Set<string>();
+  // Telusuri tiap id lowongan.
   for (const id of jobIds) {
+    // Lewati id yang bukan teks, kosong, atau sudah diproses.
     if (typeof id !== "string" || !id || done.has(id)) continue;
+    // Tandai sudah diproses.
     done.add(id);
+    // Celah terbaru lowongan ini.
     const gaps = latestFormGaps(rows, id);
+    // Ada celah: simpan.
     if (gaps) entries.push([id, gaps]);
   }
+  // Ubah pasangan menjadi objek.
   return Object.fromEntries(entries);
 }
 
@@ -484,14 +554,23 @@ export function gapsByJob(rows: unknown, jobIds: unknown): Record<string, FormGa
  */
 /** Percobaan agen terbaru untuk banyak lowongan sekaligus; lowongan tanpa log tidak ikut di hasil. */
 export function attemptsByJob(rows: unknown, jobIds: unknown): Record<string, ApplyAttempt> {
+  // Bukan array: kosong.
   if (!Array.isArray(jobIds)) return {};
+  // Wadah pasangan [id, percobaan].
   const entries: [string, ApplyAttempt][] = [];
+  // Himpunan id yang sudah diproses.
   const done = new Set<string>();
+  // Telusuri tiap id lowongan.
   for (const id of jobIds) {
+    // Lewati id yang bukan teks, kosong, atau sudah diproses.
     if (typeof id !== "string" || !id || done.has(id)) continue;
+    // Tandai sudah diproses.
     done.add(id);
+    // Percobaan terbaru lowongan ini.
     const attempt = latestApplyAttempt(rows, id);
+    // Ada percobaan: simpan.
     if (attempt) entries.push([id, attempt]);
   }
+  // Ubah pasangan menjadi objek.
   return Object.fromEntries(entries);
 }

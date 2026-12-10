@@ -41,21 +41,22 @@ export type PendingEmptyKind = "never_had_any" | "all_checked";
 
 // Bentuk hasil: jenisnya (`kind`, bisa dipakai tes atau gaya tampilan), judul, dan isi kalimat.
 export interface PendingEmptyState {
-  kind: PendingEmptyKind;
-  title: string;
-  body: string;
+  kind: PendingEmptyKind; // jenis keadaan kosong: "never_had_any" (belum pernah punya persetujuan) atau "all_checked" (semua sudah diperiksa)
+  title: string; // judul pendek di kartu kosong
+  body: string; // kalimat penjelas di bawah judul
 }
 
 // Teks untuk pengguna yang belum pernah punya persetujuan. Mengarahkan ke pencarian lowongan.
 export const NEVER_HAD_ANY_TITLE = "Belum ada lamaran yang menunggu persetujuan";
+// Kalimat isi untuk pengguna baru. Nilai string ditulis di baris berikutnya karena panjang.
 export const NEVER_HAD_ANY_BODY =
-  "Jalankan pencarian lowongan dulu. Draf lamaran yang kamu ajukan dari halaman Lowongan akan muncul di sini untuk kamu setujui.";
+  "Jalankan pencarian lowongan dulu. Draf lamaran yang kamu ajukan dari halaman Lowongan akan muncul di sini untuk kamu setujui."; // arahan: jalankan pencarian lowongan dulu, nanti drafnya muncul di halaman ini
 
 // Teks untuk pengguna yang punya riwayat dan tidak ada lagi yang menunggu.
 export const ALL_CHECKED_TITLE = "Semua sudah diperiksa";
 // Di dalam string ini tanda kutip dua ditulis dengan garis miring terbalik di depannya (di-escape) supaya tidak menutup string lebih awal.
 export const ALL_CHECKED_BODY =
-  "Tidak ada lamaran yang menunggu persetujuanmu. Draf baru dari halaman Lowongan (tombol \"Ajukan ke Persetujuan\") muncul di sini.";
+  "Tidak ada lamaran yang menunggu persetujuanmu. Draf baru dari halaman Lowongan (tombol \"Ajukan ke Persetujuan\") muncul di sini."; // arahan: draf baru dari halaman Lowongan akan muncul di sini
 
 /**
  * Memilih teks keadaan kosong.
@@ -64,6 +65,8 @@ export const ALL_CHECKED_BODY =
  */
 /** `historyCount`: jumlah persetujuan di riwayat (disetujui, ditolak, atau kedaluwarsa). */
 export function pendingEmptyState(historyCount: number): PendingEmptyState {
+  // Ada riwayat (historyCount lebih dari 0) berarti pengguna pernah punya persetujuan, jadi tampilkan versi "semua sudah diperiksa".
   if (historyCount > 0) return { kind: "all_checked", title: ALL_CHECKED_TITLE, body: ALL_CHECKED_BODY };
+  // Tidak ada riwayat berarti pengguna baru, jadi tampilkan versi "belum pernah punya" yang mengarahkan ke pencarian lowongan.
   return { kind: "never_had_any", title: NEVER_HAD_ANY_TITLE, body: NEVER_HAD_ANY_BODY };
 }

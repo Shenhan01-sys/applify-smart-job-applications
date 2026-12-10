@@ -86,7 +86,7 @@ export function useIsMobile() {
   // `<boolean | undefined>` = generic TypeScript: state boleh bernilai true, false, atau undefined (belum tahu).
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
 
-  React.useEffect(() => {
+  React.useEffect(() => { // efek jalan sesudah komponen tampil pertama kali; array [] di akhir berarti hanya sekali
     // `matchMedia` = API browser yang mengevaluasi media query CSS dari JavaScript. Query-nya
     // "(max-width: 767px)", yaitu `MOBILE_BREAKPOINT - 1` karena batas atasnya inklusif (767 masih mobile, 768 sudah desktop).
     // `mql` ("media query list") memberi tahu lewat event `change` setiap kali hasilnya berbalik.
@@ -94,6 +94,7 @@ export function useIsMobile() {
     // Dipanggil browser setiap kali lebar melintasi batas 768. Nilai dibaca ulang dari `window.innerWidth`
     // (bukan dari `mql.matches`) tetapi hasilnya setara dengan query di atas.
     const onChange = () => {
+      // Simpan true bila lebar layar sekarang kurang dari 768 px, selain itu false (memicu render ulang).
       setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
     };
     // Daftarkan pendengar. Dilepas lagi lewat fungsi pembersih di baris `return` efek.
@@ -103,7 +104,7 @@ export function useIsMobile() {
     setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
     // Fungsi pembersih (cleanup): dipanggil React saat komponen dilepas. Wajib melepas pendengar yang dipasang di atas.
     return () => mql.removeEventListener("change", onChange);
-  }, []);
+  }, []); // [] = tanpa dependency, jadi efek hanya jalan sekali saat komponen dipasang
 
   // `!!` = tanda seru ganda, trik mengubah nilai apa pun jadi boolean: `undefined` -> false, `true` -> true, `false` -> false.
   return !!isMobile;

@@ -1,41 +1,76 @@
+# PERAN FILE: daftar berkas dan folder yang tidak boleh masuk Git (hasil build, pustaka terpasang, rahasia lokal, berkas editor). Pola ditulis satu per baris.
+# ANALOGI LARAVEL: sama dengan .gitignore Laravel yang mengabaikan /vendor, /node_modules, dan .env.
 # Logs
+# berkas log
 logs
+# semua berkas berakhiran .log
 *.log
+# log npm saat perintah gagal
 npm-debug.log*
+# log Yarn
 yarn-debug.log*
+# log Yarn saat galat
 yarn-error.log*
+# log pnpm
 pnpm-debug.log*
+# log Lerna
 lerna-debug.log*
 
+# pustaka hasil npm install (setara folder vendor di Laravel)
 node_modules
+# hasil build produksi dari `vite build`
 dist
+# hasil build sisi server
 dist-ssr
+# keluaran build untuk server (output)
 .output
+# cache dan keluaran Vinxi
 .vinxi
+# folder cache TanStack Start beserta isinya
 .tanstack/**
+# keluaran Nitro
 .nitro
+# semua berkas berakhiran .local (misal .env.local)
 *.local
 
 # Wrangler / Cloudflare
+# folder kerja Wrangler (alat Cloudflare)
 .wrangler/
+# variabel lingkungan lokal Cloudflare
 .dev.vars
 
 # Editor directories and files
+# file .env berisi rahasia dan tidak ikut Git
 .env
+# file .env khusus komputer lokal
 .env.local
+# isi folder .vscode diabaikan
 .vscode/*
+# kecuali daftar ekstensi yang disarankan (tanda seru berarti pengecualian)
 !.vscode/extensions.json
+# folder pengaturan JetBrains
 .idea
+# berkas metadata macOS
 .DS_Store
+# berkas proyek Visual Studio
 *.suo
+# berkas proyek Visual Studio
 *.ntvs*
+# berkas proyek .NET
 *.njsproj
+# berkas solusi Visual Studio
 *.sln
+# berkas sementara editor Vim (sw lalu satu karakter)
 *.sw?
+# folder konfigurasi Vercel lokal
 .vercel
+# semua berkas berawalan .env; pola ini juga mencocokkan .env.example, tetapi berkas itu sudah dilacak Git sehingga tetap ikut
 .env*
+# berkas sementara Supabase CLI
 supabase/.temp
 
 # Playwright
+# hasil dan tangkapan layar tes Playwright
 test-results/
+# laporan HTML Playwright
 playwright-report/

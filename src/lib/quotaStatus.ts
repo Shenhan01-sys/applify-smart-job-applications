@@ -54,13 +54,13 @@ import { parseQuotaStatus, type QuotaSummary } from "../../supabase/functions/_s
 // Re-export: `export { ... } from "..."` meneruskan nama-nama ini ke pengimpor file ini tanpa menyalin kodenya. Impor di atas
 // hanya untuk pemakaian internal, jadi nama yang sama harus ditulis lagi di sini agar ikut terekspor.
 export {
-  parseQuotaStatus,
-  DEFAULT_MONTHLY_QUOTA,
-  FREE_MONTHLY_QUOTA,
-  PRO_MONTHLY_QUOTA,
-  monthlyQuotaForTier,
-  type QuotaSummary,
-} from "../../supabase/functions/_shared/quota.ts";
+  parseQuotaStatus, // fungsi: mengurai hasil RPC get_quota_status
+  DEFAULT_MONTHLY_QUOTA, // kuota bawaan bulanan
+  FREE_MONTHLY_QUOTA, // kuota bulanan paket gratis
+  PRO_MONTHLY_QUOTA, // kuota bulanan paket Pro
+  monthlyQuotaForTier, // fungsi: kuota bulanan menurut paket
+  type QuotaSummary, // tipe ringkasan kuota
+} from "../../supabase/functions/_shared/quota.ts"; // asal: berkas bersama di supabase/functions/_shared/quota.ts
 
 /**
  * whole: mengubah nilai apa pun menjadi bilangan bulat tak negatif, atau undefined bila tidak bisa.
@@ -80,7 +80,9 @@ export {
  * Kalau diubah: bila syarat `n >= 0` dihapus, kuota negatif ikut lolos dan sisa kuota bisa tampil minus.
  */
 const whole = (v: unknown): number | undefined => {
+  // Teks tidak kosong diubah ke angka; selain itu nilai apa adanya.
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  // Hanya angka terhingga dan tidak negatif, dibulatkan ke bawah; selain itu undefined.
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
 };
 
@@ -113,19 +115,23 @@ export function quotaFromEdgeResponse(raw: unknown): QuotaSummary | null {
   // `any` mematikan pemeriksaan tipe untuk variabel ini, dipakai karena bentuk balasan tidak dijamin. Operator `in` memeriksa
   // apakah sebuah kunci ada di objek, tanpa peduli nilainya.
   const row: any = Array.isArray(raw) ? raw[0] : raw;
+  // Bukan objek: null.
   if (!row || typeof row !== "object") return null;
   // Baris mentah RPC (punya limit_qty atau limit): format dasarnya sama dengan yang dikenal parseQuotaStatus.
   if ("limit_qty" in row || "limit" in row) return parseQuotaStatus(row);
   // Bentuk yang sudah diparse Edge Function: { quota, used, remaining, allowed }. quota dan remaining wajib valid.
   const quota = whole(row.quota);
+  // Sisa kuota.
   const remaining = whole(row.remaining);
+  // Kuota atau sisa tidak ada: null.
   if (quota === undefined || remaining === undefined) return null;
+  // Susun ringkasan.
   return {
-    quota,
+    quota, // kuota bulanan
     // `??` (nullish coalescing): pakai nilai kiri kecuali undefined/null, lalu jatuh ke nilai kanan.
     // Math.max(0, ...) mencegah angka minus bila server mengirim remaining lebih besar dari quota.
     used: whole(row.used) ?? Math.max(0, quota - remaining),
-    remaining,
-    allowed: typeof row.allowed === "boolean" ? row.allowed : remaining > 0,
+    remaining, // sisa kuota
+    allowed: typeof row.allowed === "boolean" ? row.allowed : remaining > 0, // boleh membuat draf: dari respons, atau sisa lebih dari 0
   };
 }

@@ -95,22 +95,28 @@ const POST_LOGIN_REDIRECT_KEY = "applify:post-login-redirect";
 export function safeRedirectPath(raw: unknown): string | undefined {
   // Type guard: `typeof raw !== "string"` mempersempit tipe `unknown` menjadi string untuk baris-baris berikutnya.
   if (typeof raw !== "string") return undefined;
+  // Rapikan teks.
   const trimmed = raw.trim();
+  // Harus diawali "/" (jalur di dalam aplikasi).
   if (!trimmed.startsWith("/")) return undefined;
   // Dua awalan berbahaya: "//" = alamat tanpa skema (//evil.com), "/\\" = di dalam kode "\\" adalah satu karakter backslash.
   if (trimmed.startsWith("//") || trimmed.startsWith("/\\")) return undefined;
   // Regex: [ ... ] = satu karakter dari kelompok ini: \u0000-\u001f (semua karakter kontrol: tab, baris baru, dst.), \u007f (DEL),
   // dan \\ (satu backslash). Peramban membuang tab dan baris baru dari URL, sehingga "/\t/evil.com" bisa menjadi "//evil.com".
   if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return undefined;
+  // Jangan kembali ke halaman login atau auth (hindari putaran tanpa akhir).
   if (AUTH_ROUTE_RE.test(trimmed)) return undefined;
   // `let` tanpa nilai awal + try/catch: new URL dan decodeURIComponent bisa melempar galat (mis. "%E0%A4%A" bukan penyandian
   // sah), jadi dibungkus agar galat berubah menjadi penolakan, bukan membuat aplikasi crash.
   let normalized: URL;
-  let decodedPath: string;
-  try {
+  let decodedPath: string; // jalur setelah didekode
+  try { // new URL dan decodeURIComponent bisa melempar galat
+    // Parse jalur terhadap alamat dasar palsu.
     normalized = new URL(trimmed, NORMALIZE_BASE);
+    // Dekode path (menangkap %2f dan sejenisnya).
     decodedPath = decodeURIComponent(normalized.pathname);
-  } catch {
+  } catch { // jalur rusak
+    // Tolak.
     return undefined;
   }
   // Origin = skema + host + port. Kalau berbeda dari alamat dasar palsu, jalurnya mengarah ke luar aplikasi.
@@ -118,8 +124,10 @@ export function safeRedirectPath(raw: unknown): string | undefined {
   // Periksa dua bentuk path: yang sudah dinormalisasi URL (titik-titik "./" dan "../" sudah diselesaikan) dan versi
   // terdekode (%2F menjadi "/", %6C menjadi "l", dst.). `for...of` melewati keduanya satu per satu.
   for (const path of [normalized.pathname, decodedPath]) {
+    // Tolak path berawalan "//", memuat "\" atau menuju halaman auth, baik versi mentah maupun terdekode.
     if (path.startsWith("//") || path.includes("\\") || AUTH_ROUTE_RE.test(path)) return undefined;
   }
+  // Lolos semua pemeriksaan: kembalikan jalur asli.
   return trimmed;
 }
 
@@ -142,15 +150,16 @@ export function safeRedirectPath(raw: unknown): string | undefined {
  */
 /** Bangun query search untuk redirect ke `/login` dari lokasi rute terlindungi. */
 export function loginSearchWithRedirect(location?: {
-  href?: string;
-  pathname?: string;
-  searchStr?: string;
+  href?: string; // alamat lengkap (jalur dan query)
+  pathname?: string; // jalur
+  searchStr?: string; // bagian query
 }): { redirect?: string } {
   // `?.` (optional chaining) = bila location undefined, hasilnya undefined tanpa galat. `??` mengganti undefined dengan "".
   const candidate =
-    typeof location?.href === "string" && location.href.startsWith("/")
-      ? location.href
-      : `${location?.pathname ?? ""}${location?.searchStr ?? ""}`;
+    typeof location?.href === "string" && location.href.startsWith("/") // pakai href bila diawali "/"
+      ? location.href // nilai href
+      : `${location?.pathname ?? ""}${location?.searchStr ?? ""}`; // selain itu gabungan jalur dan query
+  // Saring dengan safeRedirectPath.
   const redirect = safeRedirectPath(candidate);
   // Shorthand `{ redirect }` sama dengan `{ redirect: redirect }`.
   return redirect ? { redirect } : {};
@@ -171,15 +180,18 @@ export function loginSearchWithRedirect(location?: {
  */
 /** Ubah path internal yang aman menjadi objek navigasi TanStack Router. */
 export function navigateArgsForRedirect(raw: unknown): { to: string; search?: Record<string, string>; hash?: string } | null {
+  // Saring jalur dengan safeRedirectPath.
   const safeNext = safeRedirectPath(raw);
+  // Tidak aman: null.
   if (!safeNext) return null;
+  // Parse jalur yang sudah aman.
   const u = new URL(safeNext, "https://applify.local");
   // Spread bersyarat: `...(kondisi ? { kunci } : {})` menambahkan properti hanya bila kondisi benar. Kalau tidak ada query,
   // properti `search` tidak ada sama sekali (bukan `search: {}`).
   return {
-    to: u.pathname,
-    ...(u.search ? { search: Object.fromEntries(u.searchParams.entries()) } : {}),
-    ...(u.hash ? { hash: u.hash.slice(1) } : {}),
+    to: u.pathname, // jalur halaman
+    ...(u.search ? { search: Object.fromEntries(u.searchParams.entries()) } : {}), // query dijadikan objek bila ada
+    ...(u.hash ? { hash: u.hash.slice(1) } : {}), // hash tanpa tanda "#" bila ada
   };
 }
 
@@ -201,11 +213,14 @@ export function navigateArgsForRedirect(raw: unknown): { to: string; search?: Re
 export function rememberPostLoginRedirect(raw: unknown): void {
   // `typeof window === "undefined"` aman dipakai walau `window` tidak ada: typeof tidak melempar galat untuk nama yang belum didefinisikan.
   if (typeof window === "undefined") return;
-  try {
+  try { // sessionStorage bisa melempar galat
+    // Saring jalur.
     const safe = safeRedirectPath(raw);
+    // Aman: simpan untuk dipakai setelah login.
     if (safe) window.sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, safe);
+    // Tidak aman: hapus yang lama.
     else window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
-  } catch {}
+  } catch {} // galat penyimpanan diabaikan
 }
 
 /**
@@ -220,12 +235,17 @@ export function rememberPostLoginRedirect(raw: unknown): void {
  */
 /** Baca sekali dan bersihkan tujuan pasca-login yang disimpan sebelum OAuth. */
 export function consumePostLoginRedirect(): string | undefined {
+  // Di server (tanpa window): tidak ada.
   if (typeof window === "undefined") return undefined;
-  try {
+  try { // sessionStorage bisa melempar galat
+    // Baca jalur tersimpan.
     const val = window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+    // Hapus supaya hanya dipakai sekali.
     window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+    // Saring lagi sebelum dipakai.
     return safeRedirectPath(val);
-  } catch {
+  } catch { // galat akses penyimpanan
+    // Tidak ada jalur.
     return undefined;
   }
 }
@@ -237,8 +257,10 @@ export function consumePostLoginRedirect(): string | undefined {
  * ditelan diam-diam (blok catch kosong).
  */
 export function clearPostLoginRedirect(): void {
+  // Di server: tidak ada yang dihapus.
   if (typeof window === "undefined") return;
-  try {
+  try { // sessionStorage bisa melempar galat
+    // Hapus jalur tersimpan.
     window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
-  } catch {}
+  } catch {} // galat penyimpanan diabaikan
 }

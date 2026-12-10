@@ -65,9 +65,9 @@ export const SAVED_ANSWERS_PAGE_SIZE = 8;
  * dan mengembalikan tipe yang sama (field lain tidak hilang).
  */
 export interface SavedAnswerLike {
-  id: string;
-  question_label: string;
-  answer: string;
+  id: string; // id jawaban
+  question_label: string; // label pertanyaan
+  answer: string; // isi jawaban
 }
 
 /** Huruf kecil, tanpa tanda diakritik, spasi dirapatkan: "Ekspektasi  GAJI" cocok dengan "ekspektasi gaji". */
@@ -85,12 +85,12 @@ export interface SavedAnswerLike {
  * menghapus langkah 3 membuat pencarian peka huruf besar-kecil.
  */
 export function normalizeSearchText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return text // mulai dari teks
+    .normalize("NFD") // pisahkan huruf dari tanda aksen
+    .replace(/[̀-ͯ]/g, "") // buang tanda aksen
+    .toLowerCase() // huruf kecil
+    .replace(/\s+/g, " ") // spasi ganda menjadi satu
+    .trim(); // buang spasi di tepi
 }
 
 /**
@@ -112,11 +112,11 @@ export function normalizeSearchText(text: string): string {
 export function filterSavedAnswers<T extends SavedAnswerLike>(rows: readonly T[], query: string): T[] {
   // `.filter(Boolean)`: Boolean("") false, Boolean("kata") true, jadi string kosong terbuang.
   const words = normalizeSearchText(query).split(" ").filter(Boolean);
-  if (words.length === 0) return [...rows];
-  return rows.filter((row) => {
+  if (words.length === 0) return [...rows]; // tanpa kata pencarian: semua baris
+  return rows.filter((row) => { // baris yang cocok semua kata
     // "Tumpukan jerami" tempat kata dicari: label dan jawaban digabung lalu dinormalkan seperti query.
     const haystack = normalizeSearchText(`${row.question_label} ${row.answer}`);
-    return words.every((w) => haystack.includes(w));
+    return words.every((w) => haystack.includes(w)); // setiap kata harus ada di label atau jawaban
   });
 }
 
@@ -140,16 +140,16 @@ export function filterSavedAnswers<T extends SavedAnswerLike>(rows: readonly T[]
  * pencarian ikut terpotong 8 baris sehingga jawaban yang dicari bisa tidak terlihat.
  */
 export function visibleSavedAnswers<T extends SavedAnswerLike>(
-  filtered: readonly T[],
-  opts: { query: string; showAll: boolean; keepIds?: ReadonlySet<string> },
-): { rows: T[]; hidden: number } {
-  if (opts.showAll || normalizeSearchText(opts.query) !== "" || filtered.length <= SAVED_ANSWERS_PAGE_SIZE) {
-    return { rows: [...filtered], hidden: 0 };
+  filtered: readonly T[], // daftar hasil saringan
+  opts: { query: string; showAll: boolean; keepIds?: ReadonlySet<string> }, // pencarian, tampil semua, dan id yang tetap tampil
+): { rows: T[]; hidden: number } { // hasil: baris yang tampil dan jumlah tersembunyi
+  if (opts.showAll || normalizeSearchText(opts.query) !== "" || filtered.length <= SAVED_ANSWERS_PAGE_SIZE) { // tampil semua bila diminta, sedang mencari, atau jumlahnya tidak melebihi satu halaman
+    return { rows: [...filtered], hidden: 0 }; // tidak ada yang disembunyikan
   }
-  const keep = opts.keepIds ?? new Set<string>();
+  const keep = opts.keepIds ?? new Set<string>(); // id yang selalu tampil
   // Callback `.filter` menerima (elemen, indeks). `i < 8` = 8 baris pertama; `keep.has(...)` = pengecualian.
   const rows = filtered.filter((row, i) => i < SAVED_ANSWERS_PAGE_SIZE || keep.has(row.id));
-  return { rows, hidden: filtered.length - rows.length };
+  return { rows, hidden: filtered.length - rows.length }; // tampil: delapan baris pertama dan yang dikecualikan
 }
 
 /** Keterangan jumlah di atas daftar. */
@@ -162,6 +162,6 @@ export function visibleSavedAnswers<T extends SavedAnswerLike>(
  * mengubah teksnya mengubah apa yang diumumkan.
  */
 export function savedAnswersCountText(total: number, shown: number, query: string): string {
-  if (normalizeSearchText(query) === "") return `${total} jawaban tersimpan`;
-  return shown === 0 ? "Tidak ada jawaban yang cocok." : `${shown} dari ${total} jawaban cocok`;
+  if (normalizeSearchText(query) === "") return `${total} jawaban tersimpan`; // tanpa pencarian: jumlah total
+  return shown === 0 ? "Tidak ada jawaban yang cocok." : `${shown} dari ${total} jawaban cocok`; // tidak ada yang cocok, atau jumlah yang cocok dari total
 }

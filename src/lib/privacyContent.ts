@@ -84,19 +84,19 @@ export const RESEARCHER_EMAIL = "hansgunawan775@gmail.com";
  * sebuah bagian boleh memakai salah satu atau keduanya (halaman menggambar items dulu, lalu paragraphs).
  */
 export interface PrivacySection {
-  id: string;
-  title: string;
-  paragraphs?: string[];
-  items?: string[];
+  id: string; // id bagian (dipakai sebagai jangkar)
+  title: string; // judul bagian
+  paragraphs?: string[]; // paragraf biasa (opsional)
+  items?: string[]; // daftar butir (opsional)
 }
 
 // PRIVACY_INTRO: paragraf pengantar di atas semua bagian. Beberapa string disambung dengan `+` agar baris kode tidak
 // terlalu panjang; hasilnya satu paragraf. Isinya menyatakan Applify adalah prototipe penelitian skripsi dan halaman ini
 // bukan dokumen hukum yang sudah ditinjau pengacara.
 export const PRIVACY_INTRO =
-  "Applify adalah prototipe penelitian skripsi di Program Studi Sistem Informasi, Universitas Kristen Duta Wacana. " +
-  "Kebijakan ini menjelaskan data apa yang dikumpulkan, di mana disimpan, siapa yang memprosesnya, dan cara meminta data dihapus. " +
-  "Halaman ini ditulis apa adanya dan bukan dokumen hukum yang sudah ditinjau pengacara.";
+  "Applify adalah prototipe penelitian skripsi di Program Studi Sistem Informasi, Universitas Kristen Duta Wacana. " + // kalimat 1: siapa pembuat dan apa tujuan aplikasi
+  "Kebijakan ini menjelaskan data apa yang dikumpulkan, di mana disimpan, siapa yang memprosesnya, dan cara meminta data dihapus. " + // kalimat 2: isi kebijakan
+  "Halaman ini ditulis apa adanya dan bukan dokumen hukum yang sudah ditinjau pengacara."; // kalimat 3: batas hukum halaman ini
 
 /*
  * PRIVACY_SECTIONS : daftar bagian kebijakan, urutannya = urutan tampil di halaman. Tipe `PrivacySection[]` = array
@@ -114,85 +114,93 @@ export const PRIVACY_INTRO =
  * jadi dua butir dengan teks yang persis sama dalam satu bagian menimbulkan peringatan key kembar di halaman.
  */
 export const PRIVACY_SECTIONS: PrivacySection[] = [
+  // Bagian 1: data yang dikumpulkan.
   {
-    id: "data-dikumpulkan",
-    title: "Data yang dikumpulkan",
-    items: [
-      "Akun: email dan nama dari akun Google atau LinkedIn yang kamu pakai untuk masuk, atau email dan kata sandi bila kamu mendaftar dengan email. Login dikelola Supabase Auth. Kata sandi tidak disimpan di tabel Applify.",
-      "Profil: nama, jabatan, lokasi, nomor telepon, tautan LinkedIn dan portofolio, pengalaman kerja, pendidikan, sertifikasi, proyek, pencapaian, dan skill yang kamu isi.",
-      "CV: berkas PDF atau Word yang kamu unggah di Profil Saya.",
-      "Impor PDF LinkedIn: teks dari PDF yang kamu pilih dibaca untuk menyusun pratinjau profil. Berkas PDF itu tidak disimpan. Hanya data yang kamu setujui di pratinjau yang masuk ke profilmu.",
-      "Lamaran: lowongan yang kamu simpan, draf surat lamaran dan CV hasil AI, jawaban formulir, status lamaran, dan riwayat persetujuan.",
-      "Pengaturan agen: data pribadi untuk mengisi formulir lamaran, kriteria pencarian, dan preferensi kerja.",
-      "Antrean dan log: tugas yang kamu serahkan ke agen dan catatan hasil kerjanya.",
-      "Asesmen Karier Hijau: jawaban yang kamu tulis dan hasil penilaiannya.",
-      "Sesi LinkedIn atau Gmail, hanya bila kamu sendiri menghubungkannya.",
+    id: "data-dikumpulkan", // id bagian
+    title: "Data yang dikumpulkan", // judul bagian
+    items: [ // daftar butir
+      "Akun: email dan nama dari akun Google atau LinkedIn yang kamu pakai untuk masuk, atau email dan kata sandi bila kamu mendaftar dengan email. Login dikelola Supabase Auth. Kata sandi tidak disimpan di tabel Applify.", // butir: data akun
+      "Profil: nama, jabatan, lokasi, nomor telepon, tautan LinkedIn dan portofolio, pengalaman kerja, pendidikan, sertifikasi, proyek, pencapaian, dan skill yang kamu isi.", // butir: data profil
+      "CV: berkas PDF atau Word yang kamu unggah di Profil Saya.", // butir: berkas CV
+      "Impor PDF LinkedIn: teks dari PDF yang kamu pilih dibaca untuk menyusun pratinjau profil. Berkas PDF itu tidak disimpan. Hanya data yang kamu setujui di pratinjau yang masuk ke profilmu.", // butir: impor PDF LinkedIn (berkas tidak disimpan)
+      "Lamaran: lowongan yang kamu simpan, draf surat lamaran dan CV hasil AI, jawaban formulir, status lamaran, dan riwayat persetujuan.", // butir: data lamaran
+      "Pengaturan agen: data pribadi untuk mengisi formulir lamaran, kriteria pencarian, dan preferensi kerja.", // butir: pengaturan agen
+      "Antrean dan log: tugas yang kamu serahkan ke agen dan catatan hasil kerjanya.", // butir: antrean dan log
+      "Asesmen Karier Hijau: jawaban yang kamu tulis dan hasil penilaiannya.", // butir: asesmen karier hijau
+      "Sesi LinkedIn atau Gmail, hanya bila kamu sendiri menghubungkannya.", // butir: sesi LinkedIn atau Gmail
     ],
   },
+  // Bagian 2: tempat penyimpanan data.
   {
-    id: "penyimpanan",
-    title: "Tempat penyimpanan",
-    paragraphs: [
-      "Database dan akun login ada di Supabase. CV disimpan di bucket Supabase Storage yang privat. Aturan akses tingkat baris (row level security) membatasi data tiap pengguna hanya untuk pemiliknya.",
-      "Frontend dilayani lewat Vercel. Backend berjalan di Railway. Sesi LinkedIn dan token Gmail disimpan terenkripsi.",
+    id: "penyimpanan", // id bagian
+    title: "Tempat penyimpanan", // judul bagian
+    paragraphs: [ // daftar paragraf
+      "Database dan akun login ada di Supabase. CV disimpan di bucket Supabase Storage yang privat. Aturan akses tingkat baris (row level security) membatasi data tiap pengguna hanya untuk pemiliknya.", // paragraf: Supabase dan aturan akses tingkat baris
+      "Frontend dilayani lewat Vercel. Backend berjalan di Railway. Sesi LinkedIn dan token Gmail disimpan terenkripsi.", // paragraf: hosting frontend dan backend, enkripsi sesi
     ],
   },
+  // Bagian 3: pihak ketiga yang memproses data.
   {
-    id: "pihak-ketiga",
-    title: "Pihak ketiga yang memproses data",
-    items: [
-      "Supabase: database, Storage, dan login.",
-      "Google dan LinkedIn: hanya bila kamu memilih masuk dengan akun mereka. Aplikasi menerima nama dan email, dan dari LinkedIn juga foto profil.",
-      "Penyedia model AI: Google (Gemini), Anthropic (Claude), Numes (pasar model yang meneruskan permintaan ke penyedia model gratis), OpenRouter, dan Groq. Mereka menerima bagian profil, isi PDF LinkedIn yang kamu impor, dan deskripsi lowongan yang diperlukan untuk menulis draf lamaran, menilai asesmen, atau menyusun pratinjau profil. Jangan menulis data yang tidak ingin kamu bagikan ke penyedia tersebut.",
-      "Langfuse: layanan pemantauan panggilan AI (tracing) pada backend. Saat aktif di server, isi prompt dan keluaran AI disamarkan secara bawaan menjadi ringkasan hash dan panjang karakter untuk memantau keandalan dan biaya.",
-      "Kapso (WhatsApp) dan Resend (email): hanya bila kamu mengaktifkan dan memverifikasi notifikasi WhatsApp atau email di halaman Pengaturan untuk menerima pembaruan status lamaran dan pengingat tindak lanjut.",
-      "Vercel dan Railway: menjalankan frontend dan backend aplikasi.",
-      "Telegram: saat status lamaran berubah, server dapat mengirim pemberitahuan berisi judul lowongan dan nama perusahaan ke satu chat Telegram milik pengelola aplikasi, bukan ke akunmu. Ini hanya terjadi bila Telegram diatur di server.",
+    id: "pihak-ketiga", // id bagian
+    title: "Pihak ketiga yang memproses data", // judul bagian
+    items: [ // daftar butir
+      "Supabase: database, Storage, dan login.", // butir: Supabase
+      "Google dan LinkedIn: hanya bila kamu memilih masuk dengan akun mereka. Aplikasi menerima nama dan email, dan dari LinkedIn juga foto profil.", // butir: Google dan LinkedIn untuk masuk
+      "Penyedia model AI: Google (Gemini), Anthropic (Claude), Numes (pasar model yang meneruskan permintaan ke penyedia model gratis), OpenRouter, dan Groq. Mereka menerima bagian profil, isi PDF LinkedIn yang kamu impor, dan deskripsi lowongan yang diperlukan untuk menulis draf lamaran, menilai asesmen, atau menyusun pratinjau profil. Jangan menulis data yang tidak ingin kamu bagikan ke penyedia tersebut.", // butir: penyedia model AI
+      "Langfuse: layanan pemantauan panggilan AI (tracing) pada backend. Saat aktif di server, isi prompt dan keluaran AI disamarkan secara bawaan menjadi ringkasan hash dan panjang karakter untuk memantau keandalan dan biaya.", // butir: Langfuse (pemantauan panggilan AI)
+      "Kapso (WhatsApp) dan Resend (email): hanya bila kamu mengaktifkan dan memverifikasi notifikasi WhatsApp atau email di halaman Pengaturan untuk menerima pembaruan status lamaran dan pengingat tindak lanjut.", // butir: Kapso dan Resend (notifikasi opsional)
+      "Vercel dan Railway: menjalankan frontend dan backend aplikasi.", // butir: Vercel dan Railway
+      "Telegram: saat status lamaran berubah, server dapat mengirim pemberitahuan berisi judul lowongan dan nama perusahaan ke satu chat Telegram milik pengelola aplikasi, bukan ke akunmu. Ini hanya terjadi bila Telegram diatur di server.", // butir: Telegram
     ],
-    paragraphs: [
-      "Applify tidak menjual data dan tidak memasang iklan.",
-    ],
-  },
-  {
-    id: "data-google",
-    title: "Penggunaan data Google",
-    paragraphs: [
-      "Masuk dengan Google hanya memberi Applify nama dan email akun Google-mu. Data itu dipakai untuk mengenali akunmu.",
-      "Izin Gmail diminta hanya bila kamu menghubungkan Gmail untuk mengirim lamaran lewat email. Applify meminta izin mengirim email (gmail.send) dan membaca alamat akun Gmail yang terhubung (userinfo.email) agar alamat pengirim tampil sebelum kamu mengirim. Applify tidak membaca kotak masuk atau email lain di akunmu. Email baru dikirim setelah kamu menyetujui lamaran di halaman Persetujuan.",
+    paragraphs: [ // paragraf setelah daftar
+      "Applify tidak menjual data dan tidak memasang iklan.", // paragraf: data tidak dijual dan tanpa iklan
     ],
   },
+  // Bagian 4: penggunaan data Google.
   {
-    id: "persetujuan",
-    title: "Lamaran hanya dikirim setelah kamu menyetujui",
+    id: "data-google", // id bagian
+    title: "Penggunaan data Google", // judul bagian
+    paragraphs: [ // daftar paragraf
+      "Masuk dengan Google hanya memberi Applify nama dan email akun Google-mu. Data itu dipakai untuk mengenali akunmu.", // paragraf: masuk dengan Google hanya memberi nama dan email
+      "Izin Gmail diminta hanya bila kamu menghubungkan Gmail untuk mengirim lamaran lewat email. Applify meminta izin mengirim email (gmail.send) dan membaca alamat akun Gmail yang terhubung (userinfo.email) agar alamat pengirim tampil sebelum kamu mengirim. Applify tidak membaca kotak masuk atau email lain di akunmu. Email baru dikirim setelah kamu menyetujui lamaran di halaman Persetujuan.", // paragraf: izin Gmail hanya bila Gmail dihubungkan
+    ],
+  },
+  // Bagian 5: lamaran hanya dikirim setelah persetujuan.
+  {
+    id: "persetujuan", // id bagian
+    title: "Lamaran hanya dikirim setelah kamu menyetujui", // judul bagian
     // Paragraf pertama memakai template literal (tanda kutip balik) agar `${APPROVAL_VALID_TEXT}` bisa disisipkan.
     // Paragraf kedua menyebut situs yang diizinkan server saat ini ("Greenhouse dan Portal Uji Applify") sebagai teks
     // tetap; daftar izin sebenarnya ada di konfigurasi server (variabel env SUBMIT_ALLOWED_HOSTS di worker), jadi
     // kalimat ini perlu diperbarui manual bila daftar izin berubah.
     paragraphs: [
-      `Agen tidak mengirim lamaran sebelum kamu menyetujuinya di halaman Persetujuan. Setiap persetujuan punya batas waktu ${APPROVAL_VALID_TEXT}.`,
-      "Pengiriman sungguhan menyala lewat saklar di server (ALLOW_REAL_SUBMIT). Setelah kamu menekan Setujui, agen boleh menekan tombol kirim di situs lowongan yang diizinkan server, saat ini Greenhouse dan Portal Uji Applify, atau mengirim email lamaran lewat Gmail yang kamu hubungkan sendiri. Lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin lamaran terkirim.",
+      `Agen tidak mengirim lamaran sebelum kamu menyetujuinya di halaman Persetujuan. Setiap persetujuan punya batas waktu ${APPROVAL_VALID_TEXT}.`, // paragraf: persetujuan punya batas waktu (nilai dari approvalExpiry.ts)
+      "Pengiriman sungguhan menyala lewat saklar di server (ALLOW_REAL_SUBMIT). Setelah kamu menekan Setujui, agen boleh menekan tombol kirim di situs lowongan yang diizinkan server, saat ini Greenhouse dan Portal Uji Applify, atau mengirim email lamaran lewat Gmail yang kamu hubungkan sendiri. Lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin lamaran terkirim.", // paragraf: pengiriman sungguhan dikendalikan saklar di server
     ],
   },
+  // Bagian 6: data untuk penelitian skripsi.
   {
-    id: "penelitian",
-    title: "Data untuk penelitian skripsi",
-    paragraphs: [
-      "Hasil pengujian, misalnya jawaban kuesioner atau catatan wawancara, dipakai untuk menilai kegunaan aplikasi dalam laporan skripsi. Cara pelaporan data dan masa penyimpanannya ditentukan peneliti.",
+    id: "penelitian", // id bagian
+    title: "Data untuk penelitian skripsi", // judul bagian
+    paragraphs: [ // daftar paragraf
+      "Hasil pengujian, misalnya jawaban kuesioner atau catatan wawancara, dipakai untuk menilai kegunaan aplikasi dalam laporan skripsi. Cara pelaporan data dan masa penyimpanannya ditentukan peneliti.", // paragraf: hasil pengujian dipakai untuk laporan skripsi
     ],
   },
+  // Bagian 7: mengubah dan menghapus data.
   {
-    id: "hapus-data",
-    title: "Mengubah dan menghapus datamu",
-    paragraphs: [
-      "Kamu bisa mengubah profil, menghapus skill, dan menghapus lowongan tersimpan langsung di aplikasi.",
-      "Applify belum punya tombol hapus akun di dalam aplikasi. Untuk menghapus akun beserta seluruh datamu, kirim permintaan ke peneliti di hansgunawan775@gmail.com. Kontak yang sama juga tertera di halaman Ketentuan & Privasi.",
+    id: "hapus-data", // id bagian
+    title: "Mengubah dan menghapus datamu", // judul bagian
+    paragraphs: [ // daftar paragraf
+      "Kamu bisa mengubah profil, menghapus skill, dan menghapus lowongan tersimpan langsung di aplikasi.", // paragraf: perubahan data lewat aplikasi
+      "Applify belum punya tombol hapus akun di dalam aplikasi. Untuk menghapus akun beserta seluruh datamu, kirim permintaan ke peneliti di hansgunawan775@gmail.com. Kontak yang sama juga tertera di halaman Ketentuan & Privasi.", // paragraf: hapus akun lewat permintaan ke peneliti
     ],
   },
+  // Bagian 8: perubahan kebijakan.
   {
-    id: "perubahan",
-    title: "Perubahan kebijakan",
-    paragraphs: [
-      "Kebijakan ini dapat berubah selama penelitian berjalan. Tanggal pembaruan terakhir tertera di bagian atas halaman.",
+    id: "perubahan", // id bagian
+    title: "Perubahan kebijakan", // judul bagian
+    paragraphs: [ // daftar paragraf
+      "Kebijakan ini dapat berubah selama penelitian berjalan. Tanggal pembaruan terakhir tertera di bagian atas halaman.", // paragraf: kebijakan dapat berubah selama penelitian
     ],
   },
 ];

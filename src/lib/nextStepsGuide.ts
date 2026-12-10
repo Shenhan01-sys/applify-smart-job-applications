@@ -75,9 +75,9 @@ export const GENERIC_NEXT_PAGE_LABEL = "Lanjut ke langkah berikutnya";
 // Butir terakhir dipecah tiga: pembuka biasa, label yang dicetak TEBAL oleh komponen, lalu penutup, sehingga kata
 // "Kirim Sekarang" menonjol (nama tombolnya persis sama dengan yang ada di panel ekstensi).
 export const OPEN_TAB_STEP_TEXT = "Buka tab lowongan yang dibuka ekstensi.";
-export const FINAL_STEP_LEAD = "Tekan";
-export const FINAL_STEP_LABEL = "Kirim Sekarang";
-export const FINAL_STEP_TAIL = "di panel ekstensi setelah kamu memeriksa isiannya.";
+export const FINAL_STEP_LEAD = "Tekan"; // kata pembuka langkah terakhir
+export const FINAL_STEP_LABEL = "Kirim Sekarang"; // label tombol Kirim Sekarang
+export const FINAL_STEP_TAIL = "di panel ekstensi setelah kamu memeriksa isiannya."; // kalimat penutup langkah terakhir
 
 /**
  * Satu butir daftar. Dirakit komponen menjadi: `lead` + `label` (tebal) + `tail`, dipisah spasi.
@@ -86,11 +86,11 @@ export const FINAL_STEP_TAIL = "di panel ekstensi setelah kamu memeriksa isianny
  */
 /** Satu butir daftar: `lead`, lalu `label` (dicetak tebal) dan `tail` bila ada. `openTab` menandai butir yang diberi tombol buka tab lowongan. */
 export interface NextStepItem {
-  key: string;
-  lead: string;
-  label?: string;
-  tail?: string;
-  openTab?: boolean;
+  key: string; // kunci unik
+  lead: string; // kalimat pembuka
+  label?: string; // label tombol atau teks tebal (opsional)
+  tail?: string; // kalimat penutup (opsional)
+  openTab?: boolean; // true bila langkah ini membuka tab lowongan
 }
 
 /**
@@ -111,11 +111,11 @@ const trimStop = (s: string): string => s.replace(/[.\s]+$/g, "").trim();
  */
 /** "Unggah CV secara manual" -> "CV"; label lain dipakai apa adanya. */
 function uploadTarget(label: string): string {
-  return (
-    trimStop(label)
-      .replace(/^unggah\s+/i, "")
-      .replace(/\s+secara manual$/i, "")
-      .trim() || "berkas"
+  return ( // bersihkan label
+    trimStop(label) // buang tanda baca di akhir
+      .replace(/^unggah\s+/i, "") // buang awalan unggah
+      .replace(/\s+secara manual$/i, "") // buang akhiran secara manual
+      .trim() || "berkas" // sisakan nama berkas, kosong menjadi berkas
   );
 }
 
@@ -132,26 +132,26 @@ function uploadTarget(label: string): string {
  * di kartu sebelum ada `case` baru di sini; tanpa itu jatuh ke `default` -> null dan langkah itu diam-diam hilang.
  */
 function itemFor(step: AgentNextStep, index: number): NextStepItem | null {
-  const key = `${step.kind}-${index}`;
-  const label = trimStop(step.label);
-  if (!label) return null;
-  switch (step.kind) {
-    case "subform_save":
+  const key = `${step.kind}-${index}`; // kunci dari jenis dan nomor langkah
+  const label = trimStop(step.label); // label bersih
+  if (!label) return null; // tanpa label: langkah dilewati
+  switch (step.kind) { // tentukan kalimat menurut jenis langkah
+    case "subform_save": // simpan isian formulir bagian
       // Contoh: ekstensi melaporkan tombol "Simpan Pengalaman" -> "Klik <b>Simpan Pengalaman</b> untuk menyimpan isian ...".
       return { key, lead: "Klik", label, tail: "untuk menyimpan isian yang sedang terbuka di halaman itu." };
-    case "next_page":
+    case "next_page": // lanjut ke halaman berikutnya
       // Bila ekstensi hanya mengirim label umum (tombol halaman berikutnya belum terlihat), jangan menyuruh mengklik
       // tombol bernama "Lanjut ke langkah berikutnya" yang sebenarnya tidak ada: pakai kalimat umum tanpa label.
       if (label.toLowerCase() === GENERIC_NEXT_PAGE_LABEL.toLowerCase()) {
-        return { key, lead: "Lanjut ke halaman berikutnya sampai tiba di halaman terakhir sebelum kirim." };
+        return { key, lead: "Lanjut ke halaman berikutnya sampai tiba di halaman terakhir sebelum kirim." }; // label generik: kalimat umum
       }
-      return { key, lead: "Klik", label, tail: "untuk lanjut ke halaman berikutnya." };
-    case "upload_file":
+      return { key, lead: "Klik", label, tail: "untuk lanjut ke halaman berikutnya." }; // label tombol sendiri: klik tombol itu
+    case "upload_file": // unggah berkas
       // Template literal: `${...}` menyisipkan hasil uploadTarget(label) ke dalam kalimat.
       return { key, lead: `Unggah ${uploadTarget(label)} sendiri di tab lowongan.` };
-    case "answer_required":
-      return { key, lead: `${label}. Kolom jawabannya ada di kartu ini.` };
-    default:
+    case "answer_required": // butuh jawaban
+      return { key, lead: `${label}. Kolom jawabannya ada di kartu ini.` }; // kolom jawaban ada di kartu ini
+    default: // jenis lain
       // Termasuk jenis "login" dan jenis tak dikenal: tidak jadi butir.
       return null;
   }
@@ -170,14 +170,14 @@ export function buildNextStepGuide(steps: readonly AgentNextStep[] | null | unde
   // Langkah 2: ubah tiap langkah jadi butir; hasil null (label kosong / jenis tak dikenal) dibuang.
   // `(i): i is NextStepItem => i !== null` adalah type guard: memberi tahu kompiler bahwa sesudah filter ini array
   // berisi NextStepItem saja (tanpa null).
-  const items = usable.map(itemFor).filter((i): i is NextStepItem => i !== null);
+  const items = usable.map(itemFor).filter((i): i is NextStepItem => i !== null); // ubah langkah menjadi butir kalimat, buang yang tidak bisa
   // Langkah 3: tidak ada butir berguna -> null (kartu memakai kalimat lama).
   if (items.length === 0) return null;
   // Langkah 4: bungkus dengan butir pembuka tetap dan butir penutup tetap. `...items` (spread) menyisipkan semua butir tengah.
   return [
-    { key: "open-tab", lead: OPEN_TAB_STEP_TEXT, openTab: true },
-    ...items,
-    { key: "final", lead: FINAL_STEP_LEAD, label: FINAL_STEP_LABEL, tail: FINAL_STEP_TAIL },
+    { key: "open-tab", lead: OPEN_TAB_STEP_TEXT, openTab: true }, // langkah pertama: buka tab lowongan
+    ...items, // langkah dari agen
+    { key: "final", lead: FINAL_STEP_LEAD, label: FINAL_STEP_LABEL, tail: FINAL_STEP_TAIL }, // langkah terakhir: tekan Kirim Sekarang
   ];
 }
 
@@ -189,7 +189,7 @@ export function buildNextStepGuide(steps: readonly AgentNextStep[] | null | unde
  */
 /** Butir sebagai satu kalimat teks biasa (untuk uji dan pembaca layar). */
 export function nextStepItemText(item: NextStepItem): string {
-  return [item.lead, item.label, item.tail].filter(Boolean).join(" ");
+  return [item.lead, item.label, item.tail].filter(Boolean).join(" "); // gabungkan bagian kalimat yang ada
 }
 
 /**
@@ -200,6 +200,6 @@ export function nextStepItemText(item: NextStepItem): string {
 // "ready" (formulir terisi, belum terkirim). Selain itu null. Kalau salah satu syarat dilonggarkan, kartu worker
 // atau kartu "sudah terkirim" bisa ikut menampilkan daftar langkah yang tidak relevan.
 export function nextStepGuideFor(row: AgentApplyRow | null | undefined, tone: AgentApplyTone): NextStepItem[] | null {
-  if (!row || row.channel !== "extension" || tone !== "ready") return null;
-  return buildNextStepGuide(row.next_steps);
+  if (!row || row.channel !== "extension" || tone !== "ready") return null; // hanya jalur Ekstensi dengan nada ready
+  return buildNextStepGuide(row.next_steps); // bangun panduan dari langkah berikutnya milik agen
 }

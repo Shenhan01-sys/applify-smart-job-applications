@@ -41,11 +41,12 @@
  * (tidak tersedia, atau menunggu verifikasi nomor).
  */
 export const NOTIFICATIONS_UNAVAILABLE_TITLE = "Belum tersedia";
+// Kalimat bila notifikasi tidak bisa dipakai (server menonaktifkan atau migrasi belum jalan).
 export const NOTIFICATIONS_UNAVAILABLE_TEXT =
-  "Notifikasi WhatsApp dan email belum bisa dipakai untuk saat ini. Status lamaranmu tetap bisa dilihat di Applify.";
+  "Notifikasi WhatsApp dan email belum bisa dipakai untuk saat ini. Status lamaranmu tetap bisa dilihat di Applify."; // isi kalimat
 
-export const WHATSAPP_UNAVAILABLE_LABEL = "Belum tersedia";
-export const WHATSAPP_WAITING_LABEL = "Menunggu verifikasi nomor";
+export const WHATSAPP_UNAVAILABLE_LABEL = "Belum tersedia"; // label tombol WhatsApp belum tersedia
+export const WHATSAPP_WAITING_LABEL = "Menunggu verifikasi nomor"; // label WhatsApp menunggu verifikasi nomor
 
 /**
  * Fakta dari server tentang fitur notifikasi. Semua properti opsional (`?`): `undefined` berarti "status tidak terbaca",
@@ -73,7 +74,7 @@ export interface NotificationServerFacts {
  */
 /** Seluruh kartu tidak tersedia: tidak ada formulir yang ditawarkan. */
 export function notificationsUnavailable(facts: NotificationServerFacts): boolean {
-  return facts.migrationPending === true || facts.notificationsEnabled === false;
+  return facts.migrationPending === true || facts.notificationsEnabled === false; // migrasi tertunda atau notifikasi dimatikan di server
 }
 
 /**
@@ -82,7 +83,7 @@ export function notificationsUnavailable(facts: NotificationServerFacts): boolea
  */
 /** Hanya bagian WhatsApp yang belum tersedia (email notifikasi tetap bisa diatur). */
 export function whatsappUnavailable(facts: NotificationServerFacts): boolean {
-  return facts.whatsappKapso === false;
+  return facts.whatsappKapso === false; // layanan WhatsApp Kapso tidak aktif
 }
 
 /**
@@ -92,5 +93,5 @@ export function whatsappUnavailable(facts: NotificationServerFacts): boolean {
  */
 /** Label kecil di kepala bagian WhatsApp bila nomor belum terverifikasi. */
 export function whatsappStatusLabel(facts: NotificationServerFacts): string {
-  return whatsappUnavailable(facts) ? WHATSAPP_UNAVAILABLE_LABEL : WHATSAPP_WAITING_LABEL;
+  return whatsappUnavailable(facts) ? WHATSAPP_UNAVAILABLE_LABEL : WHATSAPP_WAITING_LABEL; // belum tersedia atau menunggu verifikasi
 }

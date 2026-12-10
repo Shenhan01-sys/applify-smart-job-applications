@@ -76,9 +76,9 @@ export interface ChecklistFacts {
  * sehingga router TypeScript menolak typo path. `done` = true selesai, false belum, null belum diketahui.
  */
 export interface ChecklistStep {
-  id: ChecklistStepId;
-  title: string;
-  detail: string;
+  id: ChecklistStepId; // kode langkah
+  title: string; // judul langkah
+  detail: string; // penjelasan langkah
   /** Rute tujuan tombol langkah ini. */
   to: "/profile" | "/jobs" | "/approvals" | "/applications";
   /** Teks tombol saat langkah ini menjadi langkah berikutnya. */
@@ -96,40 +96,45 @@ export interface ChecklistStep {
  * `switch` di `stepDone`, kalau tidak TypeScript akan mengeluh.
  */
 const STEPS: ReadonlyArray<Omit<ChecklistStep, "done">> = [
+  // Langkah 1: lengkapi profil.
   {
-    id: "profile",
-    title: "Lengkapi profil",
-    detail: "Nama, bidang kerja yang kamu tuju, skill, serta pendidikan atau pengalaman. Agen memakai profil ini untuk mencocokkan lowongan dan menyusun lamaran.",
-    to: "/profile",
-    cta: "Lengkapi profil",
+    id: "profile", // kode langkah
+    title: "Lengkapi profil", // judul
+    detail: "Nama, bidang kerja yang kamu tuju, skill, serta pendidikan atau pengalaman. Agen memakai profil ini untuk mencocokkan lowongan dan menyusun lamaran.", // penjelasan
+    to: "/profile", // tujuan tombol
+    cta: "Lengkapi profil", // teks tombol
   },
+  // Langkah 2: unggah CV.
   {
-    id: "cv",
-    title: "Unggah CV PDF",
-    detail: "CV ini dilampirkan agen ke formulir lamaran. Unggahan yang sama juga bisa mengisi profilmu otomatis.",
-    to: "/profile",
-    cta: "Unggah CV",
+    id: "cv", // kode langkah
+    title: "Unggah CV PDF", // judul
+    detail: "CV ini dilampirkan agen ke formulir lamaran. Unggahan yang sama juga bisa mengisi profilmu otomatis.", // penjelasan
+    to: "/profile", // tujuan tombol
+    cta: "Unggah CV", // teks tombol
   },
+  // Langkah 3: buat draf dengan AI.
   {
-    id: "draft",
-    title: "Pilih lowongan, lalu buat draf dengan AI",
-    detail: "Buka menu Lowongan, pilih lowongan yang kamu mau, lalu tekan Lamar dengan AI. Agen menyusun CV dan surat lamaran khusus untuk lowongan itu.",
-    to: "/jobs",
-    cta: "Cari lowongan",
+    id: "draft", // kode langkah
+    title: "Pilih lowongan, lalu buat draf dengan AI", // judul
+    detail: "Buka menu Lowongan, pilih lowongan yang kamu mau, lalu tekan Lamar dengan AI. Agen menyusun CV dan surat lamaran khusus untuk lowongan itu.", // penjelasan
+    to: "/jobs", // tujuan tombol
+    cta: "Cari lowongan", // teks tombol
   },
+  // Langkah 4: periksa dan setujui.
   {
-    id: "approve",
-    title: "Periksa dan setujui",
-    detail: "Draf masuk ke halaman Persetujuan. Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui.",
-    to: "/approvals",
-    cta: "Buka Persetujuan",
+    id: "approve", // kode langkah
+    title: "Periksa dan setujui", // judul
+    detail: "Draf masuk ke halaman Persetujuan. Tidak ada lamaran yang dikirim sebelum kamu menekan Setujui.", // penjelasan
+    to: "/approvals", // tujuan tombol
+    cta: "Buka Persetujuan", // teks tombol
   },
+  // Langkah 5: pantau sampai terkirim.
   {
-    id: "sent",
-    title: "Pantau sampai terkirim",
-    detail: "Setelah kamu setujui, agen mengirim lamaran dan statusnya muncul di Lamaran Saya. Bila agen butuh jawabanmu, kartunya ada di Persetujuan.",
-    to: "/applications",
-    cta: "Lihat Lamaran Saya",
+    id: "sent", // kode langkah
+    title: "Pantau sampai terkirim", // judul
+    detail: "Setelah kamu setujui, agen mengirim lamaran dan statusnya muncul di Lamaran Saya. Bila agen butuh jawabanmu, kartunya ada di Persetujuan.", // penjelasan
+    to: "/applications", // tujuan tombol
+    cta: "Lihat Lamaran Saya", // teks tombol
   },
 ];
 
@@ -150,19 +155,19 @@ const STEPS: ReadonlyArray<Omit<ChecklistStep, "done">> = [
  * walau lamaran sudah terkirim bila hitungan persetujuan gagal dibaca.
  */
 function stepDone(id: ChecklistStepId, f: ChecklistFacts): boolean | null {
-  switch (id) {
-    case "profile":
-      return f.profileComplete;
-    case "cv":
-      return f.hasResume;
-    case "draft":
-      return f.drafts > 0 || f.sent > 0;
-    case "approve":
+  switch (id) { // pilih cara menilai menurut langkah
+    case "profile": // langkah profil
+      return f.profileComplete; // selesai bila profil lengkap
+    case "cv": // langkah CV
+      return f.hasResume; // selesai bila CV sudah ada
+    case "draft": // langkah draf
+      return f.drafts > 0 || f.sent > 0; // selesai bila ada draf atau sudah ada yang terkirim
+    case "approve": // langkah persetujuan
       // Lamaran yang sudah terkirim pasti pernah disetujui, walau hitungan persetujuan gagal dibaca.
       if (f.sent > 0) return true;
-      return f.approved === null ? null : f.approved > 0;
-    case "sent":
-      return f.sent > 0;
+      return f.approved === null ? null : f.approved > 0; // belum diketahui bila jumlah persetujuan tidak terbaca, selain itu selesai bila ada yang disetujui
+    case "sent": // langkah terkirim
+      return f.sent > 0; // selesai bila ada yang terkirim
   }
 }
 
@@ -171,10 +176,10 @@ function stepDone(id: ChecklistStepId, f: ChecklistFacts): boolean | null {
  * langkah PERTAMA yang pasti belum selesai (false), `complete` true hanya bila SEMUA langkah pasti selesai.
  */
 export interface Checklist {
-  steps: ChecklistStep[];
+  steps: ChecklistStep[]; // daftar langkah beserta status selesainya
   /** Jumlah langkah selesai (yang belum diketahui tidak dihitung). */
   doneCount: number;
-  total: number;
+  total: number; // jumlah seluruh langkah
   /** Langkah pertama yang belum selesai; null bila semua selesai. Langkah yang belum diketahui tidak dipilih. */
   next: ChecklistStep | null;
   /** true bila semua langkah selesai: checklist boleh disembunyikan. */
@@ -203,8 +208,8 @@ export interface Checklist {
  * berikutnya. Mengganti `=== true` menjadi `!== false` membuat langkah `null` terhitung selesai.
  */
 export function buildChecklist(f: ChecklistFacts): Checklist {
-  const steps = STEPS.map((s) => ({ ...s, done: stepDone(s.id, f) }));
-  const doneCount = steps.filter((s) => s.done === true).length;
-  const next = steps.find((s) => s.done === false) ?? null;
-  return { steps, doneCount, total: steps.length, next, complete: doneCount === steps.length };
+  const steps = STEPS.map((s) => ({ ...s, done: stepDone(s.id, f) })); // tambahkan status selesai ke tiap langkah
+  const doneCount = steps.filter((s) => s.done === true).length; // hitung langkah yang pasti selesai
+  const next = steps.find((s) => s.done === false) ?? null; // langkah berikutnya: yang pertama belum selesai (false), null bila tidak ada
+  return { steps, doneCount, total: steps.length, next, complete: doneCount === steps.length }; // hasil lengkap: lengkap bila semua langkah selesai
 }

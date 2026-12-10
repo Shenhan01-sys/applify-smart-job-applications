@@ -65,31 +65,31 @@ export type PaymentMethod = "gopay" | "ovo" | "dana" | "qris";
  */
 /** Validasi parameter query `?plan=` di rute pembayaran agar nilai asing diabaikan (47.6 FE-25). */
 export function parsePlanSearch(raw: unknown): PlanTier | undefined {
-  return raw === "free" || raw === "pro" || raw === "kampus" ? raw : undefined;
+  return raw === "free" || raw === "pro" || raw === "kampus" ? raw : undefined; // hanya tiga nilai paket yang sah, selain itu undefined
 }
 
 /**
  * Struk simulasi: paket, metode bayar, waktu aktif, waktu berakhir, id transaksi. Semua boleh `null` (belum ada struk).
  */
 export interface SubscriptionState {
-  tier: PlanTier;
-  paymentMethod: PaymentMethod | null;
-  activatedAt: string | null;
-  expiresAt: string | null;
-  transactionId: string | null;
+  tier: PlanTier; // paket aktif
+  paymentMethod: PaymentMethod | null; // metode pembayaran, null bila belum bayar
+  activatedAt: string | null; // waktu aktivasi
+  expiresAt: string | null; // waktu kedaluwarsa
+  transactionId: string | null; // nomor transaksi simulasi
 }
 
 // Kunci `localStorage` untuk struk, dan nama event kustom (`CustomEvent`) untuk memberi tahu komponen lain di tab yang sama. `_v1` = versi format struk.
 const STORAGE_KEY = "applify_subscription_v1";
-const EVENT_NAME = "applify:subscription-change";
+const EVENT_NAME = "applify:subscription-change"; // nama peristiwa untuk memberi tahu komponen lain
 
 /**
  * Harga per paket. `Record<PlanTier, {...}>` = objek yang wajib punya tepat tiga kunci paket, masing-masing berisi `amount` (angka rupiah), `label` (teks tampilan), `period` (keterangan).
  * Kalau diubah: label Pro dijaga tes `planInfo.test.ts` dan harus sama dengan halaman depan (`routes/index.tsx`); `amount` Kampus 0 aman karena halaman pembayaran menolak paket kampus.
  */
 export const PLAN_PRICE: Record<PlanTier, { amount: number; label: string; period: string }> = {
-  free: { amount: 0, label: "Gratis", period: "selamanya" },
-  pro: { amount: 69000, label: "Rp 69.000", period: "/bulan" },
+  free: { amount: 0, label: "Gratis", period: "selamanya" }, // paket gratis
+  pro: { amount: 69000, label: "Rp 69.000", period: "/bulan" }, // paket Pro
   // Tarif Kampus tidak ada di kode maupun dokumen keuangan (Laporan-Keuangan-Applify memuat paket Silver, Gold, dan
   // Platinum per jumlah mahasiswa, bukan satu angka tetap). Karena itu tidak ada harga yang ditampilkan: paket ini
   // dibahas lewat tim Applify (UX-P7-07). amount 0 aman karena halaman pembayaran menolak paket kampus.
@@ -111,18 +111,18 @@ export const PLAN_PRICE: Record<PlanTier, { amount: number; label: string; perio
  * jadi kolom itu yang menentukan; `plan_name` hanya membedakan paket Kampus. Baris kosong berarti Free.
  */
 export function planFromRow(row: { ai_model_tier?: unknown; plan_name?: unknown } | null | undefined): PlanTier {
-  if (!row) return "free";
-  if (String(row.plan_name ?? "").toLowerCase() === "kampus") return "kampus";
-  return String(row.ai_model_tier ?? "").toLowerCase() === "pro" ? "pro" : "free";
+  if (!row) return "free"; // baris kosong: paket gratis
+  if (String(row.plan_name ?? "").toLowerCase() === "kampus") return "kampus"; // paket bernama kampus
+  return String(row.ai_model_tier ?? "").toLowerCase() === "pro" ? "pro" : "free"; // tier model AI pro berarti Pro, selain itu gratis
 }
 
 // Keadaan awal: paket free, tanpa struk.
 const DEFAULT_STATE: SubscriptionState = {
-  tier: "free",
-  paymentMethod: null,
-  activatedAt: null,
-  expiresAt: null,
-  transactionId: null,
+  tier: "free", // paket gratis
+  paymentMethod: null, // tanpa metode pembayaran
+  activatedAt: null, // tanpa waktu aktivasi
+  expiresAt: null, // tanpa kedaluwarsa
+  transactionId: null, // tanpa nomor transaksi
 };
 
 /**
@@ -131,14 +131,14 @@ const DEFAULT_STATE: SubscriptionState = {
  * `Partial<SubscriptionState>` = semua bidang opsional (karena data lama mungkin tidak lengkap).
  */
 function readFromStorage(): SubscriptionState {
-  if (typeof window === "undefined") return DEFAULT_STATE;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<SubscriptionState>;
-    return { ...DEFAULT_STATE, ...parsed };
-  } catch {
-    return DEFAULT_STATE;
+  if (typeof window === "undefined") return DEFAULT_STATE; // di server (tanpa window): keadaan awal
+  try { // coba baca dari localStorage
+    const raw = window.localStorage.getItem(STORAGE_KEY); // ambil teks tersimpan
+    if (!raw) return DEFAULT_STATE; // tidak ada isi: keadaan awal
+    const parsed = JSON.parse(raw) as Partial<SubscriptionState>; // baca JSON
+    return { ...DEFAULT_STATE, ...parsed }; // gabungkan dengan keadaan awal agar kolom hilang terisi
+  } catch { // isi rusak atau penyimpanan diblokir
+    return DEFAULT_STATE; // keadaan awal
   }
 }
 
@@ -147,9 +147,9 @@ function readFromStorage(): SubscriptionState {
  * (event `storage` bawaan browser hanya terbit di tab LAIN). Efek samping: menulis `localStorage`, memicu event.
  */
 function writeToStorage(state: SubscriptionState) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: state }));
+  if (typeof window === "undefined") return; // di server: tidak melakukan apa pun
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); // simpan ke localStorage sebagai JSON
+  window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: state })); // umumkan perubahan lewat peristiwa agar komponen lain ikut memperbarui
 }
 
 /**
@@ -162,19 +162,19 @@ function writeToStorage(state: SubscriptionState) {
  */
 /** SIMULASI demo: menyimpan struk di localStorage. Tidak mengubah paket di database. */
 export function activateSimulatedCheckout(tier: PlanTier, method: PaymentMethod) {
-  const now = new Date();
-  const expires = new Date(now);
-  if (tier === "pro") expires.setMonth(expires.getMonth() + 1);
-  if (tier === "kampus") expires.setMonth(expires.getMonth() + 6);
-  const next: SubscriptionState = {
-    tier,
-    paymentMethod: method,
-    activatedAt: now.toISOString(),
-    expiresAt: expires.toISOString(),
-    transactionId: `TRX-${now.getTime().toString(36).toUpperCase()}`,
+  const now = new Date(); // waktu sekarang
+  const expires = new Date(now); // salinan untuk menghitung kedaluwarsa
+  if (tier === "pro") expires.setMonth(expires.getMonth() + 1); // Pro berlaku satu bulan
+  if (tier === "kampus") expires.setMonth(expires.getMonth() + 6); // Kampus berlaku enam bulan
+  const next: SubscriptionState = { // keadaan baru
+    tier, // paket yang dipilih
+    paymentMethod: method, // metode pembayaran
+    activatedAt: now.toISOString(), // waktu aktivasi
+    expiresAt: expires.toISOString(), // waktu kedaluwarsa
+    transactionId: `TRX-${now.getTime().toString(36).toUpperCase()}`, // nomor transaksi dari waktu dalam basis 36
   };
-  writeToStorage(next);
-  return next;
+  writeToStorage(next); // simpan dan umumkan
+  return next; // kembalikan keadaan baru
 }
 
 /**
@@ -190,22 +190,22 @@ export function activateSimulatedCheckout(tier: PlanTier, method: PaymentMethod)
  */
 /** Struk simulasi terakhir (hanya untuk halaman /payment/success). */
 export function useSimulatedCheckout(): SubscriptionState {
-  const [state, setState] = useState<SubscriptionState>(() => readFromStorage());
-  useEffect(() => {
+  const [state, setState] = useState<SubscriptionState>(() => readFromStorage()); // keadaan awal dibaca dari localStorage
+  useEffect(() => { // pasang pendengar peristiwa saat komponen tampil
     // `(e as CustomEvent<SubscriptionState>).detail`: type assertion; event kustom membawa struk di properti `detail`. Bila kosong, baca ulang dari `localStorage`.
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent<SubscriptionState>).detail;
-      setState(detail ?? readFromStorage());
+      const detail = (e as CustomEvent<SubscriptionState>).detail; // ambil keadaan dari data peristiwa
+      setState(detail ?? readFromStorage()); // pakai itu, atau baca ulang dari penyimpanan
     };
-    const storageHandler = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setState(readFromStorage());
+    const storageHandler = (e: StorageEvent) => { // pendengar perubahan di tab lain
+      if (e.key === STORAGE_KEY) setState(readFromStorage()); // hanya bila kunci milik langganan
     };
-    window.addEventListener(EVENT_NAME, handler);
-    window.addEventListener("storage", storageHandler);
-    return () => {
-      window.removeEventListener(EVENT_NAME, handler);
-      window.removeEventListener("storage", storageHandler);
+    window.addEventListener(EVENT_NAME, handler); // dengarkan peristiwa dari tab ini
+    window.addEventListener("storage", storageHandler); // dengarkan peristiwa dari tab lain
+    return () => { // fungsi pembersih saat komponen hilang
+      window.removeEventListener(EVENT_NAME, handler); // lepas pendengar peristiwa
+      window.removeEventListener("storage", storageHandler); // lepas pendengar tab lain
     };
-  }, []);
-  return state;
+  }, []); // array kosong: pasang sekali saat komponen muncul
+  return state; // kembalikan keadaan terkini
 }

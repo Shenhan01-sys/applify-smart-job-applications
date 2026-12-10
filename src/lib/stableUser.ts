@@ -48,8 +48,8 @@
  * `updated_at?` bertanda `?` karena boleh tidak ada; bila dua-duanya undefined, `===` tetap menganggap keduanya sama.
  */
 export interface UserLike {
-  id: string;
-  updated_at?: string;
+  id: string; // id pengguna
+  updated_at?: string; // waktu pembaruan terakhir
 }
 
 /**
@@ -72,5 +72,5 @@ export interface UserLike {
 export function keepUserIfUnchanged<T extends UserLike>(prev: T | null, next: T | null): T | null {
   // `&&` berantai: semua syarat harus benar. prev dan next tidak null (truthy) dulu, baru id dan updated_at dibandingkan.
   if (prev && next && prev.id === next.id && prev.updated_at === next.updated_at) return prev;
-  return next;
+  return next; // ada perubahan: pakai data baru
 }

@@ -1,49 +1,32 @@
 /**
- * =====================================================================================================
- * greenEvidence.ts : memeriksa apakah JUDUL atau DESKRIPSI lowongan benar-benar memuat istilah lingkungan
- * =====================================================================================================
+ * ============================================================================
+ * lib/greenEvidence.ts — bukti "hijau" pada isi lowongan (fitur Karier Hijau)
+ * ============================================================================
  *
  * PERAN FILE
- * Halaman "Karier Hijau" menampilkan lowongan yang ditandai `jobs.is_green = true`. Tanda itu dulu diberikan
- * dari tebakan model AI terhadap NAMA PERUSAHAAN, sehingga peran yang tidak ada hubungannya dengan lingkungan
- * ikut tampil. File ini menyediakan pemeriksaan berbasis KATA: lowongan dianggap punya bukti hijau hanya bila
- * judul atau deskripsinya sendiri memuat istilah lingkungan dari daftar. Nama perusahaan tidak dihitung.
+ * Menentukan apakah sebuah lowongan layak ditandai `jobs.is_green`. Skor dari model AI saja tidak cukup: judul atau
+ * deskripsi lowongan itu sendiri harus memuat istilah lingkungan (daftar kata kunci di sini). Nama perusahaan tidak
+ * dihitung. File ini TypeScript murni tanpa impor, jadi mudah dites.
  *
  * POSISI DI ALUR APPLIFY
- *   worker/src/lib/greenEvidence.ts   : berkas asal di paket worker; dipakai handlers/companyInsight.ts untuk memutuskan
- *                                       nilai `jobs.is_green` (skor model >= 70 DAN ada bukti). Daftar istilahnya wajib sama.
- *   src/services/greenCareerService.ts : (frontend) listGreenJobs() mengambil baris `jobs` dengan is_green = true
- *                                       lalu memanggil hasGreenEvidence() sebagai penyaring tampilan.
- *   Tes: tests/greenEvidence.test.ts membandingkan daftar istilah frontend dengan salinan worker.
+ * Dipakai handlers/companyInsight.ts (memutuskan nilai is_green) dan lib/insight.ts (ambang skor yang sama).
+ * Daftar yang sama disalin di paket frontend (src/lib/greenEvidence.ts); tes membandingkan keduanya.
  *
- * ANALOGI LARAVEL/MYSQL
- * Penyaring ini mirip `->filter()` pada Collection setelah `->get()`: kueri SQL sudah mengambil
- * `WHERE is_green = 1`, lalu hasilnya disaring lagi di aplikasi dengan aturan yang terlalu rumit untuk SQL.
- * Datanya sendiri di database tidak diubah, hanya yang ditampilkan.
+ * ANALOGI LARAVEL / MYSQL
+ * Seperti helper `isGreenJob($job)` yang menyaring dengan `LIKE '%solar%' OR ...`, tetapi dengan pencocokan kata utuh.
  *
  * DAFTAR ISI
- *   STRONG_GREEN_TERMS    : istilah kuat (satu saja di judul/deskripsi sudah cukup)
- *   WEAK_GREEN_TERMS      : istilah lemah (butuh di judul, atau dua istilah berbeda di deskripsi)
- *   pad(), has()          : normalisasi teks dan pencocokan kata utuh
- *   hasGreenEvidence()    : fungsi penyaring utama
- *   GREEN_SCORE_THRESHOLD, decideGreen() : aturan nilai is_green (skor + bukti)
+ *   STRONG_GREEN_TERMS, WEAK_GREEN_TERMS : daftar istilah
+ *   pad()                                : normalisasi teks
+ *   has()                                : cocok kata/frasa utuh
+ *   hasGreenEvidence(title, description) : boolean
+ *   GREEN_SCORE_THRESHOLD (70), decideGreen() : keputusan akhir
  *
  * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
- * 1. "Kenapa kata 'solar' atau 'lingkungan' tidak dimasukkan sendirian ke daftar?"
- *    Jawab: dalam bahasa Indonesia "solar" berarti bahan bakar diesel, dan "lingkungan kerja" ada di hampir
- *    semua lowongan, jadi keduanya menghasilkan banyak positif palsu. Hanya frasa spesifik yang dipakai.
- * 2. "Apa bedanya istilah kuat dan lemah?"
- *    Jawab: istilah lemah seperti "sustainable" sering hanya kalimat promosi. Ia baru dihitung bila ada di
- *    judul, atau bila sedikitnya dua istilah lemah yang berbeda muncul di deskripsi.
- * 3. "Kenapa pencocokan memakai kata utuh, bukan sekadar includes() pada teks asli?"
- *    Jawab: agar "ebt" tidak cocok di dalam kata lain (mis. "debt"). Teks diberi spasi di kedua ujung dan
- *    istilah juga, jadi `includes(" ebt ")` hanya cocok bila "ebt" berdiri sendiri sebagai kata.
- * 4. "Kenapa kodenya ada dua salinan (frontend dan worker)?"
- *    Jawab: keduanya paket terpisah yang tidak berbagi kode. Tes membandingkan daftar istilah keduanya supaya tidak melenceng.
- *
- * Catatan asli penulis ada di blok komentar berikutnya.
+ * 1. "Kenapa tidak cukup skor model?" Uji klik produksi (21 Nov 2026) menampilkan peran tak berkaitan (mis. konsultan pajak) di Karier Hijau karena model menebak dari nama perusahaan besar.
+ * 2. "Kenapa 'solar' atau 'lingkungan' tidak dipakai sendirian?" 'solar' dalam bahasa Indonesia = bahan bakar diesel; 'lingkungan' ada di frasa 'lingkungan kerja' pada hampir semua lowongan.
+ * 3. "Apa bedanya strong dan weak?" Strong cukup satu kata (judul atau deskripsi). Weak ('sustainable', 'esg') hanya dihitung bila di judul, atau minimal dua istilah weak berbeda di deskripsi.
  */
-
 /**
  * Bukti hijau di isi lowongan, untuk penandaan `jobs.is_green` (Karier Hijau).
  *
@@ -55,46 +38,46 @@
  *
  * Istilah dicocokkan sebagai kata atau frasa utuh. "solar" tidak dipakai sendirian karena dalam bahasa Indonesia
  * itu bahan bakar diesel; "lingkungan" tidak dipakai sendirian karena "lingkungan kerja" ada di hampir semua lowongan.
- * Salinan dari worker/src/lib/greenEvidence.ts (paket terpisah, daftar istilah sama; tests/greenEvidence.test.ts
- * membandingkan keduanya). Di frontend dipakai sebagai penyaring saat menampilkan: baris `jobs.is_green` yang ditandai
- * sebelum aturan ini ada, dan judul serta deskripsinya tidak memuat istilah lingkungan, tidak ditampilkan di Karier
- * Hijau. Datanya sendiri tidak diubah.
+ * Daftar yang sama disalin di applify-smart-job-applications/src/lib/greenEvidence.ts (paket terpisah); tes di
+ * sana membandingkan keduanya.
  *
- * TypeScript murni tanpa impor, supaya jalan di bawah `node --test`.
+ * TypeScript murni tanpa impor, supaya jalan di bawah `tsx --test`.
  */
 
-/**
- * Daftar istilah kuat (Indonesia dan Inggris): energi terbarukan, tenaga surya, jejak karbon, pengelolaan sampah,
- * kendaraan listrik, dan sebagainya.
- * `readonly string[]` berarti array teks yang tidak boleh diubah isinya oleh kode lain (hanya dibaca).
- * Satu kemunculan di judul ATAU deskripsi sudah cukup (lihat hasGreenEvidence).
- * Kalau diubah: menambah istilah umum (mis. "lingkungan" sendirian) membuat banyak lowongan salah ditandai hijau;
- * menghapus istilah membuat lowongan yang relevan tersaring dan hilang dari Karier Hijau. Daftar yang sama ada
- * di worker, jadi ubah keduanya bersamaan (tes membandingkannya).
- */
+// `readonly string[]` = array yang tidak boleh diubah (tipe). Isinya campuran bahasa Indonesia dan Inggris karena lowongan memakai keduanya.
 /** Istilah yang menunjuk kegiatan lingkungan; satu saja di judul atau deskripsi sudah cukup. */
 export const STRONG_GREEN_TERMS: readonly string[] = [
+  // Istilah energi terbarukan dan surya.
   "energi terbarukan", "energi baru terbarukan", "renewable energy", "renewable", "ebt", "plts",
+  // Istilah tenaga surya.
   "tenaga surya", "panel surya", "energi surya", "solar panel", "solar energy", "solar power",
+  // Istilah angin dan air.
   "tenaga angin", "wind power", "wind turbine", "wind farm", "hydropower", "pembangkit listrik tenaga air",
+  // Panas bumi dan bioenergi.
   "panas bumi", "geothermal", "biomassa", "biomass", "biogas", "bioenergi", "bioenergy", "biofuel",
+  // Efisiensi energi.
   "efisiensi energi", "energy efficiency",
+  // Jejak karbon dan emisi.
   "jejak karbon", "carbon footprint", "carbon credit", "kredit karbon", "carbon emission", "emisi karbon",
+  // Gas rumah kaca dan dekarbonisasi.
   "gas rumah kaca", "greenhouse gas", "net zero", "dekarbonisasi", "decarbonization", "decarbonisation",
+  // Perubahan iklim.
   "perubahan iklim", "climate change", "climate action",
+  // Lingkungan hidup dan AMDAL (analisis dampak lingkungan).
   "environmental", "lingkungan hidup", "pelestarian lingkungan", "kelestarian lingkungan", "dampak lingkungan", "amdal",
+  // Sampah, limbah, daur ulang.
   "pengelolaan sampah", "pengelolaan limbah", "waste management", "daur ulang", "recycling", "circular economy", "ekonomi sirkular",
+  // Air, konservasi, kehutanan.
   "pengolahan air", "water treatment", "konservasi", "conservation", "kehutanan", "forestry", "reforestasi",
+  // Keanekaragaman hayati dan pertanian berkelanjutan.
   "biodiversity", "keanekaragaman hayati", "pertanian berkelanjutan", "sustainable agriculture",
+  // Kendaraan listrik.
   "kendaraan listrik", "electric vehicle", "mobilitas listrik",
+  // Istilah berawalan hijau/green.
   "energi hijau", "green energy", "green building", "bangunan hijau", "ekonomi hijau", "green economy", "hidrogen hijau", "green hydrogen",
 ];
 
-/**
- * Daftar istilah lemah. Kata ini sering muncul sebagai kalimat promosi perusahaan ("pertumbuhan berkelanjutan"),
- * bukan tanda pekerjaan lingkungan, jadi syaratnya lebih ketat daripada istilah kuat.
- * Kalau diubah: menaikkan istilah lemah menjadi kuat membuat lowongan promosi biasa ikut tampil di Karier Hijau.
- */
+// Daftar istilah lemah (sering hanya kalimat promosi). Hanya dihitung dengan syarat tambahan di hasGreenEvidence.
 /**
  * Istilah yang sering muncul sebagai kalimat promosi ("pertumbuhan berkelanjutan"). Baru dihitung bila ada di
  * judul, atau bila sedikitnya dua istilah berbeda dari daftar ini ada di deskripsi.
@@ -102,76 +85,59 @@ export const STRONG_GREEN_TERMS: readonly string[] = [
 export const WEAK_GREEN_TERMS: readonly string[] = ["sustainability", "sustainable", "keberlanjutan", "berkelanjutan", "esg"];
 
 /**
- * Menormalkan teks menjadi bentuk yang aman untuk pencocokan kata utuh.
- *
- * Parameter: text, nilai apa pun (judul/deskripsi dari database bisa null atau bukan teks).
- * Nilai kembali: teks huruf kecil, tag HTML dibuang, semua yang bukan huruf a-z atau angka 0-9 menjadi satu spasi,
- * dengan SATU spasi di awal dan akhir.
- * Langkah (rantai `.replace`):
- *  1. `.toLowerCase()`: huruf kecil semua.
- *  2. `/<[^>]*>/g`: cari `<`, lalu karakter apa pun yang BUKAN `>` (kelas `[^>]`, bintang = nol atau lebih),
- *     lalu `>`; flag `g` = semua kemunculan. Efek: membuang tag HTML seperti `<p>` dan `<li>` dari deskripsi.
- *  3. `/[^a-z0-9]+/g`: satu atau lebih karakter selain huruf kecil/angka (tanda baca, huruf beraksen, emoji, spasi)
- *     menjadi satu spasi. Catatan: huruf non-ASCII ikut dianggap pemisah.
- *  4. `/\s+/g`: rapikan spasi berurutan menjadi satu (praktis redundan setelah langkah 3, tetapi tidak berbahaya).
- *  5. `.trim()` lalu dibungkus spasi di kedua ujung lewat template literal.
- * Efek samping: tidak ada. Kalau diubah: tanpa spasi pembungkus, `includes("ebt")` akan cocok di tengah kata
- * seperti "debt".
+ * Normalisasi teks untuk pencocokan kata utuh. Rantai: huruf kecil -> buang tag HTML (`<[^>]*>` = "<" lalu apa pun
+ * selain ">" sampai ">") -> semua karakter selain a-z0-9 jadi spasi -> ratakan spasi -> trim -> beri spasi di kedua ujung.
+ * Contoh: "<b>Solar Panel!</b>" -> " solar panel ". Nilai non-string dianggap "" (jadi hasilnya "  ").
  */
 /** Huruf kecil; selain a-z dan 0-9 menjadi spasi; diberi spasi di kedua ujung untuk pencocokan kata utuh. */
+// Menyiapkan teks agar pencarian kata utuh mudah.
 function pad(text: unknown): string {
+  // Selain string dianggap kosong.
   const s = typeof text === "string" ? text : "";
+  // Huruf kecil, buang tag HTML dan tanda baca, lalu beri spasi di kedua ujung. Contoh: "<b>Solar Panel</b>!" menjadi " solar panel ".
   return ` ${s.toLowerCase().replace(/<[^>]*>/g, " ").replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim()} `;
 }
 
-/**
- * Apakah `term` muncul sebagai kata/frasa utuh di `hay` (teks yang sudah lewat pad).
- * Istilah dinormalkan dengan cara yang sama seperti pad (huruf kecil, non-alfanumerik menjadi satu spasi, trim),
- * dibungkus spasi, lalu dicari lewat `includes`. Dengan begitu "solar panel" cocok dengan "Solar-Panel" di teks,
- * dan "esg" tidak cocok di "message". Fungsi panah (arrow function) satu ekspresi, mengembalikan boolean.
- */
+// Cocok kata/frasa utuh: istilah dinormalisasi dengan cara yang sama lalu dicari sebagai " istilah " di teks yang sudah
+// diberi spasi ujung. Dengan begitu "ebt" tidak cocok di dalam kata "debt".
+// Karena diapit spasi, "ebt" tidak cocok dengan potongan kata "debt".
 const has = (hay: string, term: string): boolean => hay.includes(` ${term.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `);
 
 /**
- * Penyaring utama: apakah lowongan ini punya bukti kegiatan lingkungan DI ISINYA SENDIRI.
- *
- * Parameter: title, description (nilai apa pun; null diperlakukan sebagai teks kosong lewat pad).
- * Nilai kembali: true bila salah satu terpenuhi:
- *  1. Ada istilah KUAT di judul atau deskripsi.
- *  2. Ada istilah LEMAH di judul.
- *  3. Ada sedikitnya DUA istilah lemah yang berbeda di deskripsi.
- * `Array.some` berhenti pada elemen pertama yang cocok; `Array.filter(...).length >= 2` menghitung
- * jumlah istilah lemah berbeda yang cocok.
- * Efek samping: tidak ada. Kalau diubah: mengganti `>= 2` menjadi `>= 1` membuat satu kata "sustainable" di
- * deskripsi cukup untuk menandai hijau, sehingga lowongan promosi biasa kembali lolos.
+ * Parameter : title, description = teks lowongan (unknown; non-string dianggap kosong).
+ * Kembali   : true bila ada bukti.
+ * Langkah   : (1) satu istilah strong di judul ATAU deskripsi -> true. (2) satu istilah weak di judul -> true.
+ *             (3) minimal 2 istilah weak berbeda di deskripsi -> true. Selain itu false.
+ * Kalau diubah: mengubah `>= 2` menjadi `>= 1` membuat kalimat promosi seperti "pertumbuhan berkelanjutan" meloloskan lowongan tak terkait.
  */
 /** Apakah judul atau deskripsi lowongan itu sendiri memuat bukti kegiatan lingkungan. */
+// Menjawab: apakah ada bukti nyata lowongan ini berkaitan lingkungan.
 export function hasGreenEvidence(title: unknown, description: unknown): boolean {
+  // Siapkan judul.
   const t = pad(title);
+  // Siapkan deskripsi.
   const d = pad(description);
+  // Satu istilah kuat di judul atau deskripsi sudah cukup.
   if (STRONG_GREEN_TERMS.some((k) => has(t, k) || has(d, k))) return true;
+  // Istilah lemah di judul juga cukup.
   if (WEAK_GREEN_TERMS.some((k) => has(t, k))) return true;
+  // Istilah lemah di deskripsi harus minimal dua, karena kata seperti "sustainable" sering dipakai asal.
   return WEAK_GREEN_TERMS.filter((k) => has(d, k)).length >= 2;
 }
 
-/**
- * Ambang skor hijau dari model AI (0 sampai 100). Skor di bawah 70 tidak ditandai hijau walau ada bukti kata.
- * Sama dengan nilai yang dipakai insight.ts di sisi server. Kalau diubah: menaikkan ambang mengurangi jumlah
- * lowongan hijau; menurunkannya menambahnya. Ubah bersamaan dengan sisi server agar konsisten.
- */
+// Ambang skor 70 (dari 100) yang dipakai juga oleh insight.ts. Ubah di sini untuk mengubah kedua tempat.
 /** Ambang skor hijau dari model (insight.ts memakai nilai yang sama). */
+// Ambang skor AI.
 export const GREEN_SCORE_THRESHOLD = 70;
 
 /**
- * Menentukan nilai `jobs.is_green`: skor model cukup tinggi DAN ada bukti kata di isi lowongan.
- *
- * Parameter: score (skor model), title, description, threshold (bawaan GREEN_SCORE_THRESHOLD).
- * Nilai kembali: true bila `score` angka terbatas, `score >= threshold`, dan hasGreenEvidence benar.
- * Catatan: di frontend, hanya hasGreenEvidence yang dipakai (greenCareerService). Fungsi ini dan konstanta di atas
- * tampaknya hanya untuk menjaga kesamaan aturan dengan salinan di worker, tempat penandaan dilakukan.
- * Efek samping: tidak ada. Kalau diubah: menghapus pemeriksaan bukti mengembalikan perilaku lama (hijau dari tebakan model).
+ * Keputusan akhir `jobs.is_green`: skor harus bilangan terbatas (`Number.isFinite` menolak NaN/Infinity) dan >= ambang,
+ * DAN hasGreenEvidence benar. Parameter ketiga punya nilai bawaan (`threshold = GREEN_SCORE_THRESHOLD`).
+ * Kalau diubah: bila `&& hasGreenEvidence(...)` dihapus, kembali ke perilaku lama (tebakan model dari nama perusahaan).
  */
 /** Nilai `jobs.is_green`: skor model cukup tinggi dan ada bukti di isi lowongan. */
+// Keputusan akhir "green": gabungan skor AI dan bukti kata.
 export function decideGreen(score: number, title: unknown, description: unknown, threshold: number = GREEN_SCORE_THRESHOLD): boolean {
+  // Skor harus valid, mencapai ambang, DAN ada bukti teks. Kalau syarat bukti dihapus, skor karangan AI saja cukup memberi label green.
   return Number.isFinite(score) && score >= threshold && hasGreenEvidence(title, description);
 }

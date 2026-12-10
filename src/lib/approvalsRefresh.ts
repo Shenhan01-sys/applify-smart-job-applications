@@ -81,6 +81,7 @@ export const RETURN_REFRESH_MIN_GAP_MS = 3_000;
  */
 /** Jeda ke bacaan berikutnya: 5 detik saat menunggu kode atau di jendela cepat, selain itu 15 detik. */
 export function nextRefreshDelayMs(input: { awaitingCode: boolean; burst: boolean }): number {
+  // Menunggu kode keamanan atau masih di jendela burst (45 detik sesudah aksi) berarti polling cepat (CODE_POLL_MS); selain itu polling santai (AGENT_POLL_MS). `||` berhenti di nilai true pertama.
   return input.awaitingCode || input.burst ? CODE_POLL_MS : AGENT_POLL_MS;
 }
 
@@ -93,6 +94,7 @@ export function nextRefreshDelayMs(input: { awaitingCode: boolean; burst: boolea
 export function shouldRefreshOnReturn(lastRefreshAt: number | null | undefined, now: number): boolean {
   // Belum pernah ada bacaan (null/undefined/NaN): wajib membaca.
   if (typeof lastRefreshAt !== "number" || !Number.isFinite(lastRefreshAt)) return true;
+  // Selisih waktu sekarang dengan bacaan terakhir (milidetik); baca ulang hanya bila sudah sama dengan atau lebih dari jeda minimum 3 detik.
   return now - lastRefreshAt >= RETURN_REFRESH_MIN_GAP_MS;
 }
 
@@ -112,7 +114,9 @@ export function shouldRefreshOnReturn(lastRefreshAt: number | null | undefined, 
  * mendahuluinya, jadi tidak ada data lama yang menimpa data baru.
  */
 export function createLoadSequencer(): { begin: () => number; isCurrent: (token: number) => boolean } {
+  // Penghitung nomor bacaan terbaru. Variabel ini hidup di closure (ditangkap oleh dua fungsi di bawah), jadi tiap sequencer punya penghitung sendiri.
   let latest = 0;
+  // Mengembalikan dua fungsi yang berbagi variabel `latest`.
   return {
     // `++latest` (pra-penambahan): naikkan dulu, lalu kembalikan nilai baru. Bacaan pertama mendapat 1, berikutnya 2, dan seterusnya.
     begin: () => ++latest,
@@ -124,13 +128,13 @@ export function createLoadSequencer(): { begin: () => number; isCurrent: (token:
 // Bentuk minimal sebuah persetujuan yang dibandingkan. Semua `unknown` karena file ini tidak peduli tipenya, hanya isinya
 // (dibandingkan sebagai JSON).
 interface ListedApproval {
-  id?: unknown;
-  status?: unknown;
-  expires_at?: unknown;
-  reviewed_at?: unknown;
-  cover_letter?: unknown;
-  answers?: unknown;
-  rejection_reason?: unknown;
+  id?: unknown; // id persetujuan (kolom approvals.id)
+  status?: unknown; // status persetujuan (kolom approvals.status)
+  expires_at?: unknown; // batas waktu persetujuan (kolom approvals.expires_at)
+  reviewed_at?: unknown; // waktu pengguna memeriksa persetujuan (kolom approvals.reviewed_at)
+  cover_letter?: unknown; // teks cover letter yang diajukan
+  answers?: unknown; // jawaban formulir yang diajukan
+  rejection_reason?: unknown; // alasan penolakan, bila ditolak
 }
 
 /**
@@ -143,9 +147,11 @@ interface ListedApproval {
  */
 /** Tanda daftar: berubah bila ada persetujuan baru, hilang, atau berubah statusnya, masa berlakunya, suratnya, atau jawabannya. */
 export function approvalListSignature(list: readonly ListedApproval[] | null | undefined): string {
+  // Bukan array (null atau undefined) berarti daftar belum ada; tanda tangannya string kosong.
   if (!Array.isArray(list)) return "";
+  // Ubah daftar menjadi satu string JSON. Bila satu kolom di satu persetujuan berubah, string ikut berubah.
   return JSON.stringify(
-    list.map((a) => [a?.id, a?.status, a?.expires_at, a?.reviewed_at, a?.cover_letter, a?.answers, a?.rejection_reason]),
+    list.map((a) => [a?.id, a?.status, a?.expires_at, a?.reviewed_at, a?.cover_letter, a?.answers, a?.rejection_reason]), // tujuh kolom yang dibandingkan per persetujuan; `?.` mencegah galat bila elemennya null
   );
 }
 
@@ -157,6 +163,7 @@ export function approvalListSignature(list: readonly ListedApproval[] | null | u
  */
 /** Daftar yang sama isinya: pakai yang lama supaya React tidak menggambar ulang kartu tanpa alasan. */
 export function keepListIfSame<T extends ListedApproval>(previous: readonly T[], next: readonly T[]): readonly T[] {
+  // Tanda tangan sama berarti isi tidak berubah: pakai array lama supaya React tidak menggambar ulang. Beda berarti pakai yang baru.
   return approvalListSignature(previous) === approvalListSignature(next) ? previous : next;
 }
 
@@ -173,16 +180,19 @@ export function keepListIfSame<T extends ListedApproval>(previous: readonly T[],
  * disetujui tidak butuh status agen dan tampil seketika.
  */
 export function heldApprovalIds(
-  approvals: readonly { id?: unknown; status?: unknown }[],
-  data: { agentLoading?: boolean; agent: Record<string, unknown> },
-): Set<string> {
+  approvals: readonly { id?: unknown; status?: unknown }[], // daftar persetujuan di layar; hanya id dan status yang dibaca
+  data: { agentLoading?: boolean; agent: Record<string, unknown> }, // agentLoading = bacaan status agen pertama masih berjalan; agent = peta id persetujuan ke status agennya
+): Set<string> { // hasil berupa Set (kumpulan id tanpa duplikat)
+  // Wadah hasil: id persetujuan yang harus ditahan dulu.
   const held = new Set<string>();
   // Bacaan pertama sudah selesai (atau tidak ada): tidak ada yang perlu ditahan.
   if (data.agentLoading !== true) return held;
+  // Telusuri satu per satu persetujuan yang tampil.
   for (const a of approvals) {
     // Tahan hanya persetujuan yang sudah disetujui dan belum punya status agen (`!data.agent[a.id]` = tidak ada entri untuk id itu).
     if (typeof a?.id === "string" && a.status === "approved" && !data.agent[a.id]) held.add(a.id);
   }
+  // Kembalikan himpunan id yang ditahan.
   return held;
 }
 
@@ -190,4 +200,4 @@ export function heldApprovalIds(
 // `statusLoadingCountText` adalah fungsi panah (arrow function) yang menyusun kalimat jumlah memakai template literal.
 /** Teks penanda bacaan pertama. Dua bagian terpisah: "Memuat status..." berdiri sendiri (dipakai tes), jumlahnya di sampingnya. */
 export const STATUS_LOADING_NOTE = "Memuat status...";
-export const statusLoadingCountText = (n: number): string => `${n} lamaran yang sudah disetujui sedang diperiksa.`;
+export const statusLoadingCountText = (n: number): string => `${n} lamaran yang sudah disetujui sedang diperiksa.`; // pembuat kalimat jumlah; n = banyak lamaran yang masih diperiksa

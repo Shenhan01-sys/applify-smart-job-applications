@@ -89,6 +89,7 @@ const LIMIT_SECONDS = Math.round(DRAFT_CLIENT_TIMEOUT_MS / 1000);
  * Kalau diubah: Math.floor diganti Math.round membuat tahap pindah setengah detik lebih cepat dari angka yang tampil.
  */
 function wholeSeconds(elapsedSeconds: number): number {
+  // Detik bulat tidak negatif; nilai tidak valid menjadi 0.
   return Number.isFinite(elapsedSeconds) && elapsedSeconds > 0 ? Math.floor(elapsedSeconds) : 0;
 }
 
@@ -106,10 +107,15 @@ function wholeSeconds(elapsedSeconds: number): number {
  */
 /** Tahap singkat menurut lama menunggu. Server tidak melaporkan tahapnya, jadi hanya lamanya yang dipakai. */
 export function draftStage(elapsedSeconds: number): string {
+  // Detik bulat.
   const s = wholeSeconds(elapsedSeconds);
+  // Di bawah 12 detik: "Menyusun draf".
   if (s < 12) return "Menyusun draf";
+  // Sampai ambang petunjuk lambat ditambah 10 detik: "Masih menyusun draf".
   if (s < SLOW_HINT_AFTER_SECONDS + 10) return "Masih menyusun draf";
+  // Sampai batas waktu klien: "Menunggu layanan AI menjawab".
   if (s < LIMIT_SECONDS) return "Menunggu layanan AI menjawab";
+  // Selain itu: "Menunggu jawaban terakhir".
   return "Menunggu jawaban terakhir";
 }
 
@@ -121,6 +127,7 @@ export function draftStage(elapsedSeconds: number): string {
  */
 /** "Menyusun draf... 20 detik" */
 export function draftProgressText(elapsedSeconds: number): string {
+  // Teks progres: tahap, titik-titik, lalu detik berjalan.
   return `${draftStage(elapsedSeconds)}... ${wholeSeconds(elapsedSeconds)} detik`;
 }
 
@@ -134,9 +141,13 @@ export function draftProgressText(elapsedSeconds: number): string {
  */
 /** Petunjuk di bawah penghitung: kosong sebelum 15 detik, lalu sisa waktu tunggu dan kabar soal kuota. */
 export function draftWaitHint(elapsedSeconds: number): string {
+  // Detik bulat.
   const s = wholeSeconds(elapsedSeconds);
+  // Belum terlalu lama: tanpa petunjuk.
   if (s < SLOW_HINT_AFTER_SECONDS) return "";
+  // Sudah mencapai batas: petunjuk bahwa pilihan coba lagi akan muncul.
   if (s >= LIMIT_SECONDS) return "Sebentar lagi muncul pilihan coba lagi bila belum ada jawaban. Kuota baru terpakai bila draf jadi.";
+  // Di antaranya: petunjuk lambat dengan sisa waktu.
   return `Layanan AI lebih lambat dari biasanya. Bila belum menjawab dalam sekitar ${LIMIT_SECONDS - s} detik, kamu bisa mencoba lagi. Kuota baru terpakai bila draf jadi.`;
 }
 
@@ -155,20 +166,24 @@ export function draftWaitHint(elapsedSeconds: number): string {
  * TimeoutError. Putusnya jaringan juga FunctionsFetchError, tetapi konteksnya TypeError, jadi bukan ini.
  */
 export function isClientTimeout(err: unknown): boolean {
+  // Bukan objek: bukan timeout.
   if (typeof err !== "object" || err === null) return false;
+  // Bentuk galat yang diperiksa: name dan context.
   const e = err as { name?: unknown; context?: unknown };
+  // Hanya galat FunctionsFetchError (pemanggilan Edge Function Supabase) yang dicek.
   if (e.name !== "FunctionsFetchError") return false;
   // `| null | undefined` ditulis agar `ctx?.name` di bawah sah (optional chaining aman bila context kosong).
   const ctx = e.context as { name?: unknown } | null | undefined;
+  // Timeout bila konteksnya AbortError atau TimeoutError.
   return ctx?.name === "AbortError" || ctx?.name === "TimeoutError";
 }
 
 /** Bentuk galat dari `supabase.functions.invoke` yang dibaca di sini: nama, pesan, dan konteks (Response atau galat fetch). */
 export interface DraftInvokeError {
-  name?: unknown;
-  message?: string;
+  name?: unknown; // nama galat
+  message?: string; // pesan galat
   // `any` sengaja: context bisa berupa objek Response (punya .json()) atau galat fetch, dan bentuknya tidak dijamin tipe.
-  context?: any;
+  context?: any; // respons asli (isinya bisa dibaca)
 }
 
 /**
@@ -190,15 +205,19 @@ export interface DraftInvokeError {
  * selain itu pesan asli dari badan jawaban server (`{ error }`) bila terbaca, kalau tidak pesan galatnya.
  */
 export async function draftErrorMessage(error: DraftInvokeError): Promise<string> {
+  // Timeout klien: pesan khusus.
   if (isClientTimeout(error)) return DRAFT_TIMEOUT_MESSAGE;
   // supabase-js membungkus jawaban non-2xx; coba tampilkan pesan server yang sebenarnya
   let msg = error.message ?? "";
-  try {
+  try { // membaca isi respons bisa gagal
+    // Coba baca isi JSON respons server.
     const ctx = await error.context?.json?.();
+    // Bila ada pesan galat dari server, pakai itu.
     if (ctx?.error) msg = ctx.error;
-  } catch {
+  } catch { // isi bukan JSON
     /* badan jawaban bukan JSON: pakai pesan galat */
   }
+  // Kembalikan pesan.
   return msg;
 }
 
@@ -224,13 +243,14 @@ export async function draftErrorMessage(error: DraftInvokeError): Promise<string
  * keadaan dari yang gagal.
  */
 export async function invokeWithDraftTimeout<T>(
-  invoke: (timeoutMs: number) => PromiseLike<{ data: T | null; error: DraftInvokeError | null }>,
-  timeoutMs: number = DRAFT_CLIENT_TIMEOUT_MS,
-): Promise<T | null> {
+  invoke: (timeoutMs: number) => PromiseLike<{ data: T | null; error: DraftInvokeError | null }>, // fungsi pemanggil Edge Function dengan batas waktu
+  timeoutMs: number = DRAFT_CLIENT_TIMEOUT_MS, // batas waktu (bawaan 40 detik)
+): Promise<T | null> { // hasil: data atau null
   // Destructuring: mengambil properti `data` dan `error` dari objek hasil sekaligus ke dua variabel. `await` menunggu sampai
   // panggilan jaringan selesai atau batas waktunya habis (saat itu `error` terisi, bukan melempar).
   const { data, error } = await invoke(timeoutMs);
   // `await` juga dipakai di dalam `new Error(...)` karena draftErrorMessage async (membaca badan jawaban server).
   if (error) throw new Error(await draftErrorMessage(error));
+  // Tanpa galat: kembalikan data.
   return data;
 }

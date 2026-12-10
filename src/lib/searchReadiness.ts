@@ -43,9 +43,9 @@
  * Tautan sebenarnya dibuat di AIJobScanner.tsx (`<Link to="/automation-settings">` dan `<Link to="/profile">`).
  */
 export const SEARCH_INPUT_HINT_TITLE = "Pencarian belum tahu apa yang dicari";
-export const SEARCH_INPUT_HINT_TEXT = "Kata kunci pencarian dan jabatan di profilmu sama-sama belum diisi.";
-export const SEARCH_INPUT_HINT_SETTINGS_LINK = "Isi kata kunci di Pengaturan Agen";
-export const SEARCH_INPUT_HINT_PROFILE_LINK = "isi jabatan di Profil Saya";
+export const SEARCH_INPUT_HINT_TEXT = "Kata kunci pencarian dan jabatan di profilmu sama-sama belum diisi."; // kalimat petunjuk kata kunci dan jabatan kosong
+export const SEARCH_INPUT_HINT_SETTINGS_LINK = "Isi kata kunci di Pengaturan Agen"; // teks tautan ke Pengaturan Agen
+export const SEARCH_INPUT_HINT_PROFILE_LINK = "isi jabatan di Profil Saya"; // teks tautan ke Profil Saya
 
 /**
  * Masukan fungsi. Dua properti opsional bertipe `unknown` (aman: harus diperiksa dulu), karena nilainya berasal dari kolom
@@ -79,6 +79,6 @@ const hasText = (v: unknown): boolean => typeof v === "string" && v.trim() !== "
  */
 /** true bila tidak ada kata kunci tersimpan dan tidak ada jabatan: petunjuk tampil sebelum mencari. */
 export function searchInputMissing(input: SearchReadinessInput): boolean {
-  const keywords = Array.isArray(input.searchKeywords) ? input.searchKeywords.filter(hasText) : [];
-  return keywords.length === 0 && !hasText(input.currentTitle);
+  const keywords = Array.isArray(input.searchKeywords) ? input.searchKeywords.filter(hasText) : []; // kata kunci yang terisi
+  return keywords.length === 0 && !hasText(input.currentTitle); // perlu petunjuk bila kata kunci kosong dan jabatan profil kosong
 }

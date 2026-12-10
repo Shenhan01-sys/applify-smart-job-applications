@@ -55,9 +55,14 @@ const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
  * memecah kolom.
  */
 export function csvCell(value: unknown): string {
+  // Kosong atau tidak ada: sel kosong.
   if (value === null || value === undefined) return "";
+  // Ubah ke teks.
   let s = String(value);
+  // Sel diawali karakter pemicu formula (=, +, -, @, tab, CR): awali tanda kutip tunggal supaya Excel tidak menjalankannya (pencegahan CSV injection).
   if (FORMULA_TRIGGER.test(s)) s = "'" + s;
+  // Bila memuat tanda kutip, koma, atau baris baru: bungkus dengan kutip dan gandakan kutip di dalamnya.
   if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  // Selain itu apa adanya.
   return s;
 }

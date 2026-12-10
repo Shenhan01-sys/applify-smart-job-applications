@@ -74,11 +74,11 @@ export function hasRecoveryUrlParams(hrefOrParts: { search?: string; hash?: stri
   const search = (hrefOrParts.search ?? "").replace(/^\?/, "");
   // URLSearchParams mengurai pasangan nama=nilai yang dipisah `&`, mirip `$request->query()` di Laravel.
   const hashParams = new URLSearchParams(hash);
-  const searchParams = new URLSearchParams(search);
+  const searchParams = new URLSearchParams(search); // parameter di bagian query
   // Penanda utama: type=recovery, di hash (alur implicit) atau di query (alur OTP).
   if (hashParams.get("type") === "recovery" || searchParams.get("type") === "recovery") return true;
   // Penanda lain: `token_hash` (tautan OTP) atau `code` (alur PKCE). `.has()` hanya mengecek keberadaan nama,
   // nilainya tidak diperiksa.
   if (searchParams.has("token_hash") || searchParams.has("code")) return true;
-  return false;
+  return false; // bukan tautan pemulihan
 }

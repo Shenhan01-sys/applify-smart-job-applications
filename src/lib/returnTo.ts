@@ -58,8 +58,8 @@
  * Tujuan kembali hanya dari daftar tetap ini, tidak pernah alamat bebas dari URL (mencegah open redirect).
  */
 export const RETURN_TARGETS = {
-  persetujuan: { to: "/approvals", label: "Kembali ke Persetujuan" },
-} as const;
+  persetujuan: { to: "/approvals", label: "Kembali ke Persetujuan" }, // kembali ke halaman persetujuan
+} as const; // as const: nilai dibaca sebagai konstanta
 
 // Tipe turunan: `typeof RETURN_TARGETS` mengambil tipe nilai objek di atas, `keyof` mengambil gabungan nama
 // kuncinya. Hasilnya saat ini sama dengan tipe literal "persetujuan".
@@ -70,7 +70,7 @@ export type ReturnKey = keyof typeof RETURN_TARGETS;
  * Dipakai sebagai tipe hasil `validateSearch` di rute dan sebagai tipe prop `search` di `ReturnLink`.
  */
 export interface ReturnSearch {
-  dari?: ReturnKey;
+  dari?: ReturnKey; // kunci tujuan kembali (opsional)
 }
 
 /**
@@ -88,7 +88,7 @@ export interface ReturnSearch {
  */
 /** Ambil `dari` dari query bila nilainya salah satu kunci RETURN_TARGETS; selain itu diabaikan. */
 export function validateReturnSearch(search: Record<string, unknown>): ReturnSearch {
-  const value = search.dari;
+  const value = search.dari; // nilai parameter dari URL
   // Ini type guard + whitelist. `typeof value === "string"` mempersempit tipe dari `unknown` ke `string`.
   // `hasOwnProperty.call(obj, key)` dipanggil lewat `.call` supaya aman walau objeknya tidak punya method itu.
   // `a ? b : c` = operator ternary (seperti di PHP).
@@ -96,7 +96,7 @@ export function validateReturnSearch(search: Record<string, unknown>): ReturnSea
     // `value as ReturnKey` = type assertion: kita memberi tahu TypeScript bahwa string ini pasti kunci sah,
     // karena baris di atas sudah memeriksanya (assertion tidak mengubah nilai saat runtime).
     ? { dari: value as ReturnKey }
-    : {};
+    : {}; // nilai tidak dikenal: objek kosong
 }
 
 /**

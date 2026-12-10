@@ -68,9 +68,9 @@ export const VISA_UNSET: VisaChoice = "";
  * akan dianggap "belum dipilih".
  */
 export const VISA_OPTIONS: ReadonlyArray<{ value: VisaChoice; label: string }> = [
-  { value: VISA_UNSET, label: "Belum dipilih" },
-  { value: "no", label: "Tidak" },
-  { value: "yes", label: "Ya" },
+  { value: VISA_UNSET, label: "Belum dipilih" }, // pilihan belum dipilih
+  { value: "no", label: "Tidak" }, // pilihan tidak
+  { value: "yes", label: "Ya" }, // pilihan ya
 ];
 
 /*
@@ -88,7 +88,7 @@ export const VISA_OPTIONS: ReadonlyArray<{ value: VisaChoice; label: string }> =
  */
 /** Nilai yang ditampilkan pilihan. Hanya `no` dan `yes` huruf kecil yang dianggap pilihan pengguna. */
 export function visaSelectValue(stored: unknown): VisaChoice {
-  return stored === "no" || stored === "yes" ? stored : VISA_UNSET;
+  return stored === "no" || stored === "yes" ? stored : VISA_UNSET; // hanya no atau yes yang sah, selain itu belum dipilih
 }
 
 /*
@@ -101,5 +101,5 @@ export function visaSelectValue(stored: unknown): VisaChoice {
  */
 /** Nilai yang ditulis ke `require_visa` untuk pilihan di layar. Apa pun selain `no` dan `yes` ditulis kosong. */
 export function visaValueToStore(selected: unknown): VisaChoice {
-  return visaSelectValue(selected);
+  return visaSelectValue(selected); // ubah nilai terpilih menjadi nilai pilihan
 }

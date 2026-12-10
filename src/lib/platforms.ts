@@ -46,23 +46,23 @@
  * itu jatuh ke id mentah (lihat platformLabel). Kunci harus tetap sama dengan id di backend.
  */
 const PLATFORM_LABELS: Record<string, string> = {
-  linkedin: "LinkedIn",
-  jobstreet: "JobStreet",
-  glints: "Glints",
-  kalibrr: "Kalibrr",
-  greenhouse: "Greenhouse",
-  lever: "Lever",
-  ashby: "Ashby",
-  workable: "Workable",
-  smartrecruiters: "SmartRecruiters",
-  breezy: "Breezy HR",
-  dealls: "Dealls",
-  kitalulus: "KitaLulus",
-  indeed: "Indeed",
-  off_portal_link: "Tautan Pribadi",
-  off_portal_poster: "Poster Pribadi",
-  off_portal_caption: "Caption Pribadi",
-  google_forms: "Google Form",
+  linkedin: "LinkedIn", // LinkedIn
+  jobstreet: "JobStreet", // JobStreet
+  glints: "Glints", // Glints
+  kalibrr: "Kalibrr", // Kalibrr
+  greenhouse: "Greenhouse", // Greenhouse (ATS)
+  lever: "Lever", // Lever (ATS)
+  ashby: "Ashby", // Ashby (ATS)
+  workable: "Workable", // Workable (ATS)
+  smartrecruiters: "SmartRecruiters", // SmartRecruiters (ATS)
+  breezy: "Breezy HR", // Breezy HR (ATS)
+  dealls: "Dealls", // Dealls
+  kitalulus: "KitaLulus", // KitaLulus
+  indeed: "Indeed", // Indeed
+  off_portal_link: "Tautan Pribadi", // lowongan dari tautan pribadi
+  off_portal_poster: "Poster Pribadi", // lowongan dari poster pribadi
+  off_portal_caption: "Caption Pribadi", // lowongan dari caption pribadi
+  google_forms: "Google Form", // formulir Google Form
   teamtailor: "Teamtailor", // REQ-059
   manatal: "Manatal", // REQ-059
 };
@@ -79,6 +79,6 @@ const PLATFORM_LABELS: Record<string, string> = {
  * membuat id yang belum dikenal tampil sebagai "undefined".
  */
 export function platformLabel(source?: string | null): string {
-  if (!source) return "-";
-  return PLATFORM_LABELS[source.toLowerCase()] ?? source;
+  if (!source) return "-"; // tanpa sumber: tanda strip
+  return PLATFORM_LABELS[source.toLowerCase()] ?? source; // label dari kamus (huruf kecil), atau teks sumber apa adanya bila tidak dikenal
 }

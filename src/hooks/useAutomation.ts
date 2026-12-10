@@ -56,6 +56,7 @@
 // - useEffect: kode yang berjalan sesudah render; dijalankan ulang hanya bila nilai di array dependensinya berubah.
 // - useCallback: menjaga identitas sebuah fungsi tetap sama di antara render (berguna bila fungsi jadi dependensi).
 // Aturan hook: hanya dipanggil di tingkat paling atas komponen atau hook lain, tidak di dalam if, loop, atau fungsi biasa.
+// React: useState = variabel state komponen, useEffect = kode yang jalan sesudah tampil, useCallback = menjaga fungsi tetap sama antar render.
 import { useState, useEffect, useCallback } from 'react'
 // `automationApi` = objek berisi semua fungsi pemanggil API server otomasi (seperti kumpulan method pada kelas HTTP client).
 // `type AutomationSettings` = impor khusus tipe (dihapus saat dikompilasi). `@/` = alias folder `src/`.
@@ -98,29 +99,29 @@ export function useAutomationSettings() {
   const [settings, setSettings] = useState<AutomationSettings>({})
   // Awal `true`: halaman langsung dalam keadaan "memuat" karena efek di bawah segera mengambil data.
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
+  const [saving, setSaving] = useState(false) // true selama pengaturan sedang disimpan (dipakai untuk menonaktifkan tombol Simpan)
 
   // Efek dengan array dependensi kosong `[]` di akhir: dijalankan sekali saat komponen dipasang. Di sini memuat pengaturan
   // pertama kali. (Aturan lint `exhaustive-deps` biasanya meminta `loadSettings` masuk daftar; dengan `[]` ia tidak pernah diulang.)
   useEffect(() => {
-    loadSettings()
-  }, [])
+    loadSettings() // ambil pengaturan dari server sekali, saat komponen dipasang
+  }, []) // array dependency kosong: efek hanya jalan sekali
 
   /**
    * Membaca pengaturan dari server (GET /api/automation/settings).
    * Alur: nyalakan `loading` -> panggil API -> simpan hasil (atau `{}` bila kosong) -> toast bila gagal -> matikan `loading`.
    */
   const loadSettings = async () => {
-    try {
-      setLoading(true)
+    try { // coba ambil pengaturan; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
       // `await` menunggu jawaban server tanpa membekukan layar. Jawaban kosong (null/undefined) diganti `{}` di baris berikut.
       const data = await automationApi.getSettings()
       // `data || {}` = bila `data` falsy (null/undefined) pakai objek kosong supaya `settings` tidak pernah null.
       setSettings(data || {})
-    } catch (error) {
+    } catch (error) { // galat jaringan atau server
       // Galat jaringan atau server: pengguna melihat kalimat Indonesia. Argumen kedua = teks cadangan bila penyebabnya tidak dikenali.
       toast.error(describeApiError(error, 'Pengaturan agen belum bisa dimuat.'))
-    } finally {
+    } finally { // selalu jalan, sukses maupun gagal
       // Blok `finally`: selalu jalan (sukses maupun gagal), jadi `loading` tidak pernah tertinggal `true`.
       setLoading(false)
     }
@@ -133,20 +134,20 @@ export function useAutomationSettings() {
    * Efek samping: `saving` dinyalakan lalu dimatikan; toast sukses/gagal; `settings` diperbarui dengan jawaban server.
    */
   const updateSettings = async (newSettings: Partial<AutomationSettings>) => {
-    try {
-      setSaving(true)
+    try { // coba simpan; galat ditangkap di catch
+      setSaving(true) // nyalakan penanda menyimpan
       // Spread `{ ...a, ...b }` menyalin semua properti a lalu b; properti yang sama di `b` menimpa `a`. Jadi dikirim
       // pengaturan lengkap saat ini ditambah perubahan terbaru.
       const updated = await automationApi.updateSettings({ ...settings, ...newSettings })
       // Pakai jawaban server bila ada; kalau server tidak mengembalikan apa-apa, pakai gabungan lokal yang barusan dikirim.
       setSettings(updated || { ...settings, ...newSettings })
-      toast.success('Pengaturan tersimpan.')
-      return true
-    } catch (error) {
-      toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'))
-      return false
-    } finally {
-      setSaving(false)
+      toast.success('Pengaturan tersimpan.') // beri tahu pengguna bahwa penyimpanan berhasil
+      return true // kembalikan true supaya pemanggil tahu simpan sukses
+    } catch (error) { // simpan gagal
+      toast.error(describeApiError(error, 'Pengaturan belum tersimpan.')) // tampilkan pesan galat yang ramah (describeApiError di lib/apiErrors.ts)
+      return false // kembalikan false supaya pemanggil tahu simpan gagal
+    } finally { // selalu jalan
+      setSaving(false) // matikan penanda menyimpan
     }
   }
 
@@ -160,9 +161,9 @@ export function useAutomationSettings() {
     // Updater fungsional: React memberikan state terbaru sebagai `prev`. `[field]: value` = computed property name (nama
     // properti ditentukan nilai variabel `field` saat dijalankan). Hasilnya objek baru, sehingga React mendeteksi perubahan.
     setSettings((prev) => ({ ...prev, [field]: value }))
-  }, [])
+  }, []) // dependency kosong: fungsi updateField sama sepanjang hidup komponen
 
-  return { settings, loading, saving, loadSettings, updateSettings, updateField }
+  return { settings, loading, saving, loadSettings, updateSettings, updateField } // hook mengembalikan state dan fungsi yang dipakai halaman Pengaturan
 }
 
 /**
@@ -172,11 +173,11 @@ export function useAutomationSettings() {
  * - `errors`: daftar pesan galat dari sumber itu (kosong bila lancar).
  */
 export interface JobSearchSourceStat {
-  platform: string
-  displayName?: string
-  fetched: number
-  afterFilter: number
-  errors: string[]
+  platform: string // nama platform sumber lowongan
+  displayName?: string // nama tampilan platform (opsional)
+  fetched: number // jumlah lowongan yang diambil dari sumber
+  afterFilter: number // jumlah lowongan sesudah disaring
+  errors: string[] // pesan galat dari sumber (kosong bila lancar)
 }
 
 /**
@@ -192,9 +193,9 @@ export interface JobSearchSourceStat {
 export function useJobSearch() {
   // State hasil pencarian: daftar kelompok `{ platform, jobs }`. `any[]` = daftar lowongan tanpa tipe ketat.
   const [results, setResults] = useState<Array<{ platform: string; jobs: any[] }>>([])
-  const [stats, setStats] = useState<JobSearchSourceStat[]>([])
-  const [loading, setLoading] = useState(false)
-  const [totalJobs, setTotalJobs] = useState(0)
+  const [stats, setStats] = useState<JobSearchSourceStat[]>([]) // statistik per sumber lowongan
+  const [loading, setLoading] = useState(false) // true selama pencarian berjalan
+  const [totalJobs, setTotalJobs] = useState(0) // jumlah total lowongan hasil pencarian
 
   /**
    * Menjalankan pencarian lowongan (POST /api/automation/search) dan menyeragamkan bentuk jawabannya.
@@ -225,27 +226,27 @@ export function useJobSearch() {
    * sumber kehilangan urutan itu. `hints` = petunjuk melonggarkan pencarian dari backend (kosong bila tidak ada).
    */
   const searchJobs = async (
-    params: {
-      keywords?: string
-      location?: string
-      platforms?: string[]
+    params: { // parameter pencarian
+      keywords?: string // kata kunci pencarian
+      location?: string // lokasi pencarian
+      platforms?: string[] // daftar platform yang dicari
     },
-    options?: { signal?: AbortSignal },
-  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; jobs: any[]; hints: SearchHint[]; total: number; stats: JobSearchSourceStat[]; query: SearchQueryUsed | null; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => {
-    try {
-      setLoading(true)
+    options?: { signal?: AbortSignal }, // opsi; signal dari AbortController dipakai untuk membatalkan pencarian
+  ): Promise<{ groups: Array<{ platform: string; jobs: any[] }>; jobs: any[]; hints: SearchHint[]; total: number; stats: JobSearchSourceStat[]; query: SearchQueryUsed | null; failed?: boolean; cancelled?: boolean; message?: string; code?: string }> => { // hasil: kelompok per platform, daftar lowongan datar, petunjuk, total, statistik, query yang dipakai server, dan penanda gagal atau dibatalkan
+    try { // coba cari; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
       // `data: any` = jawaban backend tanpa tipe. Semua pembacaan di bawah memakai `?.` (optional chaining: bila objek null,
       // hasilnya undefined, bukan galat) supaya bentuk jawaban yang tidak lengkap tidak membuat aplikasi crash.
       const data: any = await automationApi.searchJobs(params, options)
       // Daftar lowongan datar dari backend. `Array.isArray` memastikan benar-benar array; selain itu dianggap kosong.
       const jobs: any[] = Array.isArray(data?.jobs) ? data.jobs : []
-      let groups: Array<{ platform: string; jobs: any[] }>
+      let groups: Array<{ platform: string; jobs: any[] }> // hasil yang dikelompokkan per platform; diisi di salah satu cabang if/else di bawah
       // Cabang 1: backend mengirim `results` yang sudah terkelompok per sumber ({ platform, jobs, errors }). `every(...)` memastikan
       // SEMUA elemen punya array `jobs`; kalau ada satu yang rusak, pakai cabang 2.
       if (Array.isArray(data?.results) && data.results.every((r: any) => Array.isArray(r?.jobs))) {
         // `map` mengubah tiap elemen menjadi `{ platform, jobs }` (membuang `errors` yang sudah masuk ke `stats`).
         groups = data.results.map((r: any) => ({ platform: String(r.platform), jobs: r.jobs }))
-      } else {
+      } else { // cabang 2: backend tidak mengirim hasil terkelompok
         // Cabang 2: kelompokkan sendiri. `Map` = struktur kunci-nilai (seperti array asosiatif PHP) yang mengingat urutan sisip.
         // Kunci = nama platform huruf kecil; nilai = daftar lowongan platform itu.
         const byPlatform = new Map<string, any[]>()
@@ -275,30 +276,30 @@ export function useJobSearch() {
       const query = normalizeSearchQuery(data?.query)
       // Simpan hasil ke state hook supaya komponen yang memakai `results/stats/totalJobs` ikut diperbarui.
       setResults(groups)
-      setStats(sourceStats)
-      setTotalJobs(total)
+      setStats(sourceStats) // simpan statistik ke state
+      setTotalJobs(total) // simpan jumlah total ke state
       // `jobs`: pakai daftar datar asli bila ada (urutan backend). Bila kosong, gabungkan isi semua kelompok dengan `flatMap`
       // (map lalu ratakan satu tingkat).
       return { groups, jobs: jobs.length > 0 ? jobs : groups.flatMap((g) => g.jobs), hints, total, stats: sourceStats, query }
-    } catch (error: any) {
+    } catch (error: any) { // galat saat mencari
       // Pencarian dibatalkan pengguna lewat AbortController: bukan galat, jadi tanpa toast. `error: any` pada `catch` di atas
       // memungkinkan membaca `error.name`.
       if (error?.name === 'AbortError' || options?.signal?.aborted) {
-        return { groups: [], jobs: [], hints: [], total: 0, stats: [], query: null, cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' }
+        return { groups: [], jobs: [], hints: [], total: 0, stats: [], query: null, cancelled: true, message: 'Pencarian dibatalkan oleh pengguna.' } // pencarian dibatalkan: kembalikan hasil kosong bertanda cancelled
       }
       // Ubah galat teknis menjadi kalimat untuk pengguna; sekaligus dipakai untuk toast dan dikembalikan ke pemanggil.
       const message = describeApiError(error, 'Gagal mencari lowongan.')
-      toast.error(message)
+      toast.error(message) // tampilkan pesan galat ke pengguna
       // Kembalikan bentuk hasil yang sama (daftar kosong) dengan tanda `failed`, supaya pemanggil tidak perlu memeriksa `undefined`.
       // failed membedakan "permintaan gagal" dari "pencarian jalan tetapi hasilnya nol". message dan code membiarkan
       // pemanggil menampilkan penyebabnya (misalnya keywords_required) alih-alih kalimat umum tentang koneksi.
       return { groups: [], jobs: [], hints: [], total: 0, stats: [], query: null, failed: true, message, code: parseApiError(error).code }
-    } finally {
-      setLoading(false)
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
-  return { results, stats, loading, totalJobs, searchJobs }
+  return { results, stats, loading, totalJobs, searchJobs } // hook mengembalikan state hasil dan fungsi pencarian
 }
 
 /**
@@ -309,57 +310,57 @@ export function useJobSearch() {
  * Catatan: pencarian di `src/` tidak menemukan komponen yang memanggil hook ini (lihat header file).
  */
 export function useAIPipeline() {
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(false) // true selama permintaan AI berjalan
 
   // Membuat surat lamaran lewat AI. Mengembalikan teks surat, atau '' bila gagal. `result.coverLetter || ''` menjaga hasil tetap string.
   const generateCoverLetter = async (params: {
-    jobTitle: string
-    company: string
-    jobDescription: string
-    userProfile: any
+    jobTitle: string // judul lowongan
+    company: string // nama perusahaan
+    jobDescription: string // deskripsi lowongan
+    userProfile: any // profil pengguna yang dipakai AI (tanpa tipe ketat)
   }) => {
-    try {
-      setLoading(true)
-      const result = await automationApi.generateCoverLetter(params)
-      return result.coverLetter || ''
-    } catch (error) {
+    try { // coba buat surat; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const result = await automationApi.generateCoverLetter(params) // minta backend membuat surat dengan AI lewat automationApi (services/automationApi.ts)
+      return result.coverLetter || '' // kembalikan teks surat; string kosong bila tidak ada
+    } catch (error) { // gagal membuat surat
       // 429 quota_exhausted / rate_limited and 503 *_check_failed each get their own message.
       toast.error(describeApiError(error, 'Gagal membuat surat lamaran.'))
-      return ''
-    } finally {
-      setLoading(false)
+      return '' // kembalikan string kosong sebagai tanda gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   // Menganalisis kecocokan deskripsi lowongan dengan daftar skill pengguna. Mengembalikan hasil analisis apa adanya, atau `null` bila gagal.
   const analyzeMatch = async (jobDescription: string, userSkills: string[]) => {
-    try {
-      setLoading(true)
-      const result = await automationApi.analyzeMatch(jobDescription, userSkills)
-      return result
-    } catch (error) {
-      toast.error(describeApiError(error, 'Gagal menganalisis kecocokan lowongan.'))
-      return null
-    } finally {
-      setLoading(false)
+    try { // coba analisis; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const result = await automationApi.analyzeMatch(jobDescription, userSkills) // minta backend menilai kecocokan deskripsi lowongan dengan skill pengguna
+      return result // kembalikan hasil analisis apa adanya
+    } catch (error) { // analisis gagal
+      toast.error(describeApiError(error, 'Gagal menganalisis kecocokan lowongan.')) // tampilkan pesan galat yang ramah
+      return null // kembalikan null sebagai tanda gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   // Mengambil daftar skill dari deskripsi lowongan. Mengembalikan array skill, atau `[]` bila gagal.
   const extractSkills = async (jobDescription: string) => {
-    try {
-      setLoading(true)
-      const result = await automationApi.extractSkills(jobDescription)
-      return result.skills || []
-    } catch (error) {
-      toast.error(describeApiError(error, 'Gagal mengambil daftar skill dari lowongan.'))
-      return []
-    } finally {
-      setLoading(false)
+    try { // coba ambil skill; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const result = await automationApi.extractSkills(jobDescription) // minta backend mengambil daftar skill dari deskripsi lowongan
+      return result.skills || [] // kembalikan daftar skill; array kosong bila tidak ada
+    } catch (error) { // pengambilan gagal
+      toast.error(describeApiError(error, 'Gagal mengambil daftar skill dari lowongan.')) // tampilkan pesan galat yang ramah
+      return [] // kembalikan array kosong sebagai tanda gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
-  return { loading, generateCoverLetter, analyzeMatch, extractSkills }
+  return { loading, generateCoverLetter, analyzeMatch, extractSkills } // hook mengembalikan penanda memuat dan tiga fungsi AI
 }
 
 /**
@@ -372,31 +373,31 @@ export function useAIPipeline() {
  * Kalau diubah: menghapus `await loadPending()` setelah setujui/tolak membuat daftar di layar tidak langsung diperbarui.
  */
 export function useApprovalQueue() {
-  const [pending, setPending] = useState<any[]>([])
-  const [history, setHistory] = useState<any[]>([])
-  const [loading, setLoading] = useState(false)
+  const [pending, setPending] = useState<any[]>([]) // daftar persetujuan yang menunggu
+  const [history, setHistory] = useState<any[]>([]) // riwayat persetujuan
+  const [loading, setLoading] = useState(false) // true selama daftar sedang dimuat
 
   // Membaca daftar persetujuan menunggu (GET /api/approvals/pending). Galat hanya dicatat di konsol (tanpa toast).
   const loadPending = async () => {
-    try {
-      setLoading(true)
-      const data = await automationApi.getPendingApprovals()
-      setPending(data || [])
-    } catch (error) {
-      console.error('Failed to load pending approvals')
-    } finally {
-      setLoading(false)
+    try { // coba baca; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const data = await automationApi.getPendingApprovals() // ambil daftar dari server lewat automationApi
+      setPending(data || []) // simpan daftar; array kosong bila server mengembalikan null
+    } catch (error) { // galat dibiarkan senyap di layar
+      console.error('Failed to load pending approvals') // hanya dicatat di konsol pengembang
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   // Membaca riwayat persetujuan (GET /api/approvals/history?limit=&offset=), mirip paginasi `limit/offset` di SQL.
   // `params?:` = parameter opsional.
   const loadHistory = async (params?: { limit?: number; offset?: number }) => {
-    try {
-      const data = await automationApi.getApprovalHistory(params)
-      setHistory(data || [])
-    } catch (error) {
-      console.error('Failed to load approval history')
+    try { // coba baca riwayat; galat ditangkap di catch
+      const data = await automationApi.getApprovalHistory(params) // params berisi limit dan offset untuk halaman riwayat
+      setHistory(data || []) // simpan riwayat; array kosong bila null
+    } catch (error) { // galat dibiarkan senyap di layar
+      console.error('Failed to load approval history') // hanya dicatat di konsol pengembang
     }
   }
 
@@ -405,52 +406,52 @@ export function useApprovalQueue() {
    * Sesudah sukses daftar menunggu dibaca ulang supaya kartu yang sudah disetujui hilang dari daftar.
    */
   const approve = async (id: string) => {
-    try {
-      await automationApi.approveApplication(id)
-      toast.success('Lamaran disetujui.')
-      await loadPending()
-      return true
-    } catch (error) {
-      toast.error(describeApiError(error, 'Lamaran belum bisa disetujui.'))
-      return false
+    try { // coba setujui; galat ditangkap di catch
+      await automationApi.approveApplication(id) // kirim keputusan Setujui ke server (POST /api/approvals/:id/approve); inilah izin kirim yang diminta alur human-in-the-loop
+      toast.success('Lamaran disetujui.') // beri tahu pengguna bahwa lamaran disetujui
+      await loadPending() // muat ulang daftar menunggu supaya kartu yang baru disetujui hilang dari daftar
+      return true // kembalikan true: berhasil
+    } catch (error) { // setujui gagal
+      toast.error(describeApiError(error, 'Lamaran belum bisa disetujui.')) // tampilkan pesan galat yang ramah
+      return false // kembalikan false: gagal
     }
   }
 
   // Menolak satu lamaran (POST /api/approvals/:id/reject), alasan opsional. `true` bila berhasil. Daftar dibaca ulang sesudahnya.
   const reject = async (id: string, reason?: string) => {
-    try {
-      await automationApi.rejectApplication(id, reason)
-      toast.success('Lamaran ditolak.')
-      await loadPending()
-      return true
-    } catch (error) {
-      toast.error(describeApiError(error, 'Lamaran belum bisa ditolak.'))
-      return false
+    try { // coba tolak; galat ditangkap di catch
+      await automationApi.rejectApplication(id, reason) // kirim keputusan Tolak beserta alasan (opsional) ke server
+      toast.success('Lamaran ditolak.') // beri tahu pengguna bahwa lamaran ditolak
+      await loadPending() // muat ulang daftar menunggu
+      return true // kembalikan true: berhasil
+    } catch (error) { // tolak gagal
+      toast.error(describeApiError(error, 'Lamaran belum bisa ditolak.')) // tampilkan pesan galat yang ramah
+      return false // kembalikan false: gagal
     }
   }
 
   // Meminta AI menulis ulang surat lamaran sesuai `instructions` (POST /api/approvals/:id/regenerate). Mengembalikan teks
   // surat baru, atau '' bila gagal.
   const regenerate = async (id: string, instructions: string) => {
-    try {
-      const result = await automationApi.regenerateCoverLetter(id, instructions)
-      toast.success('Surat lamaran ditulis ulang.')
-      return result.cover_letter || ''
-    } catch (error) {
-      toast.error(describeApiError(error, 'Gagal menulis ulang surat lamaran.'))
-      return ''
+    try { // coba tulis ulang; galat ditangkap di catch
+      const result = await automationApi.regenerateCoverLetter(id, instructions) // minta backend menyuruh AI menulis ulang surat sesuai `instructions`
+      toast.success('Surat lamaran ditulis ulang.') // beri tahu pengguna bahwa surat ditulis ulang
+      return result.cover_letter || '' // kembalikan surat baru; string kosong bila tidak ada
+    } catch (error) { // penulisan ulang gagal
+      toast.error(describeApiError(error, 'Gagal menulis ulang surat lamaran.')) // tampilkan pesan galat yang ramah
+      return '' // kembalikan string kosong sebagai tanda gagal
     }
   }
 
   return {
-    pending,
-    history,
-    loading,
-    loadPending,
-    loadHistory,
-    approve,
-    reject,
-    regenerate,
+    pending, // daftar menunggu
+    history, // riwayat
+    loading, // penanda memuat
+    loadPending, // fungsi memuat daftar menunggu
+    loadHistory, // fungsi memuat riwayat
+    approve, // fungsi menyetujui
+    reject, // fungsi menolak
+    regenerate, // fungsi menulis ulang surat
   }
 }
 
@@ -459,22 +460,22 @@ export function useApprovalQueue() {
  * jawaban server. `loadLimits()` dipanggil komponen (tidak otomatis saat dipasang). Gagal hanya dicatat di konsol.
  */
 export function useRateLimits() {
-  const [limits, setLimits] = useState<any>(null)
-  const [loading, setLoading] = useState(false)
+  const [limits, setLimits] = useState<any>(null) // status batas laju dari server; null sebelum dimuat
+  const [loading, setLoading] = useState(false) // true selama dimuat
 
   const loadLimits = async () => {
-    try {
-      setLoading(true)
-      const data = await automationApi.getRateLimitStatus()
-      setLimits(data)
-    } catch (error) {
-      console.error('Failed to load rate limits')
-    } finally {
-      setLoading(false)
+    try { // coba baca; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const data = await automationApi.getRateLimitStatus() // baca status batas laju (rate limit) dari server
+      setLimits(data) // simpan hasilnya
+    } catch (error) { // galat dibiarkan senyap di layar
+      console.error('Failed to load rate limits') // hanya dicatat di konsol pengembang
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
-  return { limits, loading, loadLimits }
+  return { limits, loading, loadLimits } // hook mengembalikan status batas laju dan fungsi memuatnya
 }
 
 /**
@@ -488,74 +489,74 @@ export function useRateLimits() {
  * adalah fitur terpisah dari pengiriman lamaran.
  */
 export function useLinkedInSession() {
-  const [sessionStatus, setSessionStatus] = useState<any>(null)
-  const [loading, setLoading] = useState(false)
+  const [sessionStatus, setSessionStatus] = useState<any>(null) // status sesi LinkedIn dari server; null sebelum dibaca
+  const [loading, setLoading] = useState(false) // true selama permintaan berjalan
   // Tipe `{ code?: string; message: string } | null` = objek dengan `message` wajib dan `code` opsional, atau `null` bila tidak ada galat.
   // Last import/verify failure, kept so the page can show it (a toast alone disappears).
   const [sessionError, setSessionError] = useState<{ code?: string; message: string } | null>(null)
 
   // Membaca status sesi LinkedIn (GET /api/linkedin/status). Mengembalikan data status, atau `null` bila gagal.
   const checkSession = async () => {
-    try {
-      setLoading(true)
-      const data = await automationApi.getLinkedInSessionStatus()
-      setSessionStatus(data)
-      return data
-    } catch (error) {
-      console.error('Failed to check LinkedIn session')
-      return null
-    } finally {
-      setLoading(false)
+    try { // coba baca; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      const data = await automationApi.getLinkedInSessionStatus() // baca status sesi LinkedIn dari server
+      setSessionStatus(data) // simpan status ke state
+      return data // kembalikan status supaya pemanggil bisa memakainya
+    } catch (error) { // galat saat membaca
+      console.error('Failed to check LinkedIn session') // hanya dicatat di konsol pengembang
+      return null // kembalikan null sebagai tanda gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   // Mengirim cookie sesi LinkedIn ke server (POST /api/linkedin/import). Sukses: toast, lalu `checkSession()` memperbarui
   // status. Gagal: pesan disimpan di `sessionError` (tetap tampil) dan di toast. Mengembalikan hasil API atau `null`.
   const importSession = async (cookies: any, userAgent?: string) => {
-    try {
-      setLoading(true)
-      setSessionError(null)
-      const result = await automationApi.importLinkedInSession(cookies, userAgent)
-      toast.success('Sesi LinkedIn berhasil diimpor.')
-      await checkSession()
-      return result
-    } catch (error) {
+    try { // coba impor; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      setSessionError(null) // hapus galat sesi sebelumnya
+      const result = await automationApi.importLinkedInSession(cookies, userAgent) // kirim cookie sesi LinkedIn ke server untuk disimpan
+      toast.success('Sesi LinkedIn berhasil diimpor.') // beri tahu pengguna bahwa impor berhasil
+      await checkSession() // baca ulang status sesi supaya layar ikut diperbarui
+      return result // kembalikan hasil impor
+    } catch (error) { // impor gagal
       // 503 session_encryption_not_configured and 422 session_undecryptable are server-side problems:
       // say so instead of a generic failure, and keep the message on screen (see sessionError).
       const message = describeApiError(error, 'Gagal mengimpor sesi LinkedIn.')
-      setSessionError({ code: parseApiError(error).code, message })
-      toast.error(message)
-      return null
-    } finally {
-      setLoading(false)
+      setSessionError({ code: parseApiError(error).code, message }) // simpan kode dan pesan galat supaya halaman bisa menampilkannya di layar
+      toast.error(message) // tampilkan toast galat
+      return null // kembalikan null sebagai tanda gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   // Meminta server memeriksa apakah sesi masih sah (POST /api/linkedin/verify). Mengembalikan `true`/`false`.
   const verifySession = async () => {
-    try {
-      setLoading(true)
-      setSessionError(null)
-      const result = await automationApi.verifyLinkedInSession()
-      if (result.valid) toast.success('Sesi terverifikasi.')
-      else toast.error('Sesi tidak valid. Impor ulang cookie LinkedIn.')
-      return result.valid
-    } catch (error) {
-      const message = describeApiError(error, 'Gagal memverifikasi sesi.')
-      setSessionError({ code: parseApiError(error).code, message })
-      toast.error(message)
-      return false
-    } finally {
-      setLoading(false)
+    try { // coba verifikasi; galat ditangkap di catch
+      setLoading(true) // nyalakan penanda memuat
+      setSessionError(null) // hapus galat sesi sebelumnya
+      const result = await automationApi.verifyLinkedInSession() // minta server memeriksa apakah sesi LinkedIn masih sah
+      if (result.valid) toast.success('Sesi terverifikasi.') // sesi sah: beri tahu pengguna
+      else toast.error('Sesi tidak valid. Impor ulang cookie LinkedIn.') // sesi tidak sah: minta impor ulang cookie
+      return result.valid // kembalikan true atau false sesuai hasil server
+    } catch (error) { // verifikasi gagal
+      const message = describeApiError(error, 'Gagal memverifikasi sesi.') // ubah galat menjadi kalimat ramah
+      setSessionError({ code: parseApiError(error).code, message }) // simpan kode dan pesan galat untuk ditampilkan di layar
+      toast.error(message) // tampilkan toast galat
+      return false // kembalikan false: gagal
+    } finally { // selalu jalan
+      setLoading(false) // matikan penanda memuat
     }
   }
 
   return {
-    sessionError,
-    sessionStatus,
-    loading,
-    checkSession,
-    importSession,
-    verifySession,
+    sessionError, // galat sesi (kode dan pesan) untuk ditampilkan di layar
+    sessionStatus, // status sesi terakhir
+    loading, // penanda memuat
+    checkSession, // fungsi membaca status sesi
+    importSession, // fungsi mengimpor cookie sesi
+    verifySession, // fungsi memverifikasi sesi
   }
 }

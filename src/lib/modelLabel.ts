@@ -75,19 +75,19 @@ export type AiPlan = "free" | "pro";
  */
 /** Pola nama model yang dikenal rantai draf (supabase/functions/_shared/providers.ts dan planInfo.PLAN_MODELS). */
 const KNOWN_MODELS: Array<[RegExp, string]> = [
-  [/gemini-3[.-]5-flash-lite/, "Gemini 3.5 Flash-Lite"],
-  [/gemini-4-hydrogen/, "Gemini 4 Hydrogen"],
-  [/gemini-4-argon/, "Gemini 4 Argon"],
-  [/claude-haiku-5[.-]5/, "Claude Haiku 5.5"],
-  [/claude-sonnet-5[.-]5/, "Claude Sonnet 5.5"],
-  [/glm-5[.-]3-flash/, "GLM 5.3 Flash"],
-  [/deepseek-v4[.-]1-flash/, "DeepSeek V4.1 Flash"],
-  [/deepseek-v4-pro/, "DeepSeek V4 Pro"],
-  [/deepseek-v4-flash/, "DeepSeek V4 Flash"],
-  [/gemma-4-26b/, "Gemma 4 26B"],
-  [/gemma-4-31b/, "Gemma 4 31B"],
-  [/nemotron-3-super/, "NVIDIA Nemotron 3 Super"],
-  [/qwen-?3[.-]8/, "Qwen 3.8"],
+  [/gemini-3[.-]5-flash-lite/, "Gemini 3.5 Flash-Lite"], // Gemini 3.5 Flash-Lite (titik atau tanda hubung)
+  [/gemini-4-hydrogen/, "Gemini 4 Hydrogen"], // Gemini 4 Hydrogen
+  [/gemini-4-argon/, "Gemini 4 Argon"], // Gemini 4 Argon
+  [/claude-haiku-5[.-]5/, "Claude Haiku 5.5"], // Claude Haiku 5.5
+  [/claude-sonnet-5[.-]5/, "Claude Sonnet 5.5"], // Claude Sonnet 5.5
+  [/glm-5[.-]3-flash/, "GLM 5.3 Flash"], // GLM 5.3 Flash
+  [/deepseek-v4[.-]1-flash/, "DeepSeek V4.1 Flash"], // DeepSeek V4.1 Flash
+  [/deepseek-v4-pro/, "DeepSeek V4 Pro"], // DeepSeek V4 Pro
+  [/deepseek-v4-flash/, "DeepSeek V4 Flash"], // DeepSeek V4 Flash
+  [/gemma-4-26b/, "Gemma 4 26B"], // Gemma 4 26B
+  [/gemma-4-31b/, "Gemma 4 31B"], // Gemma 4 31B
+  [/nemotron-3-super/, "NVIDIA Nemotron 3 Super"], // NVIDIA Nemotron 3 Super
+  [/qwen-?3[.-]8/, "Qwen 3.8"], // Qwen 3.8
 ];
 
 // OPENROUTER_ROUTER, cara baca polanya: ^ = awal teks; "openrouter" lalu "\/" (garis miring yang di-escape karena
@@ -103,7 +103,7 @@ const OPENROUTER_ROUTER = /^openrouter\/(free|auto)$/;
  * Tidak diekspor: pembantu prettifySlug.
  */
 function titleCase(word: string): string {
-  return word ? word[0].toUpperCase() + word.slice(1) : word;
+  return word ? word[0].toUpperCase() + word.slice(1) : word; // huruf pertama kapital
 }
 
 /*
@@ -125,14 +125,14 @@ function titleCase(word: string): string {
  */
 /** Nama darurat untuk model yang tidak ada di daftar: "foo-bar-5-5" menjadi "Foo Bar 5.5". */
 function prettifySlug(slug: string): string {
-  const tokens = slug.split("-").filter(Boolean);
-  const out: string[] = [];
-  for (const t of tokens) {
-    const prev = out[out.length - 1];
-    if (/^\d$/.test(t) && prev && /^\d+$/.test(prev) && prev.length === 1) out[out.length - 1] = `${prev}.${t}`;
-    else out.push(/^\d/.test(t) ? t.toUpperCase() : titleCase(t));
+  const tokens = slug.split("-").filter(Boolean); // pecah slug di tanda hubung
+  const out: string[] = []; // wadah kata hasil
+  for (const t of tokens) { // tiap kata
+    const prev = out[out.length - 1]; // kata sebelumnya
+    if (/^\d$/.test(t) && prev && /^\d+$/.test(prev) && prev.length === 1) out[out.length - 1] = `${prev}.${t}`; // dua angka satu digit berurutan digabung menjadi versi (misal 5 dan 3 menjadi 5.3)
+    else out.push(/^\d/.test(t) ? t.toUpperCase() : titleCase(t)); // kata berawalan angka jadi huruf besar, selain itu huruf pertama kapital
   }
-  return out.join(" ");
+  return out.join(" "); // gabung dengan spasi
 }
 
 /*
@@ -145,7 +145,7 @@ function prettifySlug(slug: string): string {
  */
 /** `modelUsed` apa adanya dari respons (teks tanpa spasi tepi), atau null. Diformat baru saat ditampilkan. */
 export function rawModelUsed(raw: unknown): string | null {
-  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null; // teks tidak kosong tanpa spasi tepi, selain itu null
 }
 
 /*
@@ -170,14 +170,14 @@ export function rawModelUsed(raw: unknown): string | null {
  * supaya pemanggil jatuh ke label paket, bukan ke nama karangan.
  */
 export function formatModelUsed(raw: unknown): string | null {
-  const value = rawModelUsed(raw);
-  if (!value) return null;
+  const value = rawModelUsed(raw); // nama model mentah
+  if (!value) return null; // kosong: tidak ada label
 
   // `.exec(value)` mengembalikan array hasil cocok (indeks 0 = seluruh cocokan, indeks 1 = grup pertama) atau null.
   // `?.[1]` = bila hasilnya null, seluruh ekspresi menjadi undefined tanpa galat. Maka `provider` bertipe string | undefined.
   const provider = /^(gemini|anthropic|openrouter|numes):/i.exec(value)?.[1].toLowerCase();
-  const withoutProvider = value.replace(/^(gemini|anthropic|openrouter|numes):/i, "");
-  const lower = withoutProvider.toLowerCase();
+  const withoutProvider = value.replace(/^(gemini|anthropic|openrouter|numes):/i, ""); // buang awalan penyedia
+  const lower = withoutProvider.toLowerCase(); // huruf kecil untuk dicocokkan
   // /:free$/ = teks berakhir dengan ":free" (akhiran penanda model gratis di OpenRouter).
   const isFree = /:free$/.test(lower);
   // Model Numes ditandai penyedianya; model gratis lain berasal dari OpenRouter.
@@ -185,11 +185,11 @@ export function formatModelUsed(raw: unknown): string | null {
   // (jika numes: "(Numes)"; jika bukan tetapi gratis: "(gratis, OpenRouter)"; selain itu nama polos).
   const tag = (name: string) => (provider === "numes" ? `${name} (Numes)` : isFree ? `${name} (gratis, OpenRouter)` : name);
 
-  if (OPENROUTER_ROUTER.test(lower)) return "Model gratis OpenRouter";
+  if (OPENROUTER_ROUTER.test(lower)) return "Model gratis OpenRouter"; // router OpenRouter: label model gratis
 
   // Destructuring `[pattern, name]` memecah tiap pasangan KNOWN_MODELS. Loop berhenti di cocokan pertama (return).
   for (const [pattern, name] of KNOWN_MODELS) {
-    if (pattern.test(lower)) return tag(name);
+    if (pattern.test(lower)) return tag(name); // model dikenal: label dari kamus
   }
 
   // Slug tak dikenal: ambil nama setelah "vendor/", buang ":free" dan tanggal versi.
@@ -197,9 +197,9 @@ export function formatModelUsed(raw: unknown): string | null {
   // bahwa hasilnya pasti ada (split selalu menghasilkan minimal satu elemen). `-\d{8}$` = tanda hubung + tepat 8
   // digit di ujung teks, mis. "-20251001".
   const slug = lower.replace(/:free$/, "").split("/").pop()!.replace(/-\d{8}$/, "");
-  if (!slug) return null;
-  const pretty = prettifySlug(slug);
-  return tag(pretty);
+  if (!slug) return null; // slug kosong: tidak ada label
+  const pretty = prettifySlug(slug); // bentuk slug yang dirapikan
+  return tag(pretty); // label dengan keterangan penyedia
 }
 
 /*
@@ -209,7 +209,7 @@ export function formatModelUsed(raw: unknown): string | null {
  */
 /** Label paket untuk saat model belum diketahui (sebelum draf dibuat): tidak menyebut model tertentu. */
 export function aiPlanLabel(tier: AiPlan): string {
-  return tier === "pro" ? "AI paket Pro" : "AI paket Free";
+  return tier === "pro" ? "AI paket Pro" : "AI paket Free"; // Pro atau Free
 }
 
 /*
@@ -221,5 +221,5 @@ export function aiPlanLabel(tier: AiPlan): string {
  */
 /** Model yang benar-benar dipakai bila diketahui, kalau tidak label paket. */
 export function modelDisplay(modelUsed: unknown, tier: AiPlan): string {
-  return formatModelUsed(modelUsed) ?? aiPlanLabel(tier);
+  return formatModelUsed(modelUsed) ?? aiPlanLabel(tier); // label model, atau label paket bila model tidak diketahui
 }

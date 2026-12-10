@@ -48,9 +48,9 @@
  * dependency injection: ketergantungan dioper lewat parameter, bukan dipanggil langsung).
  */
 export interface ApprovalDraftStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
+  getItem(key: string): string | null; // baca nilai menurut kunci, null bila tidak ada
+  setItem(key: string, value: string): void; // simpan nilai menurut kunci
+  removeItem(key: string): void; // hapus nilai menurut kunci
 }
 
 /**
@@ -68,9 +68,11 @@ export const approvalDraftKey = (approvalId: string): string => `applify:approva
  * Efek samping: tidak ada. Tidak diekspor: hanya dipakai sebagai nilai bawaan parameter di fungsi bawah.
  */
 function browserSessionStorage(): ApprovalDraftStorage | null {
-  try {
+  try { // coba akses sessionStorage (bisa melempar galat di mode privat)
+    // Di server (tanpa window) tidak ada storage: null; selain itu sessionStorage browser.
     return typeof window === "undefined" ? null : window.sessionStorage;
-  } catch {
+  } catch { // galat akses storage
+    // Anggap tidak ada storage.
     return null;
   }
 }
@@ -89,17 +91,18 @@ function browserSessionStorage(): ApprovalDraftStorage | null {
  */
 /** Read one approval's draft; blocked storage falls back to the saved letter. */
 export function readApprovalDraft(
-  approvalId: string,
-  original: string,
-  storage: ApprovalDraftStorage | null = browserSessionStorage(),
-): string {
-  try {
+  approvalId: string, // id persetujuan
+  original: string, // teks surat asli dari server
+  storage: ApprovalDraftStorage | null = browserSessionStorage(), // storage; bawaannya sessionStorage browser
+): string { // hasil: teks surat (draf tersimpan atau yang asli)
+  try { // coba baca draf
     // `storage?.getItem(...)`: tanda tanya titik = bila storage null, hasilnya undefined (tanpa galat).
     // Padanan PHP: $storage?->getItem(...) (null-safe operator).
     const saved = storage?.getItem(approvalDraftKey(approvalId));
     // Draf kosong tidak dipulihkan: Setujui dengan surat kosong hampir pasti bukan maksud pengguna.
     return saved && saved.trim() ? saved : original;
-  } catch {
+  } catch { // galat saat membaca
+    // Kembali ke surat asli.
     return original;
   }
 }
@@ -120,18 +123,22 @@ export function readApprovalDraft(
  */
 /** Save only edits; matching the original removes a stale draft. Returns whether storage succeeded. */
 export function saveApprovalDraft(
-  approvalId: string,
-  draft: string,
-  original: string,
-  storage: ApprovalDraftStorage | null = browserSessionStorage(),
-): boolean {
-  try {
+  approvalId: string, // id persetujuan
+  draft: string, // teks surat yang sedang disunting
+  original: string, // teks surat asli dari server
+  storage: ApprovalDraftStorage | null = browserSessionStorage(), // storage; bawaannya sessionStorage browser
+): boolean { // hasil: true bila berhasil disimpan atau dihapus
+  try { // coba tulis ke storage
+    // Tanpa storage tidak ada yang bisa disimpan: false.
     if (!storage) return false;
     // Cabang if/else satu baris tanpa kurung kurawal: baris ini hapus draf, baris `else` di bawahnya simpan draf.
     if (draft === original || !draft.trim()) storage.removeItem(approvalDraftKey(approvalId));
+    // Selain itu simpan draf di bawah kunci persetujuan ini.
     else storage.setItem(approvalDraftKey(approvalId), draft);
+    // Berhasil.
     return true;
-  } catch {
+  } catch { // galat saat menulis
+    // Gagal: false.
     return false;
   }
 }
@@ -148,14 +155,18 @@ export function saveApprovalDraft(
  */
 /** Remove a draft after approve/reject or when the user explicitly discards it. */
 export function clearApprovalDraft(
-  approvalId: string,
-  storage: ApprovalDraftStorage | null = browserSessionStorage(),
-): boolean {
-  try {
+  approvalId: string, // id persetujuan
+  storage: ApprovalDraftStorage | null = browserSessionStorage(), // storage; bawaannya sessionStorage browser
+): boolean { // hasil: true bila berhasil
+  try { // coba hapus
+    // Tanpa storage tidak ada yang dihapus: false.
     if (!storage) return false;
+    // Hapus draf milik persetujuan ini.
     storage.removeItem(approvalDraftKey(approvalId));
+    // Berhasil.
     return true;
-  } catch {
+  } catch { // galat saat menghapus
+    // Gagal: false.
     return false;
   }
 }

@@ -97,11 +97,12 @@ export type DocumentKind = "resume" | "cover_letter" | "transcript" | "portfolio
 // `readonly DocumentKind[]` = daftar yang tidak boleh diubah isinya. `Record<DocumentKind, string>` di bawah =
 // objek yang WAJIB punya satu entri untuk setiap jenis berkas (kompilator menolak bila ada yang terlewat).
 export const DOCUMENT_KINDS: readonly DocumentKind[] = ["resume", "cover_letter", "transcript", "portfolio"];
+// Label tampilan tiap jenis berkas untuk kalimat ringkasan.
 export const DOCUMENT_LABELS: Record<DocumentKind, string> = {
-  resume: "CV",
-  cover_letter: "surat lamaran",
-  transcript: "transkrip",
-  portfolio: "portofolio",
+  resume: "CV", // label untuk resume
+  cover_letter: "surat lamaran", // label untuk cover letter
+  transcript: "transkrip", // label untuk transkrip nilai
+  portfolio: "portofolio", // label untuk portofolio
 };
 /** details.documents_attached: jenis berkas -> terpasang atau tidak. Hanya jenis yang tercatat; tanpa nama atau jalur berkas. */
 // `Partial<T>` = semua properti T menjadi opsional. Jadi objek ini boleh hanya memuat sebagian jenis berkas,
@@ -113,15 +114,15 @@ export type AgentNextStepKind = "subform_save" | "next_page" | "upload_file" | "
 
 // Satu langkah yang masih harus dilakukan pengguna: `kind` = jenisnya, `label` = teks yang tampil (dipotong 120 karakter).
 export interface AgentNextStep {
-  kind: AgentNextStepKind;
-  label: string;
+  kind: AgentNextStepKind; // jenis langkah berikutnya
+  label: string; // teks langkah dari log (sudah dibersihkan)
 }
 
 // Satu isian yang diisi agen. `value` opsional: kolom unggah/centang/pilih kadang tidak punya nilai teks.
 export interface AgentFilledField {
-  label: string;
-  kind: FilledFieldKind;
-  value?: string;
+  label: string; // nama kolom di formulir
+  kind: FilledFieldKind; // jenis kolom
+  value?: string; // nilai yang diisi (boleh kosong)
 }
 
 /*
@@ -135,8 +136,8 @@ export interface AgentFilledField {
  * Ekstensi Browser). Hanya label kotak dan jenis; tidak ada nilai.
  */
 export interface AgentAutoConsent {
-  label: string;
-  kind: "data_processing";
+  label: string; // label teks persetujuan yang dicentang
+  kind: "data_processing"; // selalu "data_processing" (persetujuan pemrosesan data pribadi)
 }
 
 // Rujukan ke satu tangkapan layar: `path` (jalur di bucket, dasar pembuatan tautan bertanda tangan) dan `url` cadangan.
@@ -150,8 +151,8 @@ export interface AgentScreenshotRef {
 // Dua tangkapan layar per percobaan: `filled` (sesudah diisi, sebelum kirim) dan `after` (sesudah kirim). Masing-masing
 // boleh null bila tidak tersedia.
 export interface AgentScreenshots {
-  filled: AgentScreenshotRef | null;
-  after: AgentScreenshotRef | null;
+  filled: AgentScreenshotRef | null; // tangkapan layar sesudah formulir terisi
+  after: AgentScreenshotRef | null; // tangkapan layar sesudah klik kirim
 }
 
 /** Fakta hasil percobaan agen yang dibaca dari log: dipakai kartu Persetujuan dan jendela detail Lamaran Saya. */
@@ -161,7 +162,7 @@ const HANDOFF_KINDS: readonly string[] = ["signup", "login", "profile"];
 // Pembersih `details.handoff_kind`: bila nilainya salah satu dari tiga kata di atas, kembalikan; selain itu null.
 // `(v as AgentHandoffKind)` = casting: aman karena pengecekan `.includes` sudah memastikan nilainya sah.
 const cleanHandoffKind = (v: unknown): AgentHandoffKind | null =>
-  typeof v === "string" && HANDOFF_KINDS.includes(v) ? (v as AgentHandoffKind) : null;
+  typeof v === "string" && HANDOFF_KINDS.includes(v) ? (v as AgentHandoffKind) : null; // nilai sah (ada di daftar) dipakai; selain itu null. `as` hanya meyakinkan TypeScript, bukan memeriksa
 
 /*
  * Rincian AgentLogFacts: ini hasil utama file ini, "fakta" satu percobaan agen. Hampir semua properti opsional (`?`)
@@ -208,8 +209,8 @@ export interface AgentLogFacts {
   code_length?: number | null;
   /** null atau undefined = log percobaan belum ada atau tidak terbaca */
   fields_filled?: number | null;
-  filled_fields?: AgentFilledField[];
-  screenshots?: AgentScreenshots | null;
+  filled_fields?: AgentFilledField[]; // daftar isian yang diisi agen
+  screenshots?: AgentScreenshots | null; // tangkapan layar percobaan ini
   /** application_logs.created_at */
   logged_at?: string | null;
   /**
@@ -275,8 +276,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
  * Kalau diubah: batas `max` yang terlalu besar membiarkan teks panjang dari log memenuhi kartu.
  */
 function cleanText(value: unknown, max: number): string | null {
+  // Bukan teks: tidak ada nilai.
   if (typeof value !== "string") return null;
+  // Buang spasi di tepi.
   const text = value.trim();
+  // Teks kosong menjadi null; teks panjang dipotong sampai `max` karakter (slice).
   return text ? text.slice(0, max) : null;
 }
 
@@ -285,6 +289,7 @@ function cleanText(value: unknown, max: number): string | null {
  * Infinity, negatif, teks). Dipakai untuk jumlah isian, jumlah pertanyaan tertunda, dan panjang kode.
  */
 function cleanCount(value: unknown): number | null {
+  // Angka terhingga dan tidak negatif dibulatkan ke bawah; selain itu null.
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }
 
@@ -314,11 +319,15 @@ export const MAX_FILLED_VALUE = 1500;
 // STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM
 /** Daftar isian yang diisi agen (paling banyak 40). Baris tanpa label dibuang; jenis tak dikenal dianggap teks. */
 export function cleanFilledFields(value: unknown): AgentFilledField[] {
+  // Bukan array: tidak ada isian.
   if (!Array.isArray(value)) return [];
+  // Wadah hasil.
   const out: AgentFilledField[] = [];
+  // Telusuri butir mentah dari log. Keluaran worker atau ekstensi tidak dipercaya mentah: tiap butir dibersihkan dulu.
   for (const item of value) {
     // Butir yang bukan objek (null, angka, teks) dibuang diam-diam.
     if (!isRecord(item)) continue;
+    // Label dibersihkan dan dibatasi 200 karakter.
     const label = cleanText(item.label, 200);
     // Isian tanpa label tidak bisa ditampilkan bermakna, jadi dibuang.
     if (!label) continue;
@@ -326,11 +335,14 @@ export function cleanFilledFields(value: unknown): AgentFilledField[] {
     const kind = typeof item.kind === "string" && KINDS.has(item.kind) ? (item.kind as FilledFieldKind) : "text";
     // Nilai angka (mis. 3 tahun pengalaman) diubah menjadi teks; tipe lain dibiarkan untuk disaring `cleanText`.
     const raw = typeof item.value === "number" && Number.isFinite(item.value) ? String(item.value) : item.value;
+    // Nilai dibersihkan dan dibatasi MAX_FILLED_VALUE (1500) karakter.
     const val = cleanText(raw, MAX_FILLED_VALUE);
     // Properti `value` hanya disertakan bila ada nilainya (isian centang/unggah sering tanpa nilai).
     out.push(val ? { label, kind, value: val } : { label, kind });
+    // Berhenti bila jumlah isian sudah mencapai batas (40).
     if (out.length >= MAX_FILLED_FIELDS) break;
   }
+  // Kembalikan daftar yang sudah bersih.
   return out;
 }
 
@@ -344,7 +356,7 @@ export function cleanFilledFields(value: unknown): AgentFilledField[] {
  * lapisan pertahanan utama, tetapi pemeriksaan ini lapisan tambahan).
  */
 export function isSafeStoragePath(path: unknown): path is string {
-  return typeof path === "string" && path.length > 0 && path.length <= 300 && !path.startsWith("/") && !path.includes("..") && !path.includes("\\");
+  return typeof path === "string" && path.length > 0 && path.length <= 300 && !path.startsWith("/") && !path.includes("..") && !path.includes("\\"); // jalur aman: teks 1 sampai 300 karakter, tidak diawali "/", tanpa ".." (mencegah path traversal), dan syarat lain di ujung baris
 }
 
 /** Hanya tautan http(s): tautan lain (misalnya javascript:) tidak pernah dipakai sebagai href atau src. */
@@ -356,19 +368,25 @@ export function isSafeStoragePath(path: unknown): path is string {
  * Kalau diubah: melonggarkan regex memungkinkan tautan berbahaya masuk ke atribut `href`/`src` (risiko XSS).
  */
 function cleanHttpUrl(value: unknown): string | null {
+  // Hanya tautan http atau https, maksimal 2000 karakter; selain itu null. Ini menolak skema berbahaya seperti javascript: pada tautan yang berasal dari log.
   return typeof value === "string" && value.length <= 2000 && /^https?:\/\//i.test(value) ? value : null;
 }
 
 // `cleanShot`: satu rujukan tangkapan layar valid hanya bila `path`-nya aman; `url` cadangan boleh null.
 function cleanShot(value: unknown): AgentScreenshotRef | null {
+  // Rujukan valid hanya bila berupa objek dan path-nya aman.
   if (!isRecord(value) || !isSafeStoragePath(value.path)) return null;
+  // Simpan path, dan url cadangan (hanya http atau https).
   return { path: value.path, url: cleanHttpUrl(value.url) };
 }
 
 /** details.screenshots -> jalur dan tautan cadangan; null bila tidak ada satu pun tangkapan layar yang terbaca. */
 export function cleanScreenshots(value: unknown): AgentScreenshots | null {
+  // Bukan objek: tidak ada tangkapan layar.
   if (!isRecord(value)) return null;
+  // Rujukan tangkapan layar sesudah formulir terisi.
   const filled = cleanShot(value.filled);
+  // Rujukan tangkapan layar sesudah klik kirim.
   const after = cleanShot(value.after);
   // Bila keduanya tidak terbaca, kembalikan null (bukan objek berisi dua null) supaya pemanggil cukup cek satu nilai.
   return filled || after ? { filled, after } : null;
@@ -380,16 +398,21 @@ export function cleanScreenshots(value: unknown): AgentScreenshots | null {
  * dianggap tidak terpasang. Tanpa satu pun jenis yang dikenal: null.
  */
 export function cleanDocumentsAttached(value: unknown): AgentDocumentsAttached | null {
+  // Bukan objek: null.
   if (!isRecord(value)) return null;
+  // Hasil per jenis berkas.
   const out: AgentDocumentsAttached = {};
+  // Penanda: ada paling sedikit satu jenis yang dikenal.
   let any = false;
   // Hanya empat jenis berkas yang dikenal yang dibaca; kunci lain di `value` diabaikan.
   for (const kind of DOCUMENT_KINDS) {
     // hasOwnProperty: apakah kunci itu benar-benar ada di objek (bukan warisan prototipe).
     if (!Object.prototype.hasOwnProperty.call(value, kind)) continue;
+    // Nilai mentah untuk jenis ini.
     const v = value[kind];
     // Terpasang bila `true` atau teks tidak kosong. Teksnya (nama/jalur berkas) langsung dibuang: yang disimpan hanya boolean.
     out[kind] = v === true || (typeof v === "string" && v.trim().length > 0);
+    // Tandai bahwa ada data.
     any = true;
   }
   // Tak satu pun jenis dikenal -> null (bedakan "tidak dicatat" dari "tidak terpasang").
@@ -404,28 +427,37 @@ export function cleanDocumentsAttached(value: unknown): AgentDocumentsAttached |
  * (`DOCUMENT_LABELS`), `.join(", ")` menyambungnya. Tidak pernah memuat nama atau jalur berkas.
  */
 export function describeDocumentsAttached(docs: AgentDocumentsAttached | null | undefined): string | null {
+  // Tanpa data: tidak ada kalimat (null).
   if (!docs) return null;
+  // Ambil label berkas yang bernilai true.
   const attached = DOCUMENT_KINDS.filter((k) => docs[k] === true).map((k) => DOCUMENT_LABELS[k]);
-  return attached.length > 0 ? `Ekstensi Browser memasang berkas: ${attached.join(", ")}.` : "Ekstensi Browser tidak memasang berkas apa pun.";
+  return attached.length > 0 ? `Ekstensi Browser memasang berkas: ${attached.join(", ")}.` : "Ekstensi Browser tidak memasang berkas apa pun."; // kalimat daftar berkas terpasang, atau kalimat bahwa tidak ada berkas dipasang
 }
 
 // Jenis langkah yang sah (harus sama dengan `AgentNextStepKind`) dan batas jumlah langkah yang ditampilkan.
 const NEXT_STEP_KINDS: ReadonlySet<string> = new Set(["subform_save", "next_page", "upload_file", "answer_required", "login"]);
-export const MAX_NEXT_STEPS = 6;
+export const MAX_NEXT_STEPS = 6; // batas jumlah langkah yang ditampilkan: 6
 
 /** `details.next_steps` -> langkah dengan jenis dikenal dan label tidak kosong (paling banyak 6, tanpa duplikat). Selain itu dibuang. */
 export function cleanNextSteps(value: unknown): AgentNextStep[] {
+  // Bukan array: tidak ada langkah.
   if (!Array.isArray(value)) return [];
+  // Wadah hasil.
   const out: AgentNextStep[] = [];
+  // Telusuri tiap butir mentah.
   for (const item of value) {
     // Lewati butir yang bukan objek atau jenisnya tidak dikenal.
     if (!isRecord(item) || typeof item.kind !== "string" || !NEXT_STEP_KINDS.has(item.kind)) continue;
+    // Label dibersihkan, maksimal 120 karakter.
     const label = cleanText(item.label, 120);
     // Buang label kosong dan duplikat (pasangan jenis + label yang sama sudah ada di `out`).
     if (!label || out.some((s) => s.kind === item.kind && s.label === label)) continue;
+    // Simpan langkah (jenisnya sudah diperiksa di atas).
     out.push({ kind: item.kind as AgentNextStepKind, label });
+    // Berhenti bila sudah 6 langkah.
     if (out.length >= MAX_NEXT_STEPS) break;
   }
+  // Kembalikan daftar langkah.
   return out;
 }
 
@@ -433,10 +465,10 @@ export function cleanNextSteps(value: unknown): AgentNextStep[] {
 // jumlah label yang ditulis (3, sisanya "dan N lainnya"), dan judul kartu.
 /** Batas daftar (sama dengan backend) dan panjang label yang ditampilkan di kartu. */
 export const MAX_AUTO_CONSENTS = 20;
-export const AUTO_CONSENT_LABEL_SHOWN = 120;
+export const AUTO_CONSENT_LABEL_SHOWN = 120; // panjang label yang ditampilkan di kartu: 120 karakter
 /** Paling banyak label yang ditulis di kartu; sisanya diringkas "dan N lainnya". */
 export const AUTO_CONSENT_LABELS_SHOWN = 3;
-export const AUTO_CONSENT_HEADLINE = "Dicentang otomatis: persetujuan pemrosesan data pribadi";
+export const AUTO_CONSENT_HEADLINE = "Dicentang otomatis: persetujuan pemrosesan data pribadi"; // judul kartu untuk persetujuan yang dicentang otomatis
 
 /*
  * Rincian cleanAutoConsents (penanda STATUS dan ringkasan aslinya ada tepat di bawah).
@@ -452,15 +484,24 @@ export const AUTO_CONSENT_HEADLINE = "Dicentang otomatis: persetujuan pemrosesan
  * Jenis lain, baris rusak, dan kunci tambahan dibuang. Tidak melempar.
  */
 export function cleanAutoConsents(value: unknown): AgentAutoConsent[] {
+  // Bukan array: tidak ada persetujuan otomatis.
   if (!Array.isArray(value)) return [];
+  // Wadah hasil.
   const out: AgentAutoConsent[] = [];
+  // Telusuri tiap butir mentah.
   for (const item of value) {
+    // Berhenti bila sudah mencapai batas (20).
     if (out.length >= MAX_AUTO_CONSENTS) break;
+    // Hanya persetujuan jenis data_processing yang diterima.
     if (!isRecord(item) || item.kind !== "data_processing") continue;
+    // Rapikan spasi ganda, bersihkan, maksimal 300 karakter.
     const label = cleanText(typeof item.label === "string" ? item.label.replace(/\s+/g, " ") : item.label, 300);
+    // Buang label kosong dan duplikat.
     if (!label || out.some((c) => c.label === label)) continue;
+    // Simpan.
     out.push({ label, kind: "data_processing" });
   }
+  // Kembalikan daftar.
   return out;
 }
 
@@ -475,11 +516,15 @@ export function cleanAutoConsents(value: unknown): AgentAutoConsent[] {
  * Efek samping: tidak ada. Kalau diubah: mengganti `AUTO_CONSENT_LABELS_SHOWN` mengubah berapa label yang ditulis.
  */
 export function describeAutoConsents(consents: AgentAutoConsent[] | null | undefined): { headline: string; labels: string[] } | null {
+  // Tanpa persetujuan otomatis: null.
   if (!Array.isArray(consents) || consents.length === 0) return null;
+  // Ambil 3 label pertama dan potong label yang terlalu panjang.
   const shown = consents.slice(0, AUTO_CONSENT_LABELS_SHOWN).map((c) =>
     c.label.length > AUTO_CONSENT_LABEL_SHOWN ? `${c.label.slice(0, AUTO_CONSENT_LABEL_SHOWN).trimEnd()}...` : c.label
   );
+  // Jumlah label yang tidak ditampilkan.
   const rest = consents.length - shown.length;
+  // Judul dan daftar label; bila ada sisa, tambahkan "dan N lainnya".
   return { headline: `${AUTO_CONSENT_HEADLINE}.`, labels: rest > 0 ? [...shown, `dan ${rest} lainnya`] : shown };
 }
 
@@ -489,18 +534,27 @@ export function describeAutoConsents(consents: AgentAutoConsent[] | null | undef
  * STATUS UAT-027 di dalam loop). `Set<string>` bernama `seen` mengingat label yang sudah masuk.
  */
 function cleanRemaining(value: unknown): string[] {
+  // Bukan array: kosong.
   if (!Array.isArray(value)) return [];
+  // Set untuk mencegah label ganda.
   const seen = new Set<string>();
+  // Wadah hasil.
   const out: string[] = [];
+  // Telusuri tiap butir.
   for (const item of value) {
+    // Bersihkan, maksimal 400 karakter.
     const label = cleanText(item, 400);
     // STATUS UAT-027: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat027UploadHelperQuestion.test.ts) | E2E BELUM
     // Petunjuk batas unggahan ("10MB size limit") bukan kolom wajib: log lama mencatatnya di remaining_required juga.
     if (!label || seen.has(label) || isUploadRestrictionText(label)) continue;
+    // Catat label ini sudah ada.
     seen.add(label);
+    // Simpan.
     out.push(label);
+    // Maksimal 20 isian.
     if (out.length >= 20) break;
   }
+  // Kembalikan daftar.
   return out;
 }
 
@@ -516,6 +570,7 @@ function mergeSecretSkips(questions: PendingQuestion[], rawSecret: unknown): Pen
   // Tiap butir diberi `kind: "secret_skip"` (spread `{ ...item, kind }` menyalin properti lalu menimpa `kind`),
   // dibersihkan `parseQuestions`, lalu yang kuncinya sudah ada dibuang.
   const extra = parseQuestions(rawSecret.map((item) => (isRecord(item) ? { ...item, kind: "secret_skip" } : item))).filter((q) => !seen.has(q.key));
+  // Ada tambahan: gabungkan; bila tidak, pakai daftar asli.
   return extra.length > 0 ? [...questions, ...extra] : questions;
 }
 
@@ -542,13 +597,19 @@ function mergeSecretSkips(questions: PendingQuestion[], rawSecret: unknown): Pen
  * tampilan menerima nilai yang tidak dibersihkan.
  */
 export function agentLogFacts(row: unknown): AgentLogFacts {
+  // Bukan objek: tidak ada fakta ({}).
   if (!isRecord(row)) return {};
   // `details` kolom JSON. Bila tidak berupa objek, dianggap `{}` supaya baris-baris di bawah tidak error.
   const details = isRecord(row.details) ? row.details : {};
+  // Hasil pemeriksaan tombol kirim (submit_check) bila berupa objek.
   const check = isRecord(details.submit_check) ? details.submit_check : null;
+  // Apakah log berasal dari Ekstensi Browser.
   const fromExtension = details.channel === "extension";
+  // Berkas terpasang hanya dibaca dari log ekstensi.
   const documents = fromExtension ? cleanDocumentsAttached(details.documents_attached) : null;
+  // Langkah berikutnya hanya dari log ekstensi.
   const nextSteps = fromExtension ? cleanNextSteps(details.next_steps) : [];
+  // Persetujuan otomatis hanya dari log ekstensi.
   const autoConsents = fromExtension ? cleanAutoConsents(details.auto_consents) : [];
   // Dua blok bertanda STATUS di bawah (UAT-058 dan UAT-027) menyaring pertanyaan dari log lama; jangan dipisahkan
   // dari kodenya. `questions_pending` dikurangi sebanyak pertanyaan yang disembunyikan agar hitungan tetap sinkron.
@@ -558,67 +619,74 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
   // (aturan sama: consent-auto-check.ts) tidak masuk fakta, dan jumlah tertunda dikurangi. Pemasaran, pihak ketiga, pernyataan kebenaran,
   // syarat dan ketentuan, dan data sensitif tetap ada.
   const rawQuestions = Array.isArray(details.questions) ? details.questions : null;
+  // Pertanyaan yang ditampilkan: tidak termasuk persetujuan yang sudah dicentang otomatis.
   const shownQuestions = rawQuestions ? rawQuestions.filter((q) => !isAutoCheckedConsentQuestion(q)) : details.questions;
+  // Banyaknya persetujuan otomatis yang disembunyikan.
   const hiddenConsents = rawQuestions ? rawQuestions.length - (shownQuestions as unknown[]).length : 0;
+  // Jumlah pertanyaan tertunda mentah dari log.
   const rawPending = cleanCount(details.questions_pending);
+  // Kurangi dengan yang disembunyikan (tidak negatif); null bila tidak dilaporkan.
   const questionsPending = rawPending === null ? null : Math.max(0, rawPending - hiddenConsents);
+  // Gabungkan pertanyaan dengan kolom rahasia yang dilewati (hanya dari ekstensi).
   const parsedQuestions = mergeSecretSkips(parseQuestions(shownQuestions), fromExtension ? details.secret_skipped : null);
   // STATUS UAT-027: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat027UploadHelperQuestion.test.ts) | E2E BELUM
   // Log percobaan LAMA masih memuat petunjuk batas unggahan ("10MB size limit") sebagai pertanyaan wajib, dan kartu menolak jalan ulang
   // sampai pengguna mengarang jawabannya. Teks itu dibuang saat dibaca (aturan sama dengan perencana backend: uploadRestriction.ts),
   // dan jumlah tertunda dikurangi sebanyak itu. Pertanyaan asli tidak tersentuh.
   const answerableQuestions = parsedQuestions.filter((q) => !isUploadRestrictionText(q.label));
+  // Banyaknya pertanyaan yang disembunyikan karena hanya petunjuk unggah.
   const hiddenUploadHints = parsedQuestions.length - answerableQuestions.length;
+  // Kurangi jumlah tertunda dengan petunjuk unggah itu.
   const pendingAfterHints = questionsPending === null ? null : Math.max(0, questionsPending - hiddenUploadHints);
   // Objek hasil. Properti di bawah dibersihkan satu per satu; yang memakai `...(kondisi ? {...} : {})` hanya ada
   // bila kondisinya benar (lihat penjelasan langkah 4 di atas).
   return {
-    log_status: cleanText(row.status, 40),
+    log_status: cleanText(row.status, 40), // status log (dibersihkan, maksimal 40 karakter)
     // Hasil pemeriksaan tombol kirim oleh worker: confirmed / validation_error / uncertain, plus frasa konfirmasi.
     submit_check_verdict: check ? cleanText(check.verdict, 40) : null,
-    confirmation_phrase: check ? cleanText(check.confirmation_phrase, 160) : null,
-    reason: cleanText(details.reason, 40),
+    confirmation_phrase: check ? cleanText(check.confirmation_phrase, 160) : null, // frasa konfirmasi di halaman (maksimal 160 karakter)
+    reason: cleanText(details.reason, 40), // alasan berhenti (maksimal 40 karakter)
     // Hanya log yang menunggu kode: batas waktu menunggu dan panjang kode.
     ...(row.status === "awaiting_code"
-      ? { awaiting_until: cleanIso(details.awaiting_until), code_length: cleanCount(details.code_length) }
-      : {}),
+      ? { awaiting_until: cleanIso(details.awaiting_until), code_length: cleanCount(details.code_length) } // batas waktu dan panjang kode
+      : {}), // bukan log awaiting_code: tidak ada properti tambahan
     // Hanya log yang menunggu login pengguna: batas waktu dan alamat login (hanya http/https).
     ...(row.status === "awaiting_login"
-      ? { awaiting_until: cleanIso(details.awaiting_until), login_url: cleanHttpUrl(details.login_url) }
-      : {}),
+      ? { awaiting_until: cleanIso(details.awaiting_until), login_url: cleanHttpUrl(details.login_url) } // batas waktu dan alamat login
+      : {}), // bukan log awaiting_login: tidak ada properti tambahan
     // Jenis langkah akun portal yang diserahkan ke pengguna (hanya dari ekstensi, hanya tiga nilai sah).
     ...(fromExtension && cleanHandoffKind(details.handoff_kind) ? { handoff_kind: cleanHandoffKind(details.handoff_kind) } : {}),
-    submit_blocked: cleanText(details.submit_blocked, 40),
-    remaining_required: cleanRemaining(details.remaining_required),
+    submit_blocked: cleanText(details.submit_blocked, 40), // alasan kirim diblokir
+    remaining_required: cleanRemaining(details.remaining_required), // isian wajib yang belum terisi
     // Pertanyaan yang benar-benar bisa dijawab pengguna (sesudah penyaringan UAT-058 dan UAT-027).
     questions: answerableQuestions,
     // Jumlah tertunda hanya ditulis bila log memuatnya (null = tidak diketahui, kunci dihilangkan).
     ...(pendingAfterHints !== null ? { questions_pending: pendingAfterHints } : {}),
-    fields_filled: cleanCount(details.fields_filled),
-    filled_fields: cleanFilledFields(details.filled_fields),
-    screenshots: cleanScreenshots(details.screenshots),
+    fields_filled: cleanCount(details.fields_filled), // jumlah isian yang terisi
+    filled_fields: cleanFilledFields(details.filled_fields), // daftar isian yang diisi
+    screenshots: cleanScreenshots(details.screenshots), // tangkapan layar
     // Waktu log: dipakai hanya bila teks tanggal valid (bukan NaN).
     logged_at: typeof row.created_at === "string" && !Number.isNaN(Date.parse(row.created_at)) ? row.created_at : null,
     // Log lama: pengguna menandai sendiri "sudah terkirim". `"user" as const` menjaga tipenya literal "user".
     ...(details.manual === true ? { manual: true } : {}),
-    ...(details.confirmed_by === "user" ? { confirmed_by: "user" as const } : {}),
-    ...(cleanText(details.approval_request_id, 64) ? { approval_request_id: cleanText(details.approval_request_id, 64) } : {}),
+    ...(details.confirmed_by === "user" ? { confirmed_by: "user" as const } : {}), // penanda konfirmasi pengguna
+    ...(cleanText(details.approval_request_id, 64) ? { approval_request_id: cleanText(details.approval_request_id, 64) } : {}), // id persetujuan terkait (maksimal 64 karakter)
     // Penanda bahwa percobaan dikerjakan Ekstensi Browser, bukan worker.
     ...(fromExtension ? { channel: "extension" as const } : {}),
-    ...(documents ? { documents_attached: documents } : {}),
-    ...(autoConsents.length > 0 ? { auto_consents: autoConsents } : {}),
-    ...(nextSteps.length > 0 ? { next_steps: nextSteps } : {}),
+    ...(documents ? { documents_attached: documents } : {}), // berkas yang dipasang ekstensi
+    ...(autoConsents.length > 0 ? { auto_consents: autoConsents } : {}), // persetujuan yang dicentang otomatis
+    ...(nextSteps.length > 0 ? { next_steps: nextSteps } : {}), // langkah berikutnya
     // Worker berhenti dan mengalihkan pengisian ke ekstensi (mis. Google Forms); alasan dan kegagalannya menyusul.
     ...(details.extension_handoff === true ? { extension_handoff: true } : {}),
-    ...(cleanText(details.handoff_reason, 40) ? { handoff_reason: cleanText(details.handoff_reason, 40) } : {}),
-    ...(cleanText(details.handoff_skipped, 40) ? { handoff_skipped: cleanText(details.handoff_skipped, 40) } : {}),
+    ...(cleanText(details.handoff_reason, 40) ? { handoff_reason: cleanText(details.handoff_reason, 40) } : {}), // alasan pengalihan ke ekstensi
+    ...(cleanText(details.handoff_skipped, 40) ? { handoff_skipped: cleanText(details.handoff_skipped, 40) } : {}), // alasan pengalihan dilewati
     // Hanya dari log ekstensi yang berhenti sebelum klik kirim: teks bebas dari ekstensi, dipotong dan hanya dibaca bila reason cocok.
     ...(fromExtension && details.reason === AUTO_SUBMIT_STOPPED_REASON && cleanText(details.auto_submit_message, 300)
-      ? {
-          auto_submit_message: cleanText(details.auto_submit_message, 300) as string,
-          ...(cleanText(details.auto_submit_code, 60) ? { auto_submit_code: cleanText(details.auto_submit_code, 60) as string } : {}),
+      ? { // bila syarat di atas terpenuhi:
+          auto_submit_message: cleanText(details.auto_submit_message, 300) as string, // pesan alasan kirim otomatis berhenti
+          ...(cleanText(details.auto_submit_code, 60) ? { auto_submit_code: cleanText(details.auto_submit_code, 60) as string } : {}), // kode alasan (opsional)
         }
-      : {}),
+      : {}), // selain itu tidak ada properti tambahan
   };
 }
 
@@ -633,18 +701,26 @@ export function agentLogFacts(row: unknown): AgentLogFacts {
  * Kalau diubah: menghapus `|| out[id]` membuat id kembar diproses ulang tanpa guna (hasil tetap sama).
  */
 export function agentFactsByJob(rows: unknown, jobIds: unknown): Record<string, AgentLogFacts> {
+  // Bukan array id: tidak ada hasil.
   if (!Array.isArray(jobIds)) return {};
+  // Wadah: id lowongan ke fakta log terbaru.
   const out: Record<string, AgentLogFacts> = {};
+  // Telusuri id lowongan.
   for (const id of jobIds) {
+    // Lewati id yang bukan teks, kosong, atau sudah punya hasil.
     if (typeof id !== "string" || !id || out[id]) continue;
+    // Cari log terbaru untuk lowongan itu (newestRow di formGaps.ts).
     const newest = newestRow(rows, id);
+    // Bila ada, ubah menjadi fakta bersih.
     if (newest) out[id] = agentLogFacts(newest);
   }
+  // Kembalikan peta hasil.
   return out;
 }
 
 /** True bila ada sesuatu yang bisa diperlihatkan sebagai bukti: tangkapan layar atau daftar isian. */
 export function hasAgentEvidence(facts: AgentLogFacts | null | undefined): boolean {
+  // Tanpa fakta: tidak ada bukti.
   if (!facts) return false;
   // `?.length ?? 0`: bila `filled_fields` tidak ada, anggap 0 butir. `!!x` mengubah nilai apa pun menjadi true/false.
   return (facts.filled_fields?.length ?? 0) > 0 || !!facts.screenshots?.filled || !!facts.screenshots?.after;
@@ -652,8 +728,8 @@ export function hasAgentEvidence(facts: AgentLogFacts | null | undefined): boole
 
 // Tiga pesan galat tampilan tangkapan layar: gagal dibuka (umum), berkas tidak ada, dan gambar gagal dimuat.
 export const SCREENSHOT_ERROR_TEXT = "Gambar belum bisa dibuka. Coba lagi sebentar lagi.";
-export const SCREENSHOT_MISSING_TEXT = "Gambar tidak ditemukan. Mungkin sudah dihapus.";
-export const SCREENSHOT_LOAD_FAILED_TEXT = "Gambar tidak bisa dimuat. Tautannya mungkin sudah kedaluwarsa.";
+export const SCREENSHOT_MISSING_TEXT = "Gambar tidak ditemukan. Mungkin sudah dihapus."; // pesan bila berkas tidak ada
+export const SCREENSHOT_LOAD_FAILED_TEXT = "Gambar tidak bisa dimuat. Tautannya mungkin sudah kedaluwarsa."; // pesan bila gambar gagal dimuat
 
 /**
  * Hasil `createSignedUrl` -> tautan yang dipakai, atau pesan galat singkat. Bila tautan bertanda tangan gagal
@@ -671,47 +747,58 @@ export const SCREENSHOT_LOAD_FAILED_TEXT = "Gambar tidak bisa dimuat. Tautannya 
  * selain itu pesan umum. Efek samping: tidak ada.
  */
 export function signedUrlOutcome(
-  res: { data?: { signedUrl?: string | null } | null; error?: { message?: string } | null } | null | undefined,
-  fallbackUrl?: string | null,
-): { url: string; fallback: boolean } | { error: string } {
+  res: { data?: { signedUrl?: string | null } | null; error?: { message?: string } | null } | null | undefined, // hasil createSignedUrl dari Supabase Storage: tautan atau galat
+  fallbackUrl?: string | null, // tautan cadangan yang ditulis worker
+): { url: string; fallback: boolean } | { error: string } { // hasil: tautan (dengan penanda cadangan) atau pesan galat
+  // Tautan bertanda tangan bila valid.
   const signed = cleanHttpUrl(res?.data?.signedUrl);
+  // Ada tautan dan tidak ada galat: pakai tautan itu.
   if (signed && !res?.error) return { url: signed, fallback: false };
+  // Tautan cadangan (hanya http atau https).
   const backup = cleanHttpUrl(fallbackUrl);
+  // Bila ada, pakai dan tandai sebagai cadangan.
   if (backup) return { url: backup, fallback: true };
+  // Pesan galat dari Storage (kosong bila tidak ada).
   const message = res?.error?.message ?? "";
+  // Pesan "tidak ditemukan" bila galat berisi not found atau 404; selain itu pesan umum.
   return { error: /not.?found|404/i.test(message) ? SCREENSHOT_MISSING_TEXT : SCREENSHOT_ERROR_TEXT };
 }
 
 /** Nilai satu isian untuk ditampilkan. Isian tanpa nilai dijelaskan lewat jenisnya, bukan dikarang. */
 export function fieldValueText(field: AgentFilledField): string {
+  // Ada nilai: tampilkan nilainya.
   if (field.value) return field.value;
   // Tanpa nilai teks, jelaskan lewat jenis isian (tidak mengarang nilai).
   switch (field.kind) {
-    case "check":
-      return "dicentang";
-    case "upload":
-      return "berkas diunggah";
-    case "select":
-      return "dipilih";
-    default:
-      return "tidak dicatat";
+    case "check": // kotak centang
+      return "dicentang"; // tanpa nilai teks: "dicentang"
+    case "upload": // unggah berkas
+      return "berkas diunggah"; // nama berkas tidak dikarang: "berkas diunggah"
+    case "select": // pilihan
+      return "dipilih"; // "dipilih"
+    default: // jenis lain
+      return "tidak dicatat"; // "tidak dicatat"
   }
 }
 
 /** "23 November 2026, 14.05" untuk waktu percobaan; null bila tanggalnya tidak terbaca. */
 export function formatAttemptTime(iso: string | null | undefined, timeZone?: string): string | null {
+  // Tanpa waktu: null.
   if (!iso) return null;
+  // Ubah teks waktu ISO menjadi milidetik.
   const t = Date.parse(iso);
+  // Waktu tidak valid (NaN): null.
   if (Number.isNaN(t)) return null;
   // `Intl.DateTimeFormat("id-ID", ...)` = pemformat tanggal bahasa Indonesia bawaan JavaScript. Bulan ditulis
   // lengkap ("long"), jam dua digit. `...(timeZone ? { timeZone } : {})` menyisipkan zona waktu hanya bila diberikan
   // (dipakai tes agar hasil tidak bergantung pada zona komputer; bila kosong dipakai zona waktu peramban).
+  // Format tanggal dan jam gaya Indonesia (id-ID) lewat Intl.DateTimeFormat.
   return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    ...(timeZone ? { timeZone } : {}),
-  }).format(new Date(t));
+    day: "numeric", // tanggal tanpa nol di depan
+    month: "long", // nama bulan lengkap
+    year: "numeric", // tahun empat digit
+    hour: "2-digit", // jam dua digit
+    minute: "2-digit", // menit dua digit
+    ...(timeZone ? { timeZone } : {}), // pakai zona waktu yang diberikan bila ada (spread kondisional)
+  }).format(new Date(t)); // format objek Date dari milidetik
 }

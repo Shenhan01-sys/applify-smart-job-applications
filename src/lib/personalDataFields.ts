@@ -55,28 +55,28 @@ import { isPersonalDataLabel } from "./personalData.ts";
  * Nama tujuh kolom `user_automation_settings` yang bisa diisi dari modal. Union type: nilai hanya boleh salah satu teks itu.
  */
 export type PersonalFieldKey =
-  | "first_name"
-  | "last_name"
-  | "phone_number"
-  | "current_city"
-  | "street"
-  | "zipcode"
-  | "country";
+  | "first_name" // nama depan
+  | "last_name" // nama belakang
+  | "phone_number" // nomor telepon
+  | "current_city" // kota tempat tinggal
+  | "street" // alamat jalan
+  | "zipcode" // kode pos
+  | "country"; // negara
 
 /**
  * Deskripsi satu kolom untuk menggambar input: `key`, `label` (Indonesia), `autoComplete` (nilai atribut HTML `autocomplete` agar browser bisa mengisi otomatis),
  * `type` dan `inputMode` (jenis input dan jenis keyboard di ponsel), `placeholder`, `maxLength`.
  */
 export interface PersonalFieldDef {
-  key: PersonalFieldKey;
+  key: PersonalFieldKey; // kunci isian
   /** Nama isian dalam bahasa Indonesia, sama dengan label di tab Data Pribadi (Pengaturan Agen). */
   label: string;
   /** Nilai atribut `autocomplete` HTML. */
   autoComplete: string;
-  type: "text" | "tel";
-  inputMode: "text" | "tel";
-  placeholder: string;
-  maxLength: number;
+  type: "text" | "tel"; // jenis input HTML
+  inputMode: "text" | "tel"; // jenis papan ketik di ponsel
+  placeholder: string; // teks contoh di kolom
+  maxLength: number; // panjang maksimum isian
 }
 
 /**
@@ -84,13 +84,13 @@ export interface PersonalFieldDef {
  * Kalau diubah: `maxLength` dipakai validasi (`validatePersonalValue`); mengubah kunci harus diikuti kolom di database dan backend.
  */
 export const PERSONAL_FIELDS: Readonly<Record<PersonalFieldKey, PersonalFieldDef>> = {
-  first_name: { key: "first_name", label: "Nama depan", autoComplete: "given-name", type: "text", inputMode: "text", placeholder: "", maxLength: 60 },
-  last_name: { key: "last_name", label: "Nama belakang", autoComplete: "family-name", type: "text", inputMode: "text", placeholder: "", maxLength: 60 },
-  phone_number: { key: "phone_number", label: "Nomor telepon", autoComplete: "tel", type: "tel", inputMode: "tel", placeholder: "+62 812 3456 7890", maxLength: 25 },
-  current_city: { key: "current_city", label: "Kota tempat tinggal", autoComplete: "address-level2", type: "text", inputMode: "text", placeholder: "", maxLength: 80 },
-  street: { key: "street", label: "Alamat jalan", autoComplete: "street-address", type: "text", inputMode: "text", placeholder: "", maxLength: 200 },
-  zipcode: { key: "zipcode", label: "Kode pos", autoComplete: "postal-code", type: "text", inputMode: "text", placeholder: "", maxLength: 12 },
-  country: { key: "country", label: "Negara", autoComplete: "country-name", type: "text", inputMode: "text", placeholder: "", maxLength: 80 },
+  first_name: { key: "first_name", label: "Nama depan", autoComplete: "given-name", type: "text", inputMode: "text", placeholder: "", maxLength: 60 }, // nama depan
+  last_name: { key: "last_name", label: "Nama belakang", autoComplete: "family-name", type: "text", inputMode: "text", placeholder: "", maxLength: 60 }, // nama belakang
+  phone_number: { key: "phone_number", label: "Nomor telepon", autoComplete: "tel", type: "tel", inputMode: "tel", placeholder: "+62 812 3456 7890", maxLength: 25 }, // nomor telepon
+  current_city: { key: "current_city", label: "Kota tempat tinggal", autoComplete: "address-level2", type: "text", inputMode: "text", placeholder: "", maxLength: 80 }, // kota tempat tinggal
+  street: { key: "street", label: "Alamat jalan", autoComplete: "street-address", type: "text", inputMode: "text", placeholder: "", maxLength: 200 }, // alamat jalan
+  zipcode: { key: "zipcode", label: "Kode pos", autoComplete: "postal-code", type: "text", inputMode: "text", placeholder: "", maxLength: 12 }, // kode pos
+  country: { key: "country", label: "Negara", autoComplete: "country-name", type: "text", inputMode: "text", placeholder: "", maxLength: 80 }, // negara
 };
 
 /**
@@ -98,7 +98,7 @@ export const PERSONAL_FIELDS: Readonly<Record<PersonalFieldKey, PersonalFieldDef
  */
 /** Satu isian yang masih kosong di pengaturan, beserta label formulir asal yang memintanya. */
 export interface MissingPersonalField extends PersonalFieldDef {
-  formLabels: string[];
+  formLabels: string[]; // label asli di formulir yang meminta isian ini
 }
 
 // Regex kode panggilan: /\b(?:country|dial(?:ing)?|calling|area|phone)\s+code\b|\bkode\s+(?:negara|telepon|telp|area|panggilan)\b/i.
@@ -118,6 +118,7 @@ const NOT_A_HOME_ADDRESS = /\b(?:e-?mail|web(?:site)?|url|ip)\s+address\b/i;
  * OTHER_PERSON_CONTEXT_RE di backend/services/extension-planner.ts), jadi modal tidak boleh memintanya (review REQ-053).
  */
 const OTHER_CONTEXT =
+  // Isi regex: kata yang menandakan konteks lain (kewarganegaraan, kelahiran, kontak darurat, perusahaan, dan sejenisnya).
   /\b(?:citizen(?:ship)?|nationality|kewarganegaraan|warga negara|birth|born|lahir|emergency|darurat|employer|company|perusahaan|kantor|office|work|business|spouse|suami|istri|reference|references|referee|referensi|guardian|wali|parent|orang tua|next of kin|billing|shipping|mailing)\b/i;
 // Regex kalimat tanya: /\?\s*$|^\s*(?:are|do|does|did|have|has|will|can|could|would|is|apakah|bersedia)\b/i. Dua alternatif: berakhir tanda tanya (`\?\s*$`), atau diawali kata tanya
 // (`^\s*` awal teks + spasi opsional). Label seperti itu pertanyaan ya/tidak, bukan nama isian.
@@ -130,13 +131,13 @@ const QUESTION = /\?\s*$|^\s*(?:are|do|does|did|have|has|will|can|could|would|is
  * Kalau diubah: menambah kata ke satu aturan memperluas label yang dikenali, tetapi bisa membuat label lama cocok dengan dua aturan (lalu dianggap ambigu).
  */
 const RULES: ReadonlyArray<readonly [PersonalFieldKey, RegExp]> = [
-  ["first_name", /\b(?:first name|given name|forename|nama depan)\b/i],
-  ["last_name", /\b(?:last name|family name|surname|nama belakang)\b/i],
-  ["phone_number", /\b(?:phone|mobile|telephone|telepon|telpon|no\.? ?hp|nomor hp)\b/i],
-  ["zipcode", /\b(?:zip|postal|post code|kode pos)\b/i],
-  ["street", /\b(?:address|alamat)\b/i],
-  ["current_city", /\b(?:city|kota)\b/i],
-  ["country", /\b(?:country|negara)\b/i],
+  ["first_name", /\b(?:first name|given name|forename|nama depan)\b/i], // nama depan
+  ["last_name", /\b(?:last name|family name|surname|nama belakang)\b/i], // nama belakang
+  ["phone_number", /\b(?:phone|mobile|telephone|telepon|telpon|no\.? ?hp|nomor hp)\b/i], // nomor telepon
+  ["zipcode", /\b(?:zip|postal|post code|kode pos)\b/i], // kode pos
+  ["street", /\b(?:address|alamat)\b/i], // alamat jalan
+  ["current_city", /\b(?:city|kota)\b/i], // kota
+  ["country", /\b(?:country|negara)\b/i], // negara
 ];
 
 /**
@@ -154,15 +155,15 @@ const RULES: ReadonlyArray<readonly [PersonalFieldKey, RegExp]> = [
  */
 /** Kolom pengaturan untuk label isian formulir, atau null bila bukan satu isian Data Pribadi yang jelas. */
 export function personalFieldForLabel(label: unknown): PersonalFieldKey | null {
-  if (!isPersonalDataLabel(label)) return null;
-  const text = (label as string).trim();
-  if (QUESTION.test(text) || DIAL_CODE.test(text) || OTHER_CONTEXT.test(text)) return null;
-  const hits: PersonalFieldKey[] = [];
-  for (const [key, pattern] of RULES) {
-    if (key === "street" && NOT_A_HOME_ADDRESS.test(text)) continue;
-    if (pattern.test(text)) hits.push(key);
+  if (!isPersonalDataLabel(label)) return null; // bukan label data pribadi: tidak ada kunci
+  const text = (label as string).trim(); // label tanpa spasi tepi
+  if (QUESTION.test(text) || DIAL_CODE.test(text) || OTHER_CONTEXT.test(text)) return null; // pertanyaan, kode negara telepon, atau konteks lain: bukan isian ini
+  const hits: PersonalFieldKey[] = []; // kumpulan kunci yang cocok
+  for (const [key, pattern] of RULES) { // periksa tiap aturan
+    if (key === "street" && NOT_A_HOME_ADDRESS.test(text)) continue; // alamat email atau situs bukan alamat rumah: lewati
+    if (pattern.test(text)) hits.push(key); // label cocok aturan: catat kunci
   }
-  return hits.length === 1 ? hits[0] : null;
+  return hits.length === 1 ? hits[0] : null; // tepat satu kecocokan: kunci itu; selain itu ambigu sehingga tidak ada
 }
 
 /**
@@ -170,8 +171,8 @@ export function personalFieldForLabel(label: unknown): PersonalFieldKey | null {
  */
 /** Nilai pengaturan yang dianggap terisi: teks tidak kosong atau angka. */
 export function isFilledSetting(value: unknown): boolean {
-  if (typeof value === "string") return value.trim() !== "";
-  return typeof value === "number" && Number.isFinite(value);
+  if (typeof value === "string") return value.trim() !== ""; // teks terisi bila tidak kosong
+  return typeof value === "number" && Number.isFinite(value); // angka terisi bila terhingga
 }
 
 /**
@@ -179,12 +180,12 @@ export function isFilledSetting(value: unknown): boolean {
  */
 /** Kolom unik yang diminta label-label ini, urutan kemunculan dijaga. */
 export function personalFieldKeys(labels: ReadonlyArray<unknown> | null | undefined): PersonalFieldKey[] {
-  const seen = new Set<PersonalFieldKey>();
-  for (const label of labels ?? []) {
-    const key = personalFieldForLabel(label);
-    if (key) seen.add(key);
+  const seen = new Set<PersonalFieldKey>(); // himpunan kunci tanpa duplikat
+  for (const label of labels ?? []) { // telusuri tiap label
+    const key = personalFieldForLabel(label); // kunci untuk label ini
+    if (key) seen.add(key); // catat bila ada
   }
-  return [...seen];
+  return [...seen]; // kembalikan sebagai array
 }
 
 /**
@@ -202,24 +203,24 @@ export function personalFieldKeys(labels: ReadonlyArray<unknown> | null | undefi
  * kosong di pengaturan. `settings` null berarti belum ada baris pengaturan (semua kosong).
  */
 export function missingPersonalFields(
-  emptyLabels: ReadonlyArray<unknown> | null | undefined,
-  settings: Readonly<Record<string, unknown>> | null | undefined,
-): MissingPersonalField[] {
-  const byKey = new Map<PersonalFieldKey, string[]>();
-  for (const raw of emptyLabels ?? []) {
-    const key = personalFieldForLabel(raw);
-    if (!key) continue;
-    const label = (raw as string).trim();
-    const list = byKey.get(key) ?? [];
-    if (!list.includes(label)) list.push(label);
-    byKey.set(key, list);
+  emptyLabels: ReadonlyArray<unknown> | null | undefined, // label isian formulir yang kosong
+  settings: Readonly<Record<string, unknown>> | null | undefined, // pengaturan data pribadi pengguna
+): MissingPersonalField[] { // hasil: isian yang belum diisi di pengaturan
+  const byKey = new Map<PersonalFieldKey, string[]>(); // peta kunci ke daftar label formulir
+  for (const raw of emptyLabels ?? []) { // telusuri tiap label kosong
+    const key = personalFieldForLabel(raw); // kunci untuk label ini
+    if (!key) continue; // bukan data pribadi: lewati
+    const label = (raw as string).trim(); // label tanpa spasi tepi
+    const list = byKey.get(key) ?? []; // daftar label untuk kunci ini
+    if (!list.includes(label)) list.push(label); // hindari label ganda
+    byKey.set(key, list); // simpan daftar
   }
-  const out: MissingPersonalField[] = [];
-  for (const [key, formLabels] of byKey) {
-    if (isFilledSetting(settings?.[key])) continue;
-    out.push({ ...PERSONAL_FIELDS[key], formLabels });
+  const out: MissingPersonalField[] = []; // wadah hasil
+  for (const [key, formLabels] of byKey) { // tiap kunci beserta labelnya
+    if (isFilledSetting(settings?.[key])) continue; // sudah terisi di pengaturan: lewati
+    out.push({ ...PERSONAL_FIELDS[key], formLabels }); // tambahkan definisi isian beserta label formulirnya
   }
-  return out;
+  return out; // kembalikan hasil
 }
 
 /**
@@ -227,22 +228,22 @@ export function missingPersonalFields(
  */
 /** true bila label ini dipetakan ke kolom yang sudah terisi di pengaturan (agen mengisinya dari sana). */
 export function personalFieldCovered(label: unknown, settings: Readonly<Record<string, unknown>> | null | undefined): boolean {
-  const key = personalFieldForLabel(label);
-  return key !== null && isFilledSetting(settings?.[key]);
+  const key = personalFieldForLabel(label); // kunci untuk label ini
+  return key !== null && isFilledSetting(settings?.[key]); // tertutup bila ada kunci dan pengaturannya terisi
 }
 
 // Regex telepon /^\+?[0-9\s\-()]{6,25}$/ : `^` awal; `\+?` plus opsional di depan; `[0-9\s\-()]{6,25}` 6 sampai 25 karakter berupa angka, spasi, tanda hubung, atau kurung; `$` akhir.
 // Sama dengan validasi telepon di `src/lib/profileForms.ts`. Batas 6 sampai 15 digit diperiksa terpisah di `isValidPhone`.
 /** Karakter yang sama dengan validasi telepon di halaman Profil (src/lib/profileForms.ts). */
 export const PHONE_PATTERN = /^\+?[0-9\s\-()]{6,25}$/;
-export const PHONE_MIN_DIGITS = 6;
-export const PHONE_MAX_DIGITS = 15;
+export const PHONE_MIN_DIGITS = 6; // panjang digit minimum nomor telepon
+export const PHONE_MAX_DIGITS = 15; // panjang digit maksimum nomor telepon
 // Regex kode pos /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}[A-Za-z0-9]$/ : diawali dan diakhiri huruf/angka, tengahnya 1 sampai 10 karakter huruf/angka/spasi/tanda hubung. Total 3 sampai 12 karakter.
 const ZIPCODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}[A-Za-z0-9]$/;
 
 // Pesan galat baku untuk telepon dan kode pos.
 export const PHONE_ERROR = "Nomor telepon tidak valid. Contoh: +62 812 3456 7890.";
-export const ZIPCODE_ERROR = "Kode pos tidak valid. Pakai huruf, angka, spasi, atau tanda hubung (3 sampai 12 karakter).";
+export const ZIPCODE_ERROR = "Kode pos tidak valid. Pakai huruf, angka, spasi, atau tanda hubung (3 sampai 12 karakter)."; // pesan galat kode pos
 
 /**
  * True bila nomor telepon memakai karakter yang wajar (`PHONE_PATTERN`) dan punya 6 sampai 15 angka. `replace(/\D/g, "")` membuang semua karakter bukan digit (`\D` = non-digit, `g` = semua kemunculan) lalu dihitung panjangnya.
@@ -250,10 +251,10 @@ export const ZIPCODE_ERROR = "Kode pos tidak valid. Pakai huruf, angka, spasi, a
  */
 /** true bila nomor telepon memakai karakter yang wajar dan punya 6 sampai 15 angka. */
 export function isValidPhone(value: string): boolean {
-  const text = value.trim();
-  if (!PHONE_PATTERN.test(text)) return false;
-  const digits = text.replace(/\D/g, "").length;
-  return digits >= PHONE_MIN_DIGITS && digits <= PHONE_MAX_DIGITS;
+  const text = value.trim(); // nomor tanpa spasi tepi
+  if (!PHONE_PATTERN.test(text)) return false; // bentuk tidak cocok pola: tidak valid
+  const digits = text.replace(/\D/g, "").length; // jumlah digit saja
+  return digits >= PHONE_MIN_DIGITS && digits <= PHONE_MAX_DIGITS; // jumlah digit dalam rentang
 }
 
 /**
@@ -266,14 +267,14 @@ export function isValidPhone(value: string): boolean {
  */
 /** Pesan galat untuk satu isian, atau null bila kosong (dilewati) atau valid. */
 export function validatePersonalValue(key: PersonalFieldKey, raw: string): string | null {
-  const value = raw.trim();
-  if (!value) return null;
-  const def = PERSONAL_FIELDS[key];
-  if (key === "phone_number") return isValidPhone(value) ? null : PHONE_ERROR;
-  if (key === "zipcode") return ZIPCODE_PATTERN.test(value) ? null : ZIPCODE_ERROR;
-  if (value.length > def.maxLength) return `${def.label} terlalu panjang (maksimal ${def.maxLength} karakter).`;
-  if (!/\p{L}/u.test(value)) return `${def.label} belum valid. Tulis dengan huruf.`;
-  return null;
+  const value = raw.trim(); // nilai tanpa spasi tepi
+  if (!value) return null; // kosong: tidak ada galat
+  const def = PERSONAL_FIELDS[key]; // definisi isian
+  if (key === "phone_number") return isValidPhone(value) ? null : PHONE_ERROR; // telepon: periksa nomor
+  if (key === "zipcode") return ZIPCODE_PATTERN.test(value) ? null : ZIPCODE_ERROR; // kode pos: periksa pola
+  if (value.length > def.maxLength) return `${def.label} terlalu panjang (maksimal ${def.maxLength} karakter).`; // terlalu panjang
+  if (!/\p{L}/u.test(value)) return `${def.label} belum valid. Tulis dengan huruf.`; // harus memuat huruf
+  return null; // lolos
 }
 
 /**
@@ -282,15 +283,15 @@ export function validatePersonalValue(key: PersonalFieldKey, raw: string): strin
  */
 /** Galat per kolom untuk semua isian yang terisi. Objek kosong berarti semuanya valid. */
 export function validatePersonalValues(
-  fields: ReadonlyArray<Pick<PersonalFieldDef, "key">>,
-  values: Readonly<Record<string, string | undefined>>,
-): Partial<Record<PersonalFieldKey, string>> {
-  const errors: Partial<Record<PersonalFieldKey, string>> = {};
-  for (const { key } of fields) {
-    const message = validatePersonalValue(key, values[key] ?? "");
-    if (message) errors[key] = message;
+  fields: ReadonlyArray<Pick<PersonalFieldDef, "key">>, // daftar isian yang diperiksa
+  values: Readonly<Record<string, string | undefined>>, // nilai yang diisi pengguna
+): Partial<Record<PersonalFieldKey, string>> { // hasil: galat per kunci
+  const errors: Partial<Record<PersonalFieldKey, string>> = {}; // wadah galat
+  for (const { key } of fields) { // tiap isian
+    const message = validatePersonalValue(key, values[key] ?? ""); // periksa nilai isian ini
+    if (message) errors[key] = message; // ada pesan: catat
   }
-  return errors;
+  return errors; // kembalikan galat
 }
 
 /**
@@ -303,15 +304,15 @@ export function validatePersonalValues(
  */
 /** Isi PUT /api/automation/settings: hanya kolom yang diisi, dirapikan (spasi ganda jadi satu). Kolom kosong tidak dikirim. */
 export function buildPersonalPatch(
-  fields: ReadonlyArray<Pick<PersonalFieldDef, "key">>,
-  values: Readonly<Record<string, string | undefined>>,
-): Partial<Record<PersonalFieldKey, string>> {
-  const patch: Partial<Record<PersonalFieldKey, string>> = {};
-  for (const { key } of fields) {
-    const value = (values[key] ?? "").replace(/\s+/g, " ").trim();
-    if (value) patch[key] = value;
+  fields: ReadonlyArray<Pick<PersonalFieldDef, "key">>, // daftar isian
+  values: Readonly<Record<string, string | undefined>>, // nilai yang diisi pengguna
+): Partial<Record<PersonalFieldKey, string>> { // hasil: bagian pengaturan yang disimpan
+  const patch: Partial<Record<PersonalFieldKey, string>> = {}; // wadah hasil
+  for (const { key } of fields) { // tiap isian
+    const value = (values[key] ?? "").replace(/\s+/g, " ").trim(); // rapikan spasi ganda dan spasi tepi
+    if (value) patch[key] = value; // simpan hanya yang tidak kosong
   }
-  return patch;
+  return patch; // kembalikan hasil
 }
 
 /**
@@ -319,15 +320,15 @@ export function buildPersonalPatch(
  */
 /** Teks tampilan di modal persetujuan. Disatukan di sini supaya mudah dites dan dirujuk panduan UAT. */
 export const PERSONAL_FORM_TEXT = {
-  title: "Lengkapi data pribadi",
-  intro: "Isian di bawah kosong karena Data Pribadimu belum lengkap. Isi sekali di sini, lalu agen memakainya di semua lamaran. Menyimpan tidak menyetujui lamaran.",
-  loading: "Memuat data pribadi...",
-  save: "Simpan data pribadi",
-  saving: "Menyimpan...",
-  saved: "Tersimpan. Agen memakai data ini saat mengisi formulir sesudah kamu menyetujui.",
-  nothingToSave: "Isi minimal satu isian dulu, lalu simpan.",
-  saveFailed: "Data pribadi belum tersimpan. Coba lagi.",
-  openSettings: "Buka Pengaturan Agen",
-  covered: "(diisi dari Data Pribadi saat agen mengisi formulir)",
-  formLabelsPrefix: "Isian formulir:",
-} as const;
+  title: "Lengkapi data pribadi", // judul formulir
+  intro: "Isian di bawah kosong karena Data Pribadimu belum lengkap. Isi sekali di sini, lalu agen memakainya di semua lamaran. Menyimpan tidak menyetujui lamaran.", // kalimat pengantar
+  loading: "Memuat data pribadi...", // teks saat memuat
+  save: "Simpan data pribadi", // tombol simpan
+  saving: "Menyimpan...", // teks saat menyimpan
+  saved: "Tersimpan. Agen memakai data ini saat mengisi formulir sesudah kamu menyetujui.", // teks setelah berhasil menyimpan
+  nothingToSave: "Isi minimal satu isian dulu, lalu simpan.", // teks bila belum ada isian
+  saveFailed: "Data pribadi belum tersimpan. Coba lagi.", // teks bila gagal menyimpan
+  openSettings: "Buka Pengaturan Agen", // tombol buka pengaturan agen
+  covered: "(diisi dari Data Pribadi saat agen mengisi formulir)", // keterangan isian sudah ditutup dari data pribadi
+  formLabelsPrefix: "Isian formulir:", // awalan daftar label formulir
+} as const; // as const: nilai dibaca sebagai konstanta

@@ -49,29 +49,29 @@
 // sampai muatan itu selesai, data lama tetap dipakai. Backend sudah menulis keputusan pengguna, jadi halaman boleh langsung
 // mencerminkannya: data penempatan diperbarui di tempat, lalu tetap dimuat ulang dari server.
 import type { EmailApplyData } from "@/services/emailApplyService";
-import type { OutcomeChange } from "@/components/OutcomeActions";
+import type { OutcomeChange } from "@/components/OutcomeActions"; // tipe jenis perubahan hasil (confirm_sent atau close)
 
 /** Data penempatan sesudah tindakan kartu yang sudah diterima backend. Tindakan lain tidak mengubah apa pun. */
 export function applyOutcomeLocally(data: EmailApplyData, approvalId: string, change: OutcomeChange): EmailApplyData {
-  if (change === "confirm_sent") {
+  if (change === "confirm_sent") { // pengguna mengonfirmasi lamaran sudah dikirim sendiri:
     // Sama dengan hasil muat ulang: log success manual masuk `used` dan `manual`.
     const used = new Set(data.used);
-    used.add(approvalId);
-    const manual = new Set(data.manual);
-    manual.add(approvalId);
-    const row = data.agent[approvalId];
-    return {
-      ...data,
-      used,
-      manual,
-      ...(row ? { agent: { ...data.agent, [approvalId]: { ...row, confirmed_by: "user" } } } : {}),
+    used.add(approvalId); // tandai persetujuan ini sudah dipakai
+    const manual = new Set(data.manual); // salin himpunan lamaran manual
+    manual.add(approvalId); // tandai persetujuan ini sebagai kirim manual
+    const row = data.agent[approvalId]; // baris agen untuk persetujuan ini
+    return { // kembalikan data baru
+      ...data, // salin semua kolom lama
+      used, // himpunan sudah dipakai
+      manual, // himpunan kirim manual
+      ...(row ? { agent: { ...data.agent, [approvalId]: { ...row, confirmed_by: "user" } } } : {}), // bila ada baris agen: tandai dikonfirmasi pengguna
     };
   }
-  if (change === "close") {
-    const row = data.agent[approvalId];
+  if (change === "close") { // pengguna menutup lamaran:
+    const row = data.agent[approvalId]; // baris agen untuk persetujuan ini
     // Tanpa baris agen penempatan tidak bisa ditandai "Ditutup"; muat ulang dari server yang menentukannya.
     if (!row) return data;
-    return { ...data, agent: { ...data.agent, [approvalId]: { ...row, claim_state: "closed" } } };
+    return { ...data, agent: { ...data.agent, [approvalId]: { ...row, claim_state: "closed" } } }; // tandai klaim ditutup
   }
-  return data;
+  return data; // perubahan lain: data tidak berubah
 }

@@ -86,17 +86,18 @@
  */
 /** Error thrown by the API helper. `message` stays the raw response text, so older code that parses it keeps working. */
 export class ApiError extends Error {
-  status: number;
+  status: number; // kode status HTTP respons
   /** value of the Retry-After header in seconds, when the response had one */
   retryAfterHeader?: number;
 
   // Parameter ketiga opsional (tanda `?`). `super(bodyText)` memanggil konstruktor `Error` induknya, yang mengisi `message`.
   constructor(status: number, bodyText: string, retryAfterHeader?: number) {
+    // Teruskan isi respons sebagai pesan galat (konstruktor kelas induk Error).
     super(bodyText);
     // Nama kelas tampil di log dan membedakannya dari galat lain saat dicek (`err.name`).
     this.name = "ApiError";
-    this.status = status;
-    this.retryAfterHeader = retryAfterHeader;
+    this.status = status; // simpan status HTTP
+    this.retryAfterHeader = retryAfterHeader; // simpan nilai header Retry-After (detik)
   }
 }
 
@@ -107,12 +108,12 @@ export class ApiError extends Error {
  * - `quota`: rincian kuota untuk galat kuota; `rawText`: teks mentah bila jawabannya bukan JSON.
  */
 export interface ParsedApiError {
-  status?: number;
-  code?: string;
+  status?: number; // status HTTP
+  code?: string; // kode galat dari server, misalnya quota_exhausted
   /** the server's own message, when it sent one */
   serverMessage?: string;
-  retryAfterSec?: number;
-  quota?: { quota?: number; used?: number; remaining?: number };
+  retryAfterSec?: number; // lama tunggu dalam detik
+  quota?: { quota?: number; used?: number; remaining?: number }; // rincian kuota bila galat kuota
   /** raw text when the body was not JSON */
   rawText?: string;
 }
@@ -141,35 +142,45 @@ export function parseApiError(err: unknown): ParsedApiError {
   const out: ParsedApiError = {};
   // Teks yang akan di-parse sebagai JSON. Tetap kosong bila galatnya bukan Error atau string.
   let text = "";
+  // Galat biasa: pesannya dipakai sebagai teks isi respons.
   if (err instanceof Error) text = err.message;
+  // Atau berupa teks: dipakai langsung.
   else if (typeof err === "string") text = err;
   // Type assertion `as`: memberi tahu TypeScript bentuk objeknya. `?.` = bila `err` null, hasilnya undefined, tidak crash.
   const status = (err as { status?: unknown } | null)?.status;
+  // Simpan status HTTP bila berupa angka.
   if (typeof status === "number") out.status = status;
   // Detik dari header Retry-After yang ditempel `ApiError` (undefined bila tidak ada atau tidak valid).
   const header = num((err as { retryAfterHeader?: unknown } | null)?.retryAfterHeader);
 
   // Coba baca teks sebagai JSON. Bila bukan JSON, `JSON.parse` melempar galat dan eksekusi pindah ke `catch`.
   try {
+    // Coba baca teks sebagai JSON.
     const body = JSON.parse(text);
+    // Bila hasilnya objek:
     if (body && typeof body === "object") {
+      // Ambil kode galat dari server.
       if (typeof body.code === "string") out.code = body.code;
+      // Ambil pesan galat dari server.
       if (typeof body.error === "string") out.serverMessage = body.error;
       // `??` = pakai nilai kanan hanya bila kiri `undefined/null`. Nilai di badan jawaban diutamakan, header sebagai cadangan.
       out.retryAfterSec = num(body.retryAfterSec) ?? header;
       // Galat kuota membawa rincian `{ quota, used, remaining }`; tiap angka dibersihkan lewat `num`.
       if (body.quota && typeof body.quota === "object") {
-        out.quota = { quota: num(body.quota.quota), used: num(body.quota.used), remaining: num(body.quota.remaining) };
+        out.quota = { quota: num(body.quota.quota), used: num(body.quota.used), remaining: num(body.quota.remaining) }; // rincian kuota dengan tiap angka dibersihkan
       }
+      // Selesai: kembalikan hasil.
       return out;
     }
-  } catch {
+  } catch { // isi bukan JSON: dibiarkan, lanjut ke cadangan di bawah
     /* not JSON */
   }
   // Sampai di sini berarti jawaban bukan JSON-objek. Simpan teks mentahnya (bila ada) supaya `describeApiError` bisa
   // mengenali galat jaringan seperti "Failed to fetch".
   if (text) out.rawText = text;
+  // Cadangan: Retry-After dari header.
   out.retryAfterSec = header;
+  // Kembalikan hasil.
   return out;
 }
 
@@ -178,8 +189,11 @@ export function parseApiError(err: unknown): ParsedApiError {
  * "N detik" (dibulatkan ke atas); selain itu menit dibulatkan ke atas (mis. 100 detik -> "2 menit").
  */
 function waitText(sec: number | undefined): string {
+  // Tanpa angka atau 0 atau kurang: "beberapa saat lagi".
   if (!sec || sec <= 0) return "beberapa saat lagi";
+  // Di bawah 90 detik: tampilkan detik (dibulatkan ke atas).
   if (sec < 90) return `${Math.ceil(sec)} detik`;
+  // Selain itu tampilkan menit (dibulatkan ke atas).
   return `${Math.ceil(sec / 60)} menit`;
 }
 
@@ -187,6 +201,7 @@ function waitText(sec: number | undefined): string {
 // Dipakai oleh kalimat `rate_limited`, `platform_limit_reached`, dan 429 umum. (Komentar lama tepat di bawah menjelaskan tujuannya.)
 /** Kalimat saran tunggu: pakai detik dari Retry-After bila ada, kalau tidak minta pengguna menunggu sebentar. */
 function retryHint(sec: number | undefined): string {
+  // Bila ada detik tunggu: "Coba lagi dalam ..."; selain itu kalimat umum.
   return sec && sec > 0 ? `Coba lagi dalam ${waitText(sec)}.` : "Tunggu beberapa saat lagi, lalu coba lagi.";
 }
 
@@ -195,28 +210,28 @@ export const GMAIL_UNAVAILABLE_MESSAGE = "Kirim lewat Gmail belum tersedia.";
 
 /** Pencarian lowongan tanpa kata kunci tersimpan dan tanpa jabatan di profil (400 keywords_required). */
 export const KEYWORDS_REQUIRED_MESSAGE =
-  "Pencarian belum tahu apa yang dicari. Isi kata kunci di Pengaturan Agen (tab Pencarian) atau jabatan di Profil Saya, lalu cari lagi.";
+  "Pencarian belum tahu apa yang dicari. Isi kata kunci di Pengaturan Agen (tab Pencarian) atau jabatan di Profil Saya, lalu cari lagi."; // pesan: kata kunci pencarian wajib diisi
 
 // `Set` = kumpulan nilai unik dengan pencarian cepat (`.has(x)`). Berisi kode galat 500 yang pesannya sengaja
 // generik; semuanya dijawab dengan "Server sedang bermasalah" di akhir `describeApiError`.
 /** Kode jawaban 500 generik dari server: teks galat sebenarnya hanya ada di log server. */
 const GENERIC_SERVER_CODES = new Set([
-  "internal_error",
-  "otp_request_failed",
-  "otp_verify_failed",
-  "otp_lookup_failed",
-  "otp_store_failed",
-  "otp_consume_failed",
-  "settings_lookup_failed",
-  "settings_save_failed",
-  "preferences_failed",
-  "status_notify_failed",
-  "rerun_failed",
-  "mark_failed",
-  "queue_failed",
-  "claims_lookup_failed",
-  "claim_resolve_failed",
-  "regenerate_failed",
+  "internal_error", // kegagalan umum di server
+  "otp_request_failed", // kegagalan meminta OTP
+  "otp_verify_failed", // kegagalan memverifikasi OTP
+  "otp_lookup_failed", // kegagalan mencari OTP
+  "otp_store_failed", // kegagalan menyimpan OTP
+  "otp_consume_failed", // kegagalan memakai OTP
+  "settings_lookup_failed", // kegagalan membaca pengaturan
+  "settings_save_failed", // kegagalan menyimpan pengaturan
+  "preferences_failed", // kegagalan menyimpan preferensi
+  "status_notify_failed", // kegagalan notifikasi status
+  "rerun_failed", // kegagalan menjalankan ulang
+  "mark_failed", // kegagalan menandai
+  "queue_failed", // kegagalan antrean
+  "claims_lookup_failed", // kegagalan membaca klaim
+  "claim_resolve_failed", // kegagalan menyelesaikan klaim
+  "regenerate_failed", // kegagalan menulis ulang surat
 ]);
 
 /**
@@ -257,128 +272,158 @@ export function describeApiError(err: unknown, fallback = "Terjadi kesalahan. Co
   switch (e.code) {
     // Kuota draf AI bulanan habis (HTTP 429). Kurung kurawal membuat blok sendiri agar `const q` dan `const used` tidak bocor ke case lain.
     case "quota_exhausted": {
+      // Rincian kuota dari server (bisa kosong).
       const q = e.quota;
       // Bagian "(N dari M terpakai)" hanya ditambahkan bila kedua angkanya ada; kalau tidak, string kosong.
       const used = q?.used !== undefined && q?.quota !== undefined ? ` (${q.used} dari ${q.quota} terpakai)` : "";
-      return `Kuota draf AI bulan ini sudah habis${used}. Kuota dihitung per bulan dan akan direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan mengelola lamaran yang sudah ada.`;
+      return `Kuota draf AI bulan ini sudah habis${used}. Kuota dihitung per bulan dan akan direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan mengelola lamaran yang sudah ada.`; // pesan: kuota draf AI bulan ini habis
     }
     // Terlalu banyak permintaan AI dalam waktu singkat (429). Kalimat memakai `retryHint` dengan detik dari server.
     case "rate_limited":
-      return `Terlalu banyak permintaan AI dalam waktu singkat. ${retryHint(e.retryAfterSec)}`;
+      return `Terlalu banyak permintaan AI dalam waktu singkat. ${retryHint(e.retryAfterSec)}`; // pesan: terlalu banyak permintaan; ada petunjuk lama tunggu
     // Server gagal memeriksa kuota/batas (503). Server menolak permintaan demi keamanan, bukan karena kuota habis.
     case "quota_check_failed":
-      return "Kuota AI tidak dapat diperiksa saat ini, jadi permintaan ditolak agar kuota tidak terlewati. Coba lagi nanti.";
+      return "Kuota AI tidak dapat diperiksa saat ini, jadi permintaan ditolak agar kuota tidak terlewati. Coba lagi nanti."; // pesan: kuota tidak bisa diperiksa, permintaan ditolak agar kuota tidak terlewati
+    // Kode: batas permintaan tidak bisa diperiksa.
     case "rate_limit_check_failed":
-      return "Batas permintaan AI tidak dapat diperiksa saat ini, jadi permintaan ditolak demi keamanan. Coba lagi nanti.";
+      return "Batas permintaan AI tidak dapat diperiksa saat ini, jadi permintaan ditolak demi keamanan. Coba lagi nanti."; // pesan: batas permintaan tidak bisa diperiksa, ditolak demi keamanan
     // Kelompok sesi tersimpan (impor cookie, mis. LinkedIn): masalah di sisi server, bukan salah pengguna.
     case "session_encryption_not_configured":
+      // Pesan: penyimpanan sesi belum tersedia; dua kalimat digabung dengan tanda +.
       return (
-        "Penyimpanan sesi belum tersedia untuk sementara, jadi sesi yang kamu masukkan belum bisa disimpan. " +
-        "Ini bukan kesalahan pada cookie yang kamu masukkan. Coba lagi nanti."
+        "Penyimpanan sesi belum tersedia untuk sementara, jadi sesi yang kamu masukkan belum bisa disimpan. " + // kalimat pertama pesan
+        "Ini bukan kesalahan pada cookie yang kamu masukkan. Coba lagi nanti." // kalimat kedua pesan
       );
+    // Kode: sesi tersimpan tidak bisa didekripsi.
     case "session_undecryptable":
-      return "Sesi yang tersimpan tidak dapat dibaca. Kunci enkripsi server mungkin berubah atau datanya rusak. Impor ulang sesi untuk menggantinya.";
+      return "Sesi yang tersimpan tidak dapat dibaca. Kunci enkripsi server mungkin berubah atau datanya rusak. Impor ulang sesi untuk menggantinya."; // pesan: sesi tersimpan tidak terbaca; impor ulang
     // Kelompok verifikasi nomor WhatsApp lewat kode OTP: batas harian, jeda, kode salah, kedaluwarsa, dan kegagalan kirim.
     // Angka "5 permintaan per akun dan 5 per nomor dalam 24 jam" ditulis tetap di kalimat ini; bila batas di backend berubah, kalimat ini harus ikut diubah.
     case "otp_daily_limit":
-      return "Batas permintaan kode OTP hari ini sudah tercapai. Kode OTP dibatasi 5 permintaan per akun dan 5 per nomor dalam 24 jam. Coba lagi besok.";
+      return "Batas permintaan kode OTP hari ini sudah tercapai. Kode OTP dibatasi 5 permintaan per akun dan 5 per nomor dalam 24 jam. Coba lagi besok."; // pesan: batas permintaan OTP hari ini tercapai
+    // Kode: OTP baru saja dikirim (jeda).
     case "otp_cooldown":
-      return "Kode OTP baru saja dikirim. Tunggu sekitar satu menit sebelum meminta kode lagi.";
+      return "Kode OTP baru saja dikirim. Tunggu sekitar satu menit sebelum meminta kode lagi."; // pesan: OTP baru saja dikirim, tunggu
+    // Kode: terlalu banyak percobaan OTP.
     case "otp_too_many_attempts":
-      return "Batas percobaan kode OTP tercapai atau kode sudah dipakai. Minta kode baru (tetap terhitung dalam batas harian).";
+      return "Batas percobaan kode OTP tercapai atau kode sudah dipakai. Minta kode baru (tetap terhitung dalam batas harian)."; // pesan: batas percobaan OTP tercapai
+    // Kode: OTP tidak cocok.
     case "otp_mismatch":
-      return "Kode OTP salah. Periksa kode di WhatsApp, lalu coba lagi.";
+      return "Kode OTP salah. Periksa kode di WhatsApp, lalu coba lagi."; // pesan: OTP salah
+    // Kode: OTP kedaluwarsa.
     case "otp_expired":
-      return "Kode OTP sudah kedaluwarsa. Minta kode baru.";
+      return "Kode OTP sudah kedaluwarsa. Minta kode baru."; // pesan: OTP kedaluwarsa
+    // Kode: tidak ada OTP aktif.
     case "otp_not_found":
-      return "Belum ada kode OTP aktif untuk nomor ini. Minta kode baru.";
+      return "Belum ada kode OTP aktif untuk nomor ini. Minta kode baru."; // pesan: belum ada OTP aktif
+    // Kode: format OTP salah.
     case "invalid_otp":
-      return "Kode OTP harus 6 digit angka.";
+      return "Kode OTP harus 6 digit angka."; // pesan: OTP harus 6 digit
+    // Kode: nomor WhatsApp tidak valid.
     case "invalid_whatsapp_phone":
-      return "Nomor WhatsApp tidak valid. Gunakan format +628... atau 08...";
+      return "Nomor WhatsApp tidak valid. Gunakan format +628... atau 08..."; // pesan: nomor WhatsApp tidak valid
+    // Kode: nomor WhatsApp belum diverifikasi.
     case "whatsapp_not_verified":
-      return "Verifikasi nomor WhatsApp lewat kode OTP lebih dulu sebelum mengaktifkannya.";
+      return "Verifikasi nomor WhatsApp lewat kode OTP lebih dulu sebelum mengaktifkannya."; // pesan: verifikasi nomor WhatsApp dulu
+    // Kode: pengiriman OTP ke WhatsApp gagal.
     case "whatsapp_send_failed":
-      return "Kode OTP gagal dikirim ke WhatsApp. Pastikan nomor aktif dan sudah pernah chat ke nomor bot Applify, lalu coba lagi nanti.";
+      return "Kode OTP gagal dikirim ke WhatsApp. Pastikan nomor aktif dan sudah pernah chat ke nomor bot Applify, lalu coba lagi nanti."; // pesan: OTP gagal dikirim ke WhatsApp
+    // Kode: notifikasi dimatikan di server.
     case "notifications_disabled":
-      return "Notifikasi WhatsApp belum tersedia, jadi tidak ada pesan yang dikirim.";
+      return "Notifikasi WhatsApp belum tersedia, jadi tidak ada pesan yang dikirim."; // pesan: notifikasi WhatsApp belum tersedia
     // Empat kode ditumpuk memakai satu kalimat yang sama (fitur notifikasi WhatsApp belum disiapkan server).
     case "otp_not_configured":
-    case "otp_attempts_unavailable":
-    case "kapso_not_configured":
-    case "notification_tables_unavailable":
-      return "Notifikasi WhatsApp belum tersedia. Coba lagi nanti.";
+    case "otp_attempts_unavailable": // kode serupa: percobaan OTP tidak tersedia
+    case "kapso_not_configured": // kode serupa: Kapso belum dikonfigurasi
+    case "notification_tables_unavailable": // kode serupa: tabel notifikasi tidak tersedia
+      return "Notifikasi WhatsApp belum tersedia. Coba lagi nanti."; // pesan bersama untuk keempat kode di atas
     // Notifikasi email tidak bisa diaktifkan karena email akun belum terkonfirmasi.
     case "account_email_unavailable":
-      return "Email akunmu belum terkonfirmasi atau tidak tersedia, jadi notifikasi email belum bisa diaktifkan.";
+      return "Email akunmu belum terkonfirmasi atau tidak tersedia, jadi notifikasi email belum bisa diaktifkan."; // pesan: email akun belum terkonfirmasi
     // Kelompok persetujuan dan klaim pengiriman (halaman /approvals): id tidak valid, pengiriman masih berjalan,
     // sudah diselesaikan, sudah tercatat terkirim, dsb. Kalimatnya hampir semua menyuruh muat ulang halaman karena statusnya
     // bisa sudah berubah di server.
     case "invalid_id":
-      return "ID tidak valid. Muat ulang halaman, lalu coba lagi.";
+      return "ID tidak valid. Muat ulang halaman, lalu coba lagi."; // pesan: ID tidak valid
+    // Kode: pengiriman masih berjalan.
     case "claim_in_progress":
-      return "Pengiriman untuk persetujuan ini masih berjalan atau statusnya belum bisa dipastikan. Tunggu beberapa menit, lalu muat ulang halaman.";
+      return "Pengiriman untuk persetujuan ini masih berjalan atau statusnya belum bisa dipastikan. Tunggu beberapa menit, lalu muat ulang halaman."; // pesan: pengiriman masih berjalan atau belum pasti
+    // Kode: klaim sudah diselesaikan.
     case "already_resolved":
-      return "Klaim ini sudah diselesaikan sebelumnya, jadi tidak ada yang diubah lagi.";
+      return "Klaim ini sudah diselesaikan sebelumnya, jadi tidak ada yang diubah lagi."; // pesan: klaim sudah diselesaikan
+    // Kode: lamaran sudah tercatat terkirim.
     case "already_sent":
-      return "Lamaran ini sudah tercatat terkirim oleh agen atau email, jadi tidak perlu ditandai lagi. Muat ulang halaman untuk melihat statusnya.";
+      return "Lamaran ini sudah tercatat terkirim oleh agen atau email, jadi tidak perlu ditandai lagi. Muat ulang halaman untuk melihat statusnya."; // pesan: sudah tercatat terkirim
     // Lamaran ganda dicegah server. Bila pesan server cocok pola "Kamu sudah mengirim lamaran ke ...", teks server dipakai
     // karena memuat nama perusahaan dan tanggal; kalau tidak, kalimat generik. Pola `^Kamu sudah mengirim lamaran ke `:
     // `^` = awal teks, jadi hanya cocok bila kalimat dimulai dengan frasa itu (mencegah teks lain dari server tampil).
     case "already_applied":
       // Pesan backend memuat nama perusahaan dan tanggal kirim sebelumnya; teks itu tidak berisi data rahasia.
       return e.serverMessage && /^Kamu sudah mengirim lamaran ke /.test(e.serverMessage)
-        ? `${e.serverMessage} Tolak persetujuan ini bila memang tidak perlu.`
-        : "Kamu sudah pernah mengirim lamaran ke perusahaan atau lowongan ini. Lamaran tidak dikirim lagi agar tidak dobel. Tolak persetujuan ini bila memang tidak perlu.";
+        ? `${e.serverMessage} Tolak persetujuan ini bila memang tidak perlu.` // pesan dari backend (memuat nama perusahaan dan tanggal) ditambah saran menolak
+        : "Kamu sudah pernah mengirim lamaran ke perusahaan atau lowongan ini. Lamaran tidak dikirim lagi agar tidak dobel. Tolak persetujuan ini bila memang tidak perlu."; // pesan cadangan bila pesan backend tidak berbentuk yang diharapkan
+    // Kode: agen sedang mengerjakan.
     case "agent_working":
-      return "Agen atau ekstensi masih mengerjakan lamaran ini. Tunggu sampai selesai, lalu muat ulang halaman dan pilih tindakannya lagi.";
+      return "Agen atau ekstensi masih mengerjakan lamaran ini. Tunggu sampai selesai, lalu muat ulang halaman dan pilih tindakannya lagi."; // pesan: agen atau ekstensi masih bekerja
+    // Kode: persetujuan belum disetujui.
     case "not_approved":
-      return "Persetujuan ini belum disetujui atau sudah diproses. Muat ulang halaman dan periksa statusnya.";
+      return "Persetujuan ini belum disetujui atau sudah diproses. Muat ulang halaman dan periksa statusnya."; // pesan: persetujuan belum disetujui atau sudah diproses
+    // Kode: persetujuan tanpa lowongan.
     case "no_job":
-      return "Persetujuan ini tidak punya lowongan, jadi persetujuan baru tidak bisa dibuat. Ajukan lagi dari halaman Lowongan.";
+      return "Persetujuan ini tidak punya lowongan, jadi persetujuan baru tidak bisa dibuat. Ajukan lagi dari halaman Lowongan."; // pesan: tidak ada lowongan terkait
+    // Kode: sudah ada persetujuan menunggu.
     case "pending_exists":
-      return "Sudah ada persetujuan yang menunggu untuk lowongan ini. Buka tab Menunggu untuk memeriksanya.";
+      return "Sudah ada persetujuan yang menunggu untuk lowongan ini. Buka tab Menunggu untuk memeriksanya."; // pesan: sudah ada persetujuan yang menunggu
+    // Kode: sudah tercatat terkirim.
     case "already_logged":
-      return "Lamaran ini sudah tercatat terkirim, jadi tidak perlu dipulihkan lagi.";
+      return "Lamaran ini sudah tercatat terkirim, jadi tidak perlu dipulihkan lagi."; // pesan: sudah tercatat terkirim, tidak perlu dipulihkan
     // Persetujuan (human-in-the-loop) tidak sah atau sudah kedaluwarsa. Backend menolak mengantrekan pengiriman tanpa persetujuan pengguna yang masih berlaku.
     case "approval_required":
-      return "Persetujuan tidak sah, belum disetujui, atau sudah kedaluwarsa. Muat ulang halaman dan periksa statusnya.";
+      return "Persetujuan tidak sah, belum disetujui, atau sudah kedaluwarsa. Muat ulang halaman dan periksa statusnya."; // pesan: persetujuan tidak sah atau kedaluwarsa
     // Persetujuan yang sama sudah punya pengiriman aktif atau sudah terpakai (409). Pesan menyuruh tidak menekan Setujui dua kali.
     case "channel_conflict":
-      return "Persetujuan ini sudah punya pengiriman yang sedang berjalan atau sudah terpakai. Jangan tekan Setujui dua kali. Muat ulang halaman dan periksa statusnya.";
+      return "Persetujuan ini sudah punya pengiriman yang sedang berjalan atau sudah terpakai. Jangan tekan Setujui dua kali. Muat ulang halaman dan periksa statusnya."; // pesan: pengiriman sudah berjalan, jangan tekan Setujui dua kali
     // Batas lamaran per jam ke satu situs tercapai (429, tanpa header Retry-After). Template literal (tanda kutip balik `)
     // dengan `${...}` menyisipkan ekspresi ke teks; di sini ternary memilih saran menunggu dari server atau saran bawaan "tunggu sampai satu jam".
     case "platform_limit_reached":
+      // Pesan: batas lamaran per jam tercapai; kalimat saran tergantung ada tidaknya waktu tunggu dari server.
       return `Batas lamaran per jam ke situs ini sudah tercapai, jadi lamaran belum dimasukkan ke antrean. ${
-        e.retryAfterSec && e.retryAfterSec > 0
-          ? retryHint(e.retryAfterSec)
-          : "Batas dihitung per jam: tunggu sampai satu jam, lalu kirim lagi, atau lamar ke situs lain dulu."
-      }`;
+        e.retryAfterSec && e.retryAfterSec > 0 // bila server memberi lama tunggu
+          ? retryHint(e.retryAfterSec) // pakai petunjuk lama tunggu
+          : "Batas dihitung per jam: tunggu sampai satu jam, lalu kirim lagi, atau lamar ke situs lain dulu." // bila tidak: saran tunggu satu jam atau lamar ke situs lain
+      }`; // akhir template literal
     // Impor profil/CV butuh persetujuan pengguna agar CV diproses layanan AI (header `x-ai-consent` tidak dikirim).
     case "ai_consent_required":
-      return "Centang persetujuan pemrosesan CV oleh layanan AI dulu, lalu coba lagi.";
+      return "Centang persetujuan pemrosesan CV oleh layanan AI dulu, lalu coba lagi."; // pesan: centang persetujuan pemrosesan CV oleh AI dulu
     // Jalur email lewat Gmail belum bisa dipakai (Google belum disiapkan di server). Memakai konstanta bersama.
     case "gmail_not_configured":
-      return GMAIL_UNAVAILABLE_MESSAGE;
+      return GMAIL_UNAVAILABLE_MESSAGE; // pesan: layanan Gmail belum tersedia
+    // Kode: kata kunci pencarian wajib.
     case "keywords_required":
-      return KEYWORDS_REQUIRED_MESSAGE;
+      return KEYWORDS_REQUIRED_MESSAGE; // pesan: kata kunci wajib
     // Kelompok impor lowongan "di luar portal" (dari teks caption, tautan, atau gambar poster): validasi isian dan ukuran.
     case "empty_off_portal_input":
-      return "Isi teks caption, tautan lowongan, atau unggah gambar poster lebih dulu.";
+      return "Isi teks caption, tautan lowongan, atau unggah gambar poster lebih dulu."; // pesan: isi caption, tautan, atau gambar
+    // Kode: teks caption terlalu panjang.
     case "off_portal_text_too_long":
-      return "Teks caption terlalu panjang. Ringkas menjadi maksimal 12.000 karakter lalu coba lagi.";
+      return "Teks caption terlalu panjang. Ringkas menjadi maksimal 12.000 karakter lalu coba lagi."; // pesan: caption terlalu panjang
+    // Kode: gambar kosong; dua kode memakai satu pesan di bawah.
     case "empty_image":
+    // Kode: gambar tidak valid.
     case "invalid_image":
-      return "Berkas gambar poster tidak valid. Unggah gambar PNG, JPG, atau WebP yang utuh.";
+      return "Berkas gambar poster tidak valid. Unggah gambar PNG, JPG, atau WebP yang utuh."; // pesan: gambar poster tidak valid
+    // Kode: gambar terlalu besar.
     case "image_too_large":
-      return "Ukuran gambar poster terlalu besar, maksimal 5 MB.";
+      return "Ukuran gambar poster terlalu besar, maksimal 5 MB."; // pesan: gambar terlalu besar
     // Kelompok penyimpanan lowongan pribadi: migrasi database belum dijalankan, gagal simpan, atau sudah penuh (maksimal 200).
     case "private_jobs_migration_required":
-      return "Penyimpanan lowongan pribadi belum aktif di database (migrasi belum dijalankan). Pratinjau tetap bisa dibaca.";
+      return "Penyimpanan lowongan pribadi belum aktif di database (migrasi belum dijalankan). Pratinjau tetap bisa dibaca."; // pesan: migrasi penyimpanan lowongan pribadi belum jalan
+    // Kode: gagal menyimpan lowongan pribadi.
     case "off_portal_save_failed":
-      return "Lowongan pribadi belum bisa disimpan saat ini. Coba lagi beberapa saat lagi.";
+      return "Lowongan pribadi belum bisa disimpan saat ini. Coba lagi beberapa saat lagi."; // pesan: gagal menyimpan lowongan pribadi
+    // Kode: batas lowongan pribadi tercapai.
     case "private_jobs_limit_reached":
-      return "Daftar lowongan pribadi sudah penuh (maksimal 200). Hapus lowongan pribadi yang tidak dipakai lalu simpan lagi.";
+      return "Daftar lowongan pribadi sudah penuh (maksimal 200). Hapus lowongan pribadi yang tidak dipakai lalu simpan lagi."; // pesan: daftar lowongan pribadi penuh
   }
 
   // Kode generik 500 yang dikenali: tambahkan kalimat `fallback` milik layar, lalu "Server sedang bermasalah".
@@ -398,7 +443,7 @@ export function describeApiError(err: unknown, fallback = "Terjadi kesalahan. Co
   // Galat jaringan dari `fetch` (server mati atau tidak ada koneksi) berupa teks mentah, bukan JSON. Regex: empat frasa
   // (Chrome, Firefox, Safari, dan variasi lain) dipisah `|` (atau), tanpa membedakan huruf besar/kecil (`i`).
   if (e.rawText && /failed to fetch|networkerror|load failed|network request failed/i.test(e.rawText)) {
-    return "Server Applify tidak dapat dihubungi. Periksa koneksi internetmu, lalu coba lagi. Bila koneksimu normal, server sedang bermasalah; coba lagi beberapa menit lagi.";
+    return "Server Applify tidak dapat dihubungi. Periksa koneksi internetmu, lalu coba lagi. Bila koneksimu normal, server sedang bermasalah; coba lagi beberapa menit lagi."; // pesan: server Applify tidak dapat dihubungi
   }
   // Galat server (5xx) tanpa kode dikenal: pakai kalimat `fallback` ditambah "Server sedang bermasalah".
   if (e.status !== undefined && e.status >= 500) return `${fallback} Server sedang bermasalah. Coba lagi beberapa saat lagi.`;

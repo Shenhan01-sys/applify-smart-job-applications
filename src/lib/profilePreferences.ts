@@ -67,11 +67,11 @@
  * menghapus satu membuat nilai lama di database itu dibuang saat dimuat ulang.
  */
 export const JOB_TYPE_OPTIONS = [
-  { value: "full-time", label: "Penuh waktu" },
-  { value: "part-time", label: "Paruh waktu" },
-  { value: "contract", label: "Kontrak" },
-  { value: "internship", label: "Magang" },
-] as const;
+  { value: "full-time", label: "Penuh waktu" }, // nilai tersimpan "full-time", tampil "Penuh waktu"
+  { value: "part-time", label: "Paruh waktu" }, // nilai tersimpan "part-time", tampil "Paruh waktu"
+  { value: "contract", label: "Kontrak" }, // nilai tersimpan "contract", tampil "Kontrak"
+  { value: "internship", label: "Magang" }, // nilai tersimpan "internship", tampil "Magang"
+] as const; // `as const` membuat array tidak bisa diubah dan nilainya menjadi tipe literal
 
 /**
  * Pilihan tempat kerja (remote, hybrid, di kantor). Nilainya sama dengan `jobs.workplace_type` karena backend
@@ -79,10 +79,10 @@ export const JOB_TYPE_OPTIONS = [
  * `jobs` dan backend, kalau tidak, penyaringan tidak menemukan lowongan.
  */
 export const WORK_TYPE_OPTIONS = [
-  { value: "remote", label: "Remote (dari rumah)" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "on-site", label: "Di kantor" },
-] as const;
+  { value: "remote", label: "Remote (dari rumah)" }, // remote
+  { value: "hybrid", label: "Hybrid" }, // hybrid (campuran kantor dan rumah)
+  { value: "on-site", label: "Di kantor" }, // bekerja di kantor
+] as const; // `as const`: array tetap, nilai jadi tipe literal
 
 /**
  * PreferencesForm: bentuk data form preferensi di layar. Angka kosong direpresentasikan 0 (gaji) atau null
@@ -93,23 +93,23 @@ export const WORK_TYPE_OPTIONS = [
 export interface PreferencesForm {
   /** 0 = belum diisi */
   desired_salary: number;
-  current_ctc: number;
+  current_ctc: number; // gaji saat ini (CTC = total gaji yang diterima sekarang), 0 = belum diisi
   // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
   /** hari; null = belum diisi, 0 = bisa langsung (backend menjawab "Immediately"), tersimpan sebagai 0 */
-  notice_period: number | null;
-  job_types: string[];
-  work_types: string[];
-  search_location: string;
+  notice_period: number | null; // masa pemberitahuan dalam hari; null = belum diisi, 0 = bisa langsung
+  job_types: string[]; // jenis pekerjaan yang dipilih (nilai dari JOB_TYPE_OPTIONS)
+  work_types: string[]; // model kerja yang dipilih (nilai dari WORK_TYPE_OPTIONS)
+  search_location: string; // lokasi pencarian, teks bebas
 }
 
 /** Nilai awal form saat belum ada data: semua angka 0, masa pemberitahuan null, daftar kosong (berarti tidak menyaring), lokasi kosong. */
 export const EMPTY_PREFERENCES: PreferencesForm = {
-  desired_salary: 0,
-  current_ctc: 0,
-  notice_period: null,
-  job_types: [],
-  work_types: [],
-  search_location: "",
+  desired_salary: 0, // gaji harapan awal 0 (belum diisi)
+  current_ctc: 0, // gaji saat ini awal 0
+  notice_period: null, // masa pemberitahuan awal null
+  job_types: [], // belum ada jenis pekerjaan dipilih
+  work_types: [], // belum ada model kerja dipilih
+  search_location: "", // lokasi kosong
 };
 
 // Batas atas nominal gaji: 10 miliar (tanda `_` pada angka hanya pemisah ribuan agar mudah dibaca; nilainya 10000000000).
@@ -126,7 +126,9 @@ const MAX_NOTICE_DAYS = 365;
  * Kalau diubah: untuk gaji, 0 berarti "belum diisi", jadi nilai tidak masuk akal sengaja berujung 0.
  */
 const num = (v: unknown): number => {
+  // Teks dari input form diubah ke angka; nilai yang sudah angka dibiarkan.
   const n = typeof v === "string" ? Number(v) : v;
+  // Angka terhingga lebih dari 0 dibulatkan; selain itu hasilnya 0.
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
 
@@ -140,8 +142,11 @@ const num = (v: unknown): number => {
 // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
 /** Masa pemberitahuan dalam hari. 0 sah (bisa langsung); kosong, null, teks kosong, bukan angka, dan negatif = null (belum diisi). */
 const noticeDays = (v: unknown): number | null => {
+  // Kosong (null, undefined, atau teks kosong) berarti belum diisi: null.
   if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null;
+  // Teks diubah ke angka; nilai lain dibiarkan.
   const n = typeof v === "string" ? Number(v) : v;
+  // Angka valid 0 atau lebih dibulatkan (0 boleh, artinya bisa langsung); selain itu null.
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 };
 
@@ -154,6 +159,7 @@ const noticeDays = (v: unknown): number | null => {
  * ikut tampil dan tersimpan kembali.
  */
 const list = (v: unknown, allowed: readonly string[]): string[] =>
+  // Bila array: simpan hanya elemen teks yang termasuk daftar `allowed`. Bukan array: array kosong.
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && allowed.includes(x)) : [];
 
 /**
@@ -169,13 +175,14 @@ const list = (v: unknown, allowed: readonly string[]): string[] =>
 export function preferencesFromSettings(s: Record<string, unknown> | null | undefined): PreferencesForm {
   // `s ?? {}`: bila s null atau undefined, pakai objek kosong supaya pembacaan properti di bawah aman.
   const o = s ?? {};
+  // Susun objek form dari kolom pengaturan.
   return {
-    desired_salary: num(o.desired_salary),
-    current_ctc: num(o.current_ctc),
-    notice_period: noticeDays(o.notice_period),
-    job_types: list(o.job_type_filter, JOB_TYPE_OPTIONS.map((x) => x.value)),
-    work_types: list(o.work_type_filter, WORK_TYPE_OPTIONS.map((x) => x.value)),
-    search_location: typeof o.search_location === "string" ? o.search_location : "",
+    desired_salary: num(o.desired_salary), // gaji harapan lewat num()
+    current_ctc: num(o.current_ctc), // gaji saat ini lewat num()
+    notice_period: noticeDays(o.notice_period), // masa pemberitahuan lewat noticeDays()
+    job_types: list(o.job_type_filter, JOB_TYPE_OPTIONS.map((x) => x.value)), // filter jenis pekerjaan: hanya nilai yang ada di JOB_TYPE_OPTIONS
+    work_types: list(o.work_type_filter, WORK_TYPE_OPTIONS.map((x) => x.value)), // filter model kerja: hanya nilai yang ada di WORK_TYPE_OPTIONS
+    search_location: typeof o.search_location === "string" ? o.search_location : "", // lokasi dipakai bila berupa teks, selain itu string kosong
   };
 }
 
@@ -196,11 +203,13 @@ export type PreferencesErrors = Partial<Record<"desired_salary" | "current_ctc" 
  * apakah server menerima nilai itu tidak ditentukan oleh file ini.
  */
 export function validatePreferences(p: PreferencesForm): PreferencesErrors {
+  // Wadah galat, awalnya kosong; kosong sampai akhir berarti form valid.
   const errors: PreferencesErrors = {};
-  if (p.desired_salary < 0 || p.desired_salary > MAX_MONEY) errors.desired_salary = "Gaji harapan tidak masuk akal. Isi angka rupiah, atau kosongkan.";
-  if (p.current_ctc < 0 || p.current_ctc > MAX_MONEY) errors.current_ctc = "Gaji saat ini tidak masuk akal. Isi angka rupiah, atau kosongkan.";
-  if (p.notice_period !== null && (p.notice_period < 0 || p.notice_period > MAX_NOTICE_DAYS)) errors.notice_period = `Masa pemberitahuan maksimal ${MAX_NOTICE_DAYS} hari.`;
-  if (p.search_location.trim().length > 120) errors.search_location = "Lokasi maksimal 120 karakter.";
+  if (p.desired_salary < 0 || p.desired_salary > MAX_MONEY) errors.desired_salary = "Gaji harapan tidak masuk akal. Isi angka rupiah, atau kosongkan."; // gaji harapan di luar 0 sampai 10 miliar: galat
+  if (p.current_ctc < 0 || p.current_ctc > MAX_MONEY) errors.current_ctc = "Gaji saat ini tidak masuk akal. Isi angka rupiah, atau kosongkan."; // gaji saat ini di luar 0 sampai 10 miliar: galat
+  if (p.notice_period !== null && (p.notice_period < 0 || p.notice_period > MAX_NOTICE_DAYS)) errors.notice_period = `Masa pemberitahuan maksimal ${MAX_NOTICE_DAYS} hari.`; // masa pemberitahuan di luar 0 sampai 365 hari: galat
+  if (p.search_location.trim().length > 120) errors.search_location = "Lokasi maksimal 120 karakter."; // lokasi lebih dari 120 karakter (setelah trim): galat
+  // Kembalikan peta galat (objek kosong = valid).
   return errors;
 }
 
@@ -219,22 +228,24 @@ export function validatePreferences(p: PreferencesForm): PreferencesErrors {
  * benar-benar menghapus nilai lama (bukan diam-diam menyimpan 0 yang dibaca formulir sebagai "gaji 0").
  */
 export function preferencesToSettings(p: PreferencesForm): {
-  desired_salary: number | null;
-  current_ctc: number | null;
-  notice_period: number | null;
-  search_location: string | null;
-  job_type_filter: string[];
-  work_type_filter: string[];
-} {
+  desired_salary: number | null; // gaji harapan untuk disimpan; null bila kosong
+  current_ctc: number | null; // gaji saat ini untuk disimpan
+  notice_period: number | null; // masa pemberitahuan untuk disimpan
+  search_location: string | null; // lokasi untuk disimpan
+  job_type_filter: string[]; // filter jenis pekerjaan
+  work_type_filter: string[]; // filter model kerja
+} { // bentuk objek yang dikembalikan
+  // Lokasi dirapikan dengan trim.
   const loc = p.search_location.trim();
+  // Susun objek untuk disimpan ke database.
   return {
-    desired_salary: p.desired_salary > 0 ? Math.round(p.desired_salary) : null,
-    current_ctc: p.current_ctc > 0 ? Math.round(p.current_ctc) : null,
+    desired_salary: p.desired_salary > 0 ? Math.round(p.desired_salary) : null, // lebih dari 0 dibulatkan; selain itu null (kolom dikosongkan)
+    current_ctc: p.current_ctc > 0 ? Math.round(p.current_ctc) : null, // sama seperti gaji harapan
     // 0 tetap 0 (bisa langsung); hanya kolom yang dikosongkan menjadi null.
     notice_period: p.notice_period === null ? null : Math.round(p.notice_period),
-    search_location: loc || null,
-    job_type_filter: list(p.job_types, JOB_TYPE_OPTIONS.map((x) => x.value)),
-    work_type_filter: list(p.work_types, WORK_TYPE_OPTIONS.map((x) => x.value)),
+    search_location: loc || null, // lokasi kosong disimpan sebagai null (`loc || null`)
+    job_type_filter: list(p.job_types, JOB_TYPE_OPTIONS.map((x) => x.value)), // simpan hanya nilai jenis pekerjaan yang diizinkan
+    work_type_filter: list(p.work_types, WORK_TYPE_OPTIONS.map((x) => x.value)), // simpan hanya nilai model kerja yang diizinkan
   };
 }
 
@@ -247,4 +258,5 @@ export function preferencesToSettings(p: PreferencesForm): {
  * Kalau diubah: memakai `items.push(value)` mengubah state langsung, sehingga layar bisa tidak ter-render ulang.
  */
 export const toggleInList = (items: string[], value: string): string[] =>
+  // Bila nilai sudah ada, buang dengan filter; bila belum, tambahkan di akhir (spread). Array asli tidak diubah.
   items.includes(value) ? items.filter((x) => x !== value) : [...items, value];

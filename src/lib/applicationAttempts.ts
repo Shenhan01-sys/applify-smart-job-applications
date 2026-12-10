@@ -85,9 +85,9 @@ import { attemptsByJob, type ApplyAttempt } from "./formGaps.ts";
  *                bentuknya; fungsi `ms` di bawah yang memastikan.
  */
 export interface ApplicationLike {
-  id: string;
-  job_id: string;
-  created_at?: unknown;
+  id: string; // id lamaran
+  job_id: string; // id lowongan (jobs.id)
+  created_at?: unknown; // waktu lamaran dibuat (tipe belum diperiksa)
 }
 
 /**
@@ -97,8 +97,8 @@ export interface ApplicationLike {
  * Keduanya bisa tidak ada bila log di jendela waktu lamaran itu tidak memuatnya.
  */
 export interface ApplicationAttempt {
-  attempt?: ApplyAttempt;
-  facts?: AgentLogFacts;
+  attempt?: ApplyAttempt; // percobaan hasil perhitungan formGaps.ts
+  facts?: AgentLogFacts; // fakta log agen dari agentEvidence.ts
 }
 
 /**
@@ -146,9 +146,9 @@ const ms = (v: unknown): number => (typeof v === "string" ? Date.parse(v) : NaN)
  * di jendelanya, tidak punya isian (kartu tidak menampilkan hasil agen, lebih baik daripada hasil milik lamaran lain).
  */
 export function attemptsForApplications(
-  applications: readonly ApplicationLike[] | null | undefined,
-  rowsByJob: Record<string, readonly unknown[]> | null | undefined,
-): Record<string, ApplicationAttempt> {
+  applications: readonly ApplicationLike[] | null | undefined, // daftar lamaran pengguna
+  rowsByJob: Record<string, readonly unknown[]> | null | undefined, // baris log dikelompokkan per id lowongan
+): Record<string, ApplicationAttempt> { // hasil: peta id lamaran ke percobaannya
   // Wadah hasil. Record<string, X> = objek yang kuncinya string bebas dan nilainya bertipe X (seperti array asosiatif PHP).
   const out: Record<string, ApplicationAttempt> = {};
   // Langkah 1: input tidak valid -> hasil kosong (bukan error), supaya layar tetap tampil tanpa bukti agen.
@@ -158,20 +158,27 @@ export function attemptsForApplications(
   // Langkah 2: peta job_id -> daftar waktu pembuatan (milidetik) semua lamaran milik lowongan itu.
   // Map = struktur kunci-nilai bawaan JavaScript (mirip array asosiatif, tetapi kunci boleh tipe apa saja).
   const createdByJob = new Map<string, number[]>();
+  // Telusuri tiap lamaran.
   for (const app of applications) {
     // `app?.created_at` = optional chaining: bila app null/undefined, hasilnya undefined (bukan error).
     const t = ms(app?.created_at);
+    // Lewati data cacat (tanpa job_id berupa teks, atau waktu tidak valid).
     if (!app || typeof app.job_id !== "string" || Number.isNaN(t)) continue;
     // `?? []` = nullish coalescing: pakai array kosong baru bila Map belum punya daftar untuk job_id ini.
     const list = createdByJob.get(app.job_id) ?? [];
+    // Tambahkan waktu pembuatan lamaran ini.
     list.push(t);
+    // Simpan daftar kembali ke Map.
     createdByJob.set(app.job_id, list);
   }
 
   // Langkah 3 sampai 6: hitung jendela waktu tiap lamaran dan ambil percobaan di dalamnya.
   for (const app of applications) {
+    // Lewati lamaran cacat (tanpa id atau job_id berupa teks).
     if (!app || typeof app.id !== "string" || typeof app.job_id !== "string") continue;
+    // Awal jendela waktu lamaran ini (milidetik).
     const start = ms(app.created_at);
+    // Waktu tidak valid: lewati.
     if (Number.isNaN(start)) continue;
     // Awal jendela lamaran berikutnya untuk lowongan yang sama; Infinity bila ini lamaran terbarunya.
     // Padanan SQL kasar: SELECT MIN(created_at) FROM applications WHERE job_id = ? AND created_at > ?.
@@ -183,7 +190,9 @@ export function attemptsForApplications(
     const rows = (rowsByJob[app.job_id] ?? []).filter((r) => {
       // Baris log berasal dari database (tipe unknown): pastikan objek dulu sebelum membaca r.created_at.
       if (!isRecord(r)) return false;
+      // Waktu log dalam milidetik.
       const t = ms(r.created_at);
+      // Log masuk jendela bila waktunya valid, sama atau sesudah awal, dan sebelum akhir.
       return !Number.isNaN(t) && t >= start && t < end;
     });
     // Tidak ada percobaan di jendela ini: lamaran tidak dimasukkan ke hasil.
@@ -191,11 +200,13 @@ export function attemptsForApplications(
     // `[app.job_id]` dipakai karena kedua fungsi pembantu menerima DAFTAR job_id dan mengembalikan objek per job_id;
     // di sini daftarnya hanya satu, lalu hasilnya diambil dengan `[app.job_id]` di ujung.
     const attempt = attemptsByJob(rows, [app.job_id])[app.job_id];
+    // Fakta log agen dari baris-baris itu.
     const facts = agentFactsByJob(rows, [app.job_id])[app.job_id];
     // Spread bersyarat: `...(cond ? { a } : {})` menambahkan properti hanya bila cond benar, sehingga objek hasil
     // tidak berisi properti undefined.
     if (attempt || facts) out[app.id] = { ...(attempt ? { attempt } : {}), ...(facts ? { facts } : {}) };
   }
+  // Kembalikan peta hasil.
   return out;
 }
 
@@ -211,13 +222,18 @@ export function attemptsForApplications(
 export function groupLogRowsByJob(rows: unknown, jobIds: readonly string[]): Record<string, unknown[]> {
   // Set = kumpulan nilai unik; `has()` cepat untuk cek keanggotaan (lebih efisien daripada array.includes di dalam loop).
   const wanted = new Set(jobIds);
+  // Peta hasil: id lowongan ke baris log.
   const out: Record<string, unknown[]> = {};
+  // Bukan array: kosong.
   if (!Array.isArray(rows)) return out;
+  // Telusuri baris log.
   for (const row of rows) {
+    // Lewati baris yang bukan objek, job_id bukan teks, atau job_id tidak diminta.
     if (!isRecord(row) || typeof row.job_id !== "string" || !wanted.has(row.job_id)) continue;
     // `??=` = logical nullish assignment: bila out[job_id] belum ada, isi dengan [] dulu, lalu .push(row).
     // Kurung di sekitar `out[...] ??= []` diperlukan agar hasil penugasan (array-nya) bisa langsung dipanggil .push().
     (out[row.job_id] ??= []).push(row);
   }
+  // Kembalikan peta hasil.
   return out;
 }

@@ -59,11 +59,11 @@
  * Lamaran Saya otomatis memenuhi tipe ini (TypeScript memeriksa kecocokan bentuk, bukan nama tipenya).
  */
 export interface ApplicationCardInput {
-  id: string;
-  created_at?: string | null;
-  job_id?: string | null;
-  title?: string | null;
-  company?: string | null;
+  id: string; // id lamaran
+  created_at?: string | null; // waktu dibuat
+  job_id?: string | null; // id lowongan
+  title?: string | null; // judul lowongan
+  company?: string | null; // nama perusahaan
 }
 
 /**
@@ -73,7 +73,7 @@ export interface ApplicationCardInput {
 export interface DuplicateInfo {
   /** Urutan pembuatan di antara lamaran untuk lowongan yang sama, mulai dari 1 (paling lama). */
   position: number;
-  total: number;
+  total: number; // jumlah lamaran dalam kelompok lowongan yang sama
   /** Waktu dibuat, mis. "20 Nov, 23.10". Kosong bila tanggalnya tidak terbaca. */
   created: string;
 }
@@ -103,7 +103,9 @@ const norm = (s: unknown): string => (typeof s === "string" ? s.toLowerCase().re
  * dua perusahaan berbeda dengan judul jabatan yang sama (mis. "Account Executive") salah dianggap kembar.
  */
 function sameJobKey(a: ApplicationCardInput): string {
+  // Judul dinormalisasi (huruf kecil, rapi).
   const title = norm(a.title);
+  // Perusahaan dinormalisasi.
   const company = norm(a.company);
   // Template literal (tanda ` `) menyisipkan variabel dengan ${...}, seperti string "{$title}" di PHP.
   if (title || company) return `t:${title}|${company}`;
@@ -118,7 +120,9 @@ function sameJobKey(a: ApplicationCardInput): string {
  * Kalau diubah: mengembalikan 0 (bukan Infinity) membuat tanggal rusak dianggap paling tua dan menjadi "lamaran ke-1".
  */
 const timeOf = (iso: string | null | undefined): number => {
+  // Ubah teks ISO menjadi milidetik; kosong atau tidak valid menjadi NaN.
   const t = iso ? new Date(iso).getTime() : NaN;
+  // NaN dijadikan Infinity supaya lamaran tanpa tanggal diurutkan paling akhir.
   return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
 };
 
@@ -138,11 +142,15 @@ const timeOf = (iso: string | null | undefined): number => {
  * ambigu; mengganti `"."` antar jam dan menit mengubah teks di kartu dan mungkin memecahkan tes.
  */
 export function formatCreated(iso: string | null | undefined, timeZone?: string): string {
+  // Waktu dalam milidetik.
   const t = timeOf(iso);
+  // Tidak valid: teks kosong.
   if (!Number.isFinite(t)) return "";
+  // Format tanggal id-ID; formatToParts memecah hasil menjadi potongan per jenis.
   const parts = new Intl.DateTimeFormat("id-ID", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t));
   // Fungsi kecil pencari potongan menurut tipe. `?.value ?? ""` = bila tidak ketemu, pakai string kosong.
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  // Susun bentuk "20 Nov, 23.10".
   return `${get("day")} ${get("month")}, ${get("hour")}.${get("minute")}`;
 }
 
@@ -170,14 +178,19 @@ export function formatCreated(iso: string | null | undefined, timeZone?: string)
 export function duplicateApplications(apps: readonly ApplicationCardInput[], timeZone?: string): Map<string, DuplicateInfo> {
   // `Map<K, V>` = kamus kunci->nilai bawaan JavaScript (mirip array asosiatif PHP, tetapi kunci boleh tipe apa saja).
   const groups = new Map<string, ApplicationCardInput[]>();
+  // Telusuri tiap lamaran.
   for (const a of apps) {
+    // Kunci pengelompokan "lowongan yang sama".
     const key = sameJobKey(a);
+    // Kelompok yang sudah ada untuk kunci itu.
     const list = groups.get(key);
     // Sudah ada kelompoknya? tambahkan. Belum? buat kelompok baru berisi satu anggota.
     if (list) list.push(a);
-    else groups.set(key, [a]);
+    else groups.set(key, [a]); // belum ada kelompok: buat baru berisi satu anggota
   }
+  // Hasil: id lamaran ke info kembaran.
   const out = new Map<string, DuplicateInfo>();
+  // Telusuri tiap kelompok.
   for (const list of groups.values()) {
     // Kelompok beranggota satu = tidak punya kembaran: lewati (tidak diberi label).
     if (list.length < 2) continue;
@@ -187,6 +200,7 @@ export function duplicateApplications(apps: readonly ApplicationCardInput[], tim
     // `({ a }, idx)` = destructuring parameter: ambil properti `a` dari tiap elemen dan indeks urutannya.
     ordered.forEach(({ a }, idx) => out.set(a.id, { position: idx + 1, total: list.length, created: formatCreated(a.created_at, timeZone) }));
   }
+  // Kembalikan peta hasil.
   return out;
 }
 
@@ -196,7 +210,7 @@ export function duplicateApplications(apps: readonly ApplicationCardInput[], tim
  * dengan `jobs: null` dan kartunya dulu bertuliskan "Lowongan" dan "Perusahaan", seolah itu judulnya.
  */
 export const NO_TITLE_LABEL = "Lowongan tanpa judul";
-export const NO_COMPANY_LABEL = "Perusahaan tidak diketahui";
+export const NO_COMPANY_LABEL = "Perusahaan tidak diketahui"; // label cadangan nama perusahaan
 
 /*
  * `clean`: ambil teks bersih dari nilai apa pun. Bila bukan string (null, undefined, angka) hasilnya "";
@@ -216,8 +230,11 @@ const clean = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
  * kartu kembali tampil tanpa judul.
  */
 export function jobDisplay(job: { title?: unknown; company?: unknown } | null | undefined): { title: string; company: string; known: boolean } {
+  // Judul bersih.
   const title = clean(job?.title);
+  // Perusahaan bersih.
   const company = clean(job?.company);
+  // Pakai label cadangan bila kosong; known bernilai true bila judul asli ada.
   return { title: title || NO_TITLE_LABEL, company: company || NO_COMPANY_LABEL, known: !!title };
 }
 
@@ -229,6 +246,8 @@ export function jobDisplay(job: { title?: unknown; company?: unknown } | null | 
  * tanda "·" perlu diikuti perubahan tes.
  */
 export function duplicateLabel(info: DuplicateInfo): string {
+  // Kepala label: "Lamaran ke-N dari M".
   const head = `Lamaran ke-${info.position} dari ${info.total}`;
+  // Tambahkan "dibuat <waktu>" bila waktunya ada.
   return info.created ? `${head} · dibuat ${info.created}` : head;
 }

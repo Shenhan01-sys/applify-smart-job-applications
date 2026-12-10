@@ -64,9 +64,9 @@ const AUTH_MODE_KEY = "applify_auth_mode";
 // (lihat memoryStorage di tests/loginOnboarding.test.ts) tanpa browser.
 // Mirip interface/kontrak di Laravel yang bisa diganti implementasinya (contoh: fake di test).
 interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
+  getItem(key: string): string | null; // baca nilai kunci
+  setItem(key: string, value: string): void; // simpan nilai kunci
+  removeItem(key: string): void; // hapus nilai kunci
 }
 
 /**
@@ -79,9 +79,11 @@ interface StorageLike {
  * Kalau diubah: bila try/catch dibuang, halaman login bisa crash di browser yang memblokir penyimpanan.
  */
 function defaultStorage(): StorageLike | null {
-  try {
+  try { // sessionStorage bisa melempar galat (mode privat)
+    // Di server (tanpa sessionStorage): null; selain itu sessionStorage.
     return typeof sessionStorage === "undefined" ? null : sessionStorage;
-  } catch {
+  } catch { // galat akses penyimpanan
+    // Tidak ada penyimpanan.
     return null;
   }
 }
@@ -98,9 +100,10 @@ function defaultStorage(): StorageLike | null {
  */
 /** Catat mode yang dipakai sebelum browser pindah ke penyedia. Penyimpanan tertutup tidak menghentikan masuk. */
 export function rememberAuthMode(mode: AuthMode, storage?: StorageLike | null): void {
-  try {
+  try { // penyimpanan bisa melempar galat
+    // Simpan mode (storage yang diberikan, atau bawaan).
     (storage ?? defaultStorage())?.setItem(AUTH_MODE_KEY, mode);
-  } catch {
+  } catch { // penyimpanan tertutup
     /* penyimpanan tertutup (mode privat): tombol kembali nanti memakai /login biasa */
   }
 }
@@ -116,10 +119,13 @@ export function rememberAuthMode(mode: AuthMode, storage?: StorageLike | null): 
  * Kalau diubah: bila pemeriksaan dua nilai itu dihapus, teks sembarang di sessionStorage ikut diterima sebagai mode.
  */
 export function recallAuthMode(storage?: StorageLike | null): AuthMode | null {
-  try {
+  try { // penyimpanan bisa melempar galat
+    // Baca mode tersimpan.
     const value = (storage ?? defaultStorage())?.getItem(AUTH_MODE_KEY);
+    // Hanya "masuk" atau "daftar" yang sah; selain itu null.
     return value === "masuk" || value === "daftar" ? value : null;
-  } catch {
+  } catch { // galat akses penyimpanan
+    // null.
     return null;
   }
 }
@@ -132,9 +138,10 @@ export function recallAuthMode(storage?: StorageLike | null): AuthMode | null {
  */
 /** Hapus penanda setelah masuk berhasil, supaya kunjungan berikutnya tidak membawa mode lama. */
 export function clearAuthMode(storage?: StorageLike | null): void {
-  try {
+  try { // penyimpanan bisa melempar galat
+    // Hapus mode tersimpan.
     (storage ?? defaultStorage())?.removeItem(AUTH_MODE_KEY);
-  } catch {
+  } catch { // penyimpanan tertutup
     /* abaikan: tidak ada yang perlu dipulihkan */
   }
 }
@@ -150,5 +157,6 @@ export function clearAuthMode(storage?: StorageLike | null): void {
  */
 /** Parameter pencarian untuk tombol kembali: asal daftar membawa ?mode=daftar, selain itu tanpa parameter. */
 export function backSearchFor(mode: AuthMode | null): { mode?: "daftar" } {
+  // Mode "daftar": kembali ke login dengan mode daftar; selain itu objek kosong.
   return mode === "daftar" ? { mode: "daftar" } : {};
 }

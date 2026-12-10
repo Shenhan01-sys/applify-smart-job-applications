@@ -63,11 +63,11 @@ export type SearchHintCode = "location_filtered" | "keywords_no_title_match";
  *  - samples : contoh judul lowongan yang terdampak (opsional, tanda `?`).
  */
 export interface SearchHint {
-  code: SearchHintCode | (string & {});
-  message: string;
+  code: SearchHintCode | (string & {}); // kode petunjuk
+  message: string; // kalimat untuk pengguna
   /** Jumlah lowongan yang terdampak (dibuang saringan lokasi atau kata kunci). */
   count: number;
-  samples?: string[];
+  samples?: string[]; // contoh lowongan yang terdampak
 }
 
 /**
@@ -90,20 +90,20 @@ export interface SearchHint {
  * daftar kosong atau dilewati, sehingga pemanggil tinggal memakai teks cadangan.
  */
 export function normalizeSearchHints(raw: unknown): SearchHint[] {
-  if (!Array.isArray(raw)) return [];
-  const out: SearchHint[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const h = item as Record<string, unknown>;
-    const message = typeof h.message === "string" ? h.message.trim() : "";
-    if (!message) continue;
-    const samples = Array.isArray(h.samples) ? h.samples.filter((s): s is string => typeof s === "string" && s.trim() !== "") : [];
-    out.push({
-      code: typeof h.code === "string" ? h.code : "",
-      message,
-      count: typeof h.count === "number" && Number.isFinite(h.count) ? h.count : 0,
-      ...(samples.length > 0 ? { samples } : {}),
+  if (!Array.isArray(raw)) return []; // bukan array: kosong
+  const out: SearchHint[] = []; // wadah hasil
+  for (const item of raw) { // telusuri tiap butir
+    if (!item || typeof item !== "object") continue; // lewati yang bukan objek
+    const h = item as Record<string, unknown>; // baca sebagai peta kunci-nilai
+    const message = typeof h.message === "string" ? h.message.trim() : ""; // pesan dirapikan
+    if (!message) continue; // tanpa pesan: lewati
+    const samples = Array.isArray(h.samples) ? h.samples.filter((s): s is string => typeof s === "string" && s.trim() !== "") : []; // contoh hanya berupa teks tidak kosong
+    out.push({ // simpan petunjuk bersih
+      code: typeof h.code === "string" ? h.code : "", // kode, kosong bila bukan teks
+      message, // pesan
+      count: typeof h.count === "number" && Number.isFinite(h.count) ? h.count : 0, // jumlah, 0 bila bukan angka terhingga
+      ...(samples.length > 0 ? { samples } : {}), // sertakan contoh hanya bila ada
     });
   }
-  return out;
+  return out; // kembalikan daftar
 }

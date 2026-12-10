@@ -63,13 +63,13 @@
  */
 /** Kamus label halaman yang dipakai bersama menu desktop, tab ponsel, dan halaman Bantuan. */
 export const PAGE_LABELS = {
-  "/dashboard": "Beranda",
-  "/jobs": "Lowongan",
-  "/approvals": "Persetujuan",
-  "/applications": "Lamaran",
-  "/profile": "Profil",
-  "/bantuan": "Bantuan",
-} as const;
+  "/dashboard": "Beranda", // halaman beranda
+  "/jobs": "Lowongan", // halaman lowongan
+  "/approvals": "Persetujuan", // halaman persetujuan
+  "/applications": "Lamaran", // halaman lamaran
+  "/profile": "Profil", // halaman profil
+  "/bantuan": "Bantuan", // halaman bantuan
+} as const; // as const: nilai dibaca sebagai konstanta
 
 /**
  * Tautan Bantuan. Tipe `{ to: "/bantuan"; label: string }` ditulis tangan: `to` hanya boleh bernilai tepat "/bantuan",
@@ -79,8 +79,8 @@ export const PAGE_LABELS = {
  */
 /** Tautan halaman Bantuan. Dipasang terpisah sampai AppShell mendapat ikon untuk /bantuan. */
 export const HELP_NAV_ITEM: { to: "/bantuan"; label: string } = {
-  to: "/bantuan",
-  label: PAGE_LABELS["/bantuan"],
+  to: "/bantuan", // tujuan tautan
+  label: PAGE_LABELS["/bantuan"], // label dari kamus PAGE_LABELS
 };
 
 /**
@@ -89,8 +89,8 @@ export const HELP_NAV_ITEM: { to: "/bantuan"; label: string } = {
  * NAV_ITEMS (Mode Anonim hanya pratinjau). `label` adalah teks yang dilihat pengguna.
  */
 export interface NavItem {
-  to: "/dashboard" | "/jobs" | "/applications" | "/approvals" | "/profile" | "/automation-settings" | "/skill-radar" | "/blind-mode" | "/green-career" | "/settings";
-  label: string;
+  to: "/dashboard" | "/jobs" | "/applications" | "/approvals" | "/profile" | "/automation-settings" | "/skill-radar" | "/blind-mode" | "/green-career" | "/settings"; // alamat halaman yang boleh dipakai
+  label: string; // teks menu
 }
 
 /**
@@ -98,8 +98,8 @@ export interface NavItem {
  * NavItem"; `readonly ...[]` = array yang tidak boleh diubah. Jadi isi kelompok hanya boleh rute yang sah.
  */
 export interface NavGroup {
-  title: string;
-  items: readonly NavItem["to"][];
+  title: string; // judul kelompok menu
+  items: readonly NavItem["to"][]; // alamat halaman di kelompok ini
 }
 
 /**
@@ -109,15 +109,15 @@ export interface NavGroup {
  */
 /** Menu penuh: sidebar desktop dan laci ponsel. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { to: "/dashboard", label: PAGE_LABELS["/dashboard"] },
-  { to: "/jobs", label: PAGE_LABELS["/jobs"] },
-  { to: "/applications", label: PAGE_LABELS["/applications"] },
-  { to: "/approvals", label: PAGE_LABELS["/approvals"] },
-  { to: "/profile", label: PAGE_LABELS["/profile"] },
-  { to: "/automation-settings", label: "Pengaturan Agen" },
-  { to: "/skill-radar", label: "Peta Skill" },
-  { to: "/green-career", label: "Karier Hijau" },
-  { to: "/settings", label: "Pengaturan" },
+  { to: "/dashboard", label: PAGE_LABELS["/dashboard"] }, // menu beranda
+  { to: "/jobs", label: PAGE_LABELS["/jobs"] }, // menu lowongan
+  { to: "/applications", label: PAGE_LABELS["/applications"] }, // menu lamaran
+  { to: "/approvals", label: PAGE_LABELS["/approvals"] }, // menu persetujuan
+  { to: "/profile", label: PAGE_LABELS["/profile"] }, // menu profil
+  { to: "/automation-settings", label: "Pengaturan Agen" }, // menu pengaturan agen
+  { to: "/skill-radar", label: "Peta Skill" }, // menu peta skill
+  { to: "/green-career", label: "Karier Hijau" }, // menu karier hijau
+  { to: "/settings", label: "Pengaturan" }, // menu pengaturan
 ];
 
 /**
@@ -127,9 +127,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
  * Kalau diubah: memindah rute antarkelompok hanya mengubah letaknya di sidebar, tidak mengubah rute atau label.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
-  { title: "Utama", items: ["/dashboard", "/jobs", "/applications", "/approvals"] },
-  { title: "Profil & Karir", items: ["/profile", "/skill-radar", "/green-career"] },
-  { title: "Preferensi & Lainnya", items: ["/automation-settings", "/settings"] },
+  { title: "Utama", items: ["/dashboard", "/jobs", "/applications", "/approvals"] }, // kelompok utama
+  { title: "Profil & Karir", items: ["/profile", "/skill-radar", "/green-career"] }, // kelompok profil dan karier
+  { title: "Preferensi & Lainnya", items: ["/automation-settings", "/settings"] }, // kelompok preferensi dan lainnya
 ];
 
 /**
@@ -138,11 +138,11 @@ export const NAV_GROUPS: readonly NavGroup[] = [
  */
 /** Bilah bawah ponsel: lima tujuan yang paling sering dipakai, semuanya terjangkau satu ketukan. */
 export const MOBILE_TAB_ITEMS: readonly NavItem[] = [
-  { to: "/dashboard", label: PAGE_LABELS["/dashboard"] },
-  { to: "/jobs", label: PAGE_LABELS["/jobs"] },
-  { to: "/approvals", label: PAGE_LABELS["/approvals"] },
-  { to: "/applications", label: PAGE_LABELS["/applications"] },
-  { to: "/profile", label: PAGE_LABELS["/profile"] },
+  { to: "/dashboard", label: PAGE_LABELS["/dashboard"] }, // tab beranda
+  { to: "/jobs", label: PAGE_LABELS["/jobs"] }, // tab lowongan
+  { to: "/approvals", label: PAGE_LABELS["/approvals"] }, // tab persetujuan
+  { to: "/applications", label: PAGE_LABELS["/applications"] }, // tab lamaran
+  { to: "/profile", label: PAGE_LABELS["/profile"] }, // tab profil
 ];
 
 /**

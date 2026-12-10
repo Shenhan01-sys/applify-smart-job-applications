@@ -106,31 +106,31 @@ export type OffPortalFormProvider = "google_forms" | "typeform" | "tally" | "air
  *   extensionFirst : ATS rawan CAPTCHA yang langsung dikerjakan Ekstensi Browser (keterangan asli di bawah).
  */
 export interface ParsedOffPortalJob {
-  title: string;
-  company: string;
-  location: string;
-  description: string;
-  sourceType: OffPortalSourceType;
-  sourceGroupId: string;
-  publicationFingerprint: string;
-  applyUrl: string | null;
-  applyEmail: string | null;
-  whatsappUrl: string | null;
-  formProvider: OffPortalFormProvider;
-  channel: {
-    channel: "public_ats" | "email_direct" | "auth_portal" | "external_web";
-    platform: string;
-    applyUrl: string | null;
-    applyEmail: string | null;
-    autoWorkerSupported: boolean;
-    emailApplySupported: boolean;
-    extensionSupported: boolean;
-    manualOnly: boolean;
+  title: string; // judul posisi
+  company: string; // nama perusahaan
+  location: string; // lokasi kerja
+  description: string; // deskripsi lowongan
+  sourceType: OffPortalSourceType; // jenis sumber masukan
+  sourceGroupId: string; // id kelompok sumber (satu unggahan atau tempelan)
+  publicationFingerprint: string; // sidik jari untuk mendeteksi lowongan yang sama
+  applyUrl: string | null; // tautan melamar, null bila tidak ada
+  applyEmail: string | null; // email HR, null bila tidak ada
+  whatsappUrl: string | null; // tautan WhatsApp, null bila tidak ada
+  formProvider: OffPortalFormProvider; // penyedia formulir online
+  channel: { // hasil klasifikasi kanal lamaran
+    channel: "public_ats" | "email_direct" | "auth_portal" | "external_web"; // jenis kanal
+    platform: string; // nama platform
+    applyUrl: string | null; // tautan melamar menurut kanal
+    applyEmail: string | null; // email melamar menurut kanal
+    autoWorkerSupported: boolean; // didukung agen server
+    emailApplySupported: boolean; // didukung kirim email lewat Gmail
+    extensionSupported: boolean; // didukung Ekstensi Browser
+    manualOnly: boolean; // hanya bisa manual
     /** REQ-061: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters) yang langsung dikerjakan Ekstensi Browser. */
     extensionFirst?: boolean;
-    reason: string;
+    reason: string; // alasan klasifikasi
   };
-  safety: JobSafetyReport;
+  safety: JobSafetyReport; // laporan keamanan lowongan
   /** Bidang yang tidak terbaca dari teks dan memakai nilai bawaan (server 26 Nov 2026). */
   unreadFields?: OffPortalUnreadField[];
   /** Peringatan khusus lowongan ini, mis. LinkedIn wajib dilamar manual. */
@@ -145,9 +145,9 @@ export type OffPortalUnreadField = "title" | "company" | "location";
  * isinya tidak bisa dibaca server karena butuh login. `label` = nama platform untuk ditampilkan.
  */
 export interface OffPortalSocialPost {
-  url: string;
-  platform: "instagram" | "x" | "facebook" | "threads" | "tiktok" | "linkedin_post";
-  label: string;
+  url: string; // tautan postingan
+  platform: "instagram" | "x" | "facebook" | "threads" | "tiktok" | "linkedin_post"; // platform media sosial
+  label: string; // nama platform untuk tampilan
 }
 
 /*
@@ -162,26 +162,26 @@ export interface OffPortalSocialPost {
  *   Tanda `?` = field boleh tidak ada.
  */
 export interface OffPortalParseResponse {
-  sourceGroupId: string;
-  sourceType: OffPortalSourceType;
-  acceptedUrls: string[];
-  rejectedUrls: string[];
-  jobs: ParsedOffPortalJob[];
+  sourceGroupId: string; // id kelompok sumber
+  sourceType: OffPortalSourceType; // jenis sumber masukan
+  acceptedUrls: string[]; // tautan yang diterima
+  rejectedUrls: string[]; // tautan yang ditolak
+  jobs: ParsedOffPortalJob[]; // lowongan yang berhasil diurai
   /** Tautan postingan media sosial yang ditemukan. Hanya sumber, bukan tautan lamaran. */
   socialPosts?: OffPortalSocialPost[];
   /** true bila hanya ada tautan postingan sosial tanpa caption: pengguna harus menempel caption. */
   needsCaption?: boolean;
-  ocr?: {
-    ran: boolean;
-    status: "ok" | "empty" | "unavailable" | "failed" | "skipped";
-    textLength: number;
-    truncated: boolean;
+  ocr?: { // hasil pembacaan gambar (OCR), bila ada
+    ran: boolean; // apakah OCR dijalankan
+    status: "ok" | "empty" | "unavailable" | "failed" | "skipped"; // status OCR
+    textLength: number; // panjang teks hasil OCR
+    truncated: boolean; // apakah teks dipotong
   };
-  qr?: {
-    decodedUrls: string[];
-    method: "png_native" | "chromium_canvas" | "none";
+  qr?: { // hasil pembacaan kode QR, bila ada
+    decodedUrls: string[]; // tautan hasil dekode QR
+    method: "png_native" | "chromium_canvas" | "none"; // cara dekode yang dipakai
   };
-  warnings?: string[];
+  warnings?: string[]; // peringatan tambahan, bila ada
 }
 
 /*
@@ -190,23 +190,23 @@ export interface OffPortalParseResponse {
  * (duplikat). Diubah menjadi bentuk kartu oleh savedRowToJobData di bawah.
  */
 export interface SavedOffPortalJobRow {
-  id: string;
-  title: string;
-  company: string;
-  location: string;
-  type: string;
-  workplace_type: string | null;
-  description: string;
-  platform_source: string;
-  external_url: string | null;
-  status: string;
-  posted_at: string | null;
-  created_by: string;
-  visibility: "private";
-  source_type: OffPortalSourceType;
-  source_group_id: string;
-  publication_fingerprint: string;
-  alreadySaved?: boolean;
+  id: string; // id baris
+  title: string; // judul posisi
+  company: string; // nama perusahaan
+  location: string; // lokasi kerja
+  type: string; // jenis pekerjaan
+  workplace_type: string | null; // tempat kerja (remote, hybrid, onsite)
+  description: string; // deskripsi lowongan
+  platform_source: string; // sumber platform
+  external_url: string | null; // tautan lowongan
+  status: string; // status baris
+  posted_at: string | null; // tanggal tayang
+  created_by: string; // id pemilik baris
+  visibility: "private"; // selalu private: hanya terlihat pemilik
+  source_type: OffPortalSourceType; // jenis sumber masukan
+  source_group_id: string; // id kelompok sumber
+  publication_fingerprint: string; // sidik jari lowongan
+  alreadySaved?: boolean; // sudah tersimpan sebelumnya
 }
 
 /*
@@ -216,13 +216,13 @@ export interface SavedOffPortalJobRow {
  * nama: jumlah baris baru dan jumlah yang sudah ada; `jobs` = baris yang dikembalikan.
  */
 export interface SaveOffPortalResponse {
-  saved: boolean;
-  migrationRequired: boolean;
-  code?: string;
-  message: string;
-  insertedCount: number;
-  duplicateCount: number;
-  jobs: SavedOffPortalJobRow[];
+  saved: boolean; // berhasil disimpan atau tidak
+  migrationRequired: boolean; // skema database belum siap
+  code?: string; // kode galat dari server
+  message: string; // pesan untuk pengguna
+  insertedCount: number; // jumlah baris baru
+  duplicateCount: number; // jumlah baris duplikat
+  jobs: SavedOffPortalJobRow[]; // baris yang dikembalikan
 }
 
 // POSTER_MAX_BYTES: batas ukuran poster = 5 x 1024 x 1024 = 5.242.880 byte (5 MiB). Dipakai validatePosterUpload.
@@ -251,35 +251,35 @@ export const ACCEPTED_POSTER_MIME_TYPES = new Set(["image/png", "image/jpeg", "i
  */
 /** Deteksi jenis gambar poster dari magic bytes awal berkas (PNG, JPEG, WebP). */
 export function detectPosterMagicBytes(bytes: Uint8Array): "image/png" | "image/jpeg" | "image/webp" | null {
-  if (!bytes || bytes.length < 12) return null;
-  if (
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
+  if (!bytes || bytes.length < 12) return null; // terlalu sedikit byte: tidak dikenali
+  if ( // cek tanda tangan PNG: delapan byte pertama
+    bytes[0] === 0x89 && // byte 0x89
+    bytes[1] === 0x50 && // huruf P
+    bytes[2] === 0x4e && // huruf N
+    bytes[3] === 0x47 && // huruf G
+    bytes[4] === 0x0d && // karakter CR
+    bytes[5] === 0x0a && // karakter LF
+    bytes[6] === 0x1a && // karakter Ctrl-Z
+    bytes[7] === 0x0a // karakter LF
   ) {
-    return "image/png";
+    return "image/png"; // PNG
   }
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) { // JPEG: tiga byte pertama FF D8 FF
+    return "image/jpeg"; // JPEG
   }
-  if (
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x49 &&
-    bytes[2] === 0x46 &&
-    bytes[3] === 0x46 &&
-    bytes[8] === 0x57 &&
-    bytes[9] === 0x45 &&
-    bytes[10] === 0x42 &&
-    bytes[11] === 0x50
+  if ( // cek WebP: kata RIFF di awal dan kata WEBP di byte 8 sampai 11
+    bytes[0] === 0x52 && // huruf R
+    bytes[1] === 0x49 && // huruf I
+    bytes[2] === 0x46 && // huruf F
+    bytes[3] === 0x46 && // huruf F
+    bytes[8] === 0x57 && // huruf W
+    bytes[9] === 0x45 && // huruf E
+    bytes[10] === 0x42 && // huruf B
+    bytes[11] === 0x50 // huruf P
   ) {
-    return "image/webp";
+    return "image/webp"; // WebP
   }
-  return null;
+  return null; // tidak dikenali
 }
 
 /*
@@ -297,20 +297,20 @@ export function detectPosterMagicBytes(bytes: Uint8Array): "image/png" | "image/
  * Kalau diubah: urutan pemeriksaan menentukan pesan yang muncul bila berkas melanggar lebih dari satu aturan.
  */
 export function validatePosterUpload(input: {
-  size: number;
-  headBytes: Uint8Array;
-}): { ok: true; mimeType: "image/png" | "image/jpeg" | "image/webp" } | { ok: false; error: string } {
-  if (!Number.isFinite(input.size) || input.size <= 0) {
-    return { ok: false, error: "Berkas gambar kosong. Pilih gambar poster PNG, JPG, atau WebP." };
+  size: number; // ukuran berkas dalam byte
+  headBytes: Uint8Array; // byte awal berkas
+}): { ok: true; mimeType: "image/png" | "image/jpeg" | "image/webp" } | { ok: false; error: string } { // hasil: lolos dengan jenis MIME, atau ditolak dengan pesan
+  if (!Number.isFinite(input.size) || input.size <= 0) { // ukuran bukan angka atau tidak positif
+    return { ok: false, error: "Berkas gambar kosong. Pilih gambar poster PNG, JPG, atau WebP." }; // tolak: berkas kosong
   }
-  if (input.size > POSTER_MAX_BYTES) {
-    return { ok: false, error: "Ukuran gambar poster melebihi 5 MB. Kompres gambar lalu unggah lagi." };
+  if (input.size > POSTER_MAX_BYTES) { // lebih besar dari batas ukuran
+    return { ok: false, error: "Ukuran gambar poster melebihi 5 MB. Kompres gambar lalu unggah lagi." }; // tolak: terlalu besar
   }
-  const mime = detectPosterMagicBytes(input.headBytes);
-  if (!mime) {
-    return { ok: false, error: "Format berkas tidak dikenali sebagai gambar PNG, JPG, atau WebP yang sah." };
+  const mime = detectPosterMagicBytes(input.headBytes); // cek format dari byte awal
+  if (!mime) { // format tidak dikenali
+    return { ok: false, error: "Format berkas tidak dikenali sebagai gambar PNG, JPG, atau WebP yang sah." }; // tolak: format tidak sah
   }
-  return { ok: true, mimeType: mime };
+  return { ok: true, mimeType: mime }; // lolos
 }
 
 /**
@@ -318,9 +318,9 @@ export function validatePosterUpload(input: {
  * manual), `detail` = kalimat penjelasan. Dihasilkan describeOffPortalChannel.
  */
 export interface OffPortalChannelBadge {
-  label: string;
-  tone: "ats" | "email" | "extension" | "manual";
-  detail: string;
+  label: string; // teks pendek lencana
+  tone: "ats" | "email" | "extension" | "manual"; // kelompok warna
+  detail: string; // kalimat penjelasan
 }
 
 // SOCIAL_HOSTS: daftar platform media sosial. Tiap entri punya `domains` (semua domain yang dianggap platform itu,
@@ -329,11 +329,11 @@ export interface OffPortalChannelBadge {
 // `Array<{ domains: string[]; label: string }>` = array berisi objek dengan dua field itu.
 /** Sama dengan `SOCIAL_POST_PLATFORM_LABELS` di backend (services/apply-channel.ts). */
 const SOCIAL_HOSTS: Array<{ domains: string[]; label: string }> = [
-  { domains: ["instagram.com", "instagr.am"], label: "Instagram" },
-  { domains: ["x.com", "twitter.com"], label: "X (Twitter)" },
-  { domains: ["facebook.com", "fb.com", "fb.me", "fb.watch"], label: "Facebook" },
-  { domains: ["threads.net", "threads.com"], label: "Threads" },
-  { domains: ["tiktok.com"], label: "TikTok" },
+  { domains: ["instagram.com", "instagr.am"], label: "Instagram" }, // Instagram dan domain pendeknya
+  { domains: ["x.com", "twitter.com"], label: "X (Twitter)" }, // X (Twitter)
+  { domains: ["facebook.com", "fb.com", "fb.me", "fb.watch"], label: "Facebook" }, // Facebook dan domain pendeknya
+  { domains: ["threads.net", "threads.com"], label: "Threads" }, // Threads
+  { domains: ["tiktok.com"], label: "TikTok" }, // TikTok
 ];
 
 /*
@@ -356,14 +356,14 @@ const SOCIAL_HOSTS: Array<{ domains: string[]; label: string }> = [
  * Efek samping: tidak ada.
  */
 function hostOf(raw: string | null | undefined): string {
-  const text = typeof raw === "string" ? raw.trim() : "";
-  if (!text) return "";
-  try {
+  const text = typeof raw === "string" ? raw.trim() : ""; // teks tautan tanpa spasi tepi
+  if (!text) return ""; // kosong: tanpa host
+  try { // coba baca tautan
     const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
-    return u.hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
+    if (u.protocol !== "http:" && u.protocol !== "https:") return ""; // hanya http dan https
+    return u.hostname.toLowerCase().replace(/^www\./, ""); // host huruf kecil tanpa www
+  } catch { // tautan tidak sah
+    return ""; // tanpa host
   }
 }
 
@@ -374,7 +374,7 @@ function hostOf(raw: string | null | undefined): string {
  * Kalau diubah: bila ".${d}" diganti `${d}`, host seperti "notfacebook.com" ikut dianggap Facebook.
  */
 function hostMatches(host: string, domains: string[]): boolean {
-  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+  return domains.some((d) => host === d || host.endsWith(`.${d}`)); // cocok persis atau subdomain dari domain
 }
 
 /*
@@ -397,20 +397,20 @@ function hostMatches(host: string, domains: string[]): boolean {
  * TikTok, postingan LinkedIn). Server tidak bisa membaca isinya karena butuh login, dan tautan ini bukan tautan lamaran.
  */
 export function detectSocialPostUrl(raw: string | null | undefined): { label: string } | null {
-  const host = hostOf(raw);
-  if (!host) return null;
-  for (const entry of SOCIAL_HOSTS) if (hostMatches(host, entry.domains)) return { label: entry.label };
-  if (hostMatches(host, ["linkedin.com"])) {
-    try {
+  const host = hostOf(raw); // host dari tautan
+  if (!host) return null; // tanpa host: bukan media sosial
+  for (const entry of SOCIAL_HOSTS) if (hostMatches(host, entry.domains)) return { label: entry.label }; // cek platform di daftar media sosial
+  if (hostMatches(host, ["linkedin.com"])) { // LinkedIn: hanya path postingan yang dihitung
+    try { // coba baca path
       // String(raw) memastikan teks (raw tidak null di titik ini karena hostOf sudah menghasilkan host).
       const text = String(raw).trim();
       const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
-      if (/^\/(?:posts|feed\/update|pulse|embed\/feed)(?:\/|$)/i.test(u.pathname)) return { label: "LinkedIn" };
-    } catch {
-      return null;
+      if (/^\/(?:posts|feed\/update|pulse|embed\/feed)(?:\/|$)/i.test(u.pathname)) return { label: "LinkedIn" }; // path postingan, artikel, atau embed: LinkedIn
+    } catch { // tautan tidak sah
+      return null; // bukan media sosial
     }
   }
-  return null;
+  return null; // bukan media sosial
 }
 
 /*
@@ -418,21 +418,21 @@ export function detectSocialPostUrl(raw: string | null | undefined): { label: st
  * untuk memaksa label "LinkedIn · Lamar Manual". Hanya dipakai di dalam file ini.
  */
 export function isLinkedInLink(raw: string | null | undefined): boolean {
-  return hostMatches(hostOf(raw), ["linkedin.com"]);
+  return hostMatches(hostOf(raw), ["linkedin.com"]); // tautan milik LinkedIn
 }
 
 // OFF_PORTAL_SOCIAL_CAPTION_HINT : bukan teks tetap, tetapi fungsi panah `(label) => teks` yang menyisipkan nama platform
 // ke kalimat petunjuk. Contoh: OFF_PORTAL_SOCIAL_CAPTION_HINT("Instagram") -> "Tautan Instagram tidak bisa dibaca otomatis ...".
 // Dipanggil OffPortalImportModal saat tautan yang ditempel adalah media sosial. Template literal memakai tanda kutip balik.
 export const OFF_PORTAL_SOCIAL_CAPTION_HINT = (label: string) =>
-  `Tautan ${label} tidak bisa dibaca otomatis karena ${label} meminta login. Buka postingannya, salin caption lengkapnya, lalu tempel di kolom caption di bawah. Tautan postingan hanya jadi sumber, bukan tautan lamaran.`;
+  `Tautan ${label} tidak bisa dibaca otomatis karena ${label} meminta login. Buka postingannya, salin caption lengkapnya, lalu tempel di kolom caption di bawah. Tautan postingan hanya jadi sumber, bukan tautan lamaran.`; // isi kalimat petunjuk: salin caption lalu tempel
 
 // UNREAD_FIELD_LABELS : kamus nama bidang (bahasa kode) -> kata Indonesia untuk kalimat. `Record<OffPortalUnreadField,
 // string>` memaksa ketiga kunci ada (title, company, location).
 const UNREAD_FIELD_LABELS: Record<OffPortalUnreadField, string> = {
-  title: "posisi",
-  company: "perusahaan",
-  location: "lokasi",
+  title: "posisi", // bidang judul
+  company: "perusahaan", // bidang perusahaan
+  location: "lokasi", // bidang lokasi
 };
 
 /*
@@ -449,10 +449,10 @@ const UNREAD_FIELD_LABELS: Record<OffPortalUnreadField, string> = {
  */
 /** Kalimat untuk bidang yang memakai nilai bawaan karena tidak terbaca dari teks. Kosong bila semuanya terbaca. */
 export function describeUnreadFields(fields: readonly OffPortalUnreadField[] | undefined): string {
-  const list = (fields ?? []).map((f) => UNREAD_FIELD_LABELS[f]).filter(Boolean);
-  if (list.length === 0) return "";
-  const joined = list.length > 1 ? `${list.slice(0, -1).join(", ")} dan ${list[list.length - 1]}` : list[0];
-  return `Belum terbaca dari teks: ${joined}. Isinya memakai nilai bawaan. Periksa captionnya, atau tambahkan baris seperti "Posisi: ...", "Perusahaan: ...", dan "Lokasi: ..." lalu analisis lagi.`;
+  const list = (fields ?? []).map((f) => UNREAD_FIELD_LABELS[f]).filter(Boolean); // ubah kode bidang menjadi kata Indonesia, buang yang kosong
+  if (list.length === 0) return ""; // tidak ada bidang yang gagal: kalimat kosong
+  const joined = list.length > 1 ? `${list.slice(0, -1).join(", ")} dan ${list[list.length - 1]}` : list[0]; // gabung dengan koma dan kata "dan"
+  return `Belum terbaca dari teks: ${joined}. Isinya memakai nilai bawaan. Periksa captionnya, atau tambahkan baris seperti "Posisi: ...", "Perusahaan: ...", dan "Lokasi: ..." lalu analisis lagi.`; // kalimat peringatan lengkap
 }
 
 /*
@@ -481,35 +481,35 @@ export function describeUnreadFields(fields: readonly OffPortalUnreadField[] | u
 export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProvider" | "applyEmail" | "whatsappUrl" | "applyUrl" | "channel">): OffPortalChannelBadge {
   // Cabang 1: LinkedIn selalu manual, apa pun klasifikasi kanal dari server.
   if (isLinkedInLink(job.applyUrl)) {
-    return {
-      label: "LinkedIn · Lamar Manual",
-      tone: "manual",
-      detail: "Lowongan LinkedIn wajib dilamar manual di LinkedIn. Applify tidak mengisi atau mengirim lamaran di sana.",
+    return { // lencana LinkedIn
+      label: "LinkedIn · Lamar Manual", // label lencana
+      tone: "manual", // kelompok warna manual
+      detail: "Lowongan LinkedIn wajib dilamar manual di LinkedIn. Applify tidak mengisi atau mengirim lamaran di sana.", // penjelasan: wajib dilamar manual
     };
   }
   // Cabang 2: Google Form punya tiga kemungkinan, tergantung dukungan agen dan ekstensi.
   if (job.formProvider === "google_forms") {
-    if (job.channel.autoWorkerSupported) {
-      return {
-        label: "Google Form · Agen",
-        tone: "ats",
-        detail: "Formulir Google Form publik; diisi agen server setelah disetujui dan beralih ke Ekstensi Browser bila perlu login, unggah berkas, atau jawaban tambahan.",
+    if (job.channel.autoWorkerSupported) { // agen server mendukung:
+      return { // lencana Google Form untuk agen
+        label: "Google Form · Agen", // label lencana
+        tone: "ats", // kelompok warna ATS
+        detail: "Formulir Google Form publik; diisi agen server setelah disetujui dan beralih ke Ekstensi Browser bila perlu login, unggah berkas, atau jawaban tambahan.", // penjelasan: diisi agen server
       };
     }
-    return {
-      label: job.channel.extensionSupported ? "Google Form · Ekstensi" : "Google Form",
-      tone: job.channel.extensionSupported ? "extension" : "manual",
-      detail: job.channel.extensionSupported
-        ? "Formulir Google Form terdeteksi; dapat dibantu pengisian lewat Ekstensi Browser setelah disetujui."
-        : "Formulir Google Form terdeteksi; kamu bisa menyiapkan draf jawaban & surat lalu membukanya langsung.",
+    return { // lencana Google Form lain
+      label: job.channel.extensionSupported ? "Google Form · Ekstensi" : "Google Form", // label menurut dukungan Ekstensi
+      tone: job.channel.extensionSupported ? "extension" : "manual", // warna menurut dukungan Ekstensi
+      detail: job.channel.extensionSupported // penjelasan menurut dukungan Ekstensi
+        ? "Formulir Google Form terdeteksi; dapat dibantu pengisian lewat Ekstensi Browser setelah disetujui." // ada dukungan Ekstensi
+        : "Formulir Google Form terdeteksi; kamu bisa menyiapkan draf jawaban & surat lalu membukanya langsung.", // tanpa dukungan Ekstensi
     };
   }
   // Cabang 3: formulir eksternal lain tidak diisi otomatis; hanya disiapkan drafnya.
   if (job.formProvider === "typeform" || job.formProvider === "tally" || job.formProvider === "airtable") {
-    return {
-      label: "Formulir Online",
-      tone: "manual",
-      detail: "Tautan formulir pendaftaran eksternal terdeteksi; siapkan draf di Applify lalu isi di situs formulir.",
+    return { // lencana formulir online
+      label: "Formulir Online", // label lencana
+      tone: "manual", // kelompok warna manual
+      detail: "Tautan formulir pendaftaran eksternal terdeteksi; siapkan draf di Applify lalu isi di situs formulir.", // penjelasan: isi sendiri di situs formulir
     };
   }
   // Cabang 4: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters menurut komentar tipe) langsung ke Ekstensi Browser.
@@ -518,52 +518,52 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
   if (job.channel.channel === "public_ats" && job.channel.extensionFirst) {
     // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
     return {
-      label: EXTENSION_FIRST_BADGE_LABEL,
-      tone: "extension",
-      detail: "Situs lowongan ini sering menampilkan CAPTCHA ke agen server, jadi lamarannya langsung dikerjakan Ekstensi Browser Applify di laptopmu setelah kamu menyetujui draf.",
+      label: EXTENSION_FIRST_BADGE_LABEL, // label lencana Ekstensi lebih dulu
+      tone: "extension", // kelompok warna Ekstensi
+      detail: "Situs lowongan ini sering menampilkan CAPTCHA ke agen server, jadi lamarannya langsung dikerjakan Ekstensi Browser Applify di laptopmu setelah kamu menyetujui draf.", // penjelasan: situs rawan CAPTCHA, dikerjakan Ekstensi
     };
   }
   // Cabang 5: ATS publik biasa: agen server yang mengisi setelah draf disetujui.
   if (job.channel.channel === "public_ats") {
-    return {
-      label: "Formulir ATS · Agen",
-      tone: "ats",
-      detail: "Situs karier perusahaan yang didukung pengisian agen setelah kamu menyetujui draf.",
+    return { // lencana ATS untuk agen
+      label: "Formulir ATS · Agen", // label lencana
+      tone: "ats", // kelompok warna ATS
+      detail: "Situs karier perusahaan yang didukung pengisian agen setelah kamu menyetujui draf.", // penjelasan: diisi agen setelah draf disetujui
     };
   }
   // Cabang 6: email HR. Detailnya berbeda bila alamatnya sudah terbaca (ternary `a ? x : y` di bawah).
   if (job.applyEmail || job.channel.channel === "email_direct") {
-    return {
-      label: "Email HR (Gmail)",
-      tone: "email",
-      detail: job.applyEmail
-        ? `Alamat email HR (${job.applyEmail}) terdeteksi; dapat dikirim lewat Gmail setelah disetujui.`
-        : "Lamaran dikirim lewat Gmail setelah persetujuan.",
+    return { // lencana email HR
+      label: "Email HR (Gmail)", // label lencana
+      tone: "email", // kelompok warna email
+      detail: job.applyEmail // penjelasan menurut ada tidaknya alamat email
+        ? `Alamat email HR (${job.applyEmail}) terdeteksi; dapat dikirim lewat Gmail setelah disetujui.` // ada alamat email
+        : "Lamaran dikirim lewat Gmail setelah persetujuan.", // tanpa alamat email
     };
   }
   // Cabang 7: WhatsApp tidak dikirim otomatis; pengguna mengirim sendiri.
   if (job.whatsappUrl || job.channel.platform === "whatsapp") {
-    return {
-      label: "WhatsApp Manual",
-      tone: "manual",
-      detail: "Tautan WhatsApp terdeteksi; siapkan draf pesan di Applify lalu kirim manual langsung lewat WhatsApp.",
+    return { // lencana WhatsApp
+      label: "WhatsApp Manual", // label lencana
+      tone: "manual", // kelompok warna manual
+      detail: "Tautan WhatsApp terdeteksi; siapkan draf pesan di Applify lalu kirim manual langsung lewat WhatsApp.", // penjelasan: kirim manual lewat WhatsApp
     };
   }
   // Cabang 8: situs karier lain yang didukung Ekstensi Browser (Chrome atau Edge di laptop).
   if (job.channel.extensionSupported) {
-    return {
-      label: "Situs Web · Ekstensi",
-      tone: "extension",
-      detail: "Situs karier ini didukung Ekstensi Browser khusus laptop (Chrome atau Edge).",
+    return { // lencana situs web dengan Ekstensi
+      label: "Situs Web · Ekstensi", // label lencana
+      tone: "extension", // kelompok warna Ekstensi
+      detail: "Situs karier ini didukung Ekstensi Browser khusus laptop (Chrome atau Edge).", // penjelasan: Ekstensi khusus laptop
     };
   }
   // Cabang 9 (cadangan): tidak ada kanal otomatis yang cocok.
   return {
-    label: job.applyUrl ? "Situs Web · Manual" : "Manual",
-    tone: "manual",
-    detail: job.applyUrl
-      ? "Situs karier eksternal; siapkan draf lamaran lalu kirim manual di situs perusahaannya."
-      : "Belum ada tautan atau email lamaran terdeteksi; lengkapi teks atau tautan sebelum melamar.",
+    label: job.applyUrl ? "Situs Web · Manual" : "Manual", // label menurut ada tidaknya tautan
+    tone: "manual", // kelompok warna manual
+    detail: job.applyUrl // penjelasan menurut ada tidaknya tautan
+      ? "Situs karier eksternal; siapkan draf lamaran lalu kirim manual di situs perusahaannya." // ada tautan: kirim manual di situs perusahaan
+      : "Belum ada tautan atau email lamaran terdeteksi; lengkapi teks atau tautan sebelum melamar.", // tanpa tautan: lengkapi dulu
   };
 }
 
@@ -586,38 +586,38 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
  */
 /** Ubah baris lowongan privat hasil simpan server menjadi bentuk yang diterima JobCard & AIApplyModal. */
 export function savedRowToJobData(row: SavedOffPortalJobRow) {
-  return {
-    id: row.id,
-    title: row.title,
-    company: row.company,
-    location: row.location,
-    type: row.type || "full-time",
-    workplace_type: row.workplace_type ?? "",
-    salary_currency: "IDR",
-    salary_period: "month",
-    description: row.description,
-    requirements: [] as string[],
-    responsibilities: [] as string[],
-    benefits: [] as string[],
-    platform_source: row.platform_source || row.source_type,
-    external_url: row.external_url ?? undefined,
-    match_score: 0,
-    acceptance_potential: 0,
-    company_culture_score: 0,
-    growth_potential: 0,
-    ai_strategy: "",
-    ai_actions: [] as Array<{
-      step: number;
-      title: string;
-      description: string;
-      status: "pending" | "in-progress" | "done";
-      estimated_time: string;
+  return { // objek JobData lengkap
+    id: row.id, // id baris
+    title: row.title, // judul posisi
+    company: row.company, // nama perusahaan
+    location: row.location, // lokasi kerja
+    type: row.type || "full-time", // jenis pekerjaan, bawaan full-time
+    workplace_type: row.workplace_type ?? "", // tempat kerja, bawaan teks kosong
+    salary_currency: "IDR", // mata uang gaji bawaan
+    salary_period: "month", // periode gaji bawaan
+    description: row.description, // deskripsi lowongan
+    requirements: [] as string[], // syarat kosong
+    responsibilities: [] as string[], // tanggung jawab kosong
+    benefits: [] as string[], // tunjangan kosong
+    platform_source: row.platform_source || row.source_type, // sumber platform, bawaan jenis sumber
+    external_url: row.external_url ?? undefined, // tautan lowongan, null menjadi undefined
+    match_score: 0, // skor kecocokan bawaan 0
+    acceptance_potential: 0, // potensi diterima bawaan 0
+    company_culture_score: 0, // skor budaya perusahaan bawaan 0
+    growth_potential: 0, // potensi berkembang bawaan 0
+    ai_strategy: "", // strategi AI kosong
+    ai_actions: [] as Array<{ // daftar langkah AI kosong dengan bentuk tetap
+      step: number; // nomor langkah
+      title: string; // judul langkah
+      description: string; // deskripsi langkah
+      status: "pending" | "in-progress" | "done"; // status langkah
+      estimated_time: string; // perkiraan waktu
     }>,
-    skill_gaps: [] as Array<{ skill: string; required_level: number; user_level: number; gap: number }>,
-    skill_matches: [] as Array<{ skill: string; level: number; matched: boolean }>,
-    salary_benchmark: { market_average: 0, market_high: 0, market_low: 0, percentile: 0 },
-    status: row.status || "active",
-    posted_at: row.posted_at ?? new Date().toISOString(),
-    visibility: row.visibility,
+    skill_gaps: [] as Array<{ skill: string; required_level: number; user_level: number; gap: number }>, // kesenjangan skill kosong
+    skill_matches: [] as Array<{ skill: string; level: number; matched: boolean }>, // kecocokan skill kosong
+    salary_benchmark: { market_average: 0, market_high: 0, market_low: 0, percentile: 0 }, // tolok ukur gaji nol
+    status: row.status || "active", // status baris, bawaan active
+    posted_at: row.posted_at ?? new Date().toISOString(), // tanggal tayang, bawaan waktu sekarang
+    visibility: row.visibility, // visibilitas baris
   };
 }

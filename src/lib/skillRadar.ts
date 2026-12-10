@@ -58,11 +58,11 @@
  * `matchedSkills` berarti opsional: data contoh `DEMO_SKILLS` tidak memilikinya.
  */
 export interface SkillAxis {
-  id: number;
-  name: string;
-  userLevel: number;
-  marketDemand: number;
-  matchedSkills?: string[];
+  id: number; // nomor sumbu
+  name: string; // nama bidang
+  userLevel: number; // tingkat skill pengguna 0 sampai 100
+  marketDemand: number; // patokan permintaan pasar 0 sampai 100
+  matchedSkills?: string[]; // nama skill pengguna yang masuk bidang ini
 }
 
 /*
@@ -71,9 +71,9 @@ export interface SkillAxis {
  * (diperiksa lewat `Number(...)` saat dipakai).
  */
 export interface UserSkillRow {
-  name?: string | null;
-  category?: string | null;
-  proficiency_level?: number | string | null;
+  name?: string | null; // nama skill
+  category?: string | null; // kategori skill
+  proficiency_level?: number | string | null; // tingkat penguasaan (1 sampai 5)
 }
 
 /**
@@ -93,13 +93,13 @@ export interface UserSkillRow {
  * `UNMATCHED_SECTION_TEXT` yang menyebut "enam bidang" ikut menjadi tidak benar.
  */
 export const AXES = [
-  { name: "Frontend", market: 90, kw: ["frontend", "front end", "react", "reactjs", "vue", "vuejs", "css", "css3", "html", "html5", "javascript", "typescript", "tailwind", "tailwindcss", "next.js", "nextjs", "svelte", "angular"] },
-  { name: "Backend", market: 80, kw: ["backend", "back end", "node", "nodejs", "api", "server", "golang", "java", "python", "php", "rest", "restful", "graphql", "web3", "blockchain", "solidity", "smart contract", "ethereum", "express", "django", "laravel", "spring"] },
-  { name: "UI/UX", market: 70, kw: ["ux", "ui/ux", "ux/ui", "design", "designer", "figma", "wireframe", "prototype", "prototyping", "user research", "usability"] },
-  { name: "Cloud/DevOps", market: 65, kw: ["cloud", "devops", "aws", "gcp", "azure", "docker", "kubernetes", "k8s", "ci/cd", "cicd", "terraform", "vercel", "supabase", "firebase", "linux"] },
-  { name: "Data/AI", market: 85, kw: ["data", "database", "dataset", "ai", "ml", "machine", "analytic", "analytical", "sql", "mysql", "postgresql", "nosql", "sqlite", "pandas", "tensor", "tensorflow", "llm", "gemini", "openai", "chatgpt", "gpt", "claude", "prompt engineering", "generative ai", "genai", "nlp", "deep learning", "computer vision", "langchain", "rag"] },
-  { name: "Agile/Soft", market: 75, kw: ["agile", "scrum", "communication", "leadership", "soft", "management", "kolaborasi", "teamwork", "problem solving", "presentation", "public speaking", "kerja sama"] },
-] as const;
+  { name: "Frontend", market: 90, kw: ["frontend", "front end", "react", "reactjs", "vue", "vuejs", "css", "css3", "html", "html5", "javascript", "typescript", "tailwind", "tailwindcss", "next.js", "nextjs", "svelte", "angular"] }, // bidang antarmuka web, patokan pasar 90, dengan kata kuncinya
+  { name: "Backend", market: 80, kw: ["backend", "back end", "node", "nodejs", "api", "server", "golang", "java", "python", "php", "rest", "restful", "graphql", "web3", "blockchain", "solidity", "smart contract", "ethereum", "express", "django", "laravel", "spring"] }, // bidang server dan API, patokan pasar 80
+  { name: "UI/UX", market: 70, kw: ["ux", "ui/ux", "ux/ui", "design", "designer", "figma", "wireframe", "prototype", "prototyping", "user research", "usability"] }, // bidang desain antarmuka dan pengalaman pengguna, patokan 70
+  { name: "Cloud/DevOps", market: 65, kw: ["cloud", "devops", "aws", "gcp", "azure", "docker", "kubernetes", "k8s", "ci/cd", "cicd", "terraform", "vercel", "supabase", "firebase", "linux"] }, // bidang cloud dan DevOps, patokan 65
+  { name: "Data/AI", market: 85, kw: ["data", "database", "dataset", "ai", "ml", "machine", "analytic", "analytical", "sql", "mysql", "postgresql", "nosql", "sqlite", "pandas", "tensor", "tensorflow", "llm", "gemini", "openai", "chatgpt", "gpt", "claude", "prompt engineering", "generative ai", "genai", "nlp", "deep learning", "computer vision", "langchain", "rag"] }, // bidang data dan AI, patokan 85
+  { name: "Agile/Soft", market: 75, kw: ["agile", "scrum", "communication", "leadership", "soft", "management", "kolaborasi", "teamwork", "problem solving", "presentation", "public speaking", "kerja sama"] }, // bidang metode kerja dan soft skill, patokan 75
+] as const; // as const: daftar dibaca sebagai konstanta
 
 /** Huruf kecil; tanda hubung, garis bawah, dan spasi ganda menjadi satu spasi ("Front-End" sama dengan "front end"). */
 /*
@@ -111,7 +111,7 @@ export const AXES = [
  * diperiksa, jadi `[a-z0-9]` cukup.
  */
 const normalizeText = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, " ").trim();
-const isAlnum = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]/.test(c);
+const isAlnum = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]/.test(c); // true bila karakter adalah huruf kecil atau angka
 
 /**
  * Apakah `keyword` ada di `text` sebagai kata utuh atau frasa. "ai" tidak ada di "Blockchain" dan "java" tidak
@@ -139,19 +139,19 @@ const isAlnum = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]
  * ditolak (loop selamanya mencari di posisi yang sama).
  */
 export function hasKeyword(text: string, keyword: string): boolean {
-  const hay = normalizeText(text);
-  const term = normalizeText(keyword);
-  if (!term) return false;
-  let from = 0;
-  for (;;) {
-    const i = hay.indexOf(term, from);
-    if (i < 0) return false;
-    const end = i + term.length;
-    const startOk = !(isAlnum(term[0]) && isAlnum(hay[i - 1]));
-    let endOk = !(isAlnum(term[term.length - 1]) && isAlnum(hay[end]));
-    if (!endOk && term.length >= 3 && hay[end] === "s" && !isAlnum(hay[end + 1])) endOk = true;
-    if (startOk && endOk) return true;
-    from = i + 1;
+  const hay = normalizeText(text); // teks dinormalkan
+  const term = normalizeText(keyword); // kata kunci dinormalkan
+  if (!term) return false; // kata kunci kosong: tidak cocok
+  let from = 0; // mulai mencari dari awal teks
+  for (;;) { // ulangi sampai ketemu atau habis
+    const i = hay.indexOf(term, from); // cari kata kunci mulai posisi from
+    if (i < 0) return false; // tidak ditemukan lagi: false
+    const end = i + term.length; // posisi akhir temuan
+    const startOk = !(isAlnum(term[0]) && isAlnum(hay[i - 1])); // awal temuan tidak menempel pada huruf atau angka lain
+    let endOk = !(isAlnum(term[term.length - 1]) && isAlnum(hay[end])); // akhir temuan tidak menempel pada huruf atau angka lain
+    if (!endOk && term.length >= 3 && hay[end] === "s" && !isAlnum(hay[end + 1])) endOk = true; // boleh diakhiri huruf s (bentuk jamak) bila kata kunci minimal 3 huruf
+    if (startOk && endOk) return true; // batas kata terpenuhi: cocok
+    from = i + 1; // lanjut cari satu karakter sesudah posisi ini
   }
 }
 
@@ -159,12 +159,12 @@ export function hasKeyword(text: string, keyword: string): boolean {
 // Data contoh tetap untuk mode demo (`VITE_MOCK_MODE=true`); tidak dipakai di production. Pada data nyata, grafik
 // kosong ditampilkan sebagai status "empty"/"unmatched", bukan memakai angka karangan ini.
 export const DEMO_SKILLS: SkillAxis[] = [
-  { id: 1, name: "Frontend", userLevel: 85, marketDemand: 90 },
-  { id: 2, name: "Backend", userLevel: 55, marketDemand: 80 },
-  { id: 3, name: "UI/UX", userLevel: 40, marketDemand: 70 },
-  { id: 4, name: "Cloud/DevOps", userLevel: 25, marketDemand: 65 },
-  { id: 5, name: "Data/AI", userLevel: 55, marketDemand: 85 },
-  { id: 6, name: "Agile/Soft", userLevel: 90, marketDemand: 75 },
+  { id: 1, name: "Frontend", userLevel: 85, marketDemand: 90 }, // data contoh untuk mode demo: frontend
+  { id: 2, name: "Backend", userLevel: 55, marketDemand: 80 }, // data contoh: backend
+  { id: 3, name: "UI/UX", userLevel: 40, marketDemand: 70 }, // data contoh: desain
+  { id: 4, name: "Cloud/DevOps", userLevel: 25, marketDemand: 65 }, // data contoh: cloud
+  { id: 5, name: "Data/AI", userLevel: 55, marketDemand: 85 }, // data contoh: data
+  { id: 6, name: "Agile/Soft", userLevel: 90, marketDemand: 75 }, // data contoh: soft skill
 ];
 
 /*
@@ -177,22 +177,22 @@ export type RadarStatus =
   | "empty"
   /** ada skill, tetapi tidak ada yang cocok dengan enam bidang */
   | "unmatched"
-  | "ok";
+  | "ok"; // ada skill yang cocok
 
 /*
  * Bentuk hasil `buildRadarData`. `data` berisi enam `SkillAxis` bila status "ok", selain itu array kosong.
  * `matchedCount` = jumlah skill unik yang masuk minimal satu bidang.
  */
 export interface RadarBuild {
-  data: SkillAxis[];
-  status: RadarStatus;
-  matchedCount: number;
+  data: SkillAxis[]; // data grafik radar
+  status: RadarStatus; // status hasil
+  matchedCount: number; // jumlah skill yang masuk grafik
   /** Skill yang tidak cocok dengan bidang mana pun: tidak ikut grafik, tetapi tetap ditampilkan. */
   unmatched: UserSkillRow[];
 }
 
-export const UNMATCHED_SECTION_TITLE = "Skill di luar enam bidang";
-export const UNMATCHED_SECTION_TEXT =
+export const UNMATCHED_SECTION_TITLE = "Skill di luar enam bidang"; // judul bagian skill di luar enam bidang
+export const UNMATCHED_SECTION_TEXT = // penjelasan bagian skill di luar enam bidang
   "Peta ini hanya membaca enam bidang: Frontend, Backend, UI/UX, Cloud/DevOps, Data/AI, dan Agile/Soft. Skill di bawah ini tidak masuk ke bidang mana pun, jadi tidak ikut di grafik. Skill ini tetap tersimpan di profilmu dan dipakai untuk menghitung kecocokan lowongan.";
 
 /** Nama skill untuk daftar "di luar enam bidang": tanpa nama kosong dan tanpa duplikat (huruf besar-kecil diabaikan), dengan tingkat 1-5 bila ada. */
@@ -207,17 +207,17 @@ export const UNMATCHED_SECTION_TEXT =
  * Kalau diubah: menghapus `seen` membuat skill kembar (mis. "SQL" dan "sql") muncul dua kali di daftar.
  */
 export function unmatchedSkillLabels(skills: UserSkillRow[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const s of skills) {
-    const name = (s.name ?? "").trim();
-    const key = name.toLowerCase();
-    if (!name || seen.has(key)) continue;
-    seen.add(key);
-    const level = Number(s.proficiency_level);
-    out.push(Number.isInteger(level) && level >= 1 && level <= 5 ? `${name} (${level}/5)` : name);
+  const seen = new Set<string>(); // himpunan nama yang sudah muncul
+  const out: string[] = []; // wadah hasil
+  for (const s of skills) { // tiap skill
+    const name = (s.name ?? "").trim(); // nama tanpa spasi tepi
+    const key = name.toLowerCase(); // kunci huruf kecil
+    if (!name || seen.has(key)) continue; // kosong atau duplikat: lewati
+    seen.add(key); // catat nama
+    const level = Number(s.proficiency_level); // tingkat penguasaan
+    out.push(Number.isInteger(level) && level >= 1 && level <= 5 ? `${name} (${level}/5)` : name); // tambahkan tingkat (n dari 5) bila 1 sampai 5
   }
-  return out;
+  return out; // kembalikan daftar
 }
 
 /**
@@ -249,8 +249,8 @@ export function unmatchedSkillLabels(skills: UserSkillRow[]): string[] {
  * dianggap persen.
  */
 
-export function buildRadarData(skills: UserSkillRow[]): RadarBuild {
-  if (!skills.length) return { data: [], status: "empty", matchedCount: 0, unmatched: [] };
+export function buildRadarData(skills: UserSkillRow[]): RadarBuild { // bangun data radar dari daftar skill pengguna
+  if (!skills.length) return { data: [], status: "empty", matchedCount: 0, unmatched: [] }; // tanpa skill: status kosong
   // `Number(x) || 0`: ubah ke angka; NaN (teks bukan angka) dan null menjadi 0. Spread `...array` membongkar
   // elemen array menjadi argumen terpisah untuk `Math.max`. Angka 0 di ujung memastikan hasil tidak -Infinity.
   const maxP = Math.max(...skills.map((s) => Number(s.proficiency_level) || 0), 0);
@@ -259,28 +259,28 @@ export function buildRadarData(skills: UserSkillRow[]): RadarBuild {
   // `Set<UserSkillRow>` menyimpan OBJEK skill (dibandingkan berdasarkan identitas objek), jadi satu skill yang
   // cocok dengan banyak bidang tetap dihitung sekali.
   const used = new Set<UserSkillRow>();
-  const data: SkillAxis[] = AXES.map((ax, i) => {
+  const data: SkillAxis[] = AXES.map((ax, i) => { // satu butir hasil per bidang
     // Padanan SQL kasarnya: skill yang nama/kategorinya mengandung salah satu kata kunci bidang ini (LIKE),
     // tetapi dengan aturan batas kata. `ax.kw.some(...)` = ada minimal satu kata kunci yang cocok.
     const matched = skills.filter((s) => {
-      const hay = `${s.name || ""} ${s.category || ""}`;
-      return ax.kw.some((k) => hasKeyword(hay, k));
+      const hay = `${s.name || ""} ${s.category || ""}`; // gabungan nama dan kategori untuk dicari kata kuncinya
+      return ax.kw.some((k) => hasKeyword(hay, k)); // cocok bila salah satu kata kunci bidang ada di teks
     });
-    matched.forEach((m) => used.add(m));
+    matched.forEach((m) => used.add(m)); // tandai skill ini sudah masuk grafik
     // Ternary: ada yang cocok -> ambil tingkat tertinggi, skalakan, batasi 100, bulatkan; kalau tidak -> 0.
     const userLevel = matched.length
-      ? Math.round(Math.min(100, norm(Math.max(...matched.map((s) => Number(s.proficiency_level) || 0)))))
-      : 0;
+      ? Math.round(Math.min(100, norm(Math.max(...matched.map((s) => Number(s.proficiency_level) || 0))))) // tingkat tertinggi diskalakan, dibatasi 100, dibulatkan
+      : 0; // tanpa skill yang cocok: 0
     // `new Set(...)` membuang duplikat, `Array.from` mengubahnya lagi menjadi array, `.filter(Boolean)` membuang "".
     const matchedSkills = Array.from(
-      new Set(matched.map((m) => (m.name ?? "").trim()).filter(Boolean)),
+      new Set(matched.map((m) => (m.name ?? "").trim()).filter(Boolean)), // nama skill yang cocok tanpa duplikat
     );
     // `id: i + 1`: nomor sumbu mulai dari 1 (indeks array mulai dari 0).
     return { id: i + 1, name: ax.name, userLevel, marketDemand: ax.market, matchedSkills };
   });
   // Tidak ada satu bidang pun yang bertingkat > 0 -> grafik tidak bermakna: laporkan "unmatched", jangan gambar.
   if (!data.some((d) => d.userLevel > 0)) return { data: [], status: "unmatched", matchedCount: 0, unmatched: [...skills] };
-  return { data, status: "ok", matchedCount: used.size, unmatched: skills.filter((s) => !used.has(s)) };
+  return { data, status: "ok", matchedCount: used.size, unmatched: skills.filter((s) => !used.has(s)) }; // hasil akhir dengan skill di luar bidang
 }
 
 /** Bidang yang tingkat skill-mu lebih dari 10 poin di bawah patokan, diurutkan dari selisih terbesar. */
@@ -294,9 +294,9 @@ export function buildRadarData(skills: UserSkillRow[]): RadarBuild {
  * "perlu ditingkatkan"; membalik `b - a` menjadi `a - b` mengurutkan dari selisih terkecil.
  */
 export const findGaps = (data: SkillAxis[]): SkillAxis[] =>
-  data
-    .filter((s) => s.marketDemand > s.userLevel + 10)
-    .sort((a, b) => b.marketDemand - b.userLevel - (a.marketDemand - a.userLevel));
+  data // mulai dari data radar
+    .filter((s) => s.marketDemand > s.userLevel + 10) // bidang yang permintaan pasarnya melebihi tingkat pengguna lebih dari 10 poin
+    .sort((a, b) => b.marketDemand - b.userLevel - (a.marketDemand - a.userLevel)); // urutkan dari kesenjangan terbesar
 
 /** Ringkasan teks untuk pembaca layar dan untuk tabel angka. */
 /*
@@ -306,4 +306,4 @@ export const findGaps = (data: SkillAxis[]): SkillAxis[] =>
  * Kalau diubah: teksnya menjadi suara yang dibacakan pembaca layar dan mungkin diperiksa tes.
  */
 export const describeRadar = (data: SkillAxis[]): string =>
-  data.map((d) => `${d.name}: skill kamu ${d.userLevel} persen, patokan ${d.marketDemand} persen`).join("; ");
+  data.map((d) => `${d.name}: skill kamu ${d.userLevel} persen, patokan ${d.marketDemand} persen`).join("; "); // satu kalimat per bidang, dipisah titik koma
