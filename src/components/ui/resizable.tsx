@@ -25,9 +25,9 @@ const ResizableHandle = ({ // Fungsi ResizableHandle didefinisikan sebagai arrow
   withHandle, // Nilai withHandle (ditulis dengan nama yang sama sebagai properti atau parameter).
   className, // className dari pemanggil diambil terpisah dari props lain supaya bisa digabung lewat cn().
   ...props // Sisa props (...props) dikumpulkan dan diteruskan ke elemen.
-}: React.ComponentProps<typeof Separator> & {
+}: React.ComponentProps<typeof Separator> & { // Tipe props gabungan (&): semua props pegangan bawaan pustaka ditambah withHandle.
   withHandle?: boolean; // Prop withHandle (opsional) bertipe boolean.
-}) => (
+}) => ( // Akhir daftar parameter; isi fungsi langsung mengembalikan JSX.
   // Elemen komponen Separator; atribut: className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
   <Separator
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
@@ -36,6 +36,7 @@ const ResizableHandle = ({ // Fungsi ResizableHandle didefinisikan sebagai arrow
     )}
     {...props}
   >
+    {/* {withHandle && (...)}: ikon pegangan hanya digambar bila withHandle true. */}
     {withHandle && (
       // Elemen HTML <div>; atribut: tanpa atribut tambahan.
       <div className="z-10 flex h-4 w-3 items-center justify-center rounded-sm border bg-border">

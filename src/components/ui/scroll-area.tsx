@@ -39,13 +39,14 @@ const ScrollBar = React.forwardRef< // Komponen ScrollBar dibungkus forwardRef a
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, orientation = "vertical", ...props }, ref) => ( // Fungsi render menerima className, orientation = "vertical", ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian ScrollAreaScrollbar dari Radix (ScrollAreaPrimitive); atribut: ref diteruskan dari forwardRef; orientation = arah horizontal atau vertikal; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // orientation diteruskan ke Radix: "vertical" (bawaan) atau "horizontal"; nilai yang sama memilih kelas ukuran batang gulir.
   <ScrollAreaPrimitive.ScrollAreaScrollbar
     ref={ref}
     orientation={orientation}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "flex touch-none select-none transition-colors", // Kelas Tailwind: tata letak flex atau grid, animasi buka-tutup (data-state dari Radix).
-      orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent p-[1px]",
-      orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent p-[1px]",
+      orientation === "vertical" && "h-full w-2.5 border-l border-l-transparent p-[1px]", // Kelas untuk batang tegak; && menghasilkan false (diabaikan cn) bila bukan vertical.
+      orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent p-[1px]", // Kelas untuk batang mendatar.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}

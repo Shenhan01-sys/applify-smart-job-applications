@@ -21,8 +21,10 @@ const PopoverContent = React.forwardRef< // Komponen PopoverContent dibungkus fo
   React.ElementRef<typeof PopoverPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => ( // Fungsi render menerima className, align = "center", sideOffset = 4, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal memindahkan panel ke body supaya tidak terpotong overflow induknya.
   <PopoverPrimitive.Portal>
     {/* Merender bagian Content dari Radix (PopoverPrimitive); atribut: ref diteruskan dari forwardRef; align = perataan terhadap pemicu; sideOffset = jarak (px) dari elemen pemicu; className digabung lewat cn(); sisa props pemanggil disebar ke elemen. */}
+    {/* align = perataan terhadap tombol pemicu (bawaan "center"); sideOffset = jarak dalam piksel dari pemicu (bawaan 4). */}
     <PopoverPrimitive.Content
       ref={ref}
       align={align}

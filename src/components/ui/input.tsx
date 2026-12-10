@@ -14,6 +14,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => { // Fungsi render menerima className, type, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <input>; atribut: type = jenis kontrol; className digabung lewat cn(); ref diteruskan dari forwardRef; sisa props pemanggil disebar ke elemen.
+      // type diteruskan ke <input> (text, email, password, file, dan seterusnya); ref memberi induk akses ke elemen, misalnya untuk focus().
       <input
         type={type}
         className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.

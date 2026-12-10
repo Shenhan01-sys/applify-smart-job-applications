@@ -20,6 +20,7 @@ const HoverCardContent = React.forwardRef< // Komponen HoverCardContent dibungku
   React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => ( // Fungsi render menerima className, align = "center", sideOffset = 4, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Content dari Radix (HoverCardPrimitive); atribut: ref diteruskan dari forwardRef; align = perataan terhadap pemicu; sideOffset = jarak (px) dari elemen pemicu; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // align = perataan terhadap pemicu (bawaan "center"); sideOffset = jarak dalam piksel dari pemicu (bawaan 4).
   <HoverCardPrimitive.Content
     ref={ref}
     align={align}

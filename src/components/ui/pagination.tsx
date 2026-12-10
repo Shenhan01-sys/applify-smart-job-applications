@@ -37,15 +37,16 @@ PaginationItem.displayName = "PaginationItem"; // Nama tampilan PaginationItem u
 
 type PaginationLinkProps = { // Tipe TypeScript PaginationLinkProps: hanya dipakai saat kompilasi, tidak ada di hasil JavaScript.
   isActive?: boolean; // Prop isActive (opsional) bertipe boolean.
-} & Pick<ButtonProps, "size"> &
+} & Pick<ButtonProps, "size"> & // Pick<ButtonProps, "size"> mengambil hanya field size dari props Button.
   React.ComponentProps<"a">; // Pewarisan tipe: props HTML bawaan elemen ditambah props khusus komponen.
 
 const PaginationLink = ({ className, isActive, size = "icon", ...props }: PaginationLinkProps) => ( // PaginationLink: komponen fungsi biasa (tanpa forwardRef karena tidak butuh ref); className digabung lewat cn() dan sisa props diteruskan.
   // Elemen HTML <a>; atribut: aria-current; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // aria-current="page" hanya dipasang pada halaman aktif (undefined = atribut tidak dibuat); {...props} membawa href dan onClick dari pemanggil.
   <a
     aria-current={isActive ? "page" : undefined}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
-      buttonVariants({
+      buttonVariants({ // buttonVariants() dari button.tsx mengembalikan string kelas tombol sesuai variant dan size.
         variant: isActive ? "outline" : "ghost", // Properti variant = isActive ? "outline" : "ghost".
         size, // Nilai size (ditulis dengan nama yang sama sebagai properti atau parameter).
       }),
@@ -59,8 +60,9 @@ PaginationLink.displayName = "PaginationLink"; // Nama tampilan PaginationLink u
 const PaginationPrevious = ({ // Fungsi PaginationPrevious didefinisikan sebagai arrow function.
   className, // className dari pemanggil diambil terpisah dari props lain supaya bisa digabung lewat cn().
   ...props // Sisa props (...props) dikumpulkan dan diteruskan ke elemen.
-}: React.ComponentProps<typeof PaginationLink>) => (
+}: React.ComponentProps<typeof PaginationLink>) => ( // Tipe props PaginationPrevious sama persis dengan PaginationLink (typeof komponen).
   // Elemen komponen PaginationLink; atribut: aria-label = nama untuk pembaca layar; size = pilihan ukuran; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // aria-label menjelaskan tombol ke pembaca layar; size="default" menimpa bawaan "icon" milik PaginationLink karena tombol ini berisi teks.
   <PaginationLink
     aria-label="Go to previous page"
     size="default"
@@ -77,6 +79,7 @@ PaginationPrevious.displayName = "PaginationPrevious"; // Nama tampilan Paginati
 
 const PaginationNext = ({ className, ...props }: React.ComponentProps<typeof PaginationLink>) => ( // PaginationNext: komponen fungsi biasa (tanpa forwardRef karena tidak butuh ref); className digabung lewat cn() dan sisa props diteruskan.
   // Elemen komponen PaginationLink; atribut: aria-label = nama untuk pembaca layar; size = pilihan ukuran; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // aria-label untuk pembaca layar; size="default" menimpa bawaan "icon" karena tombol berisi teks "Next".
   <PaginationLink
     aria-label="Go to next page"
     size="default"
@@ -93,6 +96,7 @@ PaginationNext.displayName = "PaginationNext"; // Nama tampilan PaginationNext u
 
 const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => ( // PaginationEllipsis: komponen fungsi biasa (tanpa forwardRef karena tidak butuh ref); className digabung lewat cn() dan sisa props diteruskan.
   // Elemen HTML <span>; atribut: className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // aria-hidden (tanpa nilai = true) menyembunyikan seluruh span titik-titik ini dari pembaca layar.
   <span
     aria-hidden
     className={cn("flex h-9 w-9 items-center justify-center", className)}

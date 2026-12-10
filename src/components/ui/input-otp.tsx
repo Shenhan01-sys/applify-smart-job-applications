@@ -17,6 +17,7 @@ const InputOTP = React.forwardRef< // Komponen InputOTP dibungkus forwardRef aga
   React.ComponentPropsWithoutRef<typeof OTPInput> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, containerClassName, ...props }, ref) => ( // Fungsi render menerima className, containerClassName, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Elemen komponen OTPInput; atribut: ref diteruskan dari forwardRef; containerClassName; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // containerClassName mengatur pembungkus (barisan kotak; memudar bila ada input disabled), sedangkan className mengatur input aslinya.
   <OTPInput
     ref={ref}
     containerClassName={cn(
@@ -42,7 +43,7 @@ const InputOTPSlot = React.forwardRef< // Komponen InputOTPSlot dibungkus forwar
   React.ComponentPropsWithoutRef<"div"> & { index: number } // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ index, className, ...props }, ref) => { // Fungsi render menerima index, className, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   const inputOTPContext = React.useContext(OTPInputContext); // Baca nilai konteks OTPInputContext ke inputOTPContext.
-  const { char, hasFakeCaret, isActive } = inputOTPContext.slots[index];
+  const { char, hasFakeCaret, isActive } = inputOTPContext.slots[index]; // Destructuring: ambil karakter, status kursor, dan status aktif untuk kotak ke-index dari context.
 
   return ( // Kembalikan JSX komponen.
     // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
@@ -50,13 +51,14 @@ const InputOTPSlot = React.forwardRef< // Komponen InputOTPSlot dibungkus forwar
       ref={ref}
       className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
         "relative flex h-9 w-9 items-center justify-center border-y border-r border-input text-sm shadow-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md", // Kelas Tailwind: posisi dan lapisan, tata letak flex atau grid, ukuran, warna dan tepi, tipografi, dan lainnya.
-        isActive && "z-10 ring-1 ring-ring",
+        isActive && "z-10 ring-1 ring-ring", // Kotak yang sedang aktif diberi cincin sorot.
         className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
       )}
       {...props}
     >
+      {/* Tampilkan karakter yang sudah diketik di kotak ini. */}
       {char}
-      {hasFakeCaret && (
+      {hasFakeCaret && ( // Gambar kursor tiruan hanya di kotak yang sedang menunggu ketikan.
         // Elemen HTML <div>; atribut: tanpa atribut tambahan.
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           {/* Elemen <div/> dalam satu baris; kelas: ukuran, warna dan tepi, animasi buka-tutup (data-state dari Radix). */}

@@ -75,7 +75,7 @@ const MenubarSubTrigger = React.forwardRef< // Komponen MenubarSubTrigger dibung
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground", // Kelas Tailwind: tata letak flex atau grid, jarak, warna dan tepi, tipografi, sudut dan bayangan, dan lainnya.
-      inset && "pl-8",
+      inset && "pl-8", // inset: beri ruang kiri agar sejajar dengan butir yang punya ikon.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}
@@ -108,8 +108,10 @@ const MenubarContent = React.forwardRef< // Komponen MenubarContent dibungkus fo
   React.ElementRef<typeof MenubarPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, align = "start", alignOffset = -4, sideOffset = 8, ...props }, ref) => ( // Fungsi render menerima className, align = "start", alignOffset = -4, sideOffset = 8, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender panel menu di body.
   <MenubarPrimitive.Portal>
     {/* Merender bagian Content dari Radix (MenubarPrimitive); atribut: ref diteruskan dari forwardRef; align = perataan terhadap pemicu; alignOffset; sideOffset = jarak (px) dari elemen pemicu; className digabung lewat cn(); sisa props pemanggil disebar ke elemen. */}
+    {/* align (bawaan "start"), alignOffset (bawaan -4) dan sideOffset (bawaan 8) mengatur posisi panel menu terhadap tombolnya, dalam piksel. */}
     <MenubarPrimitive.Content
       ref={ref}
       align={align}
@@ -136,7 +138,7 @@ const MenubarItem = React.forwardRef< // Komponen MenubarItem dibungkus forwardR
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50", // Kelas Tailwind: posisi dan lapisan, tata letak flex atau grid, jarak, warna dan tepi, tipografi, dan lainnya.
-      inset && "pl-8",
+      inset && "pl-8", // inset: ruang kiri tambahan.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}
@@ -149,6 +151,7 @@ const MenubarCheckboxItem = React.forwardRef< // Komponen MenubarCheckboxItem di
   React.ComponentPropsWithoutRef<typeof MenubarPrimitive.CheckboxItem> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, checked, ...props }, ref) => ( // Fungsi render menerima className, children, checked, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian CheckboxItem dari Radix (MenubarPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); checked = status centang; sisa props pemanggil disebar ke elemen.
+  // checked diteruskan ke Radix: true, false, atau "indeterminate"; tanda centang tampil sesuai nilai ini.
   <MenubarPrimitive.CheckboxItem
     ref={ref}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
@@ -160,6 +163,7 @@ const MenubarCheckboxItem = React.forwardRef< // Komponen MenubarCheckboxItem di
   >
     {/* Elemen HTML <span>; atribut: tanpa atribut tambahan. */}
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      {/* ItemIndicator hanya tampil bila kotak dicentang. */}
       <MenubarPrimitive.ItemIndicator>
         {/* Elemen <Check/> dalam satu baris; kelas: ukuran. */}
         <Check className="h-4 w-4" />
@@ -186,6 +190,7 @@ const MenubarRadioItem = React.forwardRef< // Komponen MenubarRadioItem dibungku
   >
     {/* Elemen HTML <span>; atribut: tanpa atribut tambahan. */}
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      {/* ItemIndicator hanya tampil bila pilihan radio ini terpilih. */}
       <MenubarPrimitive.ItemIndicator>
         {/* Elemen <Circle/> dalam satu baris; kelas: ukuran. */}
         <Circle className="h-4 w-4 fill-current" />
@@ -234,7 +239,7 @@ const MenubarShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanE
     />
   );
 };
-MenubarShortcut.displayname = "MenubarShortcut";
+MenubarShortcut.displayname = "MenubarShortcut"; // Temuan: ditulis displayname (n kecil), jadi React tidak memakainya; bawaan templat, kode tidak diubah.
 
 export { // Daftar ekspor: komponen di file ini diimpor halaman lain dari "@/components/ui/menubar".
   Menubar, // Ekspor Menubar dari file ini.

@@ -55,13 +55,16 @@ const NavigationMenuTrigger = React.forwardRef< // Komponen NavigationMenuTrigge
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, ...props }, ref) => ( // Fungsi render menerima className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Trigger dari Radix (NavigationMenuPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // navigationMenuTriggerStyle() memberi gaya tombol; kelas "group" memungkinkan ikon panah di dalamnya bereaksi pada status buka lewat group-data-[state=open].
   <NavigationMenuPrimitive.Trigger
     ref={ref}
     className={cn(navigationMenuTriggerStyle(), "group", className)}
     {...props}
   >
+    {/* Teks menu dari pemanggil; {" "} menambah satu spasi sebelum ikon. */}
     {children}{" "}
     {/* Elemen komponen ChevronDown; atribut: className digabung lewat cn(); aria-hidden. */}
+    {/* ikon panah berputar 180 derajat saat menu terbuka; aria-hidden karena hanya hiasan. */}
     <ChevronDown
       className="relative top-[1px] ml-1 h-3 w-3 transition duration-300 group-data-[state=open]:rotate-180"
       aria-hidden="true"

@@ -72,13 +72,15 @@ const SelectContent = React.forwardRef< // Komponen SelectContent dibungkus forw
   React.ElementRef<typeof SelectPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, children, position = "popper", ...props }, ref) => ( // Fungsi render menerima className, children, position = "popper", ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender daftar pilihan di body, di atas elemen lain.
   <SelectPrimitive.Portal>
     {/* Merender bagian Content dari Radix (SelectPrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); position; sisa props pemanggil disebar ke elemen. */}
+    {/* position diteruskan ke Radix: "popper" (bawaan di sini) menempelkan daftar di sekitar tombol seperti dropdown biasa. */}
     <SelectPrimitive.Content
       ref={ref}
       className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
         "relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-select-content-transform-origin)", // Kelas Tailwind: posisi dan lapisan, ukuran, warna dan tepi, sudut dan bayangan, animasi buka-tutup (data-state dari Radix), dan lainnya.
-        position === "popper" &&
+        position === "popper" && // Kelas geser 1 unit dipakai hanya pada mode popper.
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", // Kelas Tailwind: gaya Tailwind.
         className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
       )}
@@ -90,8 +92,8 @@ const SelectContent = React.forwardRef< // Komponen SelectContent dibungkus forw
       {/* Merender bagian Viewport dari Radix (SelectPrimitive); atribut: className digabung lewat cn(). */}
       <SelectPrimitive.Viewport
         className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
-          "p-1",
-          position === "popper" &&
+          "p-1", // Padding dalam daftar.
+          position === "popper" && // Pada mode popper, tinggi dan lebar mengikuti ukuran tombol pemicu.
             "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]", // Kelas Tailwind: ukuran.
         )}
       >
@@ -133,11 +135,13 @@ const SelectItem = React.forwardRef< // Komponen SelectItem dibungkus forwardRef
   >
     {/* Elemen HTML <span>; atribut: tanpa atribut tambahan. */}
     <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
+      {/* ItemIndicator hanya tampil bila butir ini terpilih. */}
       <SelectPrimitive.ItemIndicator>
         {/* Elemen <Check/> dalam satu baris; kelas: ukuran. */}
         <Check className="h-4 w-4" />
       </SelectPrimitive.ItemIndicator>
     </span>
+    {/* ItemText = teks butir; teks ini juga yang muncul di tombol Select setelah dipilih. */}
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
   </SelectPrimitive.Item>
 ));

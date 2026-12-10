@@ -16,13 +16,14 @@ const Separator = React.forwardRef< // Komponen Separator dibungkus forwardRef a
   React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, orientation = "horizontal", decorative = true, ...props }, ref) => ( // Fungsi render menerima className, orientation = "horizontal", decorative = true, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Root dari Radix (SeparatorPrimitive); atribut: ref diteruskan dari forwardRef; decorative; orientation = arah horizontal atau vertikal; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // decorative=true (bawaan) membuat garis diabaikan pembaca layar; orientation menentukan arah garis dan dipakai lagi di className.
   <SeparatorPrimitive.Root
     ref={ref}
     decorative={decorative}
     orientation={orientation}
     className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
       "shrink-0 bg-border", // Kelas Tailwind: warna dan tepi.
-      orientation === "horizontal" ? "h-[1px] w-full" : "h-full w-[1px]",
+      orientation === "horizontal" ? "h-[1px] w-full" : "h-full w-[1px]", // Ternary: garis datar (tinggi 1px, lebar penuh) bila horizontal, selain itu garis tegak.
       className, // className dari pemanggil ditaruh terakhir supaya menimpa kelas dasar.
     )}
     {...props}

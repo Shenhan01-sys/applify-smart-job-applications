@@ -16,6 +16,7 @@ const Progress = React.forwardRef< // Komponen Progress dibungkus forwardRef aga
     {...props}
   >
     {/* Merender bagian Indicator dari Radix (ProgressPrimitive); atribut: className digabung lewat cn(); style. */}
+    {/* style translateX: indikator selebar penuh digeser ke kiri sebesar (100 - value) persen, jadi value=30 berarti hanya 30% yang terlihat; (value || 0) membuat nilai kosong dianggap 0. Kalau diubah: tanda minus dihapus, indikator bergeser ke kanan. */}
     <ProgressPrimitive.Indicator
       className="h-full w-full flex-1 bg-primary transition-all"
       style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
