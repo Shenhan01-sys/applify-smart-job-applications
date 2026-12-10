@@ -75,6 +75,7 @@ export function RateLimitStatus() {
   // Early return pertama: saat sedang memuat, kembalikan skeleton (kotak abu `animate-pulse`) supaya tata letak tidak melompat.
   if (loading) {
     return ( // keadaan memuat: kerangka abu berdenyut
+      // Kartu.
       <Card>
         {/* Isi kerangka. */}
         <CardContent className="py-6">
@@ -93,6 +94,7 @@ export function RateLimitStatus() {
   // Early return kedua: tidak ada data (gagal dimuat atau belum dimuat) -> pesan "Rate limit data unavailable".
   if (!limits) {
     return ( // data tidak ada: tampilkan pesan
+      // Kartu.
       <Card>
         {/* Isi kartu pesan. */}
         <CardContent className="py-6 text-center text-gray-500">
@@ -118,6 +120,7 @@ export function RateLimitStatus() {
   // dua kolom ikon (jumlah sisa dan "Resets at midnight", teks tetap, tidak dihitung dari data); lalu bagian "Platform Limits" bila `limits.platforms` ada: `Object.entries(...)`
   // mengubah objek {nama: data} menjadi array pasangan [nama, data] untuk di-`.map`, tiap baris menampilkan sisa/batas "req/hr". `data?.remaining || 0` = optional chaining dengan nilai bawaan 0.
   return (
+    // Kartu.
     <Card>
       {/* Kepala kartu. */}
       <CardHeader>
@@ -170,6 +173,7 @@ export function RateLimitStatus() {
 
         {/* Batas per platform, hanya bila ada. */}
         {limits.platforms && (
+          // Wadah (kelas Tailwind).
           <div className="border-t pt-3">
             {/* Judul bagian. */}
             <p className="text-sm font-medium mb-2">Platform Limits:</p>
@@ -177,11 +181,13 @@ export function RateLimitStatus() {
             <div className="space-y-1">
               {/* Satu baris per platform dari objek limits.platforms. */}
               {Object.entries(limits.platforms).map(([platform, data]: [string, any]) => (
+                // Wadah (key unik untuk React; kelas Tailwind).
                 <div key={platform} className="flex justify-between text-xs">
                   {/* Nama platform. */}
                   <span className="capitalize text-gray-600">{platform}</span>
                   {/* Sisa per batas permintaan per jam. */}
                   <span className="font-mono">
+                    {/* Sisa per batas per jam untuk platform ini. */}
                     {data?.remaining || 0} / {data?.limit || 0} req/hr
                   </span>
                 </div>

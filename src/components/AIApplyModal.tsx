@@ -109,6 +109,7 @@ import {
   getPendingApprovalFor, // mencari persetujuan pending milik satu draf
   requestApprovalForDraft, // mengajukan draf ke antrean persetujuan
   syncPendingApprovalCoverLetter, // menyamakan surat di antrean dengan surat yang disunting
+// Akhir impor dari "@/services/approvalService".
 } from "@/services/approvalService";
 // Service profil: `getSummary(userId)` menghitung isi profil (nama, jabatan, jumlah skill / pengalaman / pendidikan)
 // lewat beberapa query Supabase paralel. Dipakai checkProfile.
@@ -171,6 +172,7 @@ import {
   needsAttention, // apakah satu jawaban perlu dicek
   normalizeAnswers, // merapikan kolom answers (jsonb) dari server
   type ApprovalAnswer, // tipe satu jawaban formulir
+// Akhir impor dari "@/lib/answerReview".
 } from "@/lib/answerReview";
 // sonner: pustaka notifikasi toast (kotak pesan singkat yang hilang sendiri). `toast.success / info / warning / error`
 // ~ flash message di Laravel.
@@ -193,6 +195,7 @@ import {
   Eye, // ikon mata: tab Saran Skill CV
   AlertTriangle, // segitiga peringatan: kotak galat dan peringatan
   UserCog, // ikon pengguna berpengaturan: ajakan melengkapi profil
+// Akhir impor dari "lucide-react".
 } from "lucide-react";
 
 /**
@@ -384,6 +387,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     coverLetter: string; // isi surat lamaran
     optimizedCV: Record<string, any>; // CV hasil optimasi (disimpan, tidak dibaca tampilan ini)
     aiNotes: string; // catatan strategi AI
+  // Akhir tipe state: objek atau null.
   } | null>(null);
   // Daftar skill mentah dari draf (kolom tailored_skills). `unknown` = tipe paling aman: nilainya wajib dicek dulu
   // sebelum dipakai (di sini dicek oleh highlightedSkills).
@@ -857,6 +861,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   const persistPendingEdit = async () => {
     // Tiga syarat sekaligus: ada draf, surat di layar tidak kosong, dan berbeda dari surat tersimpan.
     if (application && editedCoverLetter && editedCoverLetter !== application.cover_letter) {
+      // Simpan surat hasil suntingan ke lamaran di server.
       await aiApplicationService.updateCoverLetter(application.id, editedCoverLetter);
       await syncPendingApprovalCoverLetter(approvalId, editedCoverLetter);
       setApplication({ ...application, cover_letter: editedCoverLetter }); // perbarui state draf
@@ -982,6 +987,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     { key: "cover", label: "Surat Lamaran", icon: FileText }, // tab pertama: isi surat lamaran
     { key: "cv", label: "Saran Skill CV", icon: Eye }, // tab kedua: skill yang disarankan untuk CV
     { key: "strategy", label: "Strategi AI", icon: Zap }, // tab ketiga: catatan strategi AI
+  // as const: daftar tetap read-only.
   ] as const;
 
   // ATURAN TAMPIL YANG SERING DITANYA (kondisi di JSX di bawah)
@@ -1087,6 +1093,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {/* Teks penjelasan kuota habis. */}
               <span>
+                {/* Pesan kuota draf bulan ini habis beserta pemakaiannya. */}
                 Kuota draf bulan ini sudah habis ({quota.used} dari {quota.quota} terpakai). Kuota dihitung per bulan dan akan
                 direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan memeriksa lamaran yang sudah ada.
               </span>
@@ -1113,6 +1120,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0] mb-3" aria-hidden="true" />
                 {/* Teks tetap yang dibacakan pembaca layar. */}
                 <p className="text-sm text-muted-foreground">
+                  {/* Teks: paket AI sedang menulis lamaran. */}
                   {planLabel} sedang menulis lamaranmu...
                 </p>
               </div>
@@ -1137,11 +1145,16 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">{error}</div>
               {/* Tombol Coba lagi: memanggil generate, mati bila canApply false. */}
               <button
+                // Jenis button (bukan submit form).
                 type="button"
+                // Saat diklik: generate.
                 onClick={generate}
+                // Mati bila: !canApply.
                 disabled={!canApply}
+                // Kelas tampilan (Tailwind CSS).
                 className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold disabled:opacity-60"
               >
+                {/* Teks tombol Coba lagi. */}
                 Coba lagi
               </button>
             </div>
@@ -1158,10 +1171,12 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
             <div className="space-y-3">
               {/* Kotak galat; draf baru diblokir agar kuota tidak terpakai untuk draf kedua. */}
               <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+                {/* Pesan draf yang sudah ada; draf baru tidak dibuat agar kuota tidak terpakai dua kali. */}
                 {existing.message} Draf baru belum dibuat, supaya kuota tidak terpakai untuk draf kedua.
               </div>
               {/* Tombol Coba lagi: memanggil loadExistingDraft. */}
               <button type="button" onClick={loadExistingDraft} className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold">
+                {/* Teks tombol Coba lagi. */}
                 Coba lagi
               </button>
             </div>
@@ -1179,6 +1194,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 <h3 className="font-bold text-lg">Buat draf lamaran dengan AI</h3>
                 {/* Penjelasan fitur dengan nama posisi dan perusahaan. */}
                 <p className="text-sm text-muted-foreground mt-1">
+                  {/* Penjelasan: AI menulis surat yang dioptimalkan untuk sistem seleksi (ATS). */}
                   {planLabel} akan menulis surat lamaran yang dioptimalkan untuk sistem seleksi (ATS)
                   dan menganalisis kecocokanmu untuk <b>{jobTitle}</b> di <b>{company}</b>.
                 </p>
@@ -1217,6 +1233,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                   </p>
                   {/* Penjelasan: kuota belum dipakai. */}
                   <p className="mt-1 text-sm text-amber-900">
+                    {/* Peringatan profil kosong: draf sia-sia dan kuota terbuang; kuota belum dipakai. */}
                     AI memakai profilmu untuk menulis lamaran. Dengan profil yang masih kosong, drafnya akan sia-sia dan kuotamu terbuang. Kuotamu belum dipakai.
                   </p>
                   {/* Daftar kekurangan. */}
@@ -1233,6 +1250,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     </Link>
                     {/* Tombol periksa lagi: memanggil checkProfile. */}
                     <button type="button" onClick={checkProfile} className="min-h-11 rounded-xl border-2 border-amber-400 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100">
+                      {/* Teks tombol periksa lagi setelah profil dilengkapi. */}
                       Sudah kulengkapi, periksa lagi
                     </button>
                   </div>
@@ -1266,14 +1284,19 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               {quotaError && !quota && (
                 // Tombol Muat kuota lagi: memanggil loadQuota.
                 <button type="button" onClick={loadQuota} className="min-h-11 rounded-lg border-2 border-[#999999] px-4 text-sm font-medium hover:border-[#0A5BE0]">
+                  {/* Teks tombol muat kuota lagi. */}
                   Muat kuota lagi
                 </button>
               )}
               {/* Tombol utama Buat draf dengan AI: memanggil generate; mati bila canApply false. */}
               <button
+                // Jenis button (bukan submit form).
                 type="button"
+                // Saat diklik: generate.
                 onClick={generate}
+                // Mati bila: !canApply.
                 disabled={!canApply}
+                // Kelas tampilan (Tailwind CSS).
                 className="min-h-12 px-6 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 flex items-center gap-2"
               >
                 {/* Ikon kilau. */}
@@ -1285,6 +1308,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     ? "Kuota bulan ini habis" // kuota habis
                     : !profileOk // lalu
                       ? "Lengkapi profil dulu" // profil belum lengkap
+                      // Teks tombol: buat draf dengan AI memakai 1 kuota.
                       : "Buat draf dengan AI (pakai 1 kuota)"}
               </button>
             </div>
@@ -1299,6 +1323,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                   <p className="font-semibold">Kamu sudah punya draf untuk lowongan ini</p>
                   {/* Keterangan tanggal dan status draf. */}
                   <p className="mt-1 text-muted-foreground">
+                    {/* Tanggal pembuatan draf yang ada dalam format Indonesia. */}
                     Dibuat {new Date(application.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })},
                     status {applicationStatusLabel(application.status)}. Draf yang ada ditampilkan di sini dan kuota tidak terpakai.
                   </p>
@@ -1310,10 +1335,14 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                   {canApply && canStartNewDraft(application.status) && !confirmNewDraft && (
                     // Tombol Buat draf baru (pakai 1 kuota); onClick membuka konfirmasi.
                     <button
+                      // Jenis button (bukan submit form).
                       type="button"
+                      // Saat diklik: () => setConfirmNewDraft(true).
                       onClick={() => setConfirmNewDraft(true)}
+                      // Kelas tampilan (Tailwind CSS).
                       className="mt-3 min-h-11 rounded-lg border-2 border-[#0A5BE0] px-4 text-sm font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/5"
                     >
+                      {/* Teks tombol: buat draf baru memakai 1 kuota. */}
                       Buat draf baru (pakai 1 kuota)
                     </button>
                   )}
@@ -1323,16 +1352,19 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     <div role="alert" className="mt-3 rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-amber-900">
                       {/* Pertanyaan konfirmasi. */}
                       <p>
+                        {/* Konfirmasi: draf baru memakai 1 kuota, draf lama tetap tersimpan. */}
                         Draf baru memakai 1 kuota (sisa {quotaText}). Draf yang lama tetap tersimpan di menu Lamaran. Lanjutkan?
                       </p>
                       {/* Baris tombol konfirmasi. */}
                       <div className="mt-2 flex flex-wrap gap-2">
                         {/* Tombol Ya: memanggil generate. */}
                         <button type="button" onClick={generate} className="min-h-11 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white">
+                          {/* Teks tombol konfirmasi. */}
                           Ya, buat draf baru
                         </button>
                         {/* Tombol Batal: menutup konfirmasi. */}
                         <button type="button" onClick={() => setConfirmNewDraft(false)} className="min-h-11 rounded-lg border-2 border-amber-400 px-4 text-sm font-semibold">
+                          {/* Teks tombol Batal. */}
                           Batal
                         </button>
                       </div>
@@ -1343,18 +1375,26 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
               {/* Where this letter is in the human-in-the-loop flow */}
               <HitlTrack
+                // Tahap gerbang persetujuan pada jalur HITL.
                 stage="gate"
+                // Keterangan jalur, tergantung keadaan:
                 caption={
+                  // Bila tidak bisa diedit (sudah berstatus lanjut):
                   !editable
+                    // Pesan: tidak diajukan ke persetujuan lagi.
                     ? `Lamaran ini sudah berstatus "${applicationStatusLabel(application.status)}", jadi tidak diajukan ke persetujuan lagi.`
+                    // Bila sudah ada persetujuan:
                     : approvalId
+                      // Pesan: menunggu persetujuan; tanpa persetujuan agen tidak mengirim.
                       ? `Menunggu persetujuanmu di halaman Persetujuan (berlaku ${APPROVAL_VALID_TEXT}). Tanpa persetujuan, agen tidak akan mengirim.`
+                      // Kalau belum diajukan: draf siap untuk ditinjau.
                       : "Draf siap. Tinjau dan edit bila perlu, lalu ajukan ke persetujuan."
                 }
               />
 
               {/* Kotak Jalur lamaran: kuning bila hanya bisa manual, biru selain itu. */}
               <div
+                // Kelas tampilan (Tailwind CSS).
                 className={`rounded-xl border p-3 text-xs ${
                   channelInfo.manualOnly
                     ? "border-amber-300 bg-amber-50 text-amber-900"
@@ -1374,17 +1414,23 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                       {/* Teks dipilih menurut kasus: portal login atau ATS rawan CAPTCHA. */}
                       {needsLoginExtension
                         ? "Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan." // kasus portal login
+                        // Pesan: pasang atau sambungkan ekstensi dahulu.
                         : "Belum memasang atau menyambungkan ekstensi? Lakukan dulu di bawah ini."}
                     </p>
                     {/* Tautan Sambungkan ekstensi: ke pengaturan, dengan hash ekstensi (lihat penanda STATUS di bawah). */}
                     {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFromApply.test.ts) | E2E BELUM */}
                     {/* Jalan langsung ke pemasangan ekstensi dari alur Lamar (dulu hanya lewat banner /jobs yang bisa ditutup). */}
                     <Link
+                      // Tujuan tautan: "/settings".
                       to="/settings"
                       hash="ekstensi"
+                      // Parameter pencarian: asal dari halaman persetujuan bila ada.
                       search={approvalId ? { dari: "persetujuan" } : {}}
+                      // Saat diklik: onClose.
                       onClick={onClose}
+                      // Penanda untuk tes otomatis.
                       data-testid="apply-connect-extension"
+                      // Kelas tampilan (Tailwind CSS).
                       className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0]/30 bg-white px-3 text-sm font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
                     >
                       {/* Teks tautan dan ikon panah. */}
@@ -1394,12 +1440,18 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     {!needsLoginExtension && safeExternalHref(jobData?.external_url) && (
                       // Tautan Buka lowongan di situsnya (tab baru, rel aman).
                       <a
+                        // Tujuan tautan: safeExternalHref(jobData?.external_url) ?? undefined.
                         href={safeExternalHref(jobData?.external_url) ?? undefined}
+                        // Buka di tab baru.
+                        // Keamanan tautan keluar (tanpa akses ke jendela asal).
                         target="_blank"
                         rel="noopener noreferrer"
+                        // Penanda untuk tes otomatis.
                         data-testid="apply-open-job-site"
+                        // Kelas tampilan (Tailwind CSS).
                         className="mt-2 ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-[#0A5BE0] underline underline-offset-2"
                       >
+                        {/* Teks tautan buka lowongan di situsnya. */}
                         Buka lowongan di situsnya
                       </a>
                     )}
@@ -1424,7 +1476,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     {/* Kalimat ringkasan bergantung hasil countNeedingAttention. */}
                     {countNeedingAttention(preparedAnswers) > 0
                       ? `${countNeedingAttention(preparedAnswers)} dari ${preparedAnswers.length} perlu dicek. ` // ada jawaban perlu dicek: sebut jumlahnya
+                      // Teks bila semua jawaban berkeyakinan tinggi.
                       : "Semua berkeyakinan tinggi. "}
+                    {/* Ajakan meninjau lengkap di halaman Persetujuan sebelum menyetujui. */}
                     Tinjau lengkapnya di halaman Persetujuan sebelum menyetujui.
                   </p>
                   {/* Daftar jawaban. */}
@@ -1437,8 +1491,11 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                       return (
                         // Satu baris jawaban; warna oranye bila perlu perhatian.
                         <li
+                          // key unik penanda elemen daftar untuk React.
                           key={i}
+                          // Penanda tingkat keyakinan jawaban.
                           data-confidence={confidenceLevel(a.confidence)}
+                          // Kelas tampilan (Tailwind CSS).
                           className={`flex items-start justify-between gap-3 rounded-lg px-3 py-2 text-xs ${
                             attention ? "bg-[#D9741A]/10 border border-[#D9741A]/40" : "bg-[#F5F5F5]"
                           }`}
@@ -1484,12 +1541,14 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 <span className="inline-flex items-center gap-1">
                   {/* Ikon robot. */}
                   <Bot className="h-3 w-3" aria-hidden="true" />
+                  {/* Teks nama model AI. */}
                   Model: {modelName}
                 </span>
                 {/* Kanan: sisa kuota. */}
                 <span className="inline-flex items-center gap-1">
                   {/* Ikon jam. */}
                   <Clock className="h-3 w-3" aria-hidden="true" />
+                  {/* Teks sisa kuota. */}
                   Sisa kuota: {quotaText}
                 </span>
               </div>
@@ -1544,13 +1603,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 {tabs.map((tab) => (
                   // Tombol tab: aria-selected menandai tab aktif; onClick mengganti activeTab.
                   <button
+                    // key unik penanda elemen daftar untuk React.
                     key={tab.key}
+                    // Jenis button (bukan submit form).
                     type="button"
+                    // Atribut aksesibilitas untuk pembaca layar.
                     role="tab"
+                    // ID elemen (dipakai label atau aria).
                     id={`apply-tab-${tab.key}`}
+                    // Atribut aksesibilitas untuk pembaca layar.
                     aria-selected={activeTab === tab.key}
+                    // Atribut aksesibilitas untuk pembaca layar.
                     aria-controls={`apply-panel-${tab.key}`}
+                    // Saat diklik: () => setActiveTab(tab.key).
                     onClick={() => setActiveTab(tab.key)}
+                    // Kelas tampilan (Tailwind CSS).
                     className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition ${
                       activeTab === tab.key
                         ? "border-[#0A5BE0] text-[#0A5BE0]"
@@ -1578,14 +1645,18 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                       <span className="text-sm font-medium flex items-center gap-1.5">
                         {/* Ikon robot. */}
                         <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
+                        {/* Judul surat lamaran dari AI. */}
                         Surat lamaran dari AI
                       </span>
                       {/* Kelompok tombol Sunting dan Tulis ulang. */}
                       <div className="flex gap-2">
                         {/* Tombol Sunting atau Batal: membalik mode sunting. */}
                         <button
+                          // Jenis button (bukan submit form).
                           type="button"
+                          // Saat diklik: isEditing ? handleCancelEdit : () => setIsEditing(true).
                           onClick={isEditing ? handleCancelEdit : () => setIsEditing(true)}
+                          // Kelas tampilan (Tailwind CSS).
                           className="min-h-11 px-3 rounded-lg border border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition flex items-center gap-1"
                         >
                           {/* Ikon pensil. */}
@@ -1595,13 +1666,18 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         </button>
                         {/* Tombol Tulis ulang (gratis): memanggil regenerate; mati saat berjalan. */}
                         <button
+                          // Jenis button (bukan submit form).
                           type="button"
+                          // Saat diklik: regenerate.
                           onClick={regenerate}
+                          // Mati bila: regenerating.
                           disabled={regenerating}
+                          // Kelas tampilan (Tailwind CSS).
                           className="min-h-11 px-3 rounded-lg bg-[#0A5BE0]/10 text-[#0A5BE0] text-sm font-medium hover:bg-[#0A5BE0]/20 transition flex items-center gap-1 disabled:opacity-60"
                         >
                           {/* Ikon: spinner saat berjalan, selain itu ikon kilau. */}
                           {regenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {/* Teks tombol tulis ulang (gratis). */}
                           Tulis ulang (gratis)
                         </button>
                       </div>
@@ -1616,19 +1692,28 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         <div className="flex flex-wrap gap-2">
                           {/* Tombol Ya: langsung menjalankan performRegenerate. */}
                           <button
+                            // Jenis button (bukan submit form).
                             type="button"
+                            // Saat diklik: () => { void performRegenerate(); }.
                             onClick={() => { void performRegenerate(); }}
+                            // Mati bila: regenerating.
                             disabled={regenerating}
+                            // Kelas tampilan (Tailwind CSS).
                             className="min-h-10 rounded-lg bg-[#0A5BE0] px-3 font-semibold text-white hover:opacity-90 disabled:opacity-60"
                           >
+                            {/* Teks tombol konfirmasi tulis ulang. */}
                             Ya, tulis ulang
                           </button>
                           {/* Tombol Batal: menutup konfirmasi. */}
                           <button
+                            // Jenis button (bukan submit form).
                             type="button"
+                            // Saat diklik: () => setConfirmRewrite(false).
                             onClick={() => setConfirmRewrite(false)}
+                            // Kelas tampilan (Tailwind CSS).
                             className="min-h-10 rounded-lg border border-amber-400 bg-white px-3 font-semibold text-amber-950 hover:bg-amber-100"
                           >
+                            {/* Teks tombol Batal. */}
                             Batal
                           </button>
                         </div>
@@ -1642,17 +1727,25 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         <label htmlFor="apply-cover-edit" className="sr-only">Isi surat lamaran</label>
                         {/* Kolom teks: nilai dari editedCoverLetter, onChange memperbarui state. */}
                         <textarea
+                          // ID elemen (dipakai label atau aria).
                           id="apply-cover-edit"
+                          // Nilai terkendali dari state: editedCoverLetter.
                           value={editedCoverLetter}
+                          // Saat isian berubah: (e) => setEditedCoverLetter(e.target.value).
                           onChange={(e) => setEditedCoverLetter(e.target.value)}
+                          // Kelas tampilan (Tailwind CSS).
                           className="w-full h-64 p-4 rounded-xl border-2 border-[#999999] text-base md:text-sm resize-none focus:outline-none focus:border-[#0A5BE0]"
                         />
                         {/* Tombol Simpan Perubahan: memanggil handleSaveEdit. */}
                         <button
+                          // Jenis button (bukan submit form).
                           type="button"
+                          // Saat diklik: handleSaveEdit.
                           onClick={handleSaveEdit}
+                          // Kelas tampilan (Tailwind CSS).
                           className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition"
                         >
+                          {/* Teks tombol Simpan Perubahan. */}
                           Simpan Perubahan
                         </button>
                       </div>
@@ -1679,6 +1772,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Skill yang Disorot</h4>
                         {/* Penjelasan: saran untuk CV, bukan berkas PDF. */}
                         <p className="mb-3 text-xs text-muted-foreground">
+                          {/* Penjelasan: saran skill dan kata kunci untuk CV, bukan berkas PDF baru. */}
                           Ini daftar skill dan kata kunci dari profilmu yang paling cocok dengan lowongan ini, sebagai saran untuk CV. Bukan berkas PDF baru.
                         </p>
                         {/* Daftar skill. */}
@@ -1710,6 +1804,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     {formatModelUsed(modelUsed) && (
                       // Paragraf info model.
                       <p className="text-xs text-muted-foreground">
+                        {/* Teks model yang menulis draf beserta paket. */}
                         Model yang menulis draf: <b>{formatModelUsed(modelUsed)}</b> ({planLabel})
                       </p>
                     )}
@@ -1792,8 +1887,11 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
           <div className="flex flex-wrap items-center gap-3">
             {/* Tombol Tutup: memanggil onClose; label bergantung ada draf atau tidak. */}
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: onClose.
               onClick={onClose}
+              // Kelas tampilan (Tailwind CSS).
               className="min-h-11 px-5 rounded-xl border-2 border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition"
             >
               {/* Teks tombol. */}
@@ -1804,6 +1902,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewDeepLink.test.ts, e2e approvals-deeplink.spec) | E2E BELUM
               // Langsung membuka layar periksa draf ini di Persetujuan (bukan hanya halaman daftarnya).
               <Link
+                // Tujuan tautan: "/approvals".
                 to="/approvals"
                 search={{ periksa: approvalId }}
                 onClick={onClose}
@@ -1811,6 +1910,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               >
                 {/* Ikon perisai. */}
                 <ShieldCheck className="h-4 w-4 text-[#D2F801]" aria-hidden="true" />
+                {/* Teks tautan Periksa sekarang. */}
                 Periksa sekarang
                 {/* Ikon panah. */}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1818,10 +1918,15 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
             ) : editable && ( // belum diajukan dan draf masih bisa diajukan
               // Tombol Ajukan ke Persetujuan: memanggil handleRequestApproval; mati saat requesting; aria-describedby menunjuk ke kotak galat bila ada.
               <button
+                // Jenis button (bukan submit form).
                 type="button"
+                // Saat diklik: handleRequestApproval.
                 onClick={handleRequestApproval}
+                // Mati bila: requesting.
                 disabled={requesting}
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-describedby={approvalError ? "apply-approval-error" : undefined}
+                // Kelas tampilan (Tailwind CSS).
                 className="flex-1 min-h-11 rounded-xl bg-[#16150F] text-white text-sm font-semibold hover:-translate-y-0.5 hover:shadow-lg transition disabled:opacity-60 disabled:hover:translate-y-0 flex items-center justify-center gap-2"
               >
                 {/* Ikon: spinner saat mengajukan, selain itu perisai. */}
@@ -1848,16 +1953,24 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 <> Tombol{" "}
                   {/* Tombol kecil Isi Formulir Saja: memanggil handleAutoApply; mati saat mengantre. */}
                   <button
+                    // Jenis button (bukan submit form).
                     type="button"
+                    // Saat diklik: handleAutoApply.
                     onClick={handleAutoApply}
+                    // Mati bila: enqueuing.
                     disabled={enqueuing}
+                    // Tooltip: agen mengisi formulir lalu berhenti sebelum tombol kirim.
                     title="Agen membuka formulir lowongan dan mengisinya, lalu berhenti sebelum tombol kirim."
+                    // Kelas tampilan (Tailwind CSS).
                     className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#0A5BE0] underline underline-offset-2 disabled:opacity-60"
                   >
                     {/* Spinner kecil saat mengantre. */}
                     {enqueuing && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
+                    {/* Teks tombol Isi Formulir Saja. */}
                     Isi Formulir Saja
+                  {/* Akhir tombol dan spasi. */}
                   </button>{" "}
+                  {/* Penjelasan: hanya mengisi formulir di server tanpa mengirim. */}
                   hanya mengisi formulir di server lalu berhenti sebelum mengirim, untuk melihat hasil isiannya (pantau di Antrean Agen).</>
               )}
             </p>

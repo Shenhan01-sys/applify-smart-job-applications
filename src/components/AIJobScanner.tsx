@@ -95,6 +95,7 @@ import {
   SCAN_PROGRESS_STARTED, // persen saat pencarian dimulai
   settleScanStages, // menutup log dengan satu kalimat hasil
   type ScanStage, // tipe satu baris log
+// Akhir impor dari scanStages.
 } from '@/lib/scanStages'
 // Teks tetap untuk kotak petunjuk "Pencarian belum tahu apa yang dicari" (src/lib/searchReadiness.ts): judul, kalimat,
 // dan teks dua tautan (ke Pengaturan Agen dan ke Profil).
@@ -103,6 +104,7 @@ import {
   SEARCH_INPUT_HINT_SETTINGS_LINK, // teks tautan ke Pengaturan Agen
   SEARCH_INPUT_HINT_TEXT, // isi petunjuk
   SEARCH_INPUT_HINT_TITLE, // judul petunjuk
+// Akhir impor dari searchReadiness.
 } from '@/lib/searchReadiness'
 // Membaca Pengaturan Agen (kata kunci dan lokasi tersimpan) serta current_title di tabel profiles dengan sesi pengguna,
 // lalu mengembalikan { inputMissing, savedLocation, savedKeywords }. Bila ada yang gagal dibaca, hasilnya nilai netral
@@ -205,9 +207,11 @@ const DEFAULT_PLATFORMS = ['dealls', 'greenhouse', 'lever', 'ashby', 'smartrecru
 export function AIJobScanner({
   onComplete, // dipanggil dengan hasil pencarian agar halaman Lowongan menampilkan kartu
   onScanningChange, // opsional: memberi tahu induk saat pencarian mulai dan berakhir
+// Penutup destruktur parameter; lanjut ke tipe props.
 }: {
   onComplete: (found: ScanFound) => void // tipe callback: menerima ScanFound
   onScanningChange?: (scanning: boolean) => void // tipe callback: menerima true atau false
+// Penutup tipe props dan awal isi fungsi.
 }) {
   // Blok state. `isScanning` = true selama startScan berjalan (mengunci input dan menampilkan "Batalkan").
   const [isScanning, setIsScanning] = useState(false)
@@ -283,6 +287,7 @@ export function AIJobScanner({
   useEffect(() => {
     if (waitingSince === null) return // tidak sedang menunggu: tidak perlu timer
     setElapsed(0) // mulai dari nol
+    // Tiap 1000 ms hitung detik berlalu dari waktu mulai (selisih jam, bukan hitungan tick).
     const timer = setInterval(() => setElapsed(Math.floor((Date.now() - waitingSince) / 1000)), 1000)
     return () => clearInterval(timer) // cleanup: hentikan timer
   // Dependensi [waitingSince]: efek jalan ulang bila waktu mulai berubah.
@@ -294,6 +299,7 @@ export function AIJobScanner({
   // tipenya diambil dari properti `type` milik ScanStage (indexed access type).
   const addStage = useCallback((message: string, type: ScanStage['type'] = 'info') => {
     setStages((prev) => appendScanStage(prev, message, type)) // tambahkan satu baris ke log memakai nilai terbaru (prev)
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, [])
 
   // Mengakhiri pencarian dengan satu kalimat hasil: baris kemajuan dibuang, yang tersisa kalimat hasil dan galat per situs.
@@ -301,6 +307,7 @@ export function AIJobScanner({
   // Pencarian berakhir: baris kemajuan ("Menghubungi 9 situs...") dibuang, tersisa kalimat hasil dan galat per situs.
   const settleStage = useCallback((message: string, type: ScanStage['type']) => {
     setStages((prev) => settleScanStages(prev, message, type)) // tutup log dengan kalimat hasil
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, [])
 
   // Mencentang atau membatalkan satu situs: bila id sudah ada di daftar, dibuang lewat filter; bila belum, ditambah lewat
@@ -362,6 +369,7 @@ export function AIJobScanner({
     setIsScanning(true)
     onScanningChange?.(true) // beri tahu induk: pencarian mulai
     setProgress(0) // bilah kemajuan dari nol
+    // Kosongkan log tahap.
     setStages([])
     setHints([])
     setUsedKeywords(null) // kosongkan kata kunci lama
@@ -387,6 +395,7 @@ export function AIJobScanner({
         // yang disebar objek kosong `{}` sehingga properti itu tidak ada sama sekali. Backend lalu memakai urutan cadangannya:
         // kata kunci di Pengaturan Agen, lalu jabatan dan skill profil. Opsi kedua `{ signal }` menghubungkan pembatalan.
         searched = await searchJobs(
+          // Opsi pertama: kriteria pencarian.
           {
             platforms: selectedPlatforms, // situs yang dicentang
             ...(kw ? { keywords: kw } : {}), // kata kunci hanya bila diisi
@@ -443,6 +452,7 @@ export function AIJobScanner({
       if (failed) {
         // Penyebab sudah ditampilkan sebagai toast oleh useJobSearch; jangan menulis "tidak ada lowongan" untuk permintaan yang gagal.
         if (searched.code === 'keywords_required') setInputMissing(true)
+        // Tulis galat ke log: pesan dari pencarian, atau teks cadangan.
         settleStage(searched.message ?? 'Pencarian gagal. Periksa koneksi lalu coba lagi.', 'error')
         setProgress(finalScanProgress('failed'))
         setIsScanning(false)
@@ -490,6 +500,7 @@ export function AIJobScanner({
       // Blok finally di bawah selalu jalan. Controller hanya dikosongkan bila masih milik pencarian ini (bila pengguna sudah
       // memulai pencarian baru, abortRef sudah menunjuk controller yang lain dan tidak boleh dihapus).
     } finally {
+      // Kosongkan controller hanya bila masih milik pencarian ini.
       if (abortRef.current === controller) abortRef.current = null
       setIsScanning(false) // buka kembali input
       onScanningChange?.(false) // beri tahu induk: pencarian berakhir
@@ -544,6 +555,7 @@ export function AIJobScanner({
           </div>
           {/* Deskripsi panel. */}
           <p className="text-sm text-muted-foreground">
+            {/* Teks penjelas pencarian dari beberapa platform sekaligus. */}
             Cari lowongan dari Dealls dan papan karier perusahaan (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Breezy HR) sekaligus. Hasil diurutkan menurut kecocokan dengan skill di Profil Saya, jadi isi skill dulu supaya urutannya tepat.
           </p>
         </div>
@@ -551,8 +563,11 @@ export function AIJobScanner({
         <div className="flex flex-wrap items-center gap-2">
           {/* Tombol Cari Sekarang: onClick memanggil startScan; mati saat mencari atau bila tidak ada situs dipilih. */}
           <Button
+            // Saat diklik: startScan.
             onClick={startScan}
+            // Mati bila: isScanning || selectedPlatforms.length === 0.
             disabled={isScanning || selectedPlatforms.length === 0}
+            // Kelas tampilan (Tailwind CSS).
             className="inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-xl bg-[#0A5BE0] text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {/* Ikon: spinner saat mencari, selain itu ikon radar. */}
@@ -570,14 +585,20 @@ export function AIJobScanner({
           {isScanning && (
             // Tombol Batalkan: onClick memanggil cancelScan.
             <Button
+              // Jenis button (bukan submit form).
               type="button"
+              // Gaya tombol outline.
               variant="outline"
+              // Saat diklik: cancelScan.
               onClick={cancelScan}
+              // Penanda untuk tes otomatis.
               data-testid="cancel-scan-btn"
+              // Kelas tampilan (Tailwind CSS).
               className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl text-sm"
             >
               {/* Ikon silang. */}
               <X className="h-4 w-4" aria-hidden="true" />
+              {/* Teks tombol Batalkan. */}
               Batalkan
             </Button>
           )}
@@ -590,17 +611,26 @@ export function AIJobScanner({
         <div>
           {/* Label kolom kata kunci. */}
           <label htmlFor="scanner-keywords" className="block text-xs font-medium text-muted-foreground mb-1">
+            {/* Label kolom kata kunci cepat. */}
             Kata kunci cepat (opsional)
           </label>
           {/* Kolom isian kata kunci: state terkontrol (value dari keywordsInput), batas 120 karakter, mati saat mencari. */}
           <input
+            // ID elemen (dipakai label atau aria).
             id="scanner-keywords"
+            // Jenis input: text.
             type="text"
+            // Nilai terkendali dari state: keywordsInput.
             value={keywordsInput}
+            // Saat isian berubah: (e) => setKeywordsInput(e.target.value).
             onChange={(e) => setKeywordsInput(e.target.value)}
+            // Batas atribut input.
             maxLength={120}
+            // Mati bila: isScanning.
             disabled={isScanning}
+            // Teks petunjuk saat kosong.
             placeholder="Mis. Frontend Developer, Data Analyst"
+            // Kelas tampilan (Tailwind CSS).
             className="w-full min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]"
           />
         </div>
@@ -614,14 +644,23 @@ export function AIJobScanner({
           {/* Kolom isian lokasi: batas 80 karakter, mati saat mencari (lihat penanda STATUS di bawah). */}
           {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
           <input
+            // ID elemen (dipakai label atau aria).
             id="scanner-location"
+            // Jenis input: text.
             type="text"
+            // Nilai terkendali dari state: locationInput.
             value={locationInput}
+            // Saat isian berubah: (e) => setLocationInput(e.target.value).
             onChange={(e) => setLocationInput(e.target.value)}
+            // Batas atribut input.
             maxLength={80}
+            // Mati bila: isScanning.
             disabled={isScanning}
+            // Teks petunjuk saat kosong.
             placeholder={LOCATION_PLACEHOLDER}
+            // Atribut aksesibilitas untuk pembaca layar.
             aria-describedby="scanner-location-hint"
+            // Kelas tampilan (Tailwind CSS).
             className="w-full min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]"
           />
           {/* Teks bantu lokasi (dihubungkan ke kolom lewat aria-describedby). */}
@@ -648,9 +687,11 @@ export function AIJobScanner({
               {SEARCH_INPUT_HINT_TEXT}{' '}
               {/* Tautan ke Pengaturan Agen. */}
               <Link to="/automation-settings" className="font-semibold underline">{SEARCH_INPUT_HINT_SETTINGS_LINK}</Link>
+              {/* Teks sambung atau. */}
               {' '}atau{' '}
               {/* Tautan ke Profil. */}
               <Link to="/profile" className="font-semibold underline">{SEARCH_INPUT_HINT_PROFILE_LINK}</Link>
+              {/* Teks lanjutan: lalu cari lagi. */}
               , lalu cari lagi.
             </p>
           </div>
@@ -667,6 +708,7 @@ export function AIJobScanner({
           {([
             { key: 'portal', title: 'Portal Karir' }, // kelompok portal
             { key: 'ats', title: 'Situs Karir Perusahaan (ATS)' }, // kelompok ATS
+          // Tutup daftar kelompok lalu telusuri tiap kelompok.
           ] as const).map((group) => (
             // Satu kelompok situs.
             <div key={group.key}>
@@ -680,12 +722,19 @@ export function AIJobScanner({
                   return ( // kembalikan satu tombol
                     // Tombol toggle satu situs: onClick memanggil togglePlatform; aria-pressed menandai terpilih; biru bila terpilih.
                     <button
+                      // key unik penanda elemen daftar untuk React.
                       key={platform.id}
+                      // Jenis button (bukan submit form).
                       type="button"
+                      // Saat diklik: () => togglePlatform(platform.id).
                       onClick={() => togglePlatform(platform.id)}
+                      // Mati bila: isScanning.
                       disabled={isScanning}
+                      // Atribut aksesibilitas untuk pembaca layar.
                       aria-pressed={selectedPlatforms.includes(platform.id)}
+                      // Tooltip petunjuk platform.
                       title={hint}
+                      // Kelas tampilan (Tailwind CSS).
                       className={`inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
                         selectedPlatforms.includes(platform.id)
                           ? 'bg-[#0A5BE0] text-white'
@@ -713,16 +762,24 @@ export function AIJobScanner({
         <div className="space-y-4">
           {/* Progress bar */}
           <div
+            // Atribut aksesibilitas untuk pembaca layar.
             role="progressbar"
+            // Label untuk pembaca layar.
             aria-label="Kemajuan pencarian"
+            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuemin={0}
+            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuemax={100}
+            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuenow={progress}
+            // Kelas tampilan (Tailwind CSS).
             className="h-2 bg-[#EFEFEF] rounded-full overflow-hidden"
           >
             {/* Isi bilah: lebar sesuai persen. */}
             <div
+              // Kelas tampilan (Tailwind CSS).
               className="h-full bg-[#0A5BE0] rounded-full transition-all duration-500"
+              // Lebar bilah sesuai persentase kemajuan.
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -731,6 +788,7 @@ export function AIJobScanner({
           {waitingSince !== null && (
             // Paragraf waktu berjalan.
             <p className="text-sm text-muted-foreground" data-testid="scan-elapsed">
+              {/* Teks lama pencarian berjalan dalam detik. */}
               Sudah berjalan {elapsed} detik. {selectedPlatforms.length} situs dicari bersamaan, dan jumlah lowongan per
               situs tampil sesudah semua situs menjawab. Situs yang lambat bisa membuat pencarian lebih dari satu menit.
             </p>
@@ -746,7 +804,9 @@ export function AIJobScanner({
               return ( // kembalikan satu kartu
                 // Kartu status: pudar bila tidak dipilih, biru saat menunggu, lime bila sudah ada hasil.
                 <div
+                  // key unik penanda elemen daftar untuk React.
                   key={platform.name}
+                  // Kelas tampilan (Tailwind CSS).
                   className={`rounded-xl border p-3 text-center transition-all ${
                     !isSelected
                       ? 'border-gray-200 opacity-50'
@@ -765,6 +825,7 @@ export function AIJobScanner({
                   {platformResult && (
                     // Teks jumlah.
                     <div className="text-xs text-[#0A5BE0] font-bold mt-1">
+                      {/* Jumlah lowongan dari platform ini. */}
                       +{platformResult.jobs.length}
                     </div>
                   )}
@@ -786,7 +847,9 @@ export function AIJobScanner({
               {stages.map((stage, i) => (
                 // Satu baris log; warna menurut jenis: sukses hijau, analisis biru, galat merah, info abu-abu.
                 <div
+                  // key unik penanda elemen daftar untuk React.
                   key={i}
+                  // Kelas tampilan (Tailwind CSS).
                   className={`text-sm animate-fade-in ${
                     stage.type === 'success'
                       ? 'text-green-600'

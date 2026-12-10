@@ -63,6 +63,7 @@ import {
   listAnswers, // ambil daftar jawaban milik pengguna (SELECT ... ORDER BY updated_at DESC LIMIT 500)
   saveAnswers, // simpan atau timpa jawaban (UPSERT pada user_id + question_key)
   type SavedAnswer, // tipe baris jawaban; kata type berarti hanya dipakai saat build, tidak ada di hasil akhir
+// Akhir impor dari "@/services/formAnswerService".
 } from "@/services/formAnswerService";
 // Dari src/lib/savedAnswersView.ts (fungsi murni tanpa React):
 //  - SAVED_ANSWERS_SEARCH_MIN : kolom cari baru tampil mulai jumlah ini (6).
@@ -74,6 +75,7 @@ import {
   filterSavedAnswers, // fungsi penyaring: baris yang pertanyaan atau jawabannya mengandung kata pencarian
   savedAnswersCountText, // kalimat keterangan jumlah: "N jawaban tersimpan" tanpa pencarian, "M dari N jawaban cocok" saat mencari
   visibleSavedAnswers, // fungsi pemotong daftar ke baris yang boleh tampil (8 teratas ditambah keepIds)
+// Akhir impor dari "@/lib/savedAnswersView".
 } from "@/lib/savedAnswersView";
 
 // Teks tampilan bila tabel sudah ada tetapi pengguna belum punya jawaban tersimpan. `export` agar tes dapat membandingkannya.
@@ -260,7 +262,9 @@ export default function SavedAnswers() {
   }
   // 2. Gagal memuat -> pesan merah dan tombol "Coba lagi" yang memanggil load.
   if (loadError) {
+    // Mulai mengembalikan tampilan (JSX).
     return (
+      // Wadah (pesan galat atau peringatan (role alert); kelas Tailwind).
       <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-red-700">
         {/* Pesan galat (span) dan tombol Coba lagi di sampingnya. */}
         <span className="inline-flex items-center gap-1.5"><AlertCircle className="h-4 w-4" aria-hidden="true" /> {loadError}</span>
@@ -271,7 +275,9 @@ export default function SavedAnswers() {
   }
   // 3. Belum dimuat -> "Memuat jawaban..." dengan spinner.
   if (rows === null) {
+    // Mulai mengembalikan tampilan (JSX).
     return (
+      // Paragraf (pesan status (role status); kelas Tailwind).
       <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground">
         {/* Spinner dan teks sementara pemuatan berlangsung. */}
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat jawaban...
@@ -296,19 +302,27 @@ export default function SavedAnswers() {
   // mengumumkan perubahan, tabIndex={-1} agar bisa difokuskan lewat kode oleh focusAfter); (3) <ul> baris-baris `shown.map(...)`; (4) tombol "Tampilkan semua (N)"
   // bila ada baris tersembunyi. Pola `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (@if); `{a ? <A/> : <B/>}` = if/else.
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-4 space-y-3">
       {/* Kolom cari hanya tampil bila baris cukup banyak (SAVED_ANSWERS_SEARCH_MIN); untuk daftar pendek pencarian hanya membuat layar ramai. */}
       {rows.length >= SAVED_ANSWERS_SEARCH_MIN && (
+        // Wadah (kelas Tailwind).
         <div className="relative">
           {/* Ikon kaca pembesar dekoratif (aria-hidden), tidak menangkap klik. */}
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           {/* Input pencarian terkontrol (controlled input): value dari state query, onChange menulis balik ke state; tiap ketikan memicu render ulang dan penyaringan. */}
           <input
+            // Jenis input: search.
             type="search"
+            // Label untuk pembaca layar.
             aria-label="Cari jawaban tersimpan"
+            // Teks petunjuk saat kosong.
             placeholder="Cari pertanyaan atau jawaban"
+            // Nilai terkendali dari state: query.
             value={query}
+            // Saat isian berubah: (e) => setQuery(e.target.value).
             onChange={(e) => setQuery(e.target.value)}
+            // Kelas tampilan (Tailwind CSS).
             className="min-h-11 w-full rounded-xl border border-black/[12%] bg-white pl-9 pr-3 text-base md:text-sm focus:border-[#0A5BE0]/60 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10"
           />
         </div>
@@ -317,6 +331,7 @@ export default function SavedAnswers() {
       <p id={`${uid}-count`} tabIndex={-1} className="text-xs text-muted-foreground focus:outline-none" aria-live="polite">{savedAnswersCountText(rows.length, filtered.length, query)}</p>
       {/* Daftar baris hanya digambar bila ada baris untuk ditampilkan. */}
       {shown.length > 0 && (
+        // Daftar (kelas Tailwind).
         <ul className="divide-y divide-black/[7%] overflow-hidden rounded-xl border border-black/[8%] bg-white">
           {/* map = perulangan: satu li per baris. Variabel di dalamnya dihitung per baris sebelum return. */}
           {shown.map((row) => {
@@ -337,14 +352,21 @@ export default function SavedAnswers() {
             //      bila confirmId cocok, tombol berganti menjadi "Hapus jawaban ini?" + "Ya, hapus" + "Batal".
             //   c. Pesan galat baris (role="alert").
             return (
+              // Butir daftar (key unik untuk React).
               <li key={row.id}>
                 {/* Tombol judul baris: buka/tutup panel jawaban. aria-expanded memberi tahu pembaca layar apakah panel terbuka; aria-controls hanya diisi bila panel ada di DOM. */}
                 <button
+                  // Jenis button (bukan submit form).
                   type="button"
+                  // Saat diklik: () => { if (!editing) toggle(row.id); }.
                   onClick={() => { if (!editing) toggle(row.id); }}
+                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-expanded={open}
+                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-controls={open ? panelId : undefined}
+                  // ID elemen (dipakai label atau aria).
                   id={`${uid}-toggle-${row.id}`}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50"
                 >
                   {/* Pembungkus teks judul dan pratinjau jawaban; min-w-0 + truncate agar teks panjang dipotong, bukan melebarkan layar. */}
@@ -359,21 +381,31 @@ export default function SavedAnswers() {
                 </button>
                 {/* Panel isi baris: ada di DOM hanya saat open benar (sedang dibuka atau disunting). */}
                 {open && (
+                  // Wadah (kelas Tailwind).
                   <div id={panelId} className="px-3 pb-3">
                     {/* Cabang if/else: mode sunting (textarea) atau mode lihat (teks jawaban dan tombol Ubah/Hapus). */}
                     {editing ? (
+                      // Wadah.
                       <div>
                         {/* Label tersembunyi secara visual (sr-only) tetapi dibacakan pembaca layar; htmlFor mengikat ke textarea lewat id. */}
                         <label htmlFor={`${uid}-${row.id}`} className="sr-only">Jawaban untuk: {row.question_label}</label>
                         {/* Textarea terkontrol: value dari draft, onChange menulis balik. maxLength mencegah ketikan melebihi batas; disabled saat menyimpan; aria-invalid bila ada galat. */}
                         <textarea
+                          // ID elemen (dipakai label atau aria).
                           id={`${uid}-${row.id}`}
+                          // Nilai terkendali dari state: draft.
                           value={draft}
+                          // Saat isian berubah: (e) => setDraft(e.target.value).
                           onChange={(e) => setDraft(e.target.value)}
+                          // Batas atribut input.
                           rows={3}
+                          // Batas atribut input.
                           maxLength={MAX_ANSWER_LENGTH}
+                          // Mati bila: busy.
                           disabled={busy}
+                          // Atribut aksesibilitas untuk pembaca layar.
                           aria-invalid={!!error}
+                          // Kelas tampilan (Tailwind CSS).
                           className="w-full rounded-lg bg-white border-2 border-black/[10%] px-3 py-2 text-base md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"
                         />
                         {/* Baris tombol Simpan dan Batal. */}
@@ -387,7 +419,9 @@ export default function SavedAnswers() {
                           <button type="button" onClick={() => { setEditingId(null); setRowError(null); focusAfter(row.id); }} disabled={busy} className={BUTTON}>Batal</button>
                         </div>
                       </div>
+                    // Cabang kalau kondisi di atas salah.
                     ) : (
+                      // Fragment: pembungkus tanpa elemen HTML.
                       <>
                         {/* Jawaban ditampilkan apa adanya; whitespace-pre-wrap menjaga baris baru, break-words memecah kata panjang. */}
                         <p className="whitespace-pre-wrap break-words text-sm text-foreground/85">{row.answer}</p>
@@ -395,6 +429,7 @@ export default function SavedAnswers() {
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {/* Cabang if/else: tahap konfirmasi hapus (dua klik agar tidak terhapus tidak sengaja) atau tombol Ubah/Hapus biasa. */}
                           {confirmId === row.id ? (
+                            // Fragment: pembungkus tanpa elemen HTML.
                             <>
                               {/* Pertanyaan konfirmasi. */}
                               <span className="text-xs">Hapus jawaban ini?</span>
@@ -406,7 +441,9 @@ export default function SavedAnswers() {
                               {/* Tombol Batal konfirmasi: tutup konfirmasi, jawaban tidak berubah. */}
                               <button type="button" onClick={() => setConfirmId(null)} disabled={busy} className={BUTTON}>Batal</button>
                             </>
+                          // Cabang kalau kondisi di atas salah.
                           ) : (
+                            // Fragment: pembungkus tanpa elemen HTML.
                             <>
                               {/* Tombol Ubah: masuk mode sunting (startEdit). aria-label menyebut pertanyaannya agar pembaca layar membedakan tombol antarbaris. */}
                               <button type="button" onClick={() => startEdit(row)} className={BUTTON} aria-label={`Ubah jawaban: ${row.question_label}`}>
@@ -425,6 +462,7 @@ export default function SavedAnswers() {
                     )}
                     {/* Galat baris hanya tampil pada baris yang bersangkutan (rowError.id sama dengan row.id). */}
                     {error && (
+                      // Paragraf (pesan galat atau peringatan (role alert); kelas Tailwind).
                       <p role="alert" className="mt-1.5 flex items-center gap-1 text-xs text-red-600">
                         {/* Ikon peringatan dan teks galat; role alert dibacakan segera. */}
                         <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" /> {error}
@@ -439,6 +477,7 @@ export default function SavedAnswers() {
       )}
       {/* Tombol Tampilkan semua hanya bila ada baris yang disembunyikan (daftar dipotong ke 8 teratas). */}
       {hidden > 0 && (
+        // Tombol (bisa diklik; kelas Tailwind).
         <button type="button" onClick={() => setShowAll(true)} className={BUTTON}>
           {/* Teks tombol memuat jumlah semua baris hasil saring. */}
           Tampilkan semua ({filtered.length})

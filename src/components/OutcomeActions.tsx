@@ -67,6 +67,7 @@ import { toast } from "sonner";
 // objek global `History` milik browser.
 import {
   CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, Send, XCircle, Chrome, Mail, FileSearch, History as HistoryIcon, ShieldCheck, // ikon tiap tindakan; dipasangkan ke id tindakan di konstanta ICON
+// Akhir impor dari "lucide-react".
 } from "lucide-react";
 // automationApi = kumpulan fungsi pemanggil backend Fastify (src/services/automationApi.ts), mirip kelas Service yang memanggil route
 // API Laravel. Alias "@/" = folder src/. Dipakai: markApprovalSent, reportApprovalNotSent, closeApproval, grantExtensionConsent.
@@ -112,6 +113,7 @@ import {
   outcomeIntroKind, // memilih kalimat pengantar yang cocok
   terminalExplanation, // penjelasan satu kalimat untuk tahap riwayat
   type StatusActionId, // tipe id tindakan
+// Akhir impor dari "@/lib/outcomeActions".
 } from "@/lib/outcomeActions";
 
 /**
@@ -361,15 +363,19 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
       // mengakses window.opener (celah keamanan klasik). <span className="sr-only"> hanya terbaca pembaca layar. Tidak digambar bila url null.
       case "open_form":
         return url ? (
+          // Tautan (key unik untuk React; kelas Tailwind).
           <a key={id} data-testid={`action-${id}`} href={url} target="_blank" rel="noopener noreferrer" className={OUTLINE}>
             {icon}
             {label}
+            {/* Teks sebaris (kelas Tailwind). */}
             <span className="sr-only"> (terbuka di tab baru)</span>
           </a>
         ) : null;
       // "Ajukan lagi dari Lowongan": navigasi SPA ke /jobs (Link dari TanStack Router).
       case "reapply":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tautan router (key unik untuk React; kelas Tailwind).
           <Link key={id} data-testid={`action-${id}`} to="/jobs" className={OUTLINE}>
             {icon}
             {label}
@@ -377,7 +383,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
         );
       // "Lihat di Lamaran Saya": navigasi SPA ke /applications.
       case "view_application":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tautan router (key unik untuk React; kelas Tailwind).
           <Link key={id} data-testid={`action-${id}`} to="/applications" className={OUTLINE}>
             {icon}
             {label}
@@ -385,7 +393,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
         );
       // "Lihat persetujuan baru": memanggil onShowPending?.() agar induk pindah ke tab Menunggu. `?.()` = panggil hanya bila fungsinya ada.
       case "view_new_approval":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
           <button key={id} type="button" data-testid={`action-${id}`} onClick={() => onShowPending?.()} className={OUTLINE}>
             {icon}
             {label}
@@ -396,14 +406,23 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
       // Tombol yang sedang terbuka berwarna PRIMARY. API baru dipanggil dari tombol "Ya" di kotak konfirmasi (runOutcome).
       case "confirm_sent":
       case "retry_fresh":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol.
           <button
+            // key unik penanda elemen daftar untuk React.
             key={id}
+            // Jenis button (bukan submit form).
             type="button"
+            // Penanda untuk tes otomatis.
             data-testid={`action-${id}`}
+            // Mati bila: busy !== null.
             disabled={busy !== null}
+            // Atribut aksesibilitas untuk pembaca layar.
             aria-expanded={confirming === id}
+            // Saat diklik: () => { setError(""); setConfirming(confirming === id ?....
             onClick={() => { setError(""); setConfirming(confirming === id ? null : id); }}
+            // Kelas tampilan (Tailwind CSS).
             className={confirming === id ? PRIMARY : OUTLINE}
           >
             {icon}
@@ -413,7 +432,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
       // "Tutup": langsung runOutcome("close") tanpa konfirmasi (tidak menyatakan apa pun tentang pengiriman); hanya memindahkan kartu ke Riwayat.
       // Selama memproses, label berganti OUTCOME_BUSY_LABEL.
       case "close":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
           <button key={id} type="button" data-testid={`action-${id}`} disabled={busy !== null} onClick={() => runOutcome("close")} className={OUTLINE}>
             {icon}
             {isBusy ? OUTCOME_BUSY_LABEL : label}
@@ -421,7 +442,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
         );
       // "Coba lagi": tombol utama (PRIMARY) yang menjalankan runRerun.
       case "rerun":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
           <button key={id} type="button" data-testid={`action-${id}`} disabled={busy !== null} onClick={runRerun} className={PRIMARY}>
             {icon}
             {label}
@@ -429,7 +452,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
         );
       // "Lanjutkan di ekstensi": menjalankan runExtension (memberi izin ekstensi melanjutkan di tab lowongan).
       case "continue_extension":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
           <button key={id} type="button" data-testid={`action-${id}`} disabled={busy !== null} onClick={runExtension} className={OUTLINE}>
             {icon}
             {label}
@@ -438,7 +463,9 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
       // "Muat ulang status": hanya meminta induk memuat ulang (onChanged("refresh")). Tanpa panggilan API milik komponen ini. `void` di depan
       // pemanggilan async sengaja membuang Promise-nya (tanda "tidak ditunggu"), agar linter tidak mengeluh dan klik tidak memblokir.
       case "refresh":
+        // Mulai mengembalikan tampilan (JSX).
         return (
+          // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
           <button key={id} type="button" data-testid={`action-${id}`} disabled={busy !== null} onClick={() => { void onChanged("refresh"); }} className={OUTLINE}>
             {icon}
             {label}
@@ -457,6 +484,7 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   //   5. Kotak galat merah `error && (...)`, role="alert" agar pembaca layar segera membacakannya.
   // Pola `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (seperti @if). Template literal pada className menyusun kelas dari state.
   return (
+    // Bagian halaman (penanda tes status-actions; kelas Tailwind).
     <section data-testid="status-actions" data-stage={stage} aria-label="Tindakan untuk persetujuan ini" className={`${className} rounded-xl border-2 px-3 py-2.5 ${choice ? "border-amber-300/70 bg-amber-50/60" : "border-black/[8%] bg-white"}`}>
       {/* Penjelasan tahap riwayat, hanya bila ada. */}
       {explanation && <p data-testid="status-explanation" className="mb-2 text-xs leading-relaxed text-muted-foreground">{explanation}</p>}

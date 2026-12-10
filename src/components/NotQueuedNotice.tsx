@@ -52,6 +52,7 @@ export default function NotQueuedNotice({ route, jobUrl }: { route: NotQueuedRou
   // Ikon dipilih per jalur. `Icon` berhuruf kapital karena berisi komponen: ditulis `<Icon />` di JSX (React menganggap huruf kecil sebagai tag HTML).
   const Icon = route === "manual" ? Send : Mail;
   return ( // kembalikan kotak penjelasan
+    // Kotak penjelasan; data-route memuat rute (manual atau email) untuk tes.
     <div data-testid="not-queued-notice" data-route={route} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
       {/* Judul penjelasan dengan ikon. */}
       <h4 className="inline-flex items-center gap-2 text-xs font-semibold">
@@ -62,10 +63,15 @@ export default function NotQueuedNotice({ route, jobUrl }: { route: NotQueuedRou
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{NOT_QUEUED_TEXT[route]}</p>
       {/* Tautan ke halaman lowongan, hanya untuk rute manual dan alamat sah. */}
       {url && (
+        // Tautan buka halaman lowongan (hanya untuk rute manual dengan URL aman).
         <a
+          // Alamat tujuan sudah disaring safeJobUrl.
           href={url}
+          // Buka di tab baru.
+          // Keamanan tautan keluar (tanpa akses ke jendela asal).
           target="_blank"
           rel="noopener noreferrer"
+          // Kelas tampilan tombol tautan.
           className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3]"
         >
           {/* Ikon tautan luar. */}

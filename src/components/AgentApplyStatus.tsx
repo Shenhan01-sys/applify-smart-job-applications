@@ -77,6 +77,7 @@ import {
   type AgentApplyRow, // tipe baris status agen
   type AgentApplyTone, // tipe nada tampilan (waiting, working, ready, sent, unverified, manual, failed, none)
   type SentVia, // tipe jalur kirim
+// Akhir impor dari "@/lib/agentApplyStatus".
 } from "@/lib/agentApplyStatus";
 // src/lib/agentEvidence.ts: pembersih/pemformat bukti dari log agen. describeAutoConsents = ringkasan persetujuan data pribadi yang dicentang
 // otomatis; describeDocumentsAttached = kalimat jenis berkas yang terlampir; hasAgentEvidence = apakah ada tangkapan layar atau isian untuk ditampilkan.
@@ -175,7 +176,9 @@ export default function AgentApplyStatus({
   agentKnown = true, // true bila status agen berhasil dibaca
   agentLoading = false, // true bila status agen sedang dimuat
   onExtensionReconnected, // callback sesudah ekstensi tersambung ulang
+// Penutup destruktur parameter; lanjut ke tipe props.
 }: {
+  // Props: baris percobaan agen terbaru (boleh kosong).
   row: AgentApplyRow | null | undefined;
   /** false = status agen belum terbaca (kueri antrean gagal): tanpa baris, kartu tidak boleh berkata "Agen belum dijalankan". */
   agentKnown?: boolean;
@@ -190,6 +193,7 @@ export default function AgentApplyStatus({
   sentVia?: SentVia | null;
   /** Dipanggil sesudah tombol Hubungkan ulang ekstensi berhasil (ekstensi menjawab ack): induk memuat ulang status tugas. */
   onExtensionReconnected?: () => void;
+// Penutup tipe props dan awal isi fungsi.
 }) {
   // useState(false) mengembalikan [nilai, setter]. `reconnected` = tombol hubungkan ulang pernah sukses di kartu ini. Disimpan sebagai state
   // (bukan dihitung ulang) karena petunjuk "ekstensi tidak tersambung" hilang sendiri sesudah status dimuat ulang, sedangkan pesan sukses harus tetap terlihat.
@@ -245,6 +249,7 @@ export default function AgentApplyStatus({
   //    dan AgentEvidence bila row punya bukti (hasAgentEvidence) dan bukan override terkirim.
   // `data-testid` = penanda untuk tes otomatis (Playwright), tidak berpengaruh ke tampilan.
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5" aria-live="polite">
       {/* Baris judul dan lencana status. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -261,6 +266,7 @@ export default function AgentApplyStatus({
       </div>
       {/* Petunjuk khusus saat menunggu ekstensi, hanya bila ada alasan tunggu. */}
       {showHint && view.waitReason && (
+        // Wadah (kelas Tailwind).
         <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
           {/* Teks petunjuk; data-wait-reason dipakai tes. */}
           <p data-testid="extension-wait-hint" data-wait-reason={view.waitReason}>
@@ -269,7 +275,11 @@ export default function AgentApplyStatus({
           </p>
           {/* STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM */}
           {reconnectFixesWait(view.waitReason) && (
+            // Komponen ExtensionReconnectButton.
             <ExtensionReconnectButton
+              // Setelah ekstensi tersambung ulang:
+              // Tandai sudah tersambung ulang (state reconnected).
+              // Beri tahu induk supaya memuat ulang status.
               onReconnected={() => {
                 setReconnected(true);
                 onExtensionReconnected?.();
@@ -280,6 +290,7 @@ export default function AgentApplyStatus({
       )}
       {/* Catatan sukses setelah ekstensi tersambung ulang dan agen belum mulai. */}
       {reconnected && row?.status === "pending" && !view.waitReason && (
+        // Paragraf (pesan status (role status); penanda tes extension-reconnect-done; kelas Tailwind).
         <p role="status" data-testid="extension-reconnect-done" className="mt-2 rounded-lg border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-900">
           {/* Teks catatan. */}
           {EXTENSION_RECONNECTED_TEXT}
@@ -287,20 +298,26 @@ export default function AgentApplyStatus({
       )}
       {/* Petunjuk biasa bila tidak ada alasan tunggu khusus. */}
       {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{view.hint}</p>}
+      {/* Bila agen berhenti karena butuh jawaban dari pengguna (handoff): tampilkan kotak penjelasan. */}
       {handoff && (
+        // Wadah (penanda tes handoff-questions; kelas Tailwind).
         <div data-testid="handoff-questions" data-handoff-reason={handoff.handoff_reason ?? ""} className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
           {/* Judul kotak pengalihan ke ekstensi. */}
           <p className="font-semibold">Agen berhenti sebelum kirim dan mengalihkannya ke Ekstensi Browser</p>
           {/* Alasan pengalihan dan daftar pertanyaan. */}
           <p className="mt-0.5">
+            {/* Alasan handoff dalam bahasa Indonesia. */}
             Alasannya: {describeHandoffReason(handoff.handoff_reason)}.
+            {/* Kalimat tergantung ada tidaknya daftar pertanyaan. */}
             {handoff.labels.length > 0 ? " Pertanyaan yang belum terjawab:" : " Ekstensi akan menunjukkan isian yang perlu kamu lengkapi."}
           </p>
           {/* Daftar pertanyaan belum terjawab, hanya bila ada. */}
           {handoff.labels.length > 0 && (
+            // Daftar bernomor (kelas Tailwind).
             <ol className="mt-1 list-decimal space-y-0.5 break-words pl-5">
               {/* Satu butir per pertanyaan; key memakai indeks. */}
               {handoff.labels.map((label, i) => (
+                // Butir daftar (key unik untuk React).
                 <li key={i}>{label}</li>
               ))}
             </ol>
@@ -309,11 +326,15 @@ export default function AgentApplyStatus({
       )}
       {/* Tautan "ajukan lagi" untuk persetujuan kedaluwarsa. */}
       {expired && (
+        // Paragraf (kelas Tailwind).
         <p className="mt-2">
           {/* Tautan ke halaman Lowongan. */}
           <Link
+            // Tujuan tautan: "/jobs".
             to="/jobs"
+            // Penanda untuk tes otomatis.
             data-testid="expired-reapply"
+            // Kelas tampilan (Tailwind CSS).
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A5BE0] transition-colors hover:bg-[#0A5BE0]/5"
           >
             {/* Teks tautan. */}
@@ -325,20 +346,27 @@ export default function AgentApplyStatus({
       {nextSteps && <AgentNextSteps items={nextSteps} jobUrl={jobUrl} />}
       {/* Panduan masuk di tab lowongan, hanya bila agen menunggu login. */}
       {loginWaiting && (
+        // Wadah (penanda tes login-tab-guide; kelas Tailwind).
         <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2" data-testid="login-tab-guide">
           {/* Instruksi masuk sesuai jenis pengalihan. */}
           <p className="text-xs leading-relaxed text-amber-900">{loginTabInstruction(row?.handoff_kind)}</p>
           {/* Tautan buka lowongan, hanya bila alamatnya sah. */}
           {openLoginUrl && (
+            // Paragraf (kelas Tailwind).
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-900">
               {/* Petunjuk membuka halaman lowongan. */}
               <span>{OPEN_JOB_PAGE_HINT}</span>
               {/* Tautan ke tab lowongan: target _blank membuka tab baru; rel noopener noreferrer mencegah tab itu mengakses halaman ini. */}
               <a
+                // Tujuan tautan: openLoginUrl.
                 href={openLoginUrl}
+                // Buka di tab baru.
+                // Keamanan tautan keluar (tanpa akses ke jendela asal).
                 target="_blank"
                 rel="noopener noreferrer"
+                // Penanda untuk tes otomatis.
                 data-testid="open-login-tab"
+                // Kelas tampilan (Tailwind CSS).
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100 transition-colors"
               >
                 {/* Teks tautan dan ikon. */}
@@ -350,6 +378,7 @@ export default function AgentApplyStatus({
       )}
       {/* Daftar dokumen yang dilampirkan ekstensi, hanya bila ada. */}
       {documents && (
+        // Paragraf (penanda tes agent-documents; kelas Tailwind).
         <p data-testid="agent-documents" className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
           {/* Teks dokumen. */}
           {documents}
@@ -357,6 +386,7 @@ export default function AgentApplyStatus({
       )}
       {/* Persetujuan otomatis yang dicentang ekstensi, hanya bila ada. */}
       {autoConsent && (
+        // Wadah (penanda tes agent-auto-consent; kelas Tailwind).
         <div data-testid="agent-auto-consent" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
           {/* Judul ringkasan. */}
           <p className="font-medium">{autoConsent.headline}</p>
@@ -364,6 +394,7 @@ export default function AgentApplyStatus({
           <ul className="mt-0.5 space-y-0.5">
             {/* Satu butir per persetujuan. */}
             {autoConsent.labels.map((label, i) => (
+              // Butir daftar (key unik untuk React; kelas Tailwind).
               <li key={i} className="break-words">
                 {/* Teks persetujuan. */}
                 {label}
@@ -374,6 +405,7 @@ export default function AgentApplyStatus({
       )}
       {/* Bukti kerja agen (tangkapan layar dan isian), hanya bila ada. */}
       {row && !sentOverride && hasAgentEvidence(row) && (
+        // Komponen AgentEvidence.
         <AgentEvidence screenshots={row.screenshots} filledFields={row.filled_fields} loggedAt={row.logged_at} />
       )}
     </div>

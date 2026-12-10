@@ -130,6 +130,7 @@ export default function AgentRunCard({ approvalId, formFacts = null }: { approva
   // saat butuh input) > galat bila ada > teks pemakaian token. `{x && (...)}` = render bersyarat; `onChange={(e) => setAnswer(e.target.value)}`
   // = tiap ketikan memperbarui state `answer` (input terkendali / controlled input).
   return (
+    // Wadah (penanda tes agent-run-card; kelas Tailwind).
     <div className={`mt-3 rounded-lg border-2 p-3 text-sm ${TONE[view.tone]}`} data-testid="agent-run-card">
       {/* Judul kartu dengan ikon robot. */}
       <p className="flex items-center gap-1.5 font-semibold">
@@ -142,9 +143,11 @@ export default function AgentRunCard({ approvalId, formFacts = null }: { approva
       <p className="mt-1 text-gray-700">{view.body}</p>
       {/* Kotak jawaban, hanya bila agen meminta masukan. */}
       {view.needsInput && (
+        // Wadah (kelas Tailwind).
         <div className="mt-2">
           {/* Label kotak jawaban. */}
           <label htmlFor={inputId} className="block text-xs font-semibold text-gray-700">
+            {/* Label kolom jawaban. */}
             Jawabanmu
           </label>
           {/* Kotak jawaban pengguna (maksimal 2000 karakter). */}
@@ -153,6 +156,7 @@ export default function AgentRunCard({ approvalId, formFacts = null }: { approva
       )}
       {/* Tombol Kirim jawaban atau Lanjutkan, hanya bila agen boleh dilanjutkan. */}
       {view.canContinue && (
+        // Tombol (bisa diklik; kelas Tailwind).
         <button type="button" className={`${PRIMARY} mt-2`} disabled={busy || (view.needsInput && !answer.trim())} onClick={submit}>
           {/* Spinner saat proses. */}
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

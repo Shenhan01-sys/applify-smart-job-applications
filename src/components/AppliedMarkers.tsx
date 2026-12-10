@@ -81,9 +81,11 @@ function BadgeIcon({ tone }: { tone: AppliedBadge["tone"] }) {
 export function AppliedMarkers({ view, onNavigate }: { view: AppliedView; /** Dipanggil saat tautan status diklik (mis. menutup jendela). */ onNavigate?: () => void }) {
   if (view.badges.length === 0 && !view.warning) return null; // tanpa lencana dan tanpa peringatan: tidak menggambar apa pun
   return ( // kembalikan penanda status lamaran
+    // Wadah penanda status lamaran.
     <div data-testid="applied-markers" className="mt-2 space-y-1.5">
       {/* Satu baris per lencana; key memakai nada karena tiap nada paling banyak sekali. */}
       {view.badges.map((badge) => (
+        // Satu baris per lencana; key = nada (unik per lencana).
         <div key={badge.tone} data-testid={`applied-badge-${badge.tone}`} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {/* Lencana status; role status dibacakan pembaca layar. */}
           <span role="status" className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${TONE_CLASS[badge.tone]}`}>
@@ -94,10 +96,15 @@ export function AppliedMarkers({ view, onNavigate }: { view: AppliedView; /** Di
           </span>
           {/* Tautan menuju halaman terkait, hanya bila lencana punya tautan. */}
           {badge.link && (
+            // Tautan router ke halaman terkait.
             <Link
+              // Tujuan dari data lencana.
               to={badge.link.to}
+              // Saat diklik: panggil callback induk (mis. tutup panel).
               onClick={onNavigate}
+              // Penanda untuk tes otomatis.
               data-testid={`applied-link-${badge.tone}`}
+              // Kelas tampilan tautan.
               className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0A5BE0] underline underline-offset-2 hover:text-[#16150F]"
             >
               {/* Teks tautan. */}
@@ -110,6 +117,7 @@ export function AppliedMarkers({ view, onNavigate }: { view: AppliedView; /** Di
       ))}
       {/* Peringatan, hanya bila ada. */}
       {view.warning && (
+        // Catatan peringatan.
         <p role="note" data-testid="applied-warning" className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
           {/* Ikon peringatan. */}
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

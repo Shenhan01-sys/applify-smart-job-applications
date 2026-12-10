@@ -118,29 +118,53 @@ import { JOB_LABELS, jobTypeLabel, marketPositionLabel, workplaceLabel } from "@
 //   skillAnalysisNote      : penjelasan saat belum ada grafik skill.
 //   type JobDetailState, type SalaryBenchmarkResult : tipe data dari server.
 import {
+  // Catatan: lowongan sudah ditutup.
   CLOSED_JOB_NOTE,
+  // Catatan: detail Glints terbatas.
   GLINTS_DETAIL_NOTE,
+  // Fungsi: apakah lowongan sudah ditutup.
   isClosedJob,
+  // Fungsi: apakah sumber lowongan perlu dicek ulang.
   shouldCheckSource,
+  // Fungsi: skala diagram pembanding.
   benchmarkScale,
+  // Fungsi: teks pembanding gaji.
   benchmarkText,
+  // Fungsi: bentuk tampilan pembanding.
   benchmarkView,
+  // Fungsi: catatan saat gagal mengambil detail.
   enrichFailureNote,
+  // Fungsi: format uang.
   formatMoney,
+  // Fungsi: format rentang uang.
   formatMoneyRange,
+  // Fungsi: apakah skor kecocokan masih sementara.
   isProvisionalMatch,
+  // Fungsi: apakah detail lowongan masih tipis.
   isThinDetail,
+  // Fungsi: rincian skill cocok dan belum.
   matchBreakdown,
+  // Fungsi: gabungkan hasil pembaruan ke lowongan.
   mergeJobUpdate,
+  // Fungsi: apakah detail perlu diambil.
   needsDetail,
+  // Fungsi: apakah perlu catatan Glints.
   needsGlintsNote,
+  // Catatan skor kecocokan sementara.
   PROVISIONAL_MATCH_NOTE,
+  // Fungsi: teks gaji.
   salaryText,
+  // Fungsi: catatan analisis skill.
   skillAnalysisNote,
+  // Tipe: tampilan pembanding gaji.
   type BenchmarkView,
+  // Tipe: status pengambilan detail.
   type JobDetailState,
+  // Tipe: rincian kecocokan.
   type MatchBreakdown,
+  // Tipe: hasil pembanding gaji dari server.
   type SalaryBenchmarkResult,
+// Akhir impor dari "@/lib/jobDetail".
 } from "@/lib/jobDetail";
 // automationApi: objek berisi fungsi-fungsi pemanggil backend Fastify (fetch ke alamat server dari VITE_API_URL dengan
 // header `Authorization: Bearer <token sesi Supabase>`).
@@ -150,28 +174,51 @@ import { automationApi } from "@/services/automationApi";
 // lucide-react: pustaka ikon. Tiap ikon adalah komponen React yang menggambar SVG, mis. `<MapPin className="h-3.5 w-3.5" />`
 // (className berisi kelas Tailwind CSS untuk ukuran). Catatan: FileText diimpor tetapi tidak dipakai di file ini.
 import {
+  // Ikon: pin lokasi.
   MapPin,
+  // Ikon: tas kerja.
   Briefcase,
+  // Ikon: dolar.
   DollarSign,
+  // Ikon: kalender.
   Calendar,
+  // Ikon: tautan keluar.
   ExternalLink,
+  // Ikon: otak (analisis AI).
   Brain,
+  // Ikon: target.
   Target,
+  // Ikon: tren naik.
   TrendingUp,
+  // Ikon: gedung.
   Building2,
+  // Ikon: petir.
   Zap,
+  // Ikon: panah bawah.
   ChevronDown,
+  // Ikon: panah atas.
   ChevronUp,
+  // Ikon: penanda simpan kosong.
   Bookmark,
+  // Ikon: penanda simpan terisi.
   BookmarkCheck,
+  // Ikon: robot (agen).
   Bot,
+  // Ikon: jam.
   Clock,
+  // Ikon: berkas.
   FileText,
+  // Ikon: kirim.
   Send,
+  // Ikon: centang dalam lingkaran.
   CheckCircle2,
+  // Ikon: peringatan.
   AlertCircle,
+  // Ikon: kilau (AI).
   Sparkles,
+  // Ikon: spinner memuat.
   Loader2,
+// Akhir impor dari "lucide-react".
 } from "lucide-react";
 
 /**
@@ -335,24 +382,40 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
         <svg width={size} height={size} className="transform -rotate-90">
           {/* Lingkaran latar abu-abu (cincin kosong). */}
           <circle
+            // Pusat lingkaran sumbu x (setengah lebar).
             cx={size / 2}
+            // Pusat lingkaran sumbu y.
             cy={size / 2}
+            // Jari-jari lingkaran.
             r={radius}
+            // Tanpa isi warna.
             fill="none"
+            // Warna garis latar abu muda.
             stroke="#EFEFEF"
+            // Tebal garis.
             strokeWidth={strokeWidth}
           />
           {/* Lingkaran berwarna: strokeDasharray dan strokeDashoffset menentukan panjang busur sesuai persen. */}
           <circle
+            // Pusat lingkaran sumbu x.
             cx={size / 2}
+            // Pusat lingkaran sumbu y.
             cy={size / 2}
+            // Jari-jari.
             r={radius}
+            // Tanpa isi warna.
             fill="none"
+            // Warna busur sesuai skor.
             stroke={color}
+            // Tebal garis.
             strokeWidth={strokeWidth}
+            // Panjang pola garis = keliling lingkaran.
             strokeDasharray={circumference}
+            // Geser awal pola: makin tinggi skor makin pendek bagian yang tersembunyi.
             strokeDashoffset={offset}
+            // Ujung garis membulat.
             strokeLinecap="round"
+            // Kelas tampilan (Tailwind CSS).
             className="transition-all duration-1000"
           />
         </svg>
@@ -429,13 +492,21 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
         {[25, 50, 75, 100].map((level) => (
           // Satu lingkaran panduan per tingkat (25, 50, 75, 100 persen).
           <circle
+            // key unik penanda elemen daftar untuk React.
             key={level}
+            // Pusat lingkaran sumbu x.
             cx={center}
+            // Pusat lingkaran sumbu y.
             cy={center}
+            // Jari-jari sesuai tingkat 0-100.
             r={(level / 100) * radius}
+            // Tanpa isi.
             fill="none"
+            // Warna garis kisi.
             stroke="#E0E0E0"
+            // Tebal garis.
             strokeWidth={1}
+            // Garis putus-putus.
             strokeDasharray="2,2"
           />
         ))}
@@ -447,21 +518,32 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
           return ( // kembalikan satu garis
             // Garis sumbu dari pusat ke ujung sumbu ke-i.
             <line
+              // key unik penanda elemen daftar untuk React.
               key={i}
+              // Titik awal x: pusat.
               x1={center}
+              // Titik awal y: pusat.
               y1={center}
+              // Titik akhir x: ujung sumbu.
               x2={x}
+              // Titik akhir y: ujung sumbu.
               y2={y}
+              // Warna garis sumbu.
               stroke="#E0E0E0"
+              // Tebal garis.
               strokeWidth={1}
             />
           );
         })}
         {/* Data polygon */}
         <polygon
+          // Titik sudut poligon skill.
           points={polyPoints}
+          // Isi biru transparan.
           fill="rgba(3, 103, 252, 0.15)"
+          // Warna garis tepi.
           stroke="#0A5BE0"
+          // Tebal garis.
           strokeWidth={2}
         />
         {/* Data points */}
@@ -475,17 +557,26 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
           const labelRadius = radius + 15; // label ditaruh 15 px di luar lingkaran terluar
           const x = center + labelRadius * Math.cos(angle); // posisi label: x
           const y = center + labelRadius * Math.sin(angle); // posisi label: y
+          // Mulai mengembalikan tampilan (JSX).
           return (
             // Teks nama skill di luar lingkaran terluar.
             <text
+              // key unik penanda elemen daftar untuk React.
               key={i}
+              // Posisi teks x.
               x={x}
+              // Posisi teks y.
               y={y}
+              // Rata tengah horizontal.
               textAnchor="middle"
+              // Rata tengah vertikal.
               dominantBaseline="middle"
+              // Kelas tampilan (Tailwind CSS).
               className="fill-[#666666]"
+              // Ukuran huruf 10 piksel.
               style={{ fontSize: 10 }}
             >
+              {/* Nama skill. */}
               {skill.name}
             </text>
           );
@@ -597,17 +688,23 @@ function SalaryBar({ current, marketAvg, marketHigh, marketLow }: { current: num
       <div className="relative h-3 bg-[#EFEFEF] rounded-full">
         {/* Pita rentang pasar (opacity 0,3) dari batas bawah ke batas atas. */}
         <div
+          // Kelas tampilan (Tailwind CSS).
           className="absolute top-0 bottom-0 bg-[#D2F801] rounded-full"
+          // Bilah rentang pasar: posisi kiri dan lebar dari persentil, transparan.
           style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%`, opacity: 0.3 }}
         />
         {/* Garis rata-rata pasar selebar 1 persen. */}
         <div
+          // Kelas tampilan (Tailwind CSS).
           className="absolute top-0 bottom-0 bg-[#0A5BE0] rounded-full"
+          // Penanda rata-rata pasar: garis tipis 1 persen.
           style={{ left: `${avgPct - 0.5}%`, width: "1%" }}
         />
         {/* Bulatan penanda gaji lowongan. */}
         <div
+          // Kelas tampilan (Tailwind CSS).
           className="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-[#0A5BE0] rounded-full border-2 border-white shadow-md"
+          // Penanda gaji lowongan ini pada skala.
           style={{ left: `${currentPct}%` }}
         />
       </div>
@@ -660,9 +757,14 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
     <div className="flex items-center gap-4">
       {/* Kanvas SVG donat; aria-label merangkum angka untuk pembaca layar. */}
       <svg
+        // Lebar SVG.
         width={size}
+        // Tinggi SVG.
         height={size}
+        // Kelas tampilan (Tailwind CSS).
         className="shrink-0"
+        // Atribut aksesibilitas untuk pembaca layar.
+        // Label untuk pembaca layar.
         role="img"
         aria-label={`Grafik donat kecocokan skill: ${breakdown.matched} cocok dan ${breakdown.missing} belum dimiliki dari ${breakdown.total} skill yang diminta`}
       >
@@ -672,18 +774,27 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
         {breakdown.matched > 0 && (
           // Busur hijau sepanjang matchedLength, diputar -90 derajat agar mulai dari atas.
           <circle
+            // Pusat x.
             cx={center}
+            // Pusat y.
             cy={center}
+            // Jari-jari.
             r={radius}
+            // Tanpa isi.
             fill="none"
+            // Warna hijau untuk bagian skill yang cocok.
             stroke="#22C55E"
+            // Tebal garis.
             strokeWidth={stroke}
+            // Panjang bagian terlihat sesuai jumlah cocok dan sisanya kosong.
             strokeDasharray={`${matchedLength} ${circumference - matchedLength}`}
+            // Putar -90 derajat agar busur mulai dari atas.
             transform={`rotate(-90 ${center} ${center})`}
           />
         )}
         {/* Teks jumlah cocok per total di tengah donat. */}
         <text x={center} y={center} textAnchor="middle" dominantBaseline="central" className="fill-[#16150F] font-bold" style={{ fontSize: 16 }}>
+          {/* Teks tengah: jumlah cocok per total. */}
           {breakdown.matched}/{breakdown.total}
         </text>
       </svg>
@@ -693,12 +804,14 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
         <li className="flex items-center gap-2">
           {/* Bulatan hijau (dekoratif). */}
           <span className="h-3 w-3 rounded-full bg-[#22C55E]" aria-hidden="true" />
+          {/* Teks: jumlah skill cocok. */}
           {breakdown.matched} cocok
         </li>
         {/* Baris legenda: belum dimiliki. */}
         <li className="flex items-center gap-2">
           {/* Bulatan kuning (dekoratif). */}
           <span className="h-3 w-3 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+          {/* Teks: jumlah skill belum dimiliki. */}
           {breakdown.missing} belum dimiliki
         </li>
       </ul>
@@ -752,18 +865,21 @@ function BenchmarkBar({ view }: { view: Extract<BenchmarkView, { kind: "compare"
         <li className="flex items-center gap-1.5">
           {/* Contoh warna butir 1. */}
           <span className="h-2.5 w-4 rounded-full bg-[#0A5BE0]/20" aria-hidden="true" />
+          {/* Teks rentang tengah pasar (persentil 25 sampai 75). */}
           Rentang tengah {formatMoneyRange(view.p25, view.p75, view.currency)}
         </li>
         {/* Butir 2: median. */}
         <li className="flex items-center gap-1.5">
           {/* Contoh warna butir 2. */}
           <span className="h-3 w-0.5 bg-[#16150F]" aria-hidden="true" />
+          {/* Teks median pasar. */}
           Median {formatMoney(view.median, view.currency)}
         </li>
         {/* Butir 3: gaji lowongan ini. */}
         <li className="flex items-center gap-1.5">
           {/* Contoh warna butir 3. */}
           <span className="h-2.5 w-4 rounded-full bg-[#0A5BE0]" aria-hidden="true" />
+          {/* Teks posisi gaji lowongan ini dibanding pasar. */}
           Lowongan ini {jobRange}
         </li>
       </ul>
@@ -914,6 +1030,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   outsideIndonesia?: boolean;
   /** Page-level set of job ids whose detail was already requested, so a collapsed and re-opened card never asks twice. */
   detailAttempts?: Set<string>;
+// Penutup tipe props dan awal isi fungsi.
 }) {
   // ---- STATE ------------------------------------------------------------------------------------------------------
   // useState(nilaiAwal) mengembalikan pasangan [nilai, fungsiPengubah]. Memanggil fungsiPengubah (mis. setExpanded(true))
@@ -1019,6 +1136,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         // pengecekan berjalan senyap, kartu dibiarkan seperti semula supaya pengguna tidak melihat pesan galat yang tidak diminta.
         setDetail(showProgress ? { phase: "failed", note: enrichFailureNote() } : { phase: "idle" });
       }
+    // Akhiri dan langsung panggil fungsi async.
     })();
   // Dependensi: efek jalan ulang bila kartu dibuka atau ditutup, lowongan berganti, atau tombol Coba lagi ditekan.
   }, [expanded, job.id, detailRetry]);
@@ -1028,6 +1146,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // fungsi (updater): n adalah nilai terkini, jadi aman dipanggil beruntun. Karena detailRetry ada di array dependensi
   // efek, perubahan itulah yang membuat efek #1 jalan lagi.
   // Gagal karena jaringan atau server (misalnya 503 saat layanan login tidak terjangkau) bisa dicoba lagi.
+  // Hapus catatan percobaan supaya penjaga mengizinkan percobaan baru.
+  // Naikkan penghitung agar efek pengambilan detail jalan lagi.
   const retryDetail = () => {
     detailAttempts.delete(job.id);
     setDetailRetry((n) => n + 1);
@@ -1040,6 +1160,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // ada galat. Server menghitung median gaji lowongan serupa yang mencantumkan gaji (butuh minimal 5 lowongan).
   // Salary comparison with similar postings: fetched when the card is first opened, once per card.
   useEffect(() => {
+    // Keluar bila kartu tertutup atau pembanding sudah pernah diminta.
     if (!expanded || benchRequested.current) return;
     benchRequested.current = true; // tandai sudah diminta (satu kali per kartu)
     setBench({ phase: "loading" }); // tampilkan indikator memuat
@@ -1051,6 +1172,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         console.error("Error loading salary benchmark:", err); // catat untuk pengembang
         setBench({ phase: "unavailable" }); // pembanding tidak tersedia
       }
+    // Akhiri dan langsung panggil fungsi async.
     })();
   // Dependensi: efek jalan ulang bila kartu dibuka atau ditutup atau lowongan berganti.
   }, [expanded, job.id]);
@@ -1089,10 +1211,13 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // Ternary bersarang memetakan badgeTone ke kelas warna Tailwind: ats hijau, email biru, manual kuning, dan sisanya
   // (tone "extension") biru muda bergaris. Daftar tone ada di ChannelClassification (lib/applyChannel.ts).
   const channelPillClass =
+    // Pilih warna lencana menurut jenis kanal: ats.
     channelInfo.badgeTone === "ats"
       ? "bg-emerald-50 text-emerald-800 border-emerald-200" // hijau untuk jalur ATS
+      // Jenis email.
       : channelInfo.badgeTone === "email"
         ? "bg-blue-50 text-blue-800 border-blue-200" // biru untuk email
+        // Jenis manual.
         : channelInfo.badgeTone === "manual"
           ? "bg-amber-50 text-amber-900 border-amber-200" // kuning untuk manual
           : "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20"; // selain itu biru muda (ekstensi)
@@ -1199,6 +1324,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               </span>
               {/* Lencana Di luar Indonesia, bila backend menandainya (lihat penanda STATUS di bawah). */}
               {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
+              {/* Teks sebaris (penanda tes outside-indonesia-badge; kelas Tailwind). */}
+              {/* Teks: di luar Indonesia. */}
               {outsideIndonesia && (
                 <span data-testid="outside-indonesia-badge" className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                   Di luar Indonesia
@@ -1229,10 +1356,15 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           <div className="flex items-center gap-2">
             {/* Tombol simpan (bookmark): onClick memanggil onToggleSave dari induk; aria-pressed menandai sudah tersimpan. */}
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: onToggleSave.
               onClick={onToggleSave}
+              // Atribut aksesibilitas untuk pembaca layar.
               aria-pressed={isSaved}
+              // Label untuk pembaca layar.
               aria-label={isSaved ? `Hapus ${job.title} dari lowongan tersimpan` : `Simpan lowongan ${job.title}`}
+              // Kelas tampilan (Tailwind CSS).
               className="h-11 w-11 rounded-lg border border-[#999999] grid place-items-center hover:border-[#0A5BE0] transition"
             >
               {/* Ikon berganti: bookmark bercentang bila tersimpan. */}
@@ -1253,11 +1385,16 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           {/* Cincin skor disembunyikan saat detail lowongan masih ditunggu (pending-detail). */}
           {match?.status !== "pending-detail" && (
             // Cincin persen kecocokan; title berisi penjelasan arti persen.
+            // Nilai terkendali dari state: matchScore.
+            // Label lingkaran skor.
             <CircularProgress
               value={matchScore}
               label={JOB_LABELS.card.matchLabel}
+              // Warna sesuai skor.
               color={matchColor}
+              // Ukuran 70 piksel.
               size={70}
+              // Tooltip penjelasan persentase kecocokan.
               title="Persentase skill yang disebut lowongan dan ada di profilmu. Tanda — berarti belum bisa dihitung."
             />
           )}
@@ -1281,8 +1418,11 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               <>
                 {/* Keterangan skor; title menampilkan skill yang cocok. */}
                 <p
+                  // Kelas tampilan (Tailwind CSS).
                   className="font-medium"
+                  // Atribut aksesibilitas untuk pembaca layar.
                   role={match.status === "pending-detail" ? "status" : undefined}
+                  // Tooltip: daftar skill yang cocok bila ada.
                   title={match.matched.length > 0 ? `Cocok: ${match.matched.join(", ")}` : undefined}
                 >
                   {/* Kalimat 3 dari 5 skill cocok. */}
@@ -1316,7 +1456,9 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           <div className="flex items-center gap-2 flex-wrap justify-end">
             {/* Lencana kanal lamaran; title berisi alasan pemilihan kanal. */}
             <span
+              // Kelas tampilan (Tailwind CSS).
               className={`text-xs font-medium border px-2 py-0.5 rounded-full ${channelPillClass}`}
+              // Tooltip alasan kanal.
               title={channelInfo.reason}
             >
               {/* Label kanal. */}
@@ -1326,11 +1468,13 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
             {topSafetyFlag && safety.riskLevel !== "low" && (
               // Lencana risiko: merah bila high, kuning selain itu.
               <span
+                // Kelas tampilan (Tailwind CSS).
                 className={`text-xs font-medium border px-2 py-0.5 rounded-full ${
                   safety.riskLevel === "high"
                     ? "bg-red-50 text-red-800 border-red-200"
                     : "bg-amber-50 text-amber-900 border-amber-200"
                 }`}
+                // Tooltip detail tanda keamanan teratas.
                 title={topSafetyFlag.detail}
               >
                 {/* Teks flag risiko. */}
@@ -1364,6 +1508,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         // Bagian terbuka: garis atas dan jarak antarbagian.
         <div className="border-t border-[#E0E0E0] p-5 space-y-6">
           {/* Catatan lowongan ditutup, hanya bila closed. */}
+          {/* Paragraf (pesan galat atau peringatan (role alert); kelas Tailwind). */}
+          {/* Catatan lowongan ditutup. */}
           {closed && (
             <p role="alert" className="rounded-xl bg-[#FEE2E2] p-3 text-sm font-medium text-[#991B1B]">
               {CLOSED_JOB_NOTE}
@@ -1375,6 +1521,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
             <p role="status" className="flex items-center gap-2 rounded-xl bg-[#F5F5F5] p-3 text-sm text-muted-foreground">
               {/* Spinner kecil. */}
               <Loader2 className="h-4 w-4 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+              {/* Teks memuat detail dari situs sumber. */}
               Mengambil detail lengkap dari {platformLabel(job.platform_source)}...
             </p>
           )}
@@ -1386,6 +1533,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               {detail.note}{" "}
               {/* Tombol Coba lagi: onClick memanggil retryDetail. */}
               <button type="button" onClick={retryDetail} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                {/* Teks tombol coba lagi. */}
                 Coba lagi
               </button>
               {/* Tautan ke situs asal, hanya bila alamat aman. */}
@@ -1396,6 +1544,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                   {" "}
                   {/* Tautan tab baru ke situs asal; rel noopener noreferrer. */}
                   <a href={externalHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                    {/* Teks tautan situs asal. */}
                     Buka di situs asal
                   </a>
                 </>
@@ -1416,6 +1565,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                   {" "}
                   {/* Tautan tab baru ke situs asal. */}
                   <a href={externalHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-[#0A5BE0] underline underline-offset-4">
+                    {/* Teks tautan situs asal. */}
                     Buka di situs asal
                   </a>
                 </>
@@ -1558,9 +1708,13 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                 <p className="text-xs text-muted-foreground" role={match === null && matchUnavailable ? "alert" : "status"}>
                   {/* Teks catatan dari skillAnalysisNote berdasarkan status match, alasan, dan keadaan detail. */}
                   {skillAnalysisNote({
+                    // Status kecocokan (null bila belum ada).
                     status: match?.status ?? null,
+                    // Apakah analisis tidak tersedia.
                     unavailable: matchUnavailable,
+                    // Apakah detail sedang dimuat.
                     loadingDetail: detailLoading,
+                    // Apakah detail masih tipis.
                     thinDetail,
                   })}
                 </p>
@@ -1582,6 +1736,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                     {skillGaps.map((gap, i) => (
                       // Lencana skill kurang: nama dan level pengguna per level diminta.
                       <span key={i} className="text-xs bg-[#FEF3C7] text-[#92400E] px-2 py-0.5 rounded-full">
+                        {/* Nama skill dan level pengguna terhadap level yang diminta. */}
                         {gap.skill} ({gap.user_level}/{gap.required_level})
                       </span>
                     ))}
@@ -1620,15 +1775,20 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                 <p className="text-sm leading-relaxed">{benchmarkText(benchView)}</p>
               )}
               {/* Jalur cadangan bila pembanding dari server tidak ada. */}
+              {/* Tampilkan pembanding gaji hanya bila gaji min, maks, dan data benchmark ada. */}
               {!benchView && !benchLoading && (
                 job.salary_min && job.salary_max && job.salary_benchmark ? (
                   // Fallback: the salary_benchmark column, only demo rows carry it (see lib/jobCardData.ts).
                   <div className="space-y-3">
                     {/* Batang posisi gaji (SalaryBar) dengan gaji tengah lowongan. */}
                     <SalaryBar
+                      // Gaji lowongan ini: rata-rata min dan maks.
                       current={(job.salary_min + job.salary_max) / 2}
+                      // Rata-rata pasar.
                       marketAvg={job.salary_benchmark.market_average}
+                      // Batas atas pasar.
                       marketHigh={job.salary_benchmark.market_high}
+                      // Batas bawah pasar.
                       marketLow={job.salary_benchmark.market_low}
                     />
                     {/* Baris persentil dan posisi pasar. */}
@@ -1697,10 +1857,14 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               {requirements.length > 4 && (
                 // Tombol membalik tampil semua atau 4 pertama; label berubah menurut keadaan.
                 <button
+                  // Jenis button (bukan submit form).
                   type="button"
+                  // Saat diklik: () => setShowAllRequirements((v) => !v).
                   onClick={() => setShowAllRequirements((v) => !v)}
+                  // Kelas tampilan (Tailwind CSS).
                   className="mt-2 min-h-11 inline-flex items-center text-xs font-semibold text-[#0A5BE0] hover:underline"
                 >
+                  {/* Teks tombol: tampilkan lebih sedikit atau lihat semua persyaratan beserta jumlahnya. */}
                   {showAllRequirements ? "Tampilkan lebih sedikit" : `Lihat semua persyaratan (${requirements.length})`}
                 </button>
               )}
@@ -1713,9 +1877,13 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
       <div className="border-t border-[#E0E0E0] p-4 flex flex-wrap items-center gap-3">
         {/* Tombol Lihat detail atau Ringkas: membalik expanded; aria-expanded memberi tahu pembaca layar. */}
         <button
+          // Jenis button (bukan submit form).
           type="button"
+          // Saat diklik: () => setExpanded(!expanded).
           onClick={() => setExpanded(!expanded)}
+          // Atribut aksesibilitas untuk pembaca layar.
           aria-expanded={expanded}
+          // Kelas tampilan (Tailwind CSS).
           className="min-h-11 px-4 rounded-lg border border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition flex items-center gap-1.5"
         >
           {/* Isi tombol sesuai keadaan. */}
@@ -1739,11 +1907,17 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         </button>
         {/* Tombol Lamar dengan AI: onClick memanggil onApply dari induk; mati bila ditutup atau sudah dilamar; aria-describedby menunjuk alasan. */}
         <button
+          // Jenis button (bukan submit form).
           type="button"
+          // Saat diklik: onApply.
           onClick={onApply}
+          // Mati bila: applyBlocked.
           disabled={applyBlocked}
+          // Atribut aksesibilitas untuk pembaca layar.
           aria-describedby={!closed && appliedInfo.applyReason ? `apply-reason-${job.id}` : undefined}
+          // Penanda untuk tes otomatis.
           data-testid="job-apply-button"
+          // Kelas tampilan (Tailwind CSS).
           className="flex-1 min-h-11 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:bg-[#999999] disabled:hover:opacity-100"
         >
           {/* Ikon kirim. */}
@@ -1755,10 +1929,15 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         {externalHref && (
           // Tautan tab baru; aria-label menyebut judul lowongan.
           <a
+            // Tujuan tautan: externalHref.
             href={externalHref}
+            // Buka di tab baru.
             target="_blank"
+            // Keamanan tautan keluar (tanpa akses ke jendela asal).
             rel="noopener noreferrer"
+            // Label untuk pembaca layar.
             aria-label={`Buka lowongan ${job.title} di situs asal (tab baru)`}
+            // Kelas tampilan (Tailwind CSS).
             className="h-11 w-11 shrink-0 rounded-lg border border-[#999999] grid place-items-center hover:border-[#0A5BE0] transition"
           >
             {/* Ikon tautan keluar. */}

@@ -78,6 +78,7 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
   // Efek sekali saat pertama tampil (dependensi `[]`): memuat daftar platform.
   useEffect(() => {
     loadPlatforms() // mulai muat; dependensi [] di bawah membuat ini jalan sekali saja
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, [])
 
   // loadPlatforms: (1) loading true; (2) `await automationApi.getPlatforms()`; (3) `(data || [])` memakai array kosong bila data kosong, lalu
@@ -106,7 +107,9 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
 
   // Selama memuat: tampilkan kartu berisi spinner saja (early return).
   if (loading) {
+    // Mulai mengembalikan tampilan (JSX).
     return (
+      // Kartu.
       <Card>
         {/* Kartu berisi spinner di tengah. */}
         <CardContent className="py-6 flex justify-center">
@@ -121,6 +124,7 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
   // Checkbox (centang = ada di `selected`; klik memanggil togglePlatform) + Label, lalu Badge tipe, dan Badge "Maintenance" bila !is_active.
   // `htmlFor` pada Label cocok dengan `id` Checkbox (template string `platform-${platform.name}`) agar klik label ikut mencentang.
   return (
+    // Kartu.
     <Card>
       {/* Kepala kartu: ikon dan judul. */}
       <CardHeader>
@@ -138,18 +142,24 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
         <div className="space-y-3">
           {/* map = perulangan (setara @foreach): satu baris per platform; key harus unik. */}
           {platforms.map((platform) => (
+            // Wadah (key unik untuk React; kelas Tailwind).
             <div key={platform.name} className="flex items-center justify-between">
               {/* Kolom kiri: kotak centang dan namanya. */}
               <div className="flex items-center space-x-3">
                 {/* Kotak centang terkontrol: checked bila nama ada di selected; klik memanggil togglePlatform. id harus sama dengan htmlFor label. */}
                 <Checkbox
+                  // ID elemen (dipakai label atau aria).
                   id={`platform-${platform.name}`}
+                  // Status centang: selected.includes(platform.name).
                   checked={selected.includes(platform.name)}
+                  // Saat centang berubah: () => togglePlatform(platform.name).
                   onCheckedChange={() => togglePlatform(platform.name)}
                 />
                 {/* Label yang terhubung lewat htmlFor, sehingga klik label ikut mencentang kotak. */}
                 <Label
+                  // Menghubungkan label ke input berdasarkan id.
                   htmlFor={`platform-${platform.name}`}
+                  // Kelas tampilan (Tailwind CSS).
                   className="text-sm font-medium cursor-pointer"
                 >
                   {/* Nama tampilan, cadangan nama internal. */}
@@ -165,6 +175,7 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
                 </Badge>
                 {/* Lencana Maintenance hanya bila platform tidak aktif. */}
                 {!platform.is_active && (
+                  // Lencana (kelas Tailwind).
                   <Badge variant="secondary" className="text-xs">
                     {/* Teks lencana. */}
                     Maintenance

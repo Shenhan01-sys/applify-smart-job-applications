@@ -46,9 +46,13 @@ export function ReturnLink({ search, className = "" }: { search: ReturnSearch | 
   const target = returnTarget(search); // hitung tujuan kembali dari parameter pencarian URL (returnTarget)
   if (!target) return null; // tanpa tujuan sah: tidak menggambar apa pun
   return ( // kembalikan tautan kembali
+    // Tautan router (tanpa muat ulang) ke tujuan kembali.
     <Link
+      // Tujuan hasil returnTarget.
       to={target.to}
+      // Penanda untuk tes otomatis.
       data-testid="return-link"
+      // Kelas tampilan; className dari pemanggil ditambahkan di akhir.
       className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0A5BE0] hover:underline underline-offset-2 ${className}`}
     >
       {/* Ikon panah dan label tujuan. */}

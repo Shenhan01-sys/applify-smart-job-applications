@@ -135,11 +135,13 @@ export function QueuePanel({
   onApplyFinished, // callback opsional dari induk (halaman Lamaran) yang dipanggil saat tugas apply selesai
   fieldsFilledByQueue, // peta id tugas ke jumlah isian terisi, dari log percobaan
   sentByQueue, // peta id tugas ke true bila log menunjukkan lamaran sudah terkirim
+// Penutup destruktur parameter; lanjut ke tipe props.
 }: {
   onApplyFinished?: () => void; // tanda ? = prop boleh tidak diberikan; () => void = fungsi tanpa argumen dan tanpa nilai kembali
   fieldsFilledByQueue?: Record<string, number | null>; // Record<string, number | null> = objek dengan kunci string; nilai null berarti jumlah tidak diketahui
   /** Id tugas yang menurut log percobaan sudah terkirim: tidak pernah berlabel "belum terkirim". */
   sentByQueue?: Record<string, true>;
+// Penutup tipe props dan awal isi fungsi.
 }) {
   // useState<QueueItem[] | null>: `null` = belum selesai dimuat pertama kali (beda dari `[]` = sudah dimuat dan memang kosong); `<...>` = generics TypeScript.
   const [items, setItems] = useState<QueueItem[] | null>(null);
@@ -177,11 +179,13 @@ export function QueuePanel({
     } finally { // finally jalan pada sukses maupun galat
       setRefreshing(false); // buka kunci tombol dan hentikan ikon berputar
     }
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, []);
 
   // Efek pemuatan pertama: jalan sekali saat terpasang (karena `load` stabil, [load] tidak berubah).
   useEffect(() => {
     load(); // muat sekali saat panel pertama tampil; load stabil karena useCallback dengan dependensi kosong, jadi effect tidak berulang
+  // Dependensi efek [load]: efek dijalankan ulang bila nilainya berubah.
   }, [load]);
 
   // True bila ada tugas yang masih pending/processing. `(items ?? [])` = bila items null, pakai array kosong agar `.some` aman; `.some` = true bila ada satu saja yang cocok.
@@ -192,6 +196,7 @@ export function QueuePanel({
     if (!hasActive) return; // tanpa tugas aktif tidak perlu polling; keluar tanpa membuat timer
     const t = window.setInterval(load, POLL_MS); // satu timer berulang tiap POLL_MS (15 detik) yang memanggil load; hanya ada satu timer polling di komponen ini
     return () => window.clearInterval(t); // cleanup: timer dihentikan saat tugas aktif habis atau komponen dilepas, supaya tidak bocor
+  // Dependensi efek [hasActive, load]: efek dijalankan ulang bila nilainya berubah.
   }, [hasActive, load]);
 
   // Dua return awal: (1) pemuatan pertama berjalan dan belum ada galat -> jangan gambar apa pun (mencegah panel kosong berkedip); (2) berhasil dimuat tetapi kosong -> sembunyikan panel.
@@ -206,6 +211,7 @@ export function QueuePanel({
   //    dan bagi tugas gagal sebuah <details> "Detail teknis untuk pengelola" berisi error_message mentah (font-mono).
   // Ekspresi `kondisi && <tag/>` = tampilkan hanya bila benar; `<>...</>` = Fragment pembungkus tanpa elemen.
   return (
+    // Bagian halaman (kelas Tailwind).
     <section aria-labelledby="queue-heading" className="mt-6 rounded-2xl border-2 border-[#999999] bg-white p-4">
       {/* Baris judul dan tombol Muat ulang. */}
       <div className="flex items-center justify-between gap-3">
@@ -216,9 +222,13 @@ export function QueuePanel({
         </h2>
         {/* Tombol Muat ulang: memanggil load; nonaktif saat refreshing. */}
         <button
+          // Jenis button (bukan submit form).
           type="button"
+          // Saat diklik: load.
           onClick={load}
+          // Mati bila: refreshing.
           disabled={refreshing}
+          // Kelas tampilan (Tailwind CSS).
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-60"
         >
           {/* Ikon berputar saat memuat dan teks tombol. */}
@@ -233,6 +243,7 @@ export function QueuePanel({
 
       {/* Kotak galat tampil hanya bila error terisi; role alert dibacakan segera oleh pembaca layar. */}
       {error && (
+        // Paragraf (pesan galat atau peringatan (role alert); kelas Tailwind).
         <p role="alert" className="mt-3 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {/* Pesan galat dan tombol Coba lagi (memanggil load). */}
           {error} <button type="button" onClick={load} className="font-semibold underline">Coba lagi</button>
@@ -260,9 +271,12 @@ export function QueuePanel({
           const isSent = q.status === "completed" && sentByQueue?.[q.id] === true;
           // Tugas apply atau extension_apply yang completed, belum terbukti terkirim, dan bukan perlu-manual: ditampilkan kuning "(belum terkirim)".
           const isFilledBeforeSubmit =
+            // Sambungan kondisi: apply atau extension_apply.
             q.status === "completed" && !needsManual && !isSent && (q.job_type === "apply" || q.job_type === "extension_apply");
           const shown = testMode || needsManual ? "needs_manual" : isFilledBeforeSubmit ? "filled_only" : q.status; // rantai ternary: perlu manual lebih dulu, lalu terisi-belum-kirim, selain itu status asli dari database
+          // Mulai mengembalikan tampilan (JSX).
           return (
+          // Butir daftar (key unik untuk React; kelas Tailwind).
           <li key={q.id} className="rounded-xl border-2 border-[#E0E0E0] bg-[#F5F5F5] p-3">
             {/* Baris atas kartu: jenis tugas dan judul lowongan di kiri, lencana status di kanan. */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -286,6 +300,7 @@ export function QueuePanel({
             </p>
             {/* Detail galat hanya untuk tugas gagal yang punya pesan galat. */}
             {q.status === "failed" && q.error_message && (
+              // Bagian lipat (kelas Tailwind).
               <details className="mt-1.5 text-xs text-muted-foreground">
                 {/* Ringkasan yang bisa diklik untuk membuka detail (elemen details bawaan HTML). */}
                 <summary className="cursor-pointer">Detail teknis untuk pengelola</summary>

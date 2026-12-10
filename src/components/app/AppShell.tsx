@@ -186,12 +186,15 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
   // 7. <Sheet> : laci menu ponsel yang dibuka tombol hamburger (`menuOpen`); isinya NavList, AgentNote, tombol Keluar.
   // Sintaks `{kondisi && (<tag/>)}` = tampilkan tag hanya bila kondisi benar (seperti `@if` di Blade).
   return (
+    // Wadah (kelas Tailwind).
     <div className="app-ui min-h-screen flex">
       {/* ExtensionKeeper tidak menggambar apa pun; hanya memperbarui sambungan ekstensi di latar selama pengguna masuk akun. */}
       <ExtensionKeeper />
       {/* Tautan Lewati ke konten utama: tersembunyi, muncul saat difokus dengan Tab; membantu pengguna keyboard melewati menu. */}
       <a
+        // Tujuan tautan: "#konten-utama".
         href="#konten-utama"
+        // Kelas tampilan (Tailwind CSS).
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-lg"
       >
         {/* Teks tautan lewati. */}
@@ -256,11 +259,17 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
               <InAppNotificationsBell />
               {/* Tombol hamburger: membuka laci menu (menuOpen). aria-haspopup dan aria-expanded memberi tahu pembaca layar bahwa ini membuka dialog. */}
               <button
+                // Jenis button (bukan submit form).
                 type="button"
+                // Saat diklik: () => setMenuOpen(true).
                 onClick={() => setMenuOpen(true)}
+                // Label untuk pembaca layar.
                 aria-label="Buka menu"
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-haspopup="dialog"
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-expanded={menuOpen}
+                // Kelas tampilan (Tailwind CSS).
                 className="h-11 w-11 rounded-full glass grid place-items-center"
               >
                 {/* Ikon menu. */}
@@ -274,6 +283,7 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
         </div>
         {/* Panel kanan opsional dari halaman (rightPanel), hanya tampil di layar sangat lebar. */}
         {rightPanel && (
+          // Komponen aside (kelas Tailwind).
           <aside className="hidden xl:block w-[320px] shrink-0 border-l border-black/[6%] bg-card/80 px-5 py-6">
             {/* Isi panel kanan dari halaman yang memakai AppShell. */}
             {rightPanel}
@@ -333,9 +343,11 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
 function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
   // Menggambar menu utama: tiap kelompok memuat judul dan daftar tautan.
   return (
+    // Komponen nav (kelas Tailwind).
     <nav aria-label="Menu utama" className="mt-6 flex-1 flex flex-col gap-4">
       {/* Satu blok per kelompok menu (NAV_GROUPS); key harus unik. */}
       {NAV_GROUPS.map((group) => (
+        // Wadah (key unik untuk React; kelas Tailwind).
         <div key={group.title} className="flex flex-col gap-1">
           {/* REQ-049: judul grup huruf biasa, bukan kapital berjarak (ciri tampilan templat). */}
           <p className="px-3 text-xs font-medium text-muted-foreground/80">{group.title}</p>
@@ -351,11 +363,17 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
             const Icon = ICONS[it.to];
             // Tautan menu; aria-current page memberi tahu pembaca layar menu mana yang sedang dibuka.
             return (
+              // Tautan router.
               <Link
+                // key unik penanda elemen daftar untuk React.
                 key={it.to}
+                // Tujuan tautan: it.to.
                 to={it.to}
+                // Saat diklik: onNavigate.
                 onClick={onNavigate}
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-current={active ? "page" : undefined}
+                // Kelas tampilan (Tailwind CSS).
                 className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active ? "gradient-primary text-white shadow-md" : "text-muted-foreground hover:bg-black/[4%] hover:text-foreground"}`}
               >
                 {/* Ikon menu. */}
@@ -364,6 +382,7 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
                 <span className="truncate">{it.label}</span>
                 {/* Penanda Pratinjau hanya untuk menu Blind Mode. */}
                 {it.to === "/blind-mode" && (
+                  // Teks sebaris (kelas Tailwind).
                   <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium ${active ? "bg-white/20 text-white" : "bg-black/[6%] text-muted-foreground"}`}>
                     {/* Teks penanda. */}
                     Pratinjau
@@ -390,6 +409,7 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
 function AgentNote({ onNavigate }: { onNavigate?: () => void }) {
   // Kotak catatan prinsip human-in-the-loop yang selalu terlihat di menu.
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-xs leading-relaxed">
       {/* Judul kotak dengan ikon perisai. */}
       <p className="flex items-center gap-1.5 font-semibold text-foreground">
@@ -428,6 +448,7 @@ function AgentNote({ onNavigate }: { onNavigate?: () => void }) {
 function MobileTabBar({ path }: { path: string }) {
   // Tab bar bawah untuk HP: lima tujuan utama dari MOBILE_TAB_ITEMS.
   return (
+    // Komponen nav (kelas Tailwind).
     <nav aria-label="Menu cepat" className="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-strong border-t border-black/[8%] px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       {/* Grid lima kolom sama lebar. */}
       <div className="grid grid-cols-5 gap-1">
@@ -437,10 +458,15 @@ function MobileTabBar({ path }: { path: string }) {
           const Icon = ICONS[it.to]; // ikon tab dicari dari tabel ICONS menurut alamat
           // Tautan tab; tinggi minimal 56 px agar mudah disentuh.
           return (
+            // Tautan router.
             <Link
+              // key unik penanda elemen daftar untuk React.
               key={it.to}
+              // Tujuan tautan: it.to.
               to={it.to}
+              // Atribut aksesibilitas untuk pembaca layar.
               aria-current={active ? "page" : undefined}
+              // Kelas tampilan (Tailwind CSS).
               className={`flex min-h-14 flex-col items-center justify-center rounded-lg py-1.5 ${active ? "text-primary font-semibold" : "text-muted-foreground"}`}
             >
               {/* Ikon tab. */}

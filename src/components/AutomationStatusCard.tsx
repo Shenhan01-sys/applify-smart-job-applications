@@ -61,6 +61,7 @@ import {
   ShieldCheck, // ikon perisai
   TrendingUp, // ikon tren naik
   Loader2, // ikon spinner
+// Akhir impor ikon dari lucide-react.
 } from 'lucide-react'
 // Link (TanStack Router) = tautan yang berpindah halaman tanpa memuat ulang browser.
 import { Link } from '@tanstack/react-router'
@@ -87,6 +88,7 @@ export function AutomationStatusCard() {
   useEffect(() => {
     loadPending() // muat persetujuan yang menunggu dari backend
     loadLimits() // muat batas kuota harian dari backend
+  // Array dependensi kosong: efek jalan sekali saat komponen muncul.
   }, [])
 
   // `limits?.quota` = optional chaining (aman bila limits masih null). Tiga baris berikutnya memakai `||` untuk nilai bawaan: batas harian 10, terpakai 0, sisa = batas.
@@ -102,6 +104,7 @@ export function AutomationStatusCard() {
   // (4) "Connected Platforms": empat lencana teks tetap;
   // (5) dua tombol dalam <Link>: Configure ke /automation-settings, Review (n) ke /approvals (tombol berwarna biru bila ada yang menunggu).
   return (
+    // Kartu pembungkus (komponen UI).
     <Card>
       {/* Kepala kartu: judul dan lencana Active. */}
       <CardHeader>
@@ -116,6 +119,7 @@ export function AutomationStatusCard() {
           </div>
           {/* Lencana "Active" tetap (tidak membaca status sungguhan). */}
           <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100">
+            {/* Teks lencana (bahasa Inggris, belum diterjemahkan). */}
             Active
           </Badge>
         </div>
@@ -137,8 +141,11 @@ export function AutomationStatusCard() {
             <Badge variant={pending.length > 0 ? 'default' : 'secondary'}>
               {/* Spinner bila memuat, selain itu jumlahnya. */}
               {approvalsLoading ? (
+                // Saat memuat: ikon berputar.
                 <Loader2 className="h-3 w-3 animate-spin" />
+              // Kalau tidak memuat:
               ) : (
+                // tampilkan jumlah persetujuan menunggu.
                 pending.length
               )}
             </Badge>
@@ -153,21 +160,27 @@ export function AutomationStatusCard() {
             <span className="flex items-center gap-2">
               {/* Ikon petir. */}
               <Zap className="h-4 w-4 text-blue-500" />
+              {/* Label: Daily Applications. */}
               Daily Applications
             </span>
             {/* Angka terpakai per batas. */}
             <span className="font-medium">
               {/* Spinner bila memuat, selain itu angka. */}
               {limitsLoading ? (
+                // Saat memuat: ikon berputar.
                 <Loader2 className="h-3 w-3 animate-spin inline" />
+              // Kalau tidak memuat:
               ) : (
+                // tampilkan terpakai per batas harian.
                 `${dailyUsed}/${dailyLimit}`
               )}
             </span>
           </div>
           {/* Bilah kemajuan: persen terpakai dari batas harian (0 saat memuat). */}
           <Progress
+            // Persentase terpakai (0 saat memuat); komponen Progress menggambar bilah.
             value={limitsLoading ? 0 : ((dailyUsed / dailyLimit) * 100)}
+            // Tinggi bilah.
             className="h-1.5"
           />
           {/* Sisa lamaran hari ini. */}
@@ -187,24 +200,28 @@ export function AutomationStatusCard() {
             <Badge variant="outline" className="text-xs bg-green-50">
               {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
+              {/* Nama platform: LinkedIn. */}
               LinkedIn
             </Badge>
             {/* Lencana Greenhouse. */}
             <Badge variant="outline" className="text-xs bg-green-50">
               {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
+              {/* Nama platform: Greenhouse. */}
               Greenhouse
             </Badge>
             {/* Lencana Lever. */}
             <Badge variant="outline" className="text-xs bg-green-50">
               {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
+              {/* Nama platform: Lever. */}
               Lever
             </Badge>
             {/* Lencana Workable. */}
             <Badge variant="outline" className="text-xs bg-green-50">
               {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
+              {/* Nama platform: Workable. */}
               Workable
             </Badge>
           </div>
@@ -216,6 +233,7 @@ export function AutomationStatusCard() {
           <Link to="/automation-settings" className="flex-1">
             {/* Tombol Configure. */}
             <Button variant="outline" size="sm" className="w-full text-xs">
+              {/* Teks tombol Configure. */}
               Configure
             </Button>
           </Link>
@@ -223,10 +241,14 @@ export function AutomationStatusCard() {
           <Link to="/approvals" className="flex-1">
             {/* Tombol Review dengan jumlah persetujuan; biru bila ada yang menunggu. */}
             <Button
+              // Tombol berwarna utama bila ada persetujuan menunggu.
               variant={pending.length > 0 ? 'default' : 'outline'}
+              // Ukuran kecil.
               size="sm"
+              // Kelas tampilan; biru bila ada yang menunggu.
               className={`w-full text-xs ${pending.length > 0 ? 'bg-[#0A5BE0]' : ''}`}
             >
+              {/* Teks tombol dengan jumlah persetujuan menunggu. */}
               Review ({pending.length})
             </Button>
           </Link>

@@ -59,6 +59,7 @@ const STEPS = [
   { key: "queue", label: STATUS_TERM.waitingTurn, icon: Layers }, // tahap 3: menunggu giliran di antrean
   { key: "agent", label: "Agen isi form", icon: Bot }, // tahap 4: agen mengisi formulir
   { key: "sent", label: "Terkirim", icon: Building2 }, // tahap 5: lamaran terkirim
+// as const: daftar tetap read-only sehingga key menjadi tipe literal.
 ] as const;
 
 // Tipe turunan dari STEPS: gabungan semua nilai `key`. Dipakai sebagai tipe prop `stage`.
@@ -101,13 +102,17 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
   // (huruf kapital wajib agar React menganggapnya komponen); done/active/isGate menentukan kelas warna lewat ternary berlapis.
   // `aria-current="step"` memberi tahu pembaca layar langkah mana yang aktif; `aria-hidden` menyembunyikan elemen dekoratif.
   return (
+    // Kartu pembungkus; className dari pemanggil ditambahkan di akhir (template string).
     <div className={`rounded-2xl border-2 border-[#16150F]/10 bg-[#F4F1E8] px-5 pt-9 pb-4 ${className}`}>
       {/* Wadah posisi relatif untuk surat bergerak dan lintasan. */}
       <div className="relative">
         {/* the letter: slides to the current step */}
         <div
+          // Posisi huruf: absolut di atas lintasan, bergeser lewat properti left.
           className="absolute -top-8 -translate-x-1/2 transition-[left] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          // left dihitung dari tahap aktif (letterLeft), diberi animasi geser lewat transition.
           style={{ left: letterLeft }}
+          // Dekorasi saja: disembunyikan dari pembaca layar (aria-hidden).
           aria-hidden
         >
           {/* Kotak "Surat" bergerak mengikuti tahap aktif. */}
@@ -134,22 +139,30 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
             const active = i === current; // true bila tahap ini yang aktif
             const isGate = step.key === "gate"; // true bila tahap ini gerbang persetujuan (warna khusus)
             return ( // kembalikan satu tahap
+              // Satu tahap: key unik untuk React; aria-current menandai tahap aktif bagi pembaca layar.
               <li key={step.key} aria-current={active ? "step" : undefined} className="relative z-10 flex w-12 flex-col items-center gap-1.5 text-center sm:w-16">
                 {/* Lingkaran tahap dan ikonnya. */}
                 <span className="relative grid h-8 w-8 place-items-center">
                   {/* Denyut penanda hanya pada tahap aktif. */}
                   {active && (
+                    // Efek denyut di belakang lingkaran tahap yang aktif.
                     <span className="animate-dbPingSubtle absolute inset-0 rounded-full bg-[#D2F801]" aria-hidden />
                   )}
                   {/* Lingkaran bernomor; warna menurut aktif, selesai, atau belum. */}
                   <span
+                    // Kelas lingkaran tahap: dasar tetap ditambah kelas warna menurut status (template string).
                     className={`relative grid h-8 w-8 place-items-center rounded-full border-2 transition-colors duration-500 ${
+                      // Kelas warna lingkaran: aktif, sudah lewat, atau belum tercapai.
                       active
+                        // Aktif: gerbang persetujuan berwarna gelap,
                         ? isGate
                           ? "border-[#16150F] bg-[#16150F] text-[#D2F801]"
+                          // aktif biasa berwarna hijau-limau;
                           : "border-[#16150F] bg-[#D2F801] text-[#16150F]"
+                        // bukan aktif: sudah lewat berwarna biru,
                         : done
                           ? "border-[#0A5BE0] bg-[#0A5BE0] text-white"
+                          // belum tercapai berwarna pudar.
                           : "border-[#16150F]/20 bg-white text-[#16150F]/35"
                     }`}
                   >
@@ -161,7 +174,9 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
                 {!active && <span className="sr-only sm:hidden">{step.label}</span>}
                 {/* Label tahap; disembunyikan di layar kecil kecuali tahap aktif. */}
                 <span
+                  // Kelas label: dasar tetap ditambah warna menurut status; label disembunyikan di layar kecil bila tidak aktif.
                   className={`whitespace-nowrap text-xs leading-tight font-semibold ${
+                    // Warna label: aktif gelap, sudah lewat biru, belum tercapai pudar.
                     active ? "text-[#16150F]" : done ? "text-[#0A5BE0]" : "text-[#16150F]/40"
                   } ${active ? "" : "hidden sm:block"}`}
                 >
@@ -175,7 +190,9 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
       </div>
       {/* Layar sempit hanya memberi label langkah aktif di bawah ikonnya; kalimat ini memberi konteks urutannya (ON-09). */}
       {current >= 0 && (
+        // Ringkasan satu baris untuk layar kecil, hanya bila tahap dikenal (current >= 0).
         <p className="mt-3 text-center text-xs font-semibold text-[#16150F] sm:hidden">
+          {/* Teks: Langkah ke-N dari total: nama tahap (indeks mulai 0, jadi ditambah 1). */}
           Langkah {current + 1} dari {STEPS.length}: {STEPS[current].label}
         </p>
       )}

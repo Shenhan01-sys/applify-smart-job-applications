@@ -62,6 +62,7 @@ import {
   notificationsUnavailable, // fungsi: apakah seluruh fitur notifikasi mati (migrasi belum jalan atau server menonaktifkan)
   whatsappStatusLabel, // fungsi: teks status kanal WhatsApp di sebelah judul
   whatsappUnavailable, // fungsi: apakah kanal WhatsApp tidak tersedia di server
+// Akhir impor dari "@/lib/notificationCard".
 } from "@/lib/notificationCard";
 
 /*
@@ -162,6 +163,7 @@ export function NotificationSettingsCard() {
     return () => {
       active = false; // cleanup: tandai mati
     };
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, []);
 
   // Handler Kirim OTP WhatsApp. Langkah: (1) saving true, kosongkan error dan notice; (2) minta OTP ke server untuk nomor di kolom; (3) simpan nomor yang dinormalkan
@@ -253,8 +255,11 @@ export function NotificationSettingsCard() {
 
   // Keadaan 1: selagi memuat tampilkan teks "Memuat..." dengan spinner (early return).
   if (loading) {
+    // Mulai mengembalikan tampilan (JSX).
     return (
+      // Wadah (kelas Tailwind).
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+        {/* Komponen Loader2 (kelas Tailwind). */}
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         Memuat pengaturan notifikasi...
       </div>
@@ -264,9 +269,13 @@ export function NotificationSettingsCard() {
   // Keadaan 2: bila server mematikan fitur (tabel belum siap atau saklar mati), tampilkan kotak "Belum tersedia" tanpa formulir. Pemeriksaan ini ada SEBELUM formulir.
   // Server mematikan fiturnya (saklar mati atau tabel belum siap): tidak ada formulir yang pasti gagal.
   if (notificationsUnavailable({ migrationPending, notificationsEnabled: serverChannels.notificationsEnabled })) {
+    // Mulai mengembalikan tampilan (JSX).
     return (
+      // Wadah (pesan status (role status); penanda tes notifications-unavailable; kelas Tailwind).
       <div role="status" data-testid="notifications-unavailable" className="mt-4 rounded-xl border border-black/[8%] bg-[#F7F6F2] p-3.5">
+        {/* Paragraf (kelas Tailwind). */}
         <p className="text-xs font-semibold text-[#16150F]">{NOTIFICATIONS_UNAVAILABLE_TITLE}</p>
+        {/* Paragraf (kelas Tailwind). */}
         <p className="mt-1 text-xs text-muted-foreground">{NOTIFICATIONS_UNAVAILABLE_TEXT}</p>
       </div>
     );
@@ -281,10 +290,12 @@ export function NotificationSettingsCard() {
   // property name, memperbarui satu kunci tanpa mengubah state lama lewat spread `...prev`) > (f) tombol Simpan Preferensi Notifikasi.
   // Kondisi `{x && (...)}` = render bersyarat (seperti @if); `cond ? a : b` = dua pilihan. Kolom input memakai `value` + `onChange` (controlled input: state jadi sumber kebenaran).
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-4 space-y-4">
 
       {/* Pesan sukses hijau, hanya tampil bila notice terisi. */}
       {notice && (
+        // Wadah (pesan status (role status); kelas Tailwind).
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
           {/* Isi pesan sukses. */}
           {notice}
@@ -293,6 +304,7 @@ export function NotificationSettingsCard() {
 
       {/* Pesan galat merah, hanya tampil bila error terisi. */}
       {error && (
+        // Wadah (pesan galat atau peringatan (role alert); kelas Tailwind).
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
           {/* Ikon peringatan dekoratif. */}
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -314,11 +326,14 @@ export function NotificationSettingsCard() {
           </span>
           {/* Cabang if/else: lencana Terverifikasi bila nomor sudah diverifikasi, jika tidak teks status kanal. */}
           {waVerified ? (
+            // Teks sebaris (kelas Tailwind).
             <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
               {/* Ikon centang dan teks Terverifikasi. */}
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Terverifikasi
             </span>
+          // Cabang kalau kondisi di atas salah.
           ) : (
+            // Teks sebaris (kelas Tailwind).
             <span className="text-xs text-muted-foreground">
               {/* Teks dibuat whatsappStatusLabel menurut status kanal dari server. */}
               {whatsappStatusLabel({ whatsappKapso: serverChannels.whatsappKapso })}
@@ -330,22 +345,32 @@ export function NotificationSettingsCard() {
         <div className="flex flex-wrap gap-2">
           {/* Kolom nomor (input terkontrol): value dari state, onChange menulis balik dan mencabut status terverifikasi karena nomor berubah; nonaktif bila kanal tidak tersedia. */}
           <input
+            // Jenis input: tel.
             type="tel"
+            // Nilai terkendali dari state: phoneInput.
             value={phoneInput}
             onChange={(e) => {
               setPhoneInput(e.target.value);
               setWaVerified(false);
             }}
+            // Mati bila: waUnavailable.
             disabled={waUnavailable}
+            // Teks petunjuk saat kosong.
             placeholder="+62812xxxxxxxx"
+            // Label untuk pembaca layar.
             aria-label="Nomor WhatsApp"
+            // Kelas tampilan (Tailwind CSS).
             className="flex-1 min-w-[180px] min-h-10 rounded-lg border border-[#999999] bg-white px-3 text-sm"
           />
           {/* Tombol Kirim OTP WhatsApp: nonaktif saat proses, kanal tidak tersedia, atau nomor kosong. */}
           <button
+            // Jenis button (bukan submit form).
             type="button"
+            // Saat diklik: handleRequestOtp.
             onClick={handleRequestOtp}
+            // Mati bila: saving || waUnavailable || !phoneInput.trim().
             disabled={saving || waUnavailable || !phoneInput.trim()}
+            // Kelas tampilan (Tailwind CSS).
             className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
           >
             Kirim OTP WhatsApp
@@ -354,22 +379,33 @@ export function NotificationSettingsCard() {
 
         {/* Kolom OTP hanya tampil setelah OTP dikirim (otpSent). */}
         {otpSent && (
+          // Wadah (kelas Tailwind).
           <div className="flex flex-wrap gap-2">
             {/* Kolom kode OTP: input teks bernilai angka (inputMode numeric memunculkan papan angka di HP). */}
             <input
+              // Jenis input: text.
               type="text"
               inputMode="numeric"
+              // Nilai terkendali dari state: otpInput.
               value={otpInput}
+              // Saat isian berubah: (e) => setOtpInput(e.target.value).
               onChange={(e) => setOtpInput(e.target.value)}
+              // Teks petunjuk saat kosong.
               placeholder="6 digit OTP"
+              // Label untuk pembaca layar.
               aria-label="Kode OTP WhatsApp"
+              // Kelas tampilan (Tailwind CSS).
               className="w-36 min-h-10 rounded-lg border border-[#999999] bg-white px-3 text-sm font-mono"
             />
             {/* Tombol Verifikasi OTP: nonaktif bila kode kosong atau sedang proses. */}
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: handleVerifyOtp.
               onClick={handleVerifyOtp}
+              // Mati bila: saving || !otpInput.trim().
               disabled={saving || !otpInput.trim()}
+              // Kelas tampilan (Tailwind CSS).
               className="min-h-10 px-3 rounded-lg bg-[#16150F] text-white text-xs font-semibold disabled:opacity-60"
             >
               Verifikasi OTP
@@ -383,20 +419,30 @@ export function NotificationSettingsCard() {
           <label className="inline-flex items-center gap-2 text-xs">
             {/* Kotak centang terkontrol: checked dari waEnabled, onChange menulis balik. */}
             <input
+              // Jenis input: checkbox.
               type="checkbox"
+              // Status centang: waEnabled.
               checked={waEnabled}
+              // Mati bila: !waVerified || waUnavailable.
               disabled={!waVerified || waUnavailable}
+              // Saat isian berubah: (e) => setWaEnabled(e.target.checked).
               onChange={(e) => setWaEnabled(e.target.checked)}
+              // Kelas tampilan (Tailwind CSS).
               className="h-4 w-4"
             />
             Aktifkan notifikasi WhatsApp otomatis
           </label>
           {/* Tombol uji hanya muncul setelah nomor terverifikasi. */}
           {waVerified && (
+            // Tombol.
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: handleTestWa.
               onClick={handleTestWa}
+              // Mati bila: saving || waUnavailable.
               disabled={saving || waUnavailable}
+              // Kelas tampilan (Tailwind CSS).
               className="min-h-9 px-3 rounded-lg border border-black/15 bg-white text-xs font-medium hover:border-[#0A5BE0] inline-flex items-center gap-1"
             >
               {/* Ikon kirim dan teks tombol. */}
@@ -424,22 +470,33 @@ export function NotificationSettingsCard() {
         <div className="flex flex-wrap items-center gap-3">
           {/* Kolom email hanya-baca: alamat selalu dari akun login dan tidak bisa diubah di sini; tabIndex -1 mengeluarkannya dari urutan Tab. */}
           <input
+            // Jenis input: email.
             type="email"
+            // Nilai terkendali dari state: accountEmail ?? "".
             value={accountEmail ?? ""}
+            // Hanya baca.
             readOnly
             tabIndex={-1}
+            // Teks petunjuk saat kosong.
             placeholder="Email akun belum terkonfirmasi"
+            // Label untuk pembaca layar.
             aria-label="Email akun (tidak bisa diubah)"
+            // Kelas tampilan (Tailwind CSS).
             className="flex-1 min-w-[200px] min-h-10 rounded-lg border border-black/10 bg-[#EFEEE8] px-3 text-sm text-[#16150F] cursor-not-allowed"
           />
           {/* Checkbox Aktif email. */}
           <label className="inline-flex items-center gap-2 text-xs">
             {/* Kotak centang: checked hanya bila email akun ada; nonaktif bila email akun tidak ada. */}
             <input
+              // Jenis input: checkbox.
               type="checkbox"
+              // Status centang: emailEnabled && Boolean(accountEmail).
               checked={emailEnabled && Boolean(accountEmail)}
+              // Mati bila: !accountEmail.
               disabled={!accountEmail}
+              // Saat isian berubah: (e) => setEmailEnabled(e.target.checked).
               onChange={(e) => setEmailEnabled(e.target.checked)}
+              // Kelas tampilan (Tailwind CSS).
               className="h-4 w-4"
             />
             {/* Label checkbox. */}
@@ -463,12 +520,17 @@ export function NotificationSettingsCard() {
         <div className="grid sm:grid-cols-2 gap-1.5">
           {/* map = perulangan (setara @foreach): satu checkbox per jenis kabar; key wajib unik. */}
           {EVENT_LABELS.map((ev) => (
+            // Label (key unik untuk React; kelas Tailwind).
             <label key={ev.key} className="inline-flex items-center gap-2 text-xs text-muted-foreground">
               {/* Kotak centang: checked dari events[kunci], onChange memperbarui satu kunci tanpa mengubah state lama (spread ...prev lalu timpa satu kunci). */}
               <input
+                // Jenis input: checkbox.
                 type="checkbox"
+                // Status centang: Boolean(events[ev.key]).
                 checked={Boolean(events[ev.key])}
+                // Saat isian berubah: (e) => setEvents((prev) => ({ ...prev, [ev.key]: e.targ....
                 onChange={(e) => setEvents((prev) => ({ ...prev, [ev.key]: e.target.checked }))}
+                // Kelas tampilan (Tailwind CSS).
                 className="h-4 w-4"
               />
               {/* Teks label jenis kabar. */}
@@ -480,9 +542,13 @@ export function NotificationSettingsCard() {
 
       {/* Tombol Simpan Preferensi Notifikasi: memanggil handleSavePrefs; nonaktif saat saving. */}
       <button
+        // Jenis button (bukan submit form).
         type="button"
+        // Saat diklik: handleSavePrefs.
         onClick={handleSavePrefs}
+        // Mati bila: saving.
         disabled={saving}
+        // Kelas tampilan (Tailwind CSS).
         className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
       >
         {/* Spinner saat menyimpan; null (tidak tampil apa pun) saat diam. */}

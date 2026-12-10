@@ -114,6 +114,7 @@ import {
   isCvAttachmentFailure, // apakah kegagalan terakhir karena CV tidak bisa diunduh
   type ApprovalLike, // tipe bentuk minimal persetujuan
   type EmailQueueRow, // tipe baris antrean email
+// Akhir impor dari "@/lib/emailApply".
 } from "@/lib/emailApply";
 // Dari src/lib/emailAttachments.ts: tipe rencana lampiran (AttachmentPlan), tipe lampiran yang tercatat terkirim
 // (SentAttachments), dan dua fungsi yang mengubahnya menjadi kalimat ("CV (CV-Budi.pdf), Cover letter (PDF)").
@@ -223,6 +224,8 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    * konfirmasi berikutnya sehingga email bisa terkirim tanpa CV tanpa persetujuan baru dari pengguna.
    */
   // Menutup atau membuka kotak konfirmasi sekaligus mereset centang "tanpa CV", supaya persetujuan tanpa CV tidak terbawa ke konfirmasi berikutnya.
+  // Hapus konfirmasi tanpa CV.
+  // Atur status konfirmasi sesuai pilihan.
   const changeConfirmation = (next: boolean) => {
     setConfirmNoCv(false);
     setConfirming(next);
@@ -253,6 +256,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
     // `e: any` = tipe galat dilonggarkan karena JavaScript boleh melempar apa saja; describeApiError menerima `unknown`.
     } catch (e: any) {
       setError(describeApiError(e, "Koneksi Gmail belum bisa dimulai. Periksa koneksi internetmu lalu coba Hubungkan Gmail lagi. Draf dan persetujuanmu tidak hilang.")); // tampilkan pesan Indonesia; draf dan persetujuan tidak hilang
+    // Selalu dijalankan.
     } finally {
       setConnectingGmail(false); // lepas penanda
     }
@@ -392,12 +396,17 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
   // unik agar React tahu baris mana yang berubah), `<>...</>` = pembungkus tanpa elemen HTML (Fragment).
   // Kelas seperti "px-3 py-2 rounded-lg" adalah utilitas Tailwind CSS (gaya langsung di class, bukan file CSS terpisah).
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-3 rounded-xl border-2 border-black/[8%] bg-black/[2%]">
       {/* Tombol pembuka panel (ikon, judul, penanda, panah); onClick membalik open; aria-expanded memberi tahu pembaca layar. */}
       <button
+        // Jenis button (bukan submit form).
         type="button"
+        // Saat diklik: () => setOpen((o) => !o).
         onClick={() => setOpen((o) => !o)}
+        // Atribut aksesibilitas untuk pembaca layar.
         aria-expanded={open}
+        // Kelas tampilan (Tailwind CSS).
         className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"
       >
         {/* Teks judul tombol dan penanda status. */}
@@ -412,6 +421,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
           {(state.block === "queued") && <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">dalam antrean</span>}
           {/* Penanda mode uji (kirim sungguhan dimatikan), tidak tampil bila sudah dipakai. */}
           {testMode && state.block !== "used" && (
+            // Teks sebaris (penanda tes email-test-mode; kelas Tailwind).
             <span data-testid="email-test-mode" className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{EMAIL_TEST_MODE_LABEL}</span>
           )}
         </span>
@@ -421,6 +431,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
 
       {/* Ringkasan lampiran yang terkirim, hanya bila ada. */}
       {sentText && (
+        // Paragraf (penanda tes email-sent-attachments; kelas Tailwind).
         <p data-testid="email-sent-attachments" className="px-3 pb-2.5 -mt-1 text-xs text-muted-foreground flex gap-1.5">
           {/* Ikon klip. */}
           <Paperclip className="h-3.5 w-3.5 mt-0.5 shrink-0" />
@@ -435,6 +446,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
 
       {/* Isi panel, hanya saat dibuka. */}
       {open && (
+        // Wadah (kelas Tailwind).
         <div className="px-3 pb-3 space-y-3 border-t-2 border-black/[6%] pt-3">
           {/* Penjelasan cara kerja kirim lewat email. */}
           <p className="text-xs text-muted-foreground leading-relaxed flex gap-1.5">
@@ -451,6 +463,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
 
           {/* Petunjuk mode uji, hanya bila aktif dan belum dipakai. */}
           {testMode && state.block !== "used" && (
+            // Paragraf (pesan status (role status); kelas Tailwind).
             <p role="status" className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">{EMAIL_TEST_MODE_HINT}</p>
           )}
 
@@ -464,6 +477,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
 
           {/* Rencana lampiran, hanya bila ada dan email belum dipakai. */}
           {plan && !used && (
+            // Wadah (penanda tes email-attachments; kelas Tailwind).
             <div data-testid="email-attachments" className="rounded-lg border-2 border-black/[8%] bg-white p-3 space-y-2">
               {/* Judul rencana lampiran. */}
               <p className="text-xs font-semibold flex items-center gap-1.5"><Paperclip className="h-3.5 w-3.5 text-[#0A5BE0]" /> Lampiran yang akan dikirim</p>
@@ -471,16 +485,19 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               <ul className="space-y-1 text-xs">
                 {/* Satu butir per lampiran. */}
                 {plan.items.map((item) => (
+                  // Butir daftar (key unik untuk React; kelas Tailwind).
                   <li key={item.kind} data-testid={`email-attachment-${item.kind}`} className="break-all">{item.label}</li>
                 ))}
               </ul>
               {/* Peringatan lampiran (mis. CV belum diunggah). */}
               {plan.warnings.map((w) => (
+                // Paragraf (pesan status (role status); key unik untuk React; kelas Tailwind).
                 <p key={w.code + w.kind} role="status" data-testid={`email-attachment-warning-${w.code}`} className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">
                   {/* Isi peringatan. */}
                   {w.message}{" "}
                   {/* Tautan ke Profil, kecuali bila peringatan tentang CV pada persetujuan. */}
                   {w.code === "cv_not_on_approval" ? null : (
+                    // Tautan router (kelas Tailwind).
                     <Link to="/profile" className="font-semibold underline underline-offset-2">
                       {/* Teks tautan sesuai jenis peringatan. */}
                       {w.code === "no_cv" ? "Unggah CV di Profil" : "Buka Profil"}
@@ -501,24 +518,33 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
             </label>
             {/* Input email: controlled input (value dari state email); onChange menyimpan ketikan, menutup konfirmasi, dan menghapus galat; list menghubungkan ke daftar saran. */}
             <input
+              // ID elemen (dipakai label atau aria).
               id={`${uid}-to`}
+              // Jenis input: email.
               type="email"
               inputMode="email"
               autoComplete="off"
+              // Nilai terkendali dari state: email.
               value={email}
+              // Saat isian berubah: (e) => { setEmail(e.target.value); changeConfirmation(f....
               onChange={(e) => { setEmail(e.target.value); changeConfirmation(false); setError(""); }}
+              // Teks petunjuk saat kosong.
               placeholder="hrd@perusahaan.com"
+              // Atribut aksesibilitas untuk pembaca layar.
               aria-invalid={!!state.emailError}
               list={suggestions.length > 0 ? `${uid}-sugg` : undefined}
+              // Kelas tampilan (Tailwind CSS).
               className="mt-1 w-full h-10 rounded-lg bg-white border-2 border-black/[10%] px-3 text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"
             />
             {/* Saran alamat dari lowongan, hanya bila ada. */}
             {suggestions.length > 0 && (
+              // Wadah (kelas Tailwind).
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {/* Keterangan saran. */}
                 <span>Ditemukan di lowongan:</span>
                 {/* Satu tombol per saran; klik mengisi alamat. */}
                 {suggestions.map((s) => (
+                  // Tombol (key unik untuk React; bisa diklik; kelas Tailwind).
                   <button key={s} type="button" onClick={() => { setEmail(s); changeConfirmation(false); setError(""); }} className="px-2 py-0.5 rounded-md border-2 border-black/[8%] bg-white hover:border-[#0A5BE0]/40 hover:text-[#0A5BE0]">{s}</button>
                 ))}
                 {/* Daftar saran untuk input (datalist). */}
@@ -533,17 +559,24 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
           <p className="text-xs flex items-center gap-1.5">
             {/* Tiga keadaan: terhubung, belum terhubung, atau tidak diketahui. */}
             {gmailConnected === true ? (
+              // Teks sebaris (kelas Tailwind).
               <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-3.5 w-3.5" /> Gmail terhubung</span>
             ) : gmailConnected === false ? (
+              // Fragment: pembungkus tanpa elemen HTML.
               <>
                 {/* Tulisan Gmail belum terhubung. */}
                 <span className="inline-flex items-center gap-1 text-amber-800"><AlertCircle className="h-3.5 w-3.5" /> Gmail belum terhubung.</span>
                 {/* Tombol Hubungkan Gmail, hanya bila pengguna login. */}
                 {user?.id && (
+                  // Tombol.
                   <button
+                    // Jenis button (bukan submit form).
                     type="button"
+                    // Saat diklik: handleConnectGmail.
                     onClick={handleConnectGmail}
+                    // Mati bila: connectingGmail.
                     disabled={connectingGmail}
+                    // Kelas tampilan (Tailwind CSS).
                     className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] hover:underline disabled:opacity-60"
                   >
                     {/* Teks tombol sesuai keadaan. */}
@@ -551,13 +584,16 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                   </button>
                 )}
               </>
+            // Cabang kalau kondisi di atas salah.
             ) : (
+              // Teks sebaris (kelas Tailwind).
               <span className="inline-flex items-center gap-1 text-muted-foreground"><AlertCircle className="h-3.5 w-3.5" /> Status Gmail tidak diketahui.</span>
             )}
           </p>
 
           {/* Pesan keadaan panel (mis. alasan tombol mati), hanya bila ada dan tidak bentrok dengan galat alamat. */}
           {state.message && !state.emailError && (
+            // Paragraf (pesan status (role status); kelas Tailwind).
             <p className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2" role="status">{state.message}</p>
           )}
           {/* Galat panel, hanya bila ada. */}
@@ -565,6 +601,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
 
           {/* Bila confirming tampil kotak konfirmasi; selain itu tombol Kirim lewat Email. */}
           {confirming ? (
+            // Wadah (kelas Tailwind).
             <div className="rounded-lg border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/[4%] p-3 space-y-2">
               {/* Ringkasan yang akan dikirim. */}
               <p className="text-xs leading-relaxed">
@@ -573,34 +610,45 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               </p>
               {/* Pengirim email (akun Gmail). */}
               <p data-testid="email-confirm-sender" className="text-xs leading-relaxed">
+                {/* Komponen b. */}
                 <b>Pengirim:</b> {gmailEmail
                   ? <b className="break-all">{gmailEmail}</b>
                   : <>akun Gmail yang terhubung (sambungkan ulang Gmail di Pengaturan agar alamat pengirim tampil di sini)</>}.
               </p>
               {/* Ringkasan lampiran, hanya bila ada rencana. */}
               {plan && (
+                // Paragraf (penanda tes email-confirm-attachments; kelas Tailwind).
                 <p data-testid="email-confirm-attachments" className="text-xs leading-relaxed">
+                  {/* Komponen b. */}
                   <b>Lampiran:</b> {plan.items.length > 0 ? plan.items.map((i) => i.label).join(", ") : "tidak ada"}
                   {plan.noCv ? <> (tanpa CV)</> : null}.
                 </p>
               )}
               {/* Catatan bila unduhan CV pernah gagal. */}
               {lastFailedCvDownload && !planNoCv && (
+                // Paragraf (penanda tes email-confirm-cv-retry-note; kelas Tailwind).
                 <p data-testid="email-confirm-cv-retry-note" className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">
                   Percobaan sebelumnya gagal mengunduh berkas CV. {EMAIL_CV_RETRY_HINT} Kamu juga bisa mengunggah ulang CV di{" "}
+                  {/* Tautan router (kelas Tailwind). */}
                   <Link to="/profile" className="font-semibold underline underline-offset-2">Profil</Link>{" "}
                   lalu mengajukan draf baru, atau centang di bawah untuk tetap mengirim tanpa CV.
                 </p>
               )}
               {/* Kotak centang "kirim tanpa CV", hanya bila CV tidak ada. */}
               {missingCv && (
+                // Label (kelas Tailwind).
                 <label className="flex min-h-11 items-center gap-2 text-xs leading-relaxed">
                   {/* Checkbox tanpa CV; nilainya state confirmNoCv. */}
                   <input
+                    // Penanda untuk tes otomatis.
                     data-testid="email-confirm-no-cv"
+                    // Jenis input: checkbox.
                     type="checkbox"
+                    // Status centang: confirmNoCv.
                     checked={confirmNoCv}
+                    // Saat isian berubah: (e) => setConfirmNoCv(e.target.checked).
                     onChange={(e) => setConfirmNoCv(e.target.checked)}
+                    // Kelas tampilan (Tailwind CSS).
                     className="h-4 w-4 shrink-0 accent-[#0A5BE0]"
                   />
                   Saya sadar lamaran ini akan dikirim tanpa CV.
@@ -609,12 +657,18 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               {/* Baris tombol konfirmasi. */}
               <div className="flex flex-wrap gap-2">
                 {/* Tombol ulangi dengan CV, hanya bila boleh mengulang. */}
+                {/* Tombol. */}
+                {/* Jenis button (bukan submit form). */}
+                {/* Penanda untuk tes otomatis. */}
+                {/* Saat diklik: retryKeepingCv. */}
+                {/* Mati bila: sending || !state.enabled. */}
                 {retryWithCv && (
                   <button
                     type="button"
                     data-testid="email-confirm-retry-with-cv"
                     onClick={retryKeepingCv}
                     disabled={sending || !state.enabled}
+                    // Kelas tampilan (Tailwind CSS).
                     className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] disabled:opacity-60 inline-flex items-center gap-1.5"
                   >
                     {/* Spinner dan label tombol ulang. */}
@@ -623,9 +677,13 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                 )}
                 {/* Tombol utama: submit memasukkan ke antrean; mati bila mengirim, tombol mati, atau tanpa CV belum dicentang. */}
                 <button
+                  // Jenis button (bukan submit form).
                   type="button"
+                  // Saat diklik: submit.
                   onClick={submit}
+                  // Mati bila: sending || !state.enabled || (missingCv && !confirmNoCv....
                   disabled={sending || !state.enabled || (missingCv && !confirmNoCv)}
+                  // Kelas tampilan (Tailwind CSS).
                   className={`min-h-11 px-4 rounded-lg text-sm font-semibold disabled:opacity-60 inline-flex items-center gap-1.5 ${
                     retryWithCv ? "border-2 border-black/[8%] bg-white hover:bg-black/[4%]" : "bg-[#0A5BE0] text-white hover:bg-[#0256d3]"
                   }`}
@@ -637,11 +695,17 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                 <button type="button" onClick={() => changeConfirmation(false)} disabled={sending} className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-white text-sm hover:bg-black/[4%]">Batal</button>
               </div>
             </div>
+          // Cabang kalau kondisi di atas salah.
           ) : (
+            // Tombol.
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: () => changeConfirmation(true).
               onClick={() => changeConfirmation(true)}
+              // Mati bila: !state.enabled.
               disabled={!state.enabled}
+              // Kelas tampilan (Tailwind CSS).
               className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
             >
               {/* Ikon surat dan teks tombol. */}

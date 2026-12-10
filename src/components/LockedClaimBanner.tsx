@@ -95,6 +95,7 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
     if (busy !== null) return; // cegah klik ganda
     setBusy(resolution); // tandai sedang memproses
     setError(""); // hapus galat lama
+    // Mulai blok try: panggilan ke backend bisa gagal.
     try {
       // await = tunggu jawaban backend (async/await, seperti memanggil API dengan Http::post lalu menunggu hasil). Bila backend melempar galat,
       // eksekusi loncat ke blok catch.
@@ -102,6 +103,7 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
       toast.success(res.newApprovalId ? "Permintaan persetujuan baru dibuat di tab Menunggu." : "Permintaan persetujuan baru siap ditinjau."); // toast sukses; pesan beda bila server mengembalikan id persetujuan baru
       setDone(true); // sembunyikan banner
       await onResolved(); // minta induk memuat ulang data
+    // Tangkap galat dari backend.
     } catch (err) {
       // failure.kind salah satu dari already_done, in_progress, atau jenis lain (galat jaringan/server); argumen kedua = pesan cadangan berbahasa Indonesia.
       const failure = classifyClaimResolveError(
@@ -113,13 +115,16 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
         toast.info(failure.message);
         setDone(true); // sembunyikan banner
         await onResolved(); // muat ulang data
+      // Kasus: pemulihan sedang berjalan di tempat lain.
       } else if (failure.kind === "in_progress") {
         // 409: pengiriman masih berjalan. Jangan tawarkan pemulihan; muat ulang supaya statusnya mengikuti.
         toast.warning(failure.message);
         await onResolved(); // muat ulang data
+      // Kasus lain: galat biasa.
       } else {
         setError(failure.message); // tampilkan pesan galat di banner
       }
+    // finally selalu dijalankan, sukses atau gagal.
     } finally {
       setBusy(null); // selalu jalan: lepas penanda sibuk
     }
@@ -129,6 +134,7 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
   // "Belum ada konfirmasi, buat persetujuan baru" (onClick memanggil resolve; mati selagi busy; ikon spinner saat busy).
   // `{error && (<p>...)}` = render bersyarat (seperti @if). Fungsi panah `() => resolve("...")` membungkus panggilan agar tidak langsung jalan saat render.
   return (
+    // Kotak peringatan kuning; space-y memberi jarak antar anak.
     <div className="mt-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2.5">
       {/* Baris peringatan: ikon dan penjelasan. */}
       <div className="flex items-start gap-2 text-xs text-amber-950">
@@ -136,6 +142,7 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
         <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
         {/* Penjelasan: klaim terkunci dan apa yang harus dicek. */}
         <p className="leading-relaxed">
+          {/* Penjelasan: klaim terkunci karena percobaan sebelumnya tidak selesai melapor. */}
           Klaim pengiriman untuk persetujuan ini terkunci karena percobaan sebelumnya tidak selesai melapor.
           Cek dulu kotak masuk emailmu. Bila sudah ada email konfirmasi dari perusahaan, lamaranmu sudah terkirim, jadi
           jangan buat persetujuan baru supaya tidak terkirim dua kali.
@@ -143,6 +150,7 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
       </div>
       {/* Galat pemulihan, hanya bila ada. */}
       {error && (
+        // Pesan galat (hanya tampil bila ada galat).
         <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
           {/* Isi galat. */}
           {error}
@@ -152,13 +160,18 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
       <div className="flex flex-wrap gap-2">
         {/* Tombol buat persetujuan baru: resolve("create_fresh_approval"); mati saat proses. */}
         <button
+          // Jenis button.
           type="button"
+          // Klik menjalankan pemulihan dengan membuat persetujuan baru.
           onClick={() => resolve("create_fresh_approval")}
+          // Mati saat proses berjalan.
           disabled={busy !== null}
+          // Kelas tampilan tombol.
           className="min-h-10 px-3 rounded-lg border-2 border-[#0A5BE0] text-[#0A5BE0] bg-white text-xs font-semibold hover:bg-[#0A5BE0]/5 transition disabled:opacity-60 inline-flex items-center gap-1.5"
         >
           {/* Ikon: spinner saat proses, selain itu ikon segarkan. */}
           {busy === "create_fresh_approval" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+          {/* Teks tombol. */}
           Belum ada konfirmasi, buat persetujuan baru
         </button>
       </div>

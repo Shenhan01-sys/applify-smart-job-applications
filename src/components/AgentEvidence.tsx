@@ -64,6 +64,7 @@ import {
   formatAttemptTime, // memformat waktu percobaan agen
   type AgentFilledField, // tipe satu isian yang diisi agen
   type AgentScreenshots, // tipe rujukan tangkapan layar (filled dan after)
+// Sumber impor: tipe dan fungsi dari lib agentEvidence.
 } from "@/lib/agentEvidence";
 // Membuat tautan bertanda tangan (signed URL, sementara) ke gambar di bucket privat. Mengembalikan {url, fallback} atau {error}; tidak pernah melempar galat.
 import { signAgentScreenshot } from "@/services/agentScreenshotService";
@@ -80,10 +81,12 @@ const SHOT_BUTTON: Record<ShotKind, string> = {
   filled: "Lihat formulir yang diisi agen", // teks tombol untuk tangkapan layar formulir terisi
   after: "Lihat halaman setelah kirim", // teks tombol untuk tangkapan layar setelah kirim
 };
+// Judul dialog per jenis tangkapan layar (Record = kamus kunci ke teks, seperti array asosiatif PHP).
 const SHOT_TITLE: Record<ShotKind, string> = {
   filled: "Formulir yang diisi agen", // judul dialog formulir terisi
   after: "Halaman setelah kirim", // judul dialog setelah kirim
 };
+// Teks alternatif gambar per jenis (untuk pembaca layar).
 const SHOT_ALT: Record<ShotKind, string> = {
   filled: "Tangkapan layar formulir lowongan yang diisi agen", // teks alternatif gambar formulir terisi (untuk pembaca layar)
   after: "Tangkapan layar halaman lowongan setelah agen menekan kirim", // teks alternatif gambar setelah kirim
@@ -198,6 +201,7 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
   //    tidak bisa mengakses window.opener). Menutup dialog (Esc/klik luar) memanggil setViewer(null).
   // `&quot;` pada teks = entitas HTML untuk tanda petik ganda; alasan pastinya tidak tercatat di kode, kemungkinan untuk menuruti aturan lint yang melarang tanda petik mentah di teks JSX.
   return (
+    // Wadah bukti; data-testid untuk tes otomatis.
     <div className="mt-3 space-y-2.5" data-testid="agent-evidence">
       {/* Judul bagian bukti; berbeda untuk percobaan lama (stale). */}
       <p className="text-xs font-semibold">{stale ? "Catatan percobaan lama" : "Bukti dari agen"}</p>
@@ -205,18 +209,27 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
       {time && <p className="text-xs text-muted-foreground">Percobaan agen: {time}</p>}
       {/* Tulisan di halaman konfirmasi portal, hanya bila ada. */}
       {confirmationPhrase && (
+        // Frasa konfirmasi yang terbaca di halaman setelah kirim (dikutip).
         <p className="text-xs text-muted-foreground">Tulisan di halaman konfirmasi: &quot;{confirmationPhrase}&quot;</p>
       )}
 
+      {/* Tampilkan tombol hanya bila ada tangkapan layar. */}
       {shots.length > 0 && (
+        // Baris tombol; flex-wrap agar turun ke bawah bila sempit.
         <div className="flex flex-wrap gap-2">
           {/* Satu tombol per tangkapan layar yang tersedia. */}
           {shots.map((kind) => (
+            // Satu tombol per jenis tangkapan layar.
             <button
+              // key unik untuk React.
               key={kind}
+              // Jenis button agar tidak mengirim form.
               type="button"
+              // Klik memanggil open(kind) untuk meminta URL bertanda tangan.
               onClick={() => open(kind)}
+              // Semua tombol mati selama ada tangkapan layar yang sedang dibuka.
               disabled={busy !== null}
+              // Kelas tampilan tombol.
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-[#16150F]/15 bg-white px-3 text-xs font-semibold hover:border-[#0A5BE0] hover:text-[#0A5BE0] transition disabled:opacity-60"
             >
               {/* Ikon spinner saat membuka, selain itu ikon gambar. */}
@@ -229,6 +242,7 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
       )}
       {/* Pesan galat membuka tangkapan layar, hanya bila ada. */}
       {error && (
+        // Kotak galat (role alert agar dibacakan pembaca layar).
         <p role="alert" className="rounded-lg border-2 border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {/* Isi galat. */}
           {error}
@@ -237,6 +251,7 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
 
       {/* Daftar isian yang diisi agen, bisa dilipat (details), hanya bila ada. */}
       {fields.length > 0 && (
+        // details = bagian lipat bawaan HTML untuk daftar isian.
         <details className="group rounded-lg border-2 border-[#16150F]/10 bg-white">
           {/* Judul lipatan (summary) dengan jumlah isian. */}
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-semibold">
@@ -249,6 +264,7 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
           <ul className="divide-y divide-[#16150F]/10 border-t-2 border-[#16150F]/10">
             {/* Satu butir per isian; key memakai indeks. */}
             {fields.map((f, i) => (
+              // Satu isian: key memakai indeks (daftar tidak berubah urutan).
               <li key={i} className="px-3 py-2 text-xs">
                 {/* Nama kolom formulir. */}
                 <span className="block break-words font-medium">{f.label}</span>
@@ -266,6 +282,7 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           {/* Isi hanya bila ada gambar yang dipilih. */}
           {viewer && (
+            // Fragment kosong sebagai pembungkus dua elemen.
             <>
               {/* Kepala dialog. */}
               <DialogHeader>
@@ -279,23 +296,34 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
               </DialogHeader>
               {/* Bila gambar gagal dimuat tampil pesan; selain itu gambar tangkapan layar (img dengan alamat URL sementara; onError menandai gagal dimuat). */}
               {imageFailed ? (
+                // Gambar gagal dimuat: tampilkan pesan galat.
                 <p role="alert" className="rounded-lg border-2 border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   {/* Isi pesan gagal. */}
                   {SCREENSHOT_LOAD_FAILED_TEXT}
                 </p>
+              // Kalau tidak gagal: tampilkan gambar.
               ) : (
+                // Elemen gambar tangkapan layar.
                 <img
+                  // Sumber: URL sementara dari penyimpanan.
                   src={viewer.url}
+                  // Teks alternatif sesuai jenis.
                   alt={SHOT_ALT[viewer.kind]}
+                  // Bila gagal dimuat, tandai imageFailed.
                   onError={() => setImageFailed(true)}
+                  // Kelas tampilan gambar.
                   className="w-full rounded-lg border-2 border-[#16150F]/10 object-contain"
                 />
               )}
               {/* Tautan buka gambar di tab baru. */}
               <a
+                // Tautan membuka gambar di tab baru.
                 href={viewer.url}
+                // Buka di tab baru.
+                // Keamanan tautan keluar.
                 target="_blank"
                 rel="noopener noreferrer"
+                // Kelas tampilan tautan.
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#0A5BE0] underline underline-offset-4"
               >
                 {/* Ikon dan teks tautan. */}

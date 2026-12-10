@@ -102,6 +102,7 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
     } catch {} // galat localStorage diabaikan: dialog tetap tampil, hanya tidak mengingat pilihan
     const t = window.setTimeout(() => setOpen(true), delayMs); // tampilkan dialog setelah jeda delayMs (bawaan 1800 ms) supaya tidak mengagetkan saat halaman baru terbuka
     return () => window.clearTimeout(t); // cleanup: batalkan timer bila komponen dilepas sebelum jeda habis
+  // Dependensi: efek dijalankan ulang bila delayMs berubah.
   }, [delayMs]);
 
   // Efek manajemen fokus dan keyboard, aktif hanya saat dialog terbuka (dependensi [open]).
@@ -123,6 +124,7 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
       previousFocusRef.current?.focus?.(); // kembalikan fokus ke elemen sebelumnya (?. dua kali: elemen mungkin sudah tidak ada atau tanpa metode focus)
       previousFocusRef.current = null; // lepas rujukan
     };
+  // Dependensi: efek dijalankan ulang bila status open berubah.
   }, [open]);
 
   // Menutup dialog dan mengingat pilihan. Nilai yang disimpan: cap waktu (String(Date.now())) bila perSession true, atau "1" bila false. Hanya "1" yang menghentikan tampil di kunjungan berikutnya.
@@ -149,21 +151,31 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
   //    (Daftar Gratis -> onSignUp, Nanti saja -> dismiss), plus catatan kecil.
   // Catatan: tombol-tombol di file ini tidak memakai type="button"; aman karena tidak ada <form> pembungkus.
   return (
+    // Pembungkus layar penuh popup; z-index tinggi agar di atas konten.
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center px-4 py-6 animate-popIn">
       {/* Latar gelap di belakang dialog; klik pada latar menutup dialog (seperti klik di luar jendela). aria-hidden menyembunyikannya dari pembaca layar. */}
       <div
+        // Lapisan gelap di belakang dialog.
         className="absolute inset-0 bg-[#16150F]/60 backdrop-blur-sm"
+        // Klik di luar dialog menutupnya.
         onClick={dismiss}
+        // Dekorasi: disembunyikan dari pembaca layar.
         aria-hidden="true"
       />
 
       {/* Kotak dialog: role dialog dan aria-modal memberi tahu pembaca layar bahwa ini jendela modal; aria-labelledby menunjuk judul; ref dipakai untuk fokus. */}
       <div
+        // ref ke elemen dialog untuk memindahkan fokus.
         ref={dialogRef}
+        // Peran dialog untuk pembaca layar.
         role="dialog"
+        // aria-modal: konten di belakang dianggap tidak aktif.
         aria-modal="true"
+        // Judul dialog menunjuk id judul di bawah.
         aria-labelledby="waitinglist-popup-title"
+        // tabIndex -1: bisa difokuskan lewat kode saja.
         tabIndex={-1}
+        // Kelas tampilan dialog.
         className="relative w-full max-w-md glass rounded-3xl overflow-hidden shadow-2xl animate-popUp outline-none"
       >
         {/* Accent gradient strip */}
@@ -171,8 +183,11 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
 
         {/* Close button */}
         <button
+          // Klik menutup dialog (dismiss).
           onClick={dismiss}
+          // Label tombol bagi pembaca layar.
           aria-label="Tutup"
+          // Kelas tampilan tombol tutup.
           className="absolute top-3 right-3 h-8 w-8 rounded-lg grid place-items-center text-muted-foreground hover:bg-black/[5%] hover:text-foreground transition z-10"
         >
           {/* Ikon silang. */}
@@ -189,7 +204,9 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
 
           {/* Heading */}
           <h2
+            // ID judul, dipakai aria-labelledby.
             id="waitinglist-popup-title"
+            // Kelas tampilan judul.
             className="mt-3 font-display text-2xl md:text-3xl font-extrabold tracking-tight leading-tight"
           >
             {/* Judul dialog (id sama dengan aria-labelledby di atas). */}
@@ -208,7 +225,9 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
               "Lengkapi profil dan CV", // manfaat 1
               "Cari lowongan dan siapkan draf lamaran", // manfaat 2
               "Tinjau dan setujui sebelum dikirim", // manfaat 3 (menegaskan persetujuan pengguna sebelum kirim)
+            // Telusuri tiga manfaat (map seperti foreach di Blade) lalu gambar tiap butir.
             ].map((b) => (
+              // Satu butir manfaat; key unik untuk React.
               <li key={b} className="flex items-start gap-2">
                 {/* Lingkaran hijau kecil sebagai penanda daftar. */}
                 <div className="mt-0.5 h-4 w-4 rounded-full bg-[#1C9656]/15 grid place-items-center shrink-0">
@@ -225,16 +244,21 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
           <div className="mt-5 flex flex-col sm:flex-row gap-2">
             {/* Tombol utama Daftar Gratis: menutup dialog lalu ke halaman daftar (onSignUp). */}
             <button
+              // Klik tombol daftar memanggil onSignUp.
               onClick={onSignUp}
+              // Kelas tampilan tombol utama.
               className="flex-1 h-11 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center justify-center gap-1.5"
             >
               {/* Ikon tambah pengguna dan label tombol. */}
               <UserPlus className="h-4 w-4" />
+              {/* Teks tombol. */}
               Daftar Gratis
             </button>
             {/* Tombol sekunder Nanti saja: menutup dialog dan mencatat penutupan (dismiss). */}
             <button
+              // Klik tombol Nanti saja memanggil dismiss.
               onClick={dismiss}
+              // Kelas tampilan tombol sekunder.
               className="h-11 px-4 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition"
             >
               {/* Label tombol. */}

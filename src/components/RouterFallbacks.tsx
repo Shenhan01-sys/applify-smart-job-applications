@@ -56,6 +56,7 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
   // Objek router; dipakai oleh handler tombol "Coba lagi" di bawah.
   const router = useRouter();
   return ( // kembalikan halaman galat
+    // Wadah terluar: layar penuh dengan isi di tengah (kelas Tailwind seperti class CSS utilitas).
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       {/* Kotak peringatan (role alert). */}
       <div role="alert" className="max-w-md text-center">
@@ -68,10 +69,12 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Terjadi kesalahan</h1>
         {/* Penjelasan: data aman, coba muat ulang. */}
         <p className="mt-2 text-sm text-muted-foreground">
+          {/* Teks penjelas: data aman, coba muat ulang atau kembali ke beranda. */}
           Halaman ini gagal dimuat. Data kamu aman. Coba muat ulang, dan kalau masih gagal, kembali ke beranda.
         </p>
         {/* Rincian galat teknis hanya saat mode pengembangan. */}
         {import.meta.env.DEV && error?.message && (
+          // Kotak pre berisi pesan galat teknis; hanya tampil di mode pengembangan (DEV).
           <pre className="mt-4 max-h-40 overflow-auto rounded-md bg-muted p-3 text-left font-mono text-xs text-destructive">
             {/* Pesan galat teknis. */}
             {error.message}
@@ -81,27 +84,39 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {/* Tombol Coba lagi: router.invalidate() memaksa data rute dimuat ulang, reset() memulihkan batas galat. */}
           <button
+            // Jenis tombol button (bukan submit form).
             type="button"
+            // Saat diklik: jalankan dua langkah berikut.
             onClick={() => {
+              // Minta router mengambil ulang data rute yang basi.
               router.invalidate();
+              // Atur ulang batas galat agar halaman dicoba dirender lagi.
               reset();
             }}
+            // Kelas tampilan tombol utama.
             className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
+            {/* Teks tombol. */}
             Coba lagi
           </button>
           {/* Tautan ke Dashboard. */}
           <a
+            // Tautan biasa ke /dashboard; memuat ulang seluruh aplikasi.
             href="/dashboard"
+            // Kelas tampilan tombol sekunder (garis tepi).
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
+            {/* Teks tautan. */}
             Ke Dashboard
           </a>
           {/* Tautan ke beranda. */}
           <a
+            // Tautan ke beranda (/).
             href="/"
+            // Kelas tampilan tombol sekunder.
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
+            {/* Teks tautan. */}
             Ke beranda
           </a>
         </div>
@@ -118,6 +133,7 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
  */
 export function DefaultNotFoundComponent() {
   return ( // kembalikan halaman 404
+    // Wadah terluar layar 404: isi di tengah layar.
     <div className="flex min-h-screen items-center justify-center px-4">
       {/* Kotak tengah. */}
       <div className="max-w-md text-center">
@@ -127,15 +143,19 @@ export function DefaultNotFoundComponent() {
         <h1 className="mt-4 text-xl font-semibold">Halaman tidak ditemukan</h1>
         {/* Penjelasan. */}
         <p className="mt-2 text-sm text-muted-foreground">
+          {/* Teks penjelas: halaman tidak ada atau dipindahkan. */}
           Halaman yang kamu cari tidak ada atau sudah dipindahkan. Kamu bisa kembali ke beranda dan melanjutkan dari sana.
         </p>
         {/* Pembungkus tautan. */}
         <div className="mt-6">
           {/* Tautan kembali ke beranda. */}
           <Link
+            // Tujuan tautan: beranda (/) tanpa memuat ulang seluruh aplikasi.
             to="/"
+            // Kelas tampilan tombol gradasi.
             className="inline-flex min-h-11 items-center justify-center rounded-md gradient-primary px-5 py-2 text-sm font-medium text-white"
           >
+            {/* Teks tautan. */}
             Ke beranda
           </Link>
         </div>

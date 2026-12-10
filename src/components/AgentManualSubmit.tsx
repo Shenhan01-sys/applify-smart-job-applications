@@ -416,9 +416,13 @@ export default function AgentManualSubmit({
                 {f.copy && (
                   // Tombol Salin kecil. onClick menyalin f.copy (as string aman karena sudah dicek di atas); aria-label memberi nama tombol untuk pembaca layar.
                   <button
+                    // Jenis button (bukan submit form).
                     type="button"
+                    // Saat diklik: () => copy(f.key, f.copy as string).
                     onClick={() => copy(f.key, f.copy as string)}
+                    // Label untuk pembaca layar.
                     aria-label={copied === f.key ? `${COPIED_TEXT}: ${f.label}` : `Salin isian ${f.label}`}
+                    // Kelas tampilan (Tailwind CSS).
                     className={COPY_BUTTON}
                   >
                     {/* Ikon: centang hijau bila isian ini baru disalin, selain itu ikon salin. */}
@@ -448,11 +452,17 @@ export default function AgentManualSubmit({
           {letterText && (
             // Textarea hanya baca (readOnly), 6 baris; onFocus memilih seluruh teks supaya cukup menekan Ctrl+C.
             <textarea
+              // Hanya baca.
               readOnly
+              // Batas atribut input.
               rows={6}
+              // Nilai terkendali dari state: letterText.
               value={letterText}
+              // Label untuk pembaca layar.
               aria-label="Teks cover letter"
+              // Saat mendapat fokus: (e) => e.currentTarget.select().
               onFocus={(e) => e.currentTarget.select()}
+              // Kelas tampilan (Tailwind CSS).
               className="mt-2 w-full rounded-lg border-2 border-black/[10%] bg-white p-2 text-base md:text-sm"
             />
           )}

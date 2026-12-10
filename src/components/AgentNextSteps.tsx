@@ -65,6 +65,7 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
   // `items.map(...)` di JSX = @foreach: mengubah tiap butir menjadi satu <li>. Atribut `key={item.key}` wajib unik agar React tahu
   // butir mana yang sama saat daftar berubah.
   return (
+    // Wadah daftar langkah; penanda untuk tes otomatis.
     <div data-testid="agent-next-steps" className="mt-2 rounded-lg border-2 border-blue-100 bg-blue-50/60 px-3 py-2.5">
       {/* Judul panduan dengan ikon daftar. */}
       <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-950">
@@ -75,6 +76,7 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
       <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-blue-950 marker:font-semibold">
         {/* Satu butir per langkah. */}
         {items.map((item) => (
+          // Satu butir langkah; key unik untuk React.
           <li key={item.key}>
             {/* Kalimat pembuka langkah. */}
             {item.lead}
@@ -84,11 +86,17 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
             {item.tail && <> {item.tail}</>}
             {/* Tautan buka tab lowongan, hanya bila langkah memintanya dan alamatnya sah. */}
             {item.openTab && openUrl && (
+              // Tautan buka tab lowongan (hanya bila langkah meminta dan URL aman).
               <a
+                // Alamat tujuan sudah disaring safeJobUrl.
                 href={openUrl}
+                // Buka di tab baru.
+                // Cegah halaman tujuan mengakses jendela asal (keamanan).
                 target="_blank"
                 rel="noopener noreferrer"
+                // Penanda untuk tes otomatis.
                 data-testid="open-job-tab"
+                // Kelas tampilan tombol tautan.
                 className="mt-1.5 flex min-h-9 w-fit items-center gap-1.5 rounded-lg border-2 border-blue-200 bg-white px-3 py-1.5 font-semibold text-blue-950 transition-colors hover:bg-blue-100"
               >
                 {/* Teks tautan dan ikon tautan luar. */}

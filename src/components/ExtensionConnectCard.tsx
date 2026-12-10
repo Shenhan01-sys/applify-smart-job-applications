@@ -76,6 +76,7 @@ import {
   EXTENSION_TOKEN_TTL_SECONDS, // umur token dalam detik (8 jam = 28800); dipakai saat meminta token ke backend
   copyToClipboard, // fungsi penyalin teks ke clipboard; mengembalikan true/false, tidak melempar galat
   describeTokenExpiry, // fungsi pengubah waktu habis token (ISO 8601) menjadi kalimat biasa
+// Akhir impor dari "@/lib/extensionConnect".
 } from "@/lib/extensionConnect";
 // Penyimpan metadata waktu habis token di localStorage (kunci milik aplikasi): hanya WAKTU, bukan token. read... mengembalikan ms atau null.
 import { readStoredExtensionTokenExpiry, rememberExtensionTokenExpiry } from "@/lib/extensionWaitReason";
@@ -92,6 +93,7 @@ import {
   browserLinkDeps, // penyusun dependensi nyata (window, penyimpanan, pembuat token) untuk connectExtension
   connectExtension, // fungsi utama: buat token, titipkan ke ekstensi lewat jembatan, kembalikan status
   pingExtension, // fungsi tanya-ada-tidaknya ekstensi tanpa mengirim token
+// Akhir impor dari "@/lib/extensionLink".
 } from "@/lib/extensionLink";
 // lucide-react = pustaka ikon SVG; tiap ikon adalah komponen (Check/Copy = salin, Download = unduh zip, KeyRound = kunci,
 // Loader2 = spinner, ShieldAlert = galat).
@@ -180,6 +182,7 @@ export function ExtensionConnectCard() {
     return () => { // fungsi pembersih: React memanggilnya saat komponen dilepas dari layar
       alive = false; // penanda mati, supaya jawaban ping yang terlambat tidak memanggil setLinked pada komponen yang sudah dilepas
     };
+  // Dependensi efek []: efek dijalankan ulang bila nilainya berubah.
   }, []);
 
   /**
@@ -291,43 +294,55 @@ export function ExtensionConnectCard() {
   // Pola JSX: `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (@if); `{a ? <A/> : <B/>}` = if/else; kelas seperti "px-3 py-2" adalah
   // utilitas Tailwind CSS (gaya langsung di atribut class).
   return (
+    // Wadah (kelas Tailwind).
     <div className="mt-4 space-y-3">
       {/* Kotak panduan pasang (abu-abu): paragraf pengantar, daftar langkah dengan tombol unduh, lalu cara pasang dari zip. */}
       <div className="rounded-xl border border-black/[8%] bg-[#F7F6F2] p-3 text-xs text-muted-foreground space-y-1.5">
         {/* Judul kecil: portal mana yang butuh ekstensi (yang mengharuskan masuk akun pelamar). */}
         <p className="font-medium text-[#16150F]">
+          {/* Judul: portal yang butuh masuk akun pelamar. */}
           Untuk portal yang butuh masuk akun pelamar (JobStreet, Glints, Kalibrr, Dealls, Workday):
         </p>
         {/* Penjelasan: ekstensi hanya untuk laptop, mengisi formulir di tab pengguna, berhenti bila ada CAPTCHA atau kolom wajib kosong, dan sandi/cookie portal tidak keluar dari browser. */}
         <p>
+          {/* Penjelasan: ekstensi khusus laptop, mengisi formulir di tab pengguna. */}
           Ekstensi berjalan khusus laptop (Chrome atau Edge) dan tidak bisa dipasang di HP. Sesudah kamu menyetujui, ekstensi mengisi formulir di tabmu lalu mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Kata sandi dan cookie portal tetap tinggal di browser-mu, dan setiap lamaran tetap meminta persetujuan di Applify. Lowongan LinkedIn tetap harus dilamar manual.
         </p>
         {/* Daftar bernomor tiga langkah pasang. data-testid dipakai tes untuk menemukan elemen ini. */}
         <ol data-testid="extension-install-steps" className="list-decimal space-y-0.5 pl-4 pt-0.5">
           {/* map = perulangan (setara @foreach di Blade): satu li per langkah; key={step} dipakai React untuk melacak item, harus unik. */}
           {EXTENSION_INSTALL_STEPS.map((step, index) => (
+            // Butir daftar (key unik untuk React).
             <li key={step}>
               {/* Teks langkah dari konstanta EXTENSION_INSTALL_STEPS. */}
               {step}
               {/* Hanya langkah pertama (index 0) yang memuat tombol unduh dan tautan panduan. */}
               {index === 0 && (
+                // Teks sebaris (kelas Tailwind).
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   {/* Tautan unduh zip: atribut download membuat browser menyimpan berkas, bukan membukanya. */}
                   <a
+                    // Tujuan tautan: EXTENSION_DOWNLOAD_HREF.
                     href={EXTENSION_DOWNLOAD_HREF}
+                    // Nama berkas unduhan.
                     download={EXTENSION_DOWNLOAD_FILENAME}
+                    // Penanda untuk tes otomatis.
                     data-testid="extension-download-link"
+                    // Kelas tampilan (Tailwind CSS).
                     className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
                   >
                     {/* Ikon unduh dan label tombol. */}
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    {/* Label tombol unduh. */}
                     {EXTENSION_DOWNLOAD_LABEL}
                   </a>
                   {/* Versi berkas uji yang diunduh. */}
                   <span className="text-xs text-muted-foreground">Versi uji {EXTENSION_DOWNLOAD_VERSION}</span>
                   {/* Tautan ke panduan pasang di halaman bantuan. */}
                   <a
+                    // Tujuan tautan: EXTENSION_GUIDE_HREF.
                     href={EXTENSION_GUIDE_HREF}
+                    // Kelas tampilan (Tailwind CSS).
                     className="font-semibold text-[#0A5BE0] underline underline-offset-2"
                   >
                     {/* Teks tautan panduan. */}
@@ -346,6 +361,7 @@ export function ExtensionConnectCard() {
           <ol className="list-decimal space-y-0.5 pl-4">
             {/* Perulangan atas EXTENSION_ZIP_STEPS. */}
             {EXTENSION_ZIP_STEPS.map((step) => (
+              // Butir daftar (key unik untuk React).
               <li key={step}>{step}</li>
             ))}
           </ol>
@@ -356,6 +372,7 @@ export function ExtensionConnectCard() {
 
       {/* Pesan sukses (hijau) hanya tampil bila notice terisi, yaitu setelah token dicabut. */}
       {notice && (
+        // Wadah (pesan status (role status); kelas Tailwind).
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
           {/* Isi pesan sukses. */}
           {notice}
@@ -364,6 +381,7 @@ export function ExtensionConnectCard() {
 
       {/* Pesan galat (merah) hanya tampil bila error terisi. */}
       {error && (
+        // Wadah (pesan galat atau peringatan (role alert); kelas Tailwind).
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
           {/* Ikon peringatan; aria-hidden menyembunyikannya dari pembaca layar karena hanya hiasan. */}
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -374,6 +392,7 @@ export function ExtensionConnectCard() {
 
       {/* Status tersambung (hijau): tampil bila linked benar dan tidak ada token di layar (jalur otomatis, token tidak ditampilkan). */}
       {linked && !issued && (
+        // Wadah (pesan status (role status); penanda tes extension-connected; kelas Tailwind).
         <div role="status" data-testid="extension-connected" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-0.5">
           {/* Kalimat status tersambung. */}
           <p className="font-semibold">{EXTENSION_CONNECTED_TEXT}</p>
@@ -384,6 +403,7 @@ export function ExtensionConnectCard() {
 
       {/* Pesan kuning jalur manual: ekstensi tidak menjawab atau menolak, jadi pengguna diminta menyalin token sendiri. */}
       {manualReason && (
+        // Wadah (pesan galat atau peringatan (role alert); penanda tes extension-not-reached; kelas Tailwind).
         <div role="alert" data-testid="extension-not-reached" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           {/* Teks pesan dipilih menurut alasan: ditolak atau tidak terjangkau. */}
           {manualReason === "rejected" ? EXTENSION_REJECTED_TEXT : EXTENSION_NOT_REACHED_TEXT}
@@ -392,6 +412,7 @@ export function ExtensionConnectCard() {
 
       {/* Cabang if/else: kotak token hanya tampil bila issued terisi (jalur manual); selain itu tidak menampilkan apa-apa. */}
       {issued ? (
+        // Wadah (kelas Tailwind).
         <div className="rounded-xl border-2 border-[#0A5BE0]/30 bg-white p-3.5 space-y-2.5">
           {/* Judul kotak dan keterangan masa berlaku. */}
           <div className="space-y-0.5 text-xs">
@@ -409,8 +430,11 @@ export function ExtensionConnectCard() {
             </code>
             {/* Tombol Salin Token: memanggil copyToken dengan token lengkap dari state. */}
             <button
+              // Jenis button (bukan submit form).
               type="button"
+              // Saat diklik: () => copyToken(issued.token).
               onClick={() => copyToken(issued.token)}
+              // Kelas tampilan (Tailwind CSS).
               className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
             >
               {/* Ikon centang saat sudah tersalin, ikon salin sebelumnya. */}
@@ -421,17 +445,25 @@ export function ExtensionConnectCard() {
           </div>
           {/* Kotak cadangan hanya tampil bila menyalin gagal. */}
           {copyFailed && (
+            // Wadah (pesan status (role status); penanda tes extension-token-fallback; kelas Tailwind).
             <div role="status" data-testid="extension-token-fallback" className="space-y-1.5">
               {/* Penjelasan: salin otomatis gagal, silakan salin manual. */}
               <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">{EXTENSION_COPY_FAILED_TEXT}</p>
               {/* Input hanya-baca berisi token lengkap; dipilih seluruhnya saat difokus atau diklik agar mudah disalin dengan Ctrl+C. */}
               <input
+                // Jenis input: text.
                 type="text"
+                // Hanya baca.
+                // Nilai terkendali dari state: issued.token.
                 readOnly
                 value={issued.token}
+                // Label untuk pembaca layar.
                 aria-label="Token koneksi ekstensi (pilih lalu salin)"
+                // Saat mendapat fokus: (e) => e.currentTarget.select().
                 onFocus={(e) => e.currentTarget.select()}
+                // Saat diklik: (e) => e.currentTarget.select().
                 onClick={(e) => e.currentTarget.select()}
+                // Kelas tampilan (Tailwind CSS).
                 className="w-full rounded-lg border-2 border-black/[10%] bg-[#F5F5F5] px-2.5 py-2 text-xs font-mono"
               />
             </div>
@@ -439,15 +471,20 @@ export function ExtensionConnectCard() {
           {/* Peringatan: token tidak boleh ditempel di sembarang tempat. */}
           <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">{EXTENSION_TOKEN_PASTE_WARNING}</p>
         </div>
+      // Kalau tidak: tidak menggambar apa pun.
       ) : null}
 
       {/* Baris dua tombol aksi. */}
       <div className="flex flex-wrap gap-2">
         {/* Tombol Hubungkan: menjalankan handleGenerate; nonaktif selama membuat atau mencabut token. */}
         <button
+          // Jenis button (bukan submit form).
           type="button"
+          // Saat diklik: handleGenerate.
           onClick={handleGenerate}
+          // Mati bila: loading || revoking.
           disabled={loading || revoking}
+          // Kelas tampilan (Tailwind CSS).
           className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
           {/* Spinner saat proses, ikon kunci saat diam. */}
@@ -457,9 +494,13 @@ export function ExtensionConnectCard() {
         </button>
         {/* Tombol Putuskan semua perangkat: menjalankan handleRevokeAll (mencabut semua token ekstensi milik akun). */}
         <button
+          // Jenis button (bukan submit form).
           type="button"
+          // Saat diklik: handleRevokeAll.
           onClick={handleRevokeAll}
+          // Mati bila: loading || revoking.
           disabled={loading || revoking}
+          // Kelas tampilan (Tailwind CSS).
           className="min-h-11 px-4 rounded-lg border-2 border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
           {/* Spinner hanya saat pencabutan berjalan. */}

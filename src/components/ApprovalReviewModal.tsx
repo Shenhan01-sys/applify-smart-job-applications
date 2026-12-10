@@ -116,6 +116,7 @@ import {
   personalFieldKeys, // kunci field pribadi dari daftar pertanyaan kosong
   validatePersonalValues, // validasi isian data pribadi
   type PersonalFieldKey, // tipe nama field pribadi
+// Akhir impor dari personalDataFields.
 } from '@/lib/personalDataFields'
 // lib/answerReview.ts: aturan murni (tanpa React) untuk jawaban formulir di layar persetujuan.
 // - LEVEL_LABEL dan SOURCE_LABEL: teks tampilan tingkat keyakinan ("Tinggi") dan asal jawaban ("Dari Profil").
@@ -144,6 +145,7 @@ import {
   normalizeAnswers, // mengubah data mentah menjadi daftar jawaban
   rejectReasonHint, // petunjuk alasan penolakan
   showsConfidence, // apakah keyakinan perlu ditampilkan
+// Akhir impor dari answerReview.
 } from '@/lib/answerReview'
 // Komponen dialog dari shadcn/ui, yang membungkus pustaka Radix UI (komponen UI tanpa gaya yang sudah memegang urusan
 // fokus keyboard, tombol Esc, dan atribut aksesibilitas). Dialog = kotak modal utama; DialogContent = isinya;
@@ -244,6 +246,7 @@ const REJECT_PRESETS = [
   "Gaji belum sesuai", // alasan tolak siap pakai 2
   "Lokasi atau model kerja tidak cocok", // alasan tolak siap pakai 3
   "Butuh skill yang belum kupunya", // alasan tolak siap pakai 4
+// as const: daftar tetap read-only.
 ] as const;
 
 /**
@@ -305,6 +308,7 @@ export default function ApprovalReviewModal({
   onApproved, // callback sesudah disetujui; membawa info izin ekstensi dan rute "tidak diantre"
   onRejected, // callback sesudah ditolak
   onAnswersChanged, // callback sesudah satu jawaban disimpan
+// Akhir parameter komponen lalu isi fungsi.
 }: ApprovalReviewModalProps) {
   // useState(nilaiAwal) mengembalikan pasangan [nilai, fungsiPengubah]. Memanggil fungsiPengubah menjadwalkan render ulang
   // dengan nilai baru; nilai yang sedang dipegang tidak berubah di tengah render yang sama. Tiap baris di bawah memakai
@@ -552,6 +556,7 @@ export default function ApprovalReviewModal({
     // unknown dan menerjemahkannya menjadi kalimat Indonesia, dengan teks cadangan di argumen kedua.
     } catch (error: any) {
       setAnswerError(describeApiError(error, 'Jawaban belum tersimpan. Coba lagi.')) // tampilkan galat dari server; jawaban lama tetap di layar
+    // Selalu dijalankan.
     } finally {
       setSavingAnswer(false) // selalu jalan: lepas penanda menyimpan
     }
@@ -672,6 +677,7 @@ export default function ApprovalReviewModal({
     // describeApiError; teks 'Gagal menyetujui' dipakai bila respons tidak dikenali.
     } catch (error: any) {
       toast.error(describeApiError(error, 'Gagal menyetujui')) // tampilkan galat; persetujuan tetap pending
+    // Selalu dijalankan.
     } finally {
       setLoading(false) // selalu jalan: lepas penanda menunggu
     }
@@ -698,8 +704,10 @@ export default function ApprovalReviewModal({
       setDraftSaved(false) // penanda draf mati
       toast.success('Ditolak. Alasanmu tersimpan di riwayat persetujuan.') // beri tahu pengguna alasan tersimpan
       onRejected() // beri tahu induk: kartu pindah ke riwayat
+    // Gagal menolak.
     } catch (error: any) {
       toast.error(describeApiError(error, 'Gagal menolak')) // tampilkan galat; persetujuan tetap pending
+    // Selalu dijalankan.
     } finally {
       setLoading(false) // selalu jalan: lepas penanda menunggu
     }
@@ -735,6 +743,7 @@ export default function ApprovalReviewModal({
         request.id, // id persetujuan
         'Make it more concise and highlight relevant experience' // petunjuk tetap untuk AI (bahasa Inggris dalam kode): lebih ringkas dan tonjolkan pengalaman relevan
       )
+      // Bila server mengembalikan surat baru:
       if (result?.cover_letter) {
         // Lewat updateCoverLetterDraft supaya draf tersimpan ikut diganti hasil tulis ulang, bukan suntingan lama.
         updateCoverLetterDraft(result.cover_letter)
@@ -746,13 +755,16 @@ export default function ApprovalReviewModal({
             : [] // tanpa peringatan: daftar kosong
         )
         toast.success('Surat lamaran ditulis ulang.') // beri tahu pengguna
+      // Kalau tidak: server tidak mengembalikan surat baru.
       } else {
         // The backend answered without a new letter: keep the current text, never pretend it was rewritten.
         toast.info('AI tidak mengembalikan surat baru. Edit langsung lalu setujui.')
         setIsEditing(true) // aktifkan mode sunting supaya pengguna menyunting sendiri
       }
+    // Gagal menulis ulang.
     } catch (error: any) {
       toast.error(describeApiError(error, 'Gagal menulis ulang')) // tampilkan galat
+    // Selalu dijalankan.
     } finally {
       setLoading(false) // selalu jalan: lepas penanda menunggu
     }
@@ -805,6 +817,7 @@ export default function ApprovalReviewModal({
   // `index`, cukup karena urutan daftar tidak diacak).
   // Struktur tampilan: satu fragment berisi dua dialog sejajar. Dialog utama = kartu peninjauan (waktu sisa, surat, jawaban formulir, tombol Tolak dan Setujui). AlertDialog kedua = konfirmasi "simpan atau buang editan" saat dialog ditutup dengan surat yang sudah diubah.
   return (
+    // Fragment: pembungkus tanpa elemen HTML.
     <>
     {/* Dialog utama: open dari induk; menutupnya (Esc, klik luar, silang) lewat handleCloseRequest agar editan yang belum disetujui tidak hilang tanpa tanya. */}
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && handleCloseRequest()}>
@@ -818,6 +831,7 @@ export default function ApprovalReviewModal({
             <DialogTitle className="font-display text-2xl text-[#16150F]">Persetujuan Lamaran</DialogTitle>
             {/* Lencana waktu sisa: merah bila kedaluwarsa atau kurang dari 15 menit, selain itu krem. */}
             <span
+              // Kelas tampilan (Tailwind CSS).
               className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-xs font-semibold ${
                 isExpired || isExpiringSoon
                   ? 'border-red-300 bg-red-50 text-red-700'
@@ -832,9 +846,11 @@ export default function ApprovalReviewModal({
           </div>
           {/* Penjelasan: tidak ada yang terkirim sebelum pengguna menyetujui. */}
           <DialogDescription className="text-sm text-[#16150F]/70">
+            {/* Penegasan: tidak ada yang terkirim sebelum disetujui; versi di layar yang disetujui. */}
             Tidak ada yang terkirim sebelum kamu menyetujui. Edit dulu bila perlu: versi di layar inilah yang disetujui.
           </DialogDescription>
           {/* Peringatan kuning tentang apa yang terjadi sesudah Setujui; isinya teks dari afterApproveText (src/lib/approveOutcome.ts) menurut platform dan kanal; data-testid dipakai tes. */}
+          {/* Teks tentang apa yang terjadi sesudah menyetujui, sesuai platform. */}
           <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="real-submit-warning">
             {afterApproveText(request.platform, { applyChannel: request.apply_channel, jobUrl })}
           </p>
@@ -847,8 +863,11 @@ export default function ApprovalReviewModal({
         <div className="flex-1 min-h-0 overflow-y-auto px-6" data-testid="approval-review-scroll">
           {/* Penanda tahap alur human-in-the-loop: posisi "gerbang" persetujuan. */}
           <HitlTrack
+            // Tahap gerbang persetujuan di jalur HITL.
             stage="gate"
+            // Keterangan jalur persetujuan.
             caption="Setujui untuk memasukkan lamaran ke antrean agen, atau tolak bila tidak sesuai."
+            // Kelas tampilan (Tailwind CSS).
             className="mb-4"
           />
 
@@ -874,10 +893,13 @@ export default function ApprovalReviewModal({
             <div className="mb-2 flex items-center justify-between">
               {/* Judul "Surat Lamaran" dengan lencana "diedit". */}
               <h4 className="flex items-center gap-1.5 text-sm font-semibold text-[#16150F]">
+                {/* Judul Surat Lamaran. */}
                 Surat Lamaran
                 {/* Lencana "diedit" tampil bila isi surat berbeda dari versi asli. */}
                 {edited && (
+                  // Teks sebaris (kelas Tailwind).
                   <span className="rounded-full bg-[#D2F801] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[#16150F]">
+                    {/* Penanda surat sudah diedit. */}
                     diedit
                   </span>
                 )}
@@ -886,7 +908,9 @@ export default function ApprovalReviewModal({
               <div className="flex gap-2">
                 {/* Tombol Edit/Pratinjau: membalik mode sunting (setIsEditing). Atribut onClick, className ada di tag. */}
                 <button
+                  // Saat diklik: () => setIsEditing(!isEditing).
                   onClick={() => setIsEditing(!isEditing)}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex min-h-11 items-center gap-1 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] transition hover:border-[#0A5BE0]"
                 >
                   {/* Ikon sesuai mode. */}
@@ -896,25 +920,36 @@ export default function ApprovalReviewModal({
                 </button>
                 {/* Tombol Tulis ulang: handleRegenerate meminta AI menulis ulang surat; mati selama menunggu server. */}
                 <button
+                  // Saat diklik: handleRegenerate.
                   onClick={handleRegenerate}
+                  // Mati bila: loading.
                   disabled={loading}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex min-h-11 items-center gap-1 rounded-lg bg-[#0A5BE0]/10 px-3 text-xs font-semibold text-[#0A5BE0] transition hover:bg-[#0A5BE0]/20 disabled:opacity-60"
                 >
                   {/* Ikon percik (AI). */}
                   <Sparkles className="h-3 w-3" />
+                  {/* Teks tombol Tulis ulang. */}
                   Tulis ulang
                 </button>
               </div>
             </div>
             {/* Mode sunting: kotak teks; selain itu surat tampil sebagai teks biasa. */}
             {isEditing ? (
+              // Kolom teks panjang.
               <textarea
+                // Nilai terkendali dari state: editedCoverLetter.
                 value={editedCoverLetter}
+                // Saat isian berubah: (e) => updateCoverLetterDraft(e.target.value).
                 onChange={(e) => updateCoverLetterDraft(e.target.value)}
+                // Batas atribut input.
                 rows={10}
+                // Kelas tampilan (Tailwind CSS).
                 className="w-full resize-none rounded-xl border-2 border-[#16150F]/15 p-4 text-sm leading-relaxed focus:border-[#0A5BE0] focus:outline-none"
               />
+            // Cabang kalau kondisi di atas salah.
             ) : (
+              // Wadah (kelas Tailwind).
               <div className="whitespace-pre-wrap rounded-xl border-2 border-[#16150F]/10 bg-white p-4 text-sm leading-relaxed">
                 {/* Isi surat, atau teks pengganti bila kosong. */}
                 {editedCoverLetter || 'Belum ada surat lamaran.'}
@@ -922,6 +957,7 @@ export default function ApprovalReviewModal({
             )}
             {/* Keterangan status draf, hanya bila surat sudah diubah. */}
             {edited && (
+              // Paragraf (pesan status (role status); kelas Tailwind).
               <p className="mt-1 text-xs text-[#16150F]/60" role="status" aria-live="polite">
                 {/* Teks: draf tersimpan di sesi browser, atau peringatan bila tidak bisa disimpan. */}
                 {draftSaved ? 'Draf tersimpan di sesi browser ini.' : 'Draf belum bisa disimpan lokal. Jangan tutup halaman bila ingin mempertahankan editan.'}
@@ -929,17 +965,20 @@ export default function ApprovalReviewModal({
             )}
             {/* Peringatan dari AI sesudah tulis ulang, hanya bila ada. */}
             {regenWarnings.length > 0 && (
+              // Wadah (pesan galat atau peringatan (role alert); kelas Tailwind).
               <div role="alert" className="mt-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]">
                 {/* Judul peringatan. */}
                 <p className="mb-1 flex items-center gap-1 font-semibold text-[#D9741A]">
                   {/* Ikon peringatan. */}
                   <AlertTriangle className="h-3 w-3" />
+                  {/* Judul bagian periksa sebelum menyetujui. */}
                   Periksa dulu sebelum menyetujui
                 </p>
                 {/* Daftar peringatan. */}
                 <ul className="list-disc space-y-0.5 pl-4">
                   {/* Satu butir per peringatan; key memakai teksnya. */}
                   {regenWarnings.map((message) => (
+                    // Butir daftar (key unik untuk React).
                     <li key={message}>{message}</li>
                   ))}
                 </ul>
@@ -949,42 +988,69 @@ export default function ApprovalReviewModal({
 
           {/* Form answers prepared by the agent, with how sure it is about each one */}
           {answers.length > 0 && (
+            // Wadah (kelas Tailwind).
             <div className="mb-4">
               {/* Judul bagian jawaban formulir. */}
               <h4 className="mb-1 text-sm font-semibold text-[#16150F]">Jawaban formulir</h4>
               {/* Paragraf penjelasan: sumber jawaban, jumlah yang perlu dicek, dan catatan bahwa isian sebenarnya dibaca agen setelah persetujuan. */}
               <p className="mb-2 text-xs text-[#16150F]/60">
+                {/* Penjelasan: jawaban standar dari Profil dan Pengaturan Agen. */}
                 Jawaban standar yang disiapkan agen dari Profil dan Pengaturan Agen-mu.{' '}
+                {/* Bila ada yang perlu dicek: */}
                 {needAttention > 0 ? (
+                  // Teks sebaris (kelas Tailwind).
                   <span className="font-semibold text-[#D9741A]">
+                    {/* Teks jumlah jawaban yang perlu dicek. */}
                     {needAttention} dari {answers.length} perlu dicek sebelum kamu menyetujui.
                   </span>
+                // Cabang kalau kondisi di atas salah.
                 ) : (
+                  // Teks sebaris.
                   <span>Semua berkeyakinan tinggi.</span>
+                // Akhir cabang dan spasi.
                 )}{' '}
+                {/* Catatan: isian formulir asli dibaca agen setelah persetujuan. */}
                 Isian pada formulir lowongan yang sebenarnya dibaca agen setelah persetujuan.
+                {/* Catatan: jawaban tulisan AI bisa disunting lewat tombol Edit. */}
                 {answers.some((a) => canEditAnswer(a, editableQuestions)) && ' Jawaban tulisan AI bisa kamu sunting dengan tombol Edit.'}
               </p>
               {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/personalDataFields.test.ts, tests/e2e/approvals.spec.ts) | E2E BELUM */}
               {personalHint && (
+                // Komponen PersonalDataInline.
                 <PersonalDataInline
+                  // Label pertanyaan yang masih kosong.
                   emptyLabels={emptyQuestions}
+                  // Pengaturan data pribadi.
                   settings={personalSettings}
+                  // Status pemuatan.
                   loadState={personalLoad}
+                  // Saat tersimpan: gabungkan patch ke pengaturan.
                   onSaved={(patch) => setPersonalSettings((prev) => ({ ...(prev ?? {}), ...patch }))}
+                  // Tutup modal.
                   onClose={onClose}
+                  // Tampilan cadangan.
                   fallback={
+                    // Wadah.
                     <div
+                      // Penanda untuk tes otomatis.
                       data-testid="approval-personal-data-hint"
+                      // Kelas tampilan (Tailwind CSS).
                       className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
                     >
+                      {/* Teks sebaris (kelas Tailwind). */}
                       <span className="min-w-0 flex-1 basis-56">{personalHint}</span>
+                      {/* Tautan router. */}
                       <Link
+                        // Tujuan tautan: "/automation-settings".
                         to="/automation-settings"
+                        // Parameter pencarian: asal dari halaman persetujuan.
                         search={{ dari: 'persetujuan' }}
+                        // Saat diklik: onClose.
                         onClick={onClose}
+                        // Kelas tampilan (Tailwind CSS).
                         className="inline-flex min-h-11 shrink-0 items-center rounded-lg border-2 border-[#16150F]/15 bg-white px-3 font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
                       >
+                        {/* Label tautan ke data pribadi. */}
                         {PERSONAL_DATA_LINK_LABEL}
                       </Link>
                     </div>
@@ -998,9 +1064,13 @@ export default function ApprovalReviewModal({
                   const level = confidenceLevel(answer.confidence) // tingkat keyakinan jawaban (rendah, sedang, tinggi)
                   const attention = needsAttention(answer) // true bila jawaban perlu dicek pengguna
                   return ( // kembalikan kartu satu jawaban
+                    // Wadah.
                     <div
+                      // key unik penanda elemen daftar untuk React.
                       key={index}
+                      // Penanda tingkat keyakinan.
                       data-confidence={level}
+                      // Kelas tampilan (Tailwind CSS).
                       className={`rounded-xl border-2 p-3 ${
                         attention ? 'border-[#D9741A]/50 bg-[#D9741A]/5' : 'border-[#16150F]/10'
                       }`}
@@ -1013,24 +1083,34 @@ export default function ApprovalReviewModal({
                         <span className="flex shrink-0 items-center gap-2">
                           {/* Penanda "Perlu dicek" bila jawaban butuh perhatian. */}
                           {attention && (
+                            // Teks sebaris (kelas Tailwind).
                             <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#D9741A]">
                               {/* Ikon peringatan. */}
                               <AlertTriangle className="h-3 w-3" />
+                              {/* Teks lencana Perlu dicek. */}
                               Perlu dicek
                             </span>
                           )}
                           {/* STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah */}
                           {canEditAnswer(answer, editableQuestions) && editingQuestion !== answer.question && (
+                            // Tombol.
                             <button
+                              // Jenis button (bukan submit form).
                               type="button"
+                              // Penanda untuk tes otomatis.
                               data-testid="answer-edit-button"
+                              // Label untuk pembaca layar.
                               aria-label={`Edit jawaban: ${answer.question}`}
+                              // Saat diklik: () => startAnswerEdit(answer.question, answer.answer).
                               onClick={() => startAnswerEdit(answer.question, answer.answer)}
+                              // Mati bila: loading || savingAnswer.
                               disabled={loading || savingAnswer}
+                              // Kelas tampilan (Tailwind CSS).
                               className="flex min-h-11 items-center gap-1 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] transition hover:border-[#0A5BE0] disabled:opacity-60"
                             >
                               {/* Ikon pensil. */}
                               <Edit3 className="h-3 w-3" />
+                              {/* Teks tombol Edit. */}
                               Edit
                             </button>
                           )}
@@ -1038,19 +1118,30 @@ export default function ApprovalReviewModal({
                       </div>
                       {/* Mode sunting jawaban: form; selain itu jawaban tampil sebagai teks. */}
                       {editingQuestion === answer.question ? (
+                        // Wadah (penanda tes answer-edit-form; kelas Tailwind).
                         <div className="mt-1" data-testid="answer-edit-form">
                           {/* Kotak teks sunting jawaban (state answerDraft); mati saat menyimpan. */}
                           <textarea
+                            // Penanda untuk tes otomatis.
                             data-testid="answer-edit-input"
+                            // Label untuk pembaca layar.
                             aria-label={`Jawaban untuk: ${answer.question}`}
+                            // Atribut aksesibilitas untuk pembaca layar.
                             aria-invalid={answerError ? true : undefined}
+                            // Nilai terkendali dari state: answerDraft.
                             value={answerDraft}
+                            // Saat draf jawaban berubah:
                             onChange={(e) => {
+                              // Simpan draf.
                               setAnswerDraft(e.target.value)
+                              // Hapus galat lama.
                               if (answerError) setAnswerError(null)
                             }}
+                            // Batas atribut input.
                             rows={8}
+                            // Mati bila: savingAnswer.
                             disabled={savingAnswer}
+                            // Kelas tampilan (Tailwind CSS).
                             className="w-full resize-y rounded-xl border-2 border-[#16150F]/15 p-3 text-sm leading-relaxed focus:border-[#0A5BE0] focus:outline-none disabled:opacity-60"
                           />
                           {/* Baris penghitung karakter dan tombol Batal dan Simpan. */}
@@ -1064,49 +1155,70 @@ export default function ApprovalReviewModal({
                             <span className="flex gap-2">
                               {/* Tombol Batal: keluar mode sunting tanpa menyimpan. */}
                               <button
+                                // Jenis button (bukan submit form).
                                 type="button"
+                                // Penanda untuk tes otomatis.
                                 data-testid="answer-edit-cancel"
+                                // Saat diklik: cancelAnswerEdit.
                                 onClick={cancelAnswerEdit}
+                                // Mati bila: savingAnswer.
                                 disabled={savingAnswer}
+                                // Kelas tampilan (Tailwind CSS).
                                 className="min-h-11 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] disabled:opacity-60"
                               >
+                                {/* Teks tombol Batal. */}
                                 Batal
                               </button>
                               {/* Tombol Simpan jawaban: saveAnswerEdit memanggil backend; mati bila draf tidak valid. */}
                               <button
+                                // Jenis button (bukan submit form).
                                 type="button"
+                                // Penanda untuk tes otomatis.
                                 data-testid="answer-edit-save"
+                                // Saat diklik: saveAnswerEdit.
                                 onClick={saveAnswerEdit}
+                                // Mati bila: savingAnswer || answerDraftError(answerDraft) !== null.
                                 disabled={savingAnswer || answerDraftError(answerDraft) !== null}
+                                // Kelas tampilan (Tailwind CSS).
                                 className="flex min-h-11 items-center gap-1 rounded-lg bg-[#16150F] px-3 text-xs font-semibold text-white disabled:opacity-60"
                               >
                                 {/* Spinner saat menyimpan. */}
                                 {savingAnswer && <Loader2 className="h-3 w-3 animate-spin" />}
+                                {/* Teks tombol Simpan jawaban. */}
                                 Simpan jawaban
                               </button>
                             </span>
                           </div>
                           {/* Galat sunting jawaban, hanya bila ada. */}
                           {answerError && (
+                            // Paragraf (pesan galat atau peringatan (role alert); penanda tes answer-edit-error; kelas Tailwind).
                             <p role="alert" data-testid="answer-edit-error" className="mt-1 text-xs font-semibold text-red-700">
                               {/* Isi pesan galat. */}
                               {answerError}
                             </p>
                           )}
                         </div>
+                      // Cabang kalau kondisi di atas salah.
                       ) : (
+                        // Paragraf (kelas Tailwind).
                         <p className="whitespace-pre-wrap text-sm text-[#16150F]/80">
                           {/* Jawaban tampil; bila kosong: penanda "sudah tercakup data pribadi" atau "kosong, isi dulu". */}
                           {answer.answer.trim() ? (
+                            // Tampilkan jawaban agen.
                             answer.answer
+                          // Bila tercakup data pribadi: tampilkan tampilan khusus.
                           ) : personalCovered(answer.question) ? (
+                            // Komponen em (penanda tes approval-answer-personal-covered; kelas Tailwind).
                             <em className="text-[#16150F]/50" data-testid="approval-answer-personal-covered">{PERSONAL_FORM_TEXT.covered}</em>
+                          // Cabang kalau kondisi di atas salah.
                           ) : (
+                            // Komponen em (kelas Tailwind).
                             <em className="text-[#16150F]/50">(kosong: isi dulu di Profil atau Pengaturan Agen)</em>
                           )}
                         </p>
                       )}
                       {/* Catatan dari agen untuk jawaban ini, hanya bila ada. */}
+                      {/* Paragraf (penanda tes answer-note; kelas Tailwind). */}
                       {answer.note && (
                         <p data-testid="answer-note" className="mt-1 text-xs font-medium text-[#D9741A]">
                           {/* Isi catatan. */}
@@ -1114,6 +1226,7 @@ export default function ApprovalReviewModal({
                         </p>
                       )}
                       {/* STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM */}
+                      {/* Paragraf (penanda tes answer-reason; kelas Tailwind). */}
                       {answer.reason && (
                         <p data-testid="answer-reason" className="mt-1 text-xs text-[#16150F]/70">
                           {/* Alasan agen memilih jawaban ini, hanya bila ada. */}
@@ -1124,7 +1237,9 @@ export default function ApprovalReviewModal({
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-[#16150F]/50">
                         {/* Persentase keyakinan, hanya bila perlu ditampilkan. */}
                         {showsConfidence(answer) && (
+                          // Teks sebaris.
                           <span>
+                            {/* Keyakinan AI dalam persen beserta tingkat. */}
                             Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
                           </span>
                         )}
@@ -1140,35 +1255,49 @@ export default function ApprovalReviewModal({
 
           {/* Tautan CV yang akan dilampirkan, hanya bila ada. */}
           {request.resume_url && (
+            // Tautan.
             <a
+              // Tujuan tautan: request.resume_url.
               href={request.resume_url}
+              // Buka di tab baru.
+              // Keamanan tautan keluar (tanpa akses ke jendela asal).
               target="_blank"
               rel="noopener noreferrer"
+              // Kelas tampilan (Tailwind CSS).
               className="mb-4 inline-block text-sm font-semibold text-[#0A5BE0] hover:underline"
             >
+              {/* Teks tautan Lihat CV terlampir. */}
               Lihat CV terlampir
             </a>
           )}
 
           {/* Form alasan tolak, hanya setelah pengguna menekan Tolak. */}
           {showRejectForm && (
+            // Wadah (kelas Tailwind).
             <div className="mb-4 rounded-xl border-2 border-red-200 bg-red-50 p-4">
               {/* Judul form (diacu aria-labelledby). */}
               <h4 id="reject-reason-label" className="mb-1 text-sm font-semibold text-red-800">
+                {/* Judul alasan penolakan (wajib diisi). */}
                 Kenapa ditolak? <span className="text-xs font-normal">(wajib diisi)</span>
               </h4>
               {/* Keterangan bahwa alasan disimpan di riwayat. */}
               <p className="mb-2 text-xs text-red-700">
+                {/* Catatan: alasan tersimpan di riwayat. */}
                 Alasanmu disimpan di riwayat persetujuan sebagai catatan keputusanmu.
               </p>
               {/* Tombol alasan cepat (REJECT_PRESETS). */}
               <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Pilihan alasan cepat">
                 {/* Satu tombol per alasan siap pakai; klik mengisi kotak alasan. */}
                 {REJECT_PRESETS.map((preset) => (
+                  // Tombol.
                   <button
+                    // key unik penanda elemen daftar untuk React.
                     key={preset}
+                    // Jenis button (bukan submit form).
                     type="button"
+                    // Saat diklik: () => setRejectReason(preset).
                     onClick={() => setRejectReason(preset)}
+                    // Kelas tampilan (Tailwind CSS).
                     className={`min-h-11 rounded-full border px-3 py-2 text-xs font-medium transition ${
                       rejectReason === preset
                         ? 'border-red-600 bg-red-600 text-white'
@@ -1181,15 +1310,24 @@ export default function ApprovalReviewModal({
                 ))}
               </div>
               {/* Kotak alasan tolak: wajib diisi; ref dipakai untuk fokus otomatis. */}
+              {/* Referensi ke kolom alasan penolakan. */}
               <textarea
                 ref={rejectReasonRef}
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-labelledby="reject-reason-label"
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-required="true"
+                // Atribut aksesibilitas untuk pembaca layar.
                 aria-describedby={rejectHint ? 'reject-reason-hint' : undefined}
+                // Teks petunjuk saat kosong.
                 placeholder="mis. tidak cocok, gaji terlalu rendah, butuh skill yang belum kupunya..."
+                // Nilai terkendali dari state: rejectReason.
                 value={rejectReason}
+                // Saat isian berubah: (e) => setRejectReason(e.target.value).
                 onChange={(e) => setRejectReason(e.target.value)}
+                // Batas atribut input.
                 rows={3}
+                // Kelas tampilan (Tailwind CSS).
                 className="w-full resize-none rounded-lg border-2 border-red-200 bg-white p-3 text-sm focus:outline-none focus:border-red-400"
               />
             </div>
@@ -1202,10 +1340,12 @@ export default function ApprovalReviewModal({
           <div className="flex flex-col gap-1">
             {/* Batas waktu persetujuan dalam format Indonesia. */}
             <span className="text-xs text-[#16150F]/60">
+              {/* Teks batas berlaku dalam format tanggal Indonesia. */}
               Berlaku sampai {new Date(request.expires_at).toLocaleString('id-ID')}
             </span>
             {/* Petunjuk bila alasan tolak belum layak (role status). */}
             {rejectHint && (
+              // Teks sebaris (pesan status (role status); kelas Tailwind).
               <span id="reject-reason-hint" role="status" className="text-xs font-semibold text-red-700">
                 {/* Isi petunjuk. */}
                 {rejectHint}
@@ -1213,7 +1353,9 @@ export default function ApprovalReviewModal({
             )}
             {/* Petunjuk: simpan atau batalkan suntingan jawaban dulu agar yang disetujui sama dengan yang tampil. */}
             {unsavedAnswerEdit && !showRejectForm && (
+              // Teks sebaris (pesan status (role status); penanda tes answer-edit-unsaved-hint; kelas Tailwind).
               <span role="status" data-testid="answer-edit-unsaved-hint" className="text-xs font-semibold text-[#D9741A]">
+                {/* Pesan: simpan atau batalkan suntingan dahulu. */}
                 Simpan atau batalkan suntingan jawabanmu dulu, supaya yang disetujui sama dengan yang di layar.
               </span>
             )}
@@ -1222,21 +1364,29 @@ export default function ApprovalReviewModal({
           <div className="flex gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
             {/* Keadaan biasa: tombol Tolak dan Setujui; setelah Tolak ditekan: tombol Batal dan Konfirmasi Tolak. */}
             {!showRejectForm ? (
+              // Fragment: pembungkus tanpa elemen HTML.
               <>
                 {/* Tombol Tolak: membuka form alasan (belum menolak sungguhan). */}
                 <button
+                  // Saat diklik: () => setShowRejectForm(true).
                   onClick={() => setShowRejectForm(true)}
+                  // Mati bila: loading.
                   disabled={loading}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex h-11 items-center justify-center gap-2 rounded-xl border-2 border-red-200 px-4 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
                 >
                   {/* Ikon silang. */}
                   <XCircle className="h-4 w-4" />
+                  {/* Teks tombol Tolak. */}
                   Tolak
                 </button>
                 {/* Tombol Setujui: handleApprove memanggil backend; mati bila menunggu, kedaluwarsa, ada suntingan jawaban yang belum disimpan, atau sedang menyimpan jawaban. */}
                 <button
+                  // Saat diklik: handleApprove.
                   onClick={handleApprove}
+                  // Mati bila: loading || isExpired || unsavedAnswerEdit || savingAnsw....
                   disabled={loading || isExpired || unsavedAnswerEdit || savingAnswer}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:hover:translate-y-0"
                 >
                   {/* Ikon: spinner saat menunggu, selain itu perisai. */}
@@ -1247,24 +1397,34 @@ export default function ApprovalReviewModal({
                   <span className="hidden sm:inline">{isExpired ? 'Masa Berlaku Habis' : 'Setujui & Masukkan Antrean'}</span>
                 </button>
               </>
+            // Cabang kalau kondisi di atas salah.
             ) : (
+              // Fragment: pembungkus tanpa elemen HTML.
               <>
                 {/* Tombol Batal: menutup form alasan. */}
                 <button
+                  // Saat diklik: () => setShowRejectForm(false).
                   onClick={() => setShowRejectForm(false)}
+                  // Mati bila: loading.
                   disabled={loading}
+                  // Kelas tampilan (Tailwind CSS).
                   className="h-11 rounded-xl border-2 border-[#16150F]/15 px-4 text-sm font-semibold text-[#16150F] disabled:opacity-60"
                 >
+                  {/* Teks tombol Batal. */}
                   Batal
                 </button>
                 {/* Tombol Konfirmasi Tolak: handleReject; mati bila alasan kosong. */}
                 <button
+                  // Saat diklik: handleReject.
                   onClick={handleReject}
+                  // Mati bila: loading || !rejectReason.trim().
                   disabled={loading || !rejectReason.trim()}
+                  // Kelas tampilan (Tailwind CSS).
                   className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
                 >
                   {/* Ikon: spinner saat menunggu, selain itu silang. */}
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                  {/* Teks tombol Konfirmasi Tolak. */}
                   Konfirmasi Tolak
                 </button>
               </>
@@ -1283,6 +1443,7 @@ export default function ApprovalReviewModal({
           <AlertDialogTitle>Ada editan yang belum disetujui</AlertDialogTitle>
           {/* Penjelasan konfirmasi. */}
           <AlertDialogDescription>
+            {/* Catatan draf hanya di sesi browser ini. */}
             Draf tersimpan hanya di sesi browser ini. Simpan untuk nanti agar bisa dipulihkan saat modal dibuka lagi, atau buang editannya.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -1338,6 +1499,7 @@ function PersonalDataInline({
   onSaved, // callback sesudah pengaturan tersimpan
   onClose, // callback menutup dialog induk
   fallback, // tampilan cadangan (tautan ke halaman pengaturan)
+// Penutup destruktur parameter; lanjut ke tipe props.
 }: {
   // Tipe props ditulis langsung di tempat (inline type literal). Setiap baris: nama: tipe.
   // emptyLabels: teks pertanyaan dari kartu jawaban yang kosong (hanya yang kosong).
@@ -1353,6 +1515,7 @@ function PersonalDataInline({
   onClose: () => void
   // fallback: potongan JSX yang dirender bila form tidak bisa dipakai. `ReactNode` = tipe untuk apa saja yang bisa dirender.
   fallback: ReactNode
+// Penutup tipe props dan awal isi fungsi.
 }) {
   // useId: id unik yang stabil per instance komponen (misalnya ":r3:"). Dipakai sebagai awalan id elemen supaya label,
   // input, dan pesan galat saling terhubung (htmlFor, aria-labelledby, aria-describedby) dan tidak bentrok bila ada dua
@@ -1385,10 +1548,15 @@ function PersonalDataInline({
   // pembaca layar membacakan perubahan teks ini tanpa menginterupsi.
   if (loadState !== 'ready') {
     return ( // keadaan memuat: kembalikan kotak status
+      // Wadah.
       <div
+        // Penanda untuk tes otomatis.
         data-testid="approval-personal-data-loading"
+        // Atribut aksesibilitas untuk pembaca layar.
         role="status"
+        // Atribut aksesibilitas untuk pembaca layar.
         aria-live="polite"
+        // Kelas tampilan (Tailwind CSS).
         className="mb-2 flex items-center gap-2 rounded-xl border-2 border-[#16150F]/10 bg-[#F4F1E8] p-3 text-xs text-[#16150F]/70"
       >
         {/* Ikon spinner kecil. */}
@@ -1455,6 +1623,7 @@ function PersonalDataInline({
     // Gagal simpan (jaringan atau respons error): tampilkan pesan, form tetap terbuka beserta ketikan pengguna.
     } catch (error) {
       setSaveError(describeApiError(error, PERSONAL_FORM_TEXT.saveFailed)) // tampilkan galat dengan pesan cadangan
+    // Selalu dijalankan.
     } finally {
       setSaving(false) // selalu jalan: lepas penanda menyimpan
     }
@@ -1471,11 +1640,17 @@ function PersonalDataInline({
   // (`role="status" aria-live="polite"`) yang menampung pesan "Tersimpan" (fokusnya diatur savedRef dan tabIndex -1).
   // `[kunci]: nilai` adalah computed property name (nama properti dari variabel); `...prev` menyalin properti lama.
   return (
+    // Komponen form.
     <form
+      // Penanda untuk tes otomatis.
       data-testid="approval-personal-data-form"
+      // Atribut aksesibilitas untuk pembaca layar.
       aria-labelledby={`${idBase}-title`}
+      // Matikan validasi bawaan browser; validasi dilakukan kode.
       noValidate
+      // Saat form dikirim: jalankan submit.
       onSubmit={submit}
+      // Kelas tampilan (Tailwind CSS).
       className="mb-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
     >
       {/* Judul form data pribadi. */}
@@ -1487,12 +1662,14 @@ function PersonalDataInline({
       {fields.length > 0 && <p className="mb-3">{PERSONAL_FORM_TEXT.intro}</p>}
       {/* Daftar field, hanya bila ada. */}
       {fields.length > 0 && (
+        // Wadah (kelas Tailwind).
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* Satu field per data pribadi yang belum terisi. */}
           {fields.map((field) => {
             const id = `${idBase}-${field.key}` // id unik tiap input dari idBase dan kunci field
             const error = errors[field.key] // pesan galat field ini (bila ada)
             return ( // kembalikan satu blok field
+              // Wadah (key unik untuk React; kelas Tailwind).
               <div key={field.key} className="min-w-0">
                 {/* Label field. */}
                 <label htmlFor={id} className="mb-1 block font-semibold">
@@ -1501,22 +1678,38 @@ function PersonalDataInline({
                 </label>
                 {/* Input field. Controlled input: value dari state values, onChange memperbarui state dan menghapus galat field itu; atribut aria menghubungkan galat atau keterangan. */}
                 <input
+                  // ID elemen (dipakai label atau aria).
                   id={id}
+                  // Nama kolom.
                   name={field.key}
+                  // Penanda untuk tes otomatis.
                   data-testid={`personal-field-${field.key}`}
+                  // Jenis input dari definisi kolom.
                   type={field.type}
+                  // Jenis papan ketik.
                   inputMode={field.inputMode}
+                  // Petunjuk isi otomatis browser.
                   autoComplete={field.autoComplete}
+                  // Batas atribut input.
                   maxLength={field.maxLength}
+                  // Teks petunjuk saat kosong.
                   placeholder={field.placeholder}
+                  // Nilai terkendali dari state: values[field.key] ?? ''.
                   value={values[field.key] ?? ''}
+                  // Saat isian berubah:
                   onChange={(e) => {
+                    // Ambil nilai baru.
                     const next = e.target.value
+                    // Perbarui nilai di state sesuai kunci kolom.
                     setValues((prev) => ({ ...prev, [field.key]: next }))
+                    // Hapus galat kolom ini bila ada.
                     if (errors[field.key]) setErrors((prev) => ({ ...prev, [field.key]: undefined }))
                   }}
+                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-invalid={error ? true : undefined}
+                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-describedby={error ? `${id}-error` : `${id}-for`}
+                  // Kelas tampilan (Tailwind CSS).
                   className={`min-h-11 w-full rounded-lg border-2 bg-white px-3 text-sm focus:border-[#0A5BE0] focus:outline-none ${
                     error ? 'border-red-400' : 'border-[#16150F]/15'
                   }`}
@@ -1528,6 +1721,7 @@ function PersonalDataInline({
                 </p>
                 {/* Galat field, hanya bila ada. */}
                 {error && (
+                  // Paragraf (pesan galat atau peringatan (role alert); kelas Tailwind).
                   <p id={`${id}-error`} role="alert" className="mt-1 font-semibold text-red-700">
                     {/* Isi galat. */}
                     {error}
@@ -1542,9 +1736,13 @@ function PersonalDataInline({
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* Tombol Simpan hanya bila ada field yang perlu diisi. */}
         {fields.length > 0 && (
+          // Tombol.
           <button
+            // Jenis input: submit.
             type="submit"
+            // Mati bila: saving.
             disabled={saving}
+            // Kelas tampilan (Tailwind CSS).
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:opacity-60 sm:w-auto"
           >
             {/* Spinner saat menyimpan. */}
@@ -1555,9 +1753,13 @@ function PersonalDataInline({
         )}
         {/* Tautan ke halaman Pengaturan Agen untuk mengisi semua data pribadi. */}
         <Link
+          // Tujuan tautan: "/automation-settings".
           to="/automation-settings"
+          // Parameter pencarian: asal dari halaman persetujuan.
           search={{ dari: 'persetujuan' }}
+          // Saat diklik: onClose.
           onClick={onClose}
+          // Kelas tampilan (Tailwind CSS).
           className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline"
         >
           {/* Teks tautan. */}
@@ -1566,6 +1768,7 @@ function PersonalDataInline({
       </div>
       {/* Galat penyimpanan, hanya bila ada. */}
       {saveError && (
+        // Paragraf (pesan galat atau peringatan (role alert); penanda tes approval-personal-data-error; kelas Tailwind).
         <p role="alert" data-testid="approval-personal-data-error" className="mt-2 font-semibold text-red-700">
           {/* Isi galat. */}
           {saveError}
@@ -1575,6 +1778,7 @@ function PersonalDataInline({
       <div role="status" aria-live="polite">
         {/* Pesan sukses, hanya sesudah tersimpan. */}
         {saved && (
+          // Paragraf (penanda tes approval-personal-data-saved; kelas Tailwind).
           <p ref={savedRef} tabIndex={-1} data-testid="approval-personal-data-saved" className="mt-2 font-semibold text-emerald-800 focus:outline-none">
             {/* Teks pesan sukses. */}
             {PERSONAL_FORM_TEXT.saved}
