@@ -66,24 +66,24 @@ import type { AgentApplyRow } from "@/lib/agentApplyStatus";
 //  - copyText(teks, navigator) : menyalin ke papan klip; mengembalikan { ok: true } atau { ok: false, error } (tidak melempar).
 //  - safeJobUrl(x)          : hanya URL http(s) yang dipakai sebagai tautan; selain itu null.
 import {
-  COPIED_TEXT,
-  COPY_LETTER_LABEL,
-  COPY_PANEL_LABEL,
-  LETTER_LOADING_TEXT,
-  LETTER_UNAVAILABLE_TEXT,
-  MANUAL_HEADING,
-  MANUAL_STEPS_TEXT,
-  NO_JOB_URL_TEXT,
-  OPEN_FORM_LABEL,
-  RERUN_BUSY_LABEL,
-  RERUN_LABEL,
-  RERUN_NOTE_TEXT,
-  cleanCoverLetter,
-  copyText,
-  copyableFields,
-  manualSubmitState,
-  safeJobUrl,
-} from "@/lib/manualSubmit";
+  COPIED_TEXT, // teks "Tersalin" yang menggantikan label tombol sesudah penyalinan berhasil
+  COPY_LETTER_LABEL, // label tombol surat: "Salin cover letter"
+  COPY_PANEL_LABEL, // judul bagian lipat daftar isian: "Salin isian agen"
+  LETTER_LOADING_TEXT, // teks sementara saat surat dimuat dari server: "Memuat surat lamaran..."
+  LETTER_UNAVAILABLE_TEXT, // teks bila surat yang disetujui gagal dimuat atau kosong
+  MANUAL_HEADING, // judul panel: "Kirim sendiri di situs lowongan"
+  MANUAL_STEPS_TEXT, // kalimat langkah umum di bawah judul (buka formulir, tempel isian dan surat)
+  NO_JOB_URL_TEXT, // teks pengganti tautan bila alamat lowongan tidak tersimpan
+  OPEN_FORM_LABEL, // label tautan "Buka formulir lowongan"
+  RERUN_BUSY_LABEL, // label tombol coba lagi saat permintaan sedang berjalan: "Menjalankan agen..."
+  RERUN_LABEL, // label tombol coba lagi: "Coba kirim otomatis lagi"
+  RERUN_NOTE_TEXT, // catatan hijau sesudah backend menerima tugas ulang
+  cleanCoverLetter, // fungsi: membersihkan teks surat (trim), mengembalikan null bila kosong
+  copyText, // fungsi: menyalin teks ke papan klip, hasilnya { ok } atau { ok: false, error }
+  copyableFields, // fungsi: mengubah daftar isian agen menjadi baris yang siap digambar dan disalin
+  manualSubmitState, // fungsi: menentukan apakah panel tampil (null = tidak) beserta teks alasan dan canRerun
+  safeJobUrl, // fungsi: hanya mengembalikan URL http atau https yang aman, selain itu null
+} from "@/lib/manualSubmit"; // alias "@/" menunjuk ke folder src/, jadi file ini ada di src/lib/manualSubmit.ts
 // rerunApproval(id) = POST /api/approvals/:id/rerun (antre ulang tugas agen). describeRerunError = status HTTP -> pesan Indonesia.
 import { describeRerunError, rerunApproval } from "@/services/formAnswerService";
 // loadApprovedCoverLetter(id) = GET /api/approvals/:id lalu mengambil cover_letter yang sudah dibersihkan (string atau null). Melempar bila persetujuan tidak terbaca.
@@ -93,7 +93,9 @@ import { loadApprovedCoverLetter } from "@/services/manualSubmitService";
 // OUTLINE = tombol putih berbingkai ("Salin cover letter", "Coba kirim otomatis lagi"), COPY_BUTTON = tombol "Salin" kecil per isian.
 // `min-h-11` = tinggi minimum 44 px (ukuran sentuh yang nyaman); `disabled:` = gaya saat tombol dimatikan.
 const PRIMARY = "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60";
+// OUTLINE: tombol putih berbingkai abu-abu dipakai untuk aksi kedua (salin surat dan coba lagi).
 const OUTLINE = "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-[#999999] bg-white px-4 text-sm font-semibold transition hover:bg-black/[4%] disabled:cursor-not-allowed disabled:opacity-60";
+// COPY_BUTTON: tombol kecil "Salin" di samping setiap isian agen; shrink-0 menjaga ukurannya saat baris menyempit.
 const COPY_BUTTON = "inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border-2 border-black/[10%] bg-white px-3 text-xs font-semibold transition hover:bg-black/[4%]";
 
 /**
@@ -123,11 +125,13 @@ interface Props {
   jobUrl?: string | null;
   /** Cover letter yang disetujui. Dibiarkan kosong (undefined) bersama loadCoverLetter agar dimuat dari persetujuan. */
   coverLetter?: string | null;
+  // loadCoverLetter: bila true dan coverLetter tidak diberikan, komponen memuat surat dari server lewat approvalId.
   loadCoverLetter?: boolean;
   /** Sesudah backend menerima tugas ulang, supaya halaman memperbarui status agen dan memulai polling. */
   onRerun?: (approvalId: string) => void;
+  // className: kelas CSS tambahan untuk elemen terluar; nilai bawaannya ditetapkan di parameter fungsi.
   className?: string;
-}
+} // akhir interface Props
 
 /**
  * Komponen utama (default export). (Deskripsi singkat dari penulis awal ada di blok komentar tepat di bawah ini. Catatan: kalimat
@@ -149,20 +153,22 @@ interface Props {
  * kode keamanan. Alur itu (pertanyaan, kode) punya komponennya sendiri dan tidak tampil di sini.
  */
 export default function AgentManualSubmit({
-  approvalId,
-  row,
-  jobUrl,
-  coverLetter,
-  loadCoverLetter = false,
-  onRerun,
-  className = "mt-3",
-}: Props) {
+  approvalId, // id persetujuan; tanpa ini tombol coba lagi tidak tampil dan surat tidak bisa dimuat
+  row, // percobaan agen terbaru (null atau undefined berarti panel tidak digambar)
+  jobUrl, // alamat lowongan, mentah dari jobs.external_url (disaring safeJobUrl nanti)
+  coverLetter, // cover letter yang sudah disetujui, bila induk sudah memilikinya
+  loadCoverLetter = false, // nilai bawaan false: komponen tidak memuat surat sendiri kecuali diminta
+  onRerun, // callback opsional yang dipanggil sesudah backend menerima tugas ulang
+  className = "mt-3", // nilai bawaan "mt-3": jarak atas 0,75 rem; induk boleh menggantinya
+}: Props) { // bentuk semua props didefinisikan oleh interface Props di atas
   // ID unik instance untuk menyambungkan <h4> dengan <section aria-labelledby> (pembaca layar membaca judul sebagai nama bagian).
   const uid = useId();
+  // ID untuk elemen h4; section memakainya lewat aria-labelledby.
   const headingId = `${uid}-heading`;
   // state = null (panel tidak perlu) atau { kind, text, canRerun }. Hanya dipanggil sekali per render; hasilnya dipakai di bawah.
   // visible = `!!state`: tanda seru ganda mengubah objek/null menjadi true/false.
   const state = manualSubmitState(row);
+  // visible bernilai true bila panel akan tampil; dipakai sebagai syarat di effect pemuat surat karena hook tidak boleh dilewati oleh return dini.
   const visible = !!state;
 
   // ---- State komponen (bentuk: const [nilai, setNilai] = useState(awal)) ----
@@ -199,20 +205,30 @@ export default function AgentManualSubmit({
    * Kalau diubah: bila `alive` dihapus, jawaban lama bisa menimpa state setelah komponen dicopot atau approvalId berganti.
    */
   useEffect(() => {
+    // Keluar tanpa melakukan apa pun bila: panel tersembunyi, surat sudah diberikan induk, pemuatan tidak diminta, atau tidak ada id persetujuan.
     if (!visible || givenLetter || !loadCoverLetter || !approvalId) return;
+    // alive = penanda bahwa effect ini masih berlaku; cleanup di bawah mengubahnya menjadi false.
     let alive = true;
+    // Tampilkan keadaan "memuat" (spinner) sebelum permintaan jaringan dikirim.
     setLetter({ phase: "loading" });
+    // Panggil loadApprovedCoverLetter (src/services/manualSubmitService.ts): GET ke backend, hasilnya Promise berisi teks surat (string) atau null.
     loadApprovedCoverLetter(approvalId)
       // Rantai Promise: `.then(sukses).catch(galat)` setara try/await/catch. `alive && setLetter(...)` = hanya panggil setLetter bila alive true
       // (evaluasi hubung singkat).
       .then((text) => alive && setLetter({ phase: "ready", text }))
+      // Bagian .catch menangkap galat pemuatan di atas, misalnya persetujuan tidak terbaca atau jaringan putus.
       .catch((err) => {
+        // Tulis peringatan di konsol browser untuk pengembang; pengguna tidak melihat pesan ini.
         console.warn("[manualSubmit] cover letter belum bisa dimuat:", err);
+        // Ubah state ke error hanya bila effect ini masih berlaku (alive true).
         if (alive) setLetter({ phase: "error" });
-      });
+      }); // akhir .catch dan akhir rantai Promise pemuat surat
+    // Fungsi pembersih: React memanggilnya sebelum effect dijalankan ulang atau saat komponen dicopot.
     return () => {
+      // Tandai effect tidak berlaku lagi supaya .then dan .catch di atas tidak mengubah state sesudahnya.
       alive = false;
-    };
+    }; // akhir fungsi pembersih
+  // Array dependensi: effect dijalankan ulang bila salah satu dari empat nilai ini berubah (visibilitas panel, surat dari induk, flag pemuatan, id persetujuan).
   }, [visible, givenLetter, loadCoverLetter, approvalId]);
   // letterText : surat yang akan dipakai tombol salin. `a ?? b` = pakai b hanya bila a null/undefined (surat dari induk didahulukan); bila tidak
   // ada, pakai hasil pemuatan (hanya bila phase "ready").
@@ -223,9 +239,13 @@ export default function AgentManualSubmit({
   // Percobaan agen baru (log baru): catatan "agen berjalan lagi" dan galat lama tidak berlaku lagi.
   const attemptAt = row?.logged_at ?? null;
   // Effect kedua (reset): jalan saat pertama tampil dan setiap `attemptAt` berubah (dependensi [attemptAt]).
+  // Effect reset: jalan sesudah render pertama dan setiap kali waktu percobaan agen berganti.
   useEffect(() => {
+    // Matikan catatan hijau "agen berjalan lagi" karena sudah ada percobaan baru.
     setRerunStarted(false);
+    // Kosongkan pesan galat rerun yang lama.
     setError("");
+  // Dependensi [attemptAt]: effect hanya jalan ulang bila waktu log percobaan berubah.
   }, [attemptAt]);
 
   // Return dini: panel tidak perlu tampil. SESUDAH semua hook di atas (aturan Hooks). Jangan menaruh hook baru di bawah baris ini.
@@ -246,17 +266,25 @@ export default function AgentManualSubmit({
    * Kalau diubah: tanpa clearTimeout, menyalin dua kali berturut-turut membuat tanda "Tersalin" hilang lebih cepat dari seharusnya.
    */
   async function copy(key: string, text: string) {
+    // await menunggu penyalinan ke papan klip selesai. copyText (src/lib/manualSubmit.ts) menerima objek navigator bila ada, atau null bila tidak ada browser (misalnya saat tes), dan tidak pernah melempar galat.
     const res = await copyText(text, typeof navigator !== "undefined" ? navigator : null);
+    // Batalkan timer "Tersalin" sebelumnya supaya dua timer tidak saling tumpang.
     window.clearTimeout(copyTimer.current);
+    // Bila penyalinan berhasil:
     if (res.ok) {
+      // Hapus pesan galat penyalinan yang lama.
       setCopyError("");
+      // Tandai tombol ini (key) sebagai baru disalin, sehingga labelnya berubah menjadi Tersalin.
       setCopied(key);
+      // Pasang timer 2,5 detik yang mengembalikan label ke semula; nomor timer disimpan di ref agar bisa dibatalkan.
       copyTimer.current = window.setTimeout(() => setCopied(null), 2500);
-    } else {
+    } else { // cabang gagal
+      // Bila gagal (misalnya halaman bukan HTTPS atau izin ditolak), tidak ada tombol yang ditandai Tersalin.
       setCopied(null);
+      // Simpan pesan galat dari copyText; kotak kuning akan menampilkannya.
       setCopyError(res.error);
-    }
-  }
+    } // akhir if else hasil penyalinan
+  } // akhir fungsi copy
 
   /**
    * Tombol "Coba kirim otomatis lagi": antre ulang tugas agen untuk persetujuan ini (POST /api/approvals/:id/rerun lewat rerunApproval).
@@ -265,21 +293,33 @@ export default function AgentManualSubmit({
    * Kalau diubah: bila setRerunStarted(true) dihapus, tombol tetap aktif dan pengguna bisa mengantre dua kali.
    */
   async function rerun() {
+    // Keluar bila permintaan sedang berjalan (mencegah klik ganda) atau bila tidak ada id persetujuan.
     if (busy || !approvalId) return;
+    // Tandai sibuk: tombol dimatikan dan spinner tampil.
     setBusy(true);
+    // Hapus pesan galat lama sebelum mencoba lagi.
     setError("");
+    // try: bagian yang bisa gagal diletakkan di sini supaya galatnya bisa ditangkap.
     try {
+      // Panggil rerunApproval (src/services/formAnswerService.ts): POST /api/approvals/:id/rerun. await menunggu jawaban backend; bila status bukan 2xx, fungsi itu melempar galat.
       await rerunApproval(approvalId);
-    } catch (err) {
+    } catch (err) { // catch menangkap galat dari rerunApproval (jaringan putus atau status HTTP bukan 2xx)
+      // Galat dari rerunApproval diubah menjadi pesan Indonesia oleh describeRerunError lalu ditampilkan di kotak merah.
       setError(describeRerunError(err));
+      // Hidupkan kembali tombol karena percobaan gagal.
       setBusy(false);
+      // Berhenti di sini supaya baris sukses di bawah tidak dijalankan.
       return;
-    }
+    } // akhir catch
+    // Sukses: matikan penanda sibuk.
     setBusy(false);
+    // Tandai tugas ulang sudah diterima; catatan hijau tampil dan tombol dimatikan.
     setRerunStarted(true);
+    // Beri tahu induk (bila memberi callback) supaya halaman memperbarui status agen dan memulai polling. Tanda ?.() = panggil hanya bila onRerun ada.
     onRerun?.(approvalId);
-  }
+  } // akhir fungsi rerun
 
+  // Label tombol surat: Tersalin sesaat sesudah surat disalin, selain itu "Salin cover letter".
   const letterButtonLabel = copied === "letter" ? COPIED_TEXT : COPY_LETTER_LABEL;
   // ---- Struktur JSX di bawah ----
   // <section> berbingkai (aria-labelledby = nama bagian dari judul) berisi berurutan:
@@ -295,60 +335,95 @@ export default function AgentManualSubmit({
   //   7. Tombol coba lagi: hanya bila ada approvalId dan state.canRerun; dimatikan saat busy atau rerunStarted.
   // Pola `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (@if); `{a ? <A/> : <B/>}` = if/else; `key` wajib unik pada elemen hasil map.
   return (
+    // Elemen akar panel: section berbingkai; className dari props digabung dengan kelas tetap lewat template string.
     <section aria-labelledby={headingId} className={`${className} rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5`}>
+      {/* Judul bagian (h4); id-nya dipakai oleh aria-labelledby milik section. */}
       <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
+        {/* Ikon kirim (Send), dekoratif sehingga disembunyikan dari pembaca layar; di kanannya teks MANUAL_HEADING. */}
         <Send className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {MANUAL_HEADING}
       </h4>
+      {/* Paragraf alasan agen berhenti; isinya state.text dari manualSubmitState. */}
       <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{state.text}</p>
+      {/* Paragraf langkah umum: buka formulir lalu tempel isian dan cover letter dari agen. */}
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{MANUAL_STEPS_TEXT}</p>
 
+      {/* Baris tombol; flex-wrap membuat item turun ke baris berikutnya di layar sempit. */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {/* Cabang 1: bila ada alamat lowongan yang aman, tampil tautan; bila tidak, tampil teks penjelasan. */}
         {url ? (
+          // Tautan ke formulir lowongan. target _blank membukanya di tab baru; rel noopener noreferrer mencegah tab itu mengakses halaman asal.
           <a href={url} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
+            {/* Ikon panah keluar (ExternalLink), dekoratif. */}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            {/* Teks tautan dari OPEN_FORM_LABEL. */}
             {OPEN_FORM_LABEL}
+            {/* Teks khusus pembaca layar yang memberi tahu bahwa tautan terbuka di tab baru; sr-only menyembunyikannya secara visual. */}
             <span className="sr-only"> (terbuka di tab baru)</span>
           </a>
-        ) : (
+        ) : ( // cabang else: url kosong
+          // Teks pengganti: alamat lowongan tidak tersimpan (NO_JOB_URL_TEXT).
           <p className="text-xs text-muted-foreground">{NO_JOB_URL_TEXT}</p>
         )}
+        {/* Cabang surat: bila teks surat sudah ada, tampil tombol salin surat. */}
         {letterText ? (
+          // Tombol salin cover letter. onClick memanggil copy dengan key "letter"; type button supaya tidak mengirim form.
           <button type="button" onClick={() => copy("letter", letterText)} className={OUTLINE}>
+            {/* Ikon berganti: centang hijau sesaat sesudah disalin, selain itu ikon dokumen. */}
             {copied === "letter" ? <Check className="h-4 w-4 text-green-700" aria-hidden="true" /> : <FileText className="h-4 w-4" aria-hidden="true" />}
+            {/* Label tombol dari letterButtonLabel (Tersalin atau Salin cover letter). */}
             {letterButtonLabel}
           </button>
-        ) : loadCoverLetter && letter.phase === "loading" ? (
+        ) : loadCoverLetter && letter.phase === "loading" ? ( // cabang 2: surat belum ada, pemuatan diminta dan sedang berjalan
+          // Penunjuk memuat: spinner dan teks.
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            {/* Ikon Loader2 berputar (animate-spin), lalu teks LETTER_LOADING_TEXT. */}
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {LETTER_LOADING_TEXT}
           </span>
-        ) : letter.phase === "error" || (letter.phase === "ready" && !letterText) ? (
+        ) : letter.phase === "error" || (letter.phase === "ready" && !letterText) ? ( // cabang 3: pemuatan gagal, atau selesai tetapi suratnya kosong
+          // Teks kecil bahwa surat yang disetujui belum bisa dimuat (LETTER_UNAVAILABLE_TEXT).
           <span className="text-xs text-muted-foreground">{LETTER_UNAVAILABLE_TEXT}</span>
+        // Cabang 4: tidak ada yang digambar (null), yaitu saat surat belum diminta atau belum dimuat.
         ) : null}
       </div>
 
+      {/* Bagian lipat daftar isian: hanya tampil bila agen mencatat minimal satu isian. */}
       {fields.length > 0 && (
+        // details = elemen HTML bawaan yang bisa dibuka dan ditutup tanpa JavaScript.
         <details className="mt-3 rounded-lg border-2 border-black/[8%] px-3 py-2">
+          {/* summary = judul yang diklik untuk membuka bagian ini. */}
           <summary className="cursor-pointer py-3.5 text-xs font-semibold">
+            {/* Teks judul: COPY_PANEL_LABEL diikuti jumlah isian dalam kurung. */}
             {COPY_PANEL_LABEL} ({fields.length})
           </summary>
+          {/* Daftar isian (ul), jarak antarbaris diatur kelas space-y. */}
           <ul className="space-y-1.5 pb-1">
+            {/* Menggambar satu li per isian; fields.map setara @foreach di Blade, key wajib unik agar React tidak salah mencocokkan baris. */}
             {fields.map((f) => (
+              // Satu baris isian dengan garis pemisah di atas, kecuali baris pertama (first:border-t-0).
               <li key={f.key} className="flex items-center justify-between gap-2 border-t border-black/[6%] pt-1.5 first:border-t-0 first:pt-0">
+                {/* Kolom kiri berisi label dan nilai; min-w-0 mengizinkan teks panjang menyusut, bukan melebar keluar. */}
                 <div className="min-w-0 text-xs">
+                  {/* Paragraf label isian (tebal). */}
                   <p className="break-words font-semibold">
+                    {/* Label isian, lalu jenis kolom (f.kind) dalam kurung dengan teks lebih pudar. */}
                     {f.label} <span className="font-normal text-muted-foreground">({f.kind})</span>
                   </p>
+                  {/* Paragraf nilai yang diisi agen. whitespace-pre-line menjaga baris baru dan break-words memotong kata sangat panjang (lihat penanda STATUS di bawah). */}
                   {/* STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM */}
                   <p className="whitespace-pre-line break-words text-muted-foreground">{f.shown}</p>
                 </div>
+                {/* Tombol salin per isian: tampil hanya bila isian punya nilai yang bisa ditempel (f.copy tidak kosong). */}
                 {f.copy && (
+                  // Tombol Salin kecil. onClick menyalin f.copy (as string aman karena sudah dicek di atas); aria-label memberi nama tombol untuk pembaca layar.
                   <button
                     type="button"
                     onClick={() => copy(f.key, f.copy as string)}
                     aria-label={copied === f.key ? `${COPIED_TEXT}: ${f.label}` : `Salin isian ${f.label}`}
                     className={COPY_BUTTON}
                   >
+                    {/* Ikon: centang hijau bila isian ini baru disalin, selain itu ikon salin. */}
                     {copied === f.key ? <Check className="h-3.5 w-3.5 text-green-700" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {/* Teks tombol: Tersalin bila baru disalin, selain itu Salin. */}
                     {copied === f.key ? COPIED_TEXT : "Salin"}
                   </button>
                 )}
@@ -358,13 +433,20 @@ export default function AgentManualSubmit({
         </details>
       )}
 
+      {/* Wilayah status khusus pembaca layar (sr-only): aria-live polite mengumumkan teks Tersalin tanpa merebut fokus. */}
       <p role="status" aria-live="polite" className="sr-only">
+        {/* Isi: COPIED_TEXT bila ada tombol yang baru disalin, selain itu kosong. */}
         {copied ? COPIED_TEXT : ""}
       </p>
+      {/* Kotak kuning galat salin: tampil bila copyError tidak kosong. */}
       {copyError && (
+        // Kotak peringatan; role alert membuat pembaca layar langsung membacakannya.
         <div role="alert" className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+          {/* Pesan galat dari copyText. */}
           <p>{copyError}</p>
+          {/* Cadangan: bila teks surat ada, tampilkan di textarea supaya pengguna bisa menyalin manual. */}
           {letterText && (
+            // Textarea hanya baca (readOnly), 6 baris; onFocus memilih seluruh teks supaya cukup menekan Ctrl+C.
             <textarea
               readOnly
               rows={6}
@@ -377,23 +459,35 @@ export default function AgentManualSubmit({
         </div>
       )}
 
+      {/* Catatan hijau: tampil sesudah backend menerima tugas ulang (rerunStarted true). */}
       {rerunStarted && (
+        // Paragraf status hijau dengan ikon centang di kiri.
         <p role="status" className="mt-3 flex items-start gap-1.5 rounded-lg border-2 border-green-300 bg-green-50 p-2 text-xs font-semibold text-green-900">
+          {/* Ikon centang bulat (CheckCircle2); shrink-0 mencegahnya mengecil. */}
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* Teks catatan dari RERUN_NOTE_TEXT. */}
           {RERUN_NOTE_TEXT}
         </p>
       )}
 
+      {/* Kotak merah galat rerun: tampil bila error tidak kosong. */}
       {error && (
+        // Paragraf peringatan merah; role alert membuatnya dibacakan pembaca layar.
         <p role="alert" className="mt-3 rounded-lg border-2 border-red-100 bg-red-50 p-2 text-xs text-red-700">
+          {/* Isi: pesan Indonesia dari describeRerunError. */}
           {error}
         </p>
       )}
 
+      {/* Tombol coba lagi: hanya bila ada approvalId dan state.canRerun true. */}
       {approvalId && state.canRerun && (
+        // Wadah baris untuk tombol coba lagi.
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          {/* Tombol rerun. onClick memanggil rerun(); disabled saat sibuk atau tugas ulang sudah diterima; aria-busy memberi tahu pembaca layar bahwa proses sedang berjalan. */}
           <button type="button" onClick={rerun} disabled={busy || rerunStarted} aria-busy={busy} className={OUTLINE}>
+            {/* Ikon: spinner saat busy, selain itu ikon putar balik (RotateCcw). */}
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
+            {/* Label: RERUN_BUSY_LABEL saat busy, selain itu RERUN_LABEL. */}
             {busy ? RERUN_BUSY_LABEL : RERUN_LABEL}
           </button>
         </div>

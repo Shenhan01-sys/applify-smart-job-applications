@@ -66,7 +66,7 @@ import { toast } from "sonner";
 // lucide-react = pustaka ikon SVG; tiap ikon adalah komponen. `History as HistoryIcon` mengganti nama impor agar tidak bentrok dengan
 // objek global `History` milik browser.
 import {
-  CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, Send, XCircle, Chrome, Mail, FileSearch, History as HistoryIcon, ShieldCheck,
+  CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, Send, XCircle, Chrome, Mail, FileSearch, History as HistoryIcon, ShieldCheck, // ikon tiap tindakan; dipasangkan ke id tindakan di konstanta ICON
 } from "lucide-react";
 // automationApi = kumpulan fungsi pemanggil backend Fastify (src/services/automationApi.ts), mirip kelas Service yang memanggil route
 // API Laravel. Alias "@/" = folder src/. Dipakai: markApprovalSent, reportApprovalNotSent, closeApproval, grantExtensionConsent.
@@ -99,19 +99,19 @@ import type { ApprovalStage } from "@/lib/approvalTabs";
 //  - terminalExplanation     : penjelasan satu kalimat untuk tahap riwayat tertentu.
 //  - type StatusActionId     : union string id tindakan ("confirm_sent", "close", "rerun", ...).
 import {
-  ACTION_LABEL,
-  CONFIRM_CANCEL_LABEL,
-  CONFIRM_SENT_NOTE,
-  CONFIRM_YES_LABEL,
-  OUTCOME_BUSY_LABEL,
-  OUTCOME_INTRO,
-  OUTCOME_TOAST,
-  RETRY_FRESH_NOTE,
-  describeOutcomeError,
-  offersOutcomeChoice,
-  outcomeIntroKind,
-  terminalExplanation,
-  type StatusActionId,
+  ACTION_LABEL, // id tindakan menjadi teks tombol
+  CONFIRM_CANCEL_LABEL, // label tombol Batal di kotak konfirmasi
+  CONFIRM_SENT_NOTE, // catatan konfirmasi Sudah terkirim
+  CONFIRM_YES_LABEL, // label tombol Ya di kotak konfirmasi
+  OUTCOME_BUSY_LABEL, // label saat proses berjalan
+  OUTCOME_INTRO, // kalimat pengantar tiga pilihan
+  OUTCOME_TOAST, // teks toast sukses per tindakan
+  RETRY_FRESH_NOTE, // catatan konfirmasi ulangi dari awal
+  describeOutcomeError, // galat API menjadi { alreadyDone, message }
+  offersOutcomeChoice, // apakah kartu perlu tiga pilihan
+  outcomeIntroKind, // memilih kalimat pengantar yang cocok
+  terminalExplanation, // penjelasan satu kalimat untuk tahap riwayat
+  type StatusActionId, // tipe id tindakan
 } from "@/lib/outcomeActions";
 
 /**
@@ -133,42 +133,42 @@ export type OutcomeChange = "confirm_sent" | "retry_fresh" | "close" | "rerun" |
  * Tanda `?` = prop opsional. `void | Promise<void>` = callback boleh sinkron atau async; komponen memakai `await` agar keduanya aman.
  */
 interface Props {
-  approvalId: string;
-  stage: ApprovalStage;
-  approvalStatus?: string | null;
-  row?: AgentApplyRow | null;
-  jobUrl?: string | null;
-  platform?: string | null;
+  approvalId: string; // id persetujuan yang dikenai tindakan
+  stage: ApprovalStage; // tahap kartu; menentukan tombol apa yang tampil
+  approvalStatus?: string | null; // status persetujuan dari server
+  row?: AgentApplyRow | null; // percobaan agen terbaru (log dan antrean)
+  jobUrl?: string | null; // alamat lowongan untuk tombol Buka formulir lowongan
+  platform?: string | null; // sumber lowongan
   /** Backend menerima tindakan (atau tindakan itu sudah beres di tempat lain): halaman memuat ulang datanya. */
   onChanged: (change: OutcomeChange) => void | Promise<void>;
   /** "Lihat persetujuan baru": pindah ke tab Menunggu. */
   onShowPending?: () => void;
-  className?: string;
+  className?: string; // kelas luar; bawaan mt-3
 }
 
 // Tiga string kelas Tailwind (gaya ditulis di atribut class): BTN dasar tombol (min-h-11 = tinggi sentuh 44 px, disabled: meredupkan
 // saat mati), PRIMARY biru terisi untuk tindakan utama, OUTLINE putih berbingkai untuk tindakan sekunder.
 // Template literal `${BTN} ...` menyisipkan BTN ke teks lain.
 const BTN = "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60";
-const PRIMARY = `${BTN} border-[#0A5BE0] bg-[#0A5BE0] text-white hover:bg-[#0256d3]`;
-const OUTLINE = `${BTN} border-[#999999] bg-white hover:bg-black/[4%]`;
+const PRIMARY = `${BTN} border-[#0A5BE0] bg-[#0A5BE0] text-white hover:bg-[#0256d3]`; // tindakan utama: biru terisi
+const OUTLINE = `${BTN} border-[#999999] bg-white hover:bg-black/[4%]`; // tindakan sekunder: putih berbingkai
 
 // Peta id tindakan -> komponen ikon. `Record<K, V>` = objek yang kuncinya persis semua nilai K: bila StatusActionId bertambah
 // satu id tetapi ICON lupa diisi, TypeScript menolak build. `typeof Send` = "tipe yang sama dengan komponen ikon Send"
 // (semua ikon lucide berbagi tipe itu).
 const ICON: Record<StatusActionId, typeof Send> = {
-  review: ShieldCheck,
-  confirm_sent: CheckCircle2,
-  retry_fresh: RotateCcw,
-  open_form: ExternalLink,
-  close: XCircle,
-  rerun: RotateCcw,
-  continue_extension: Chrome,
-  refresh: RefreshCw,
-  email_panel: Mail,
-  view_application: FileSearch,
-  reapply: Send,
-  view_new_approval: HistoryIcon,
+  review: ShieldCheck, // tombol Periksa (digambar komponen lain)
+  confirm_sent: CheckCircle2, // Sudah terkirim
+  retry_fresh: RotateCcw, // Belum terkirim, ulangi
+  open_form: ExternalLink, // Buka formulir lowongan
+  close: XCircle, // Tutup
+  rerun: RotateCcw, // Coba lagi
+  continue_extension: Chrome, // Lanjutkan di ekstensi
+  refresh: RefreshCw, // Muat ulang status
+  email_panel: Mail, // panel Kirim lewat Email (digambar komponen lain)
+  view_application: FileSearch, // Lihat di Lamaran Saya
+  reapply: Send, // Ajukan lagi dari Lowongan
+  view_new_approval: HistoryIcon, // Lihat persetujuan baru
 };
 
 /**
@@ -233,7 +233,7 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   // choice : true bila kartu ini meminta pengguna memilih nasib lamarannya (kirim belum terkonfirmasi, kode keamanan tidak masuk,
   // kedaluwarsa tanpa kejelasan, atau lowongan yang hanya bisa dilamar di luar Applify). Mengubah warna panel jadi kuning dan menambah kalimat pengantar.
   const choice = offersOutcomeChoice({ stage, approvalStatus, row });
-  const explanation = terminalExplanation(stage, approvalStatus);
+  const explanation = terminalExplanation(stage, approvalStatus); // kalimat penjelasan untuk tahap riwayat, atau null
   // url : tautan formulir lowongan yang sudah disaring (http/https saja), atau null sehingga tombol "Buka formulir lowongan" tidak digambar.
   const url = safeJobUrl(jobUrl);
 
@@ -256,32 +256,32 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
    * menaruh `setConfirming(null)` sebelum API membuat kotak konfirmasi menghilang walau API gagal.
    */
   async function runOutcome(kind: "confirm_sent" | "retry_fresh" | "close") {
-    if (busy) return;
-    setBusy(kind);
-    setError("");
-    try {
+    if (busy) return; // tolak klik ganda: sudah ada tindakan yang berjalan
+    setBusy(kind); // tandai tindakan ini berjalan (mematikan tombol lain)
+    setError(""); // hapus galat lama
+    try { // galat dari backend ditangkap di catch
       // Rantai satu baris: `if ... else if ... else` tanpa kurung kurawal. `await` menunggu Promise panggilan jaringan selesai; galat apa pun
       // dilempar ke `catch` di bawah.
       if (kind === "confirm_sent") await automationApi.markApprovalSent(approvalId);
-      else if (kind === "retry_fresh") await automationApi.reportApprovalNotSent(approvalId);
-      else await automationApi.closeApproval(approvalId);
-      toast.success(OUTCOME_TOAST[kind]);
-      setConfirming(null);
-      await onChanged(kind);
-    } catch (err) {
+      else if (kind === "retry_fresh") await automationApi.reportApprovalNotSent(approvalId); // Belum terkirim, ulangi: laporkan ke backend
+      else await automationApi.closeApproval(approvalId); // Tutup: tutup persetujuan di backend
+      toast.success(OUTCOME_TOAST[kind]); // pesan sukses sesuai tindakan
+      setConfirming(null); // tutup kotak konfirmasi
+      await onChanged(kind); // minta induk memuat ulang data
+    } catch (err) { // galat dari backend
       // failure = { alreadyDone: boolean, message: string }. Argumen kedua = kalimat cadangan bila galat tidak dikenali.
       const failure = describeOutcomeError(err, "Tindakan belum bisa diproses. Data lamaranmu tidak berubah. Coba lagi sebentar lagi.");
-      if (failure.alreadyDone) {
+      if (failure.alreadyDone) { // sudah beres di tempat lain
         // Sudah beres di tempat lain (klik ganda atau tab lain): bukan galat, muat ulang saja.
         toast.info(failure.message);
-        setConfirming(null);
-        await onChanged("refresh");
-      } else {
-        setError(failure.message);
+        setConfirming(null); // tutup kotak konfirmasi
+        await onChanged("refresh"); // muat ulang data
+      } else { // galat sungguhan
+        setError(failure.message); // tampilkan di kotak merah
       }
     // `finally` selalu jalan, sukses maupun gagal: memastikan tombol tidak tersangkut dalam keadaan "memproses".
     } finally {
-      setBusy(null);
+      setBusy(null); // lepaskan penanda sibuk
     }
   }
 
@@ -292,17 +292,17 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
    * Kalau diubah: mengganti onChanged("rerun") menjadi "refresh" membuat induk hanya memuat ulang, tanpa menandai kartu menunggu agen.
    */
   async function runRerun() {
-    if (busy) return;
-    setBusy("rerun");
-    setError("");
-    try {
-      await rerunApproval(approvalId);
-      toast.success("Agen berjalan lagi. Statusnya muncul di kartu ini.");
-      await onChanged("rerun");
-    } catch (err) {
-      setError(describeRerunError(err));
-    } finally {
-      setBusy(null);
+    if (busy) return; // tolak klik ganda
+    setBusy("rerun"); // tandai sibuk
+    setError(""); // hapus galat lama
+    try { // galat ditangkap di catch
+      await rerunApproval(approvalId); // POST /api/approvals/:id/rerun
+      toast.success("Agen berjalan lagi. Statusnya muncul di kartu ini."); // beri tahu pengguna
+      await onChanged("rerun"); // minta induk memuat ulang data
+    } catch (err) { // galat dari backend
+      setError(describeRerunError(err)); // pesan Indonesia dari status HTTP
+    } finally { // selalu dijalankan
+      setBusy(null); // lepaskan penanda sibuk
     }
   }
 
@@ -315,23 +315,23 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
    * Kalau diubah: bila cabang alreadyActive dihapus, klik ganda memunculkan galat padahal ekstensi sudah menerima tugas.
    */
   async function runExtension() {
-    if (busy) return;
-    setBusy("continue_extension");
-    setError("");
-    try {
-      await automationApi.grantExtensionConsent(approvalId);
-      toast.success("Ekstensi akan membuka situs lowongan di tab baru. Lanjutkan pengisian di sana.");
-      await onChanged("continue_extension");
-    } catch (err) {
-      const failure = describeConsentError(err);
-      if (failure.alreadyActive) {
-        toast.info(failure.message);
-        await onChanged("refresh");
-      } else {
-        setError(failure.message);
+    if (busy) return; // tolak klik ganda
+    setBusy("continue_extension"); // tandai sibuk
+    setError(""); // hapus galat lama
+    try { // galat ditangkap di catch
+      await automationApi.grantExtensionConsent(approvalId); // beri izin ekstensi melanjutkan di situs lowongan
+      toast.success("Ekstensi akan membuka situs lowongan di tab baru. Lanjutkan pengisian di sana."); // beri tahu pengguna
+      await onChanged("continue_extension"); // minta induk memuat ulang data
+    } catch (err) { // galat dari backend
+      const failure = describeConsentError(err); // hasil: { alreadyActive, message }
+      if (failure.alreadyActive) { // izin sudah aktif: bukan galat
+        toast.info(failure.message); // beri tahu pengguna
+        await onChanged("refresh"); // muat ulang data
+      } else { // galat sungguhan
+        setError(failure.message); // tampilkan di kotak merah
       }
-    } finally {
-      setBusy(null);
+    } finally { // selalu dijalankan
+      setBusy(null); // lepaskan penanda sibuk
     }
   }
 
@@ -347,11 +347,11 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   function render(id: StatusActionId) {
     // Huruf awal besar wajib: JSX hanya menganggap nama berawalan huruf besar sebagai komponen (<Icon />), huruf kecil dianggap tag HTML.
     const Icon = ICON[id];
-    const label = ACTION_LABEL[id];
-    const isBusy = busy === id;
+    const label = ACTION_LABEL[id]; // teks tombol untuk id ini
+    const isBusy = busy === id; // true bila tombol ini yang sedang diproses
     // Operator ternary `kondisi ? A : B`: spinner berputar saat tombol ini sedang memproses, kalau tidak ikon normal. aria-hidden menyembunyikan ikon dari pembaca layar.
     const icon = isBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Icon className="h-4 w-4" aria-hidden="true" />;
-    switch (id) {
+    switch (id) { // satu cabang per id tindakan
       // "review" (tombol Periksa) dan "email_panel" (panel Kirim lewat Email) digambar komponen lain (routes/approvals.tsx dan EmailApplyPanel.tsx);
       // di sini sengaja tidak menghasilkan apa pun.
       case "review":
@@ -458,25 +458,40 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
   // Pola `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (seperti @if). Template literal pada className menyusun kelas dari state.
   return (
     <section data-testid="status-actions" data-stage={stage} aria-label="Tindakan untuk persetujuan ini" className={`${className} rounded-xl border-2 px-3 py-2.5 ${choice ? "border-amber-300/70 bg-amber-50/60" : "border-black/[8%] bg-white"}`}>
+      {/* Penjelasan tahap riwayat, hanya bila ada. */}
       {explanation && <p data-testid="status-explanation" className="mb-2 text-xs leading-relaxed text-muted-foreground">{explanation}</p>}
+      {/* Pengantar tiga pilihan, hanya bila kartu meminta pilihan. */}
       {choice && <p data-testid="outcome-intro" className="text-xs leading-relaxed text-amber-950">{OUTCOME_INTRO[outcomeIntroKind(stage, row)]}</p>}
+      {/* Deretan tombol: actions.map(render) memanggil render untuk tiap id; flex-wrap turun baris bila sempit. */}
       <div className={`${choice ? "mt-2.5" : ""} flex flex-wrap items-center gap-2`}>{actions.map(render)}</div>
+      {/* Kotak konfirmasi, tampil sesudah tombol Sudah terkirim atau Belum terkirim ditekan. */}
       {confirming && (
+        // Kotak konfirmasi (role group untuk pembaca layar).
         <div role="group" aria-label="Konfirmasi" data-testid="outcome-confirm" className="mt-2.5 rounded-lg border-2 border-black/[10%] bg-white p-2.5">
+          {/* Catatan konfirmasi sesuai tombol yang terbuka. */}
           <p className="text-xs leading-relaxed">{confirming === "confirm_sent" ? CONFIRM_SENT_NOTE : RETRY_FRESH_NOTE}</p>
+          {/* Baris tombol Ya dan Batal. */}
           <div className="mt-2 flex flex-wrap gap-2">
+            {/* Tombol Ya: memanggil runOutcome dengan tindakan yang dikonfirmasi; mati selama proses. */}
             <button type="button" data-testid="outcome-confirm-yes" disabled={busy !== null} onClick={() => runOutcome(confirming)} className={PRIMARY}>
+              {/* Spinner kecil selama proses. */}
               {busy === confirming && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {/* Label: teks sibuk saat proses, selain itu teks Ya sesuai tindakan. */}
               {busy === confirming ? OUTCOME_BUSY_LABEL : CONFIRM_YES_LABEL[confirming]}
             </button>
+            {/* Tombol Batal: menutup kotak konfirmasi tanpa memanggil backend. */}
             <button type="button" data-testid="outcome-confirm-cancel" disabled={busy !== null} onClick={() => setConfirming(null)} className={OUTLINE}>
+              {/* Teks Batal. */}
               {CONFIRM_CANCEL_LABEL}
             </button>
           </div>
         </div>
       )}
+      {/* Kotak galat merah, hanya bila error tidak kosong. */}
       {error && (
+        // Paragraf galat; role alert dibacakan segera oleh pembaca layar.
         <p role="alert" data-testid="status-actions-error" className="mt-2 rounded-lg border-2 border-red-100 bg-red-50 p-2 text-xs text-red-700">
+          {/* Isi pesan galat. */}
           {error}
         </p>
       )}

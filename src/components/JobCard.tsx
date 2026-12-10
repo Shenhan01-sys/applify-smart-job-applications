@@ -190,22 +190,22 @@ import {
  * ada di tipe ini tetapi tidak dibaca kartu.
  */
 export interface JobData {
-  id: string;
-  title: string;
-  company: string;
+  id: string; // id lowongan (jobs.id)
+  title: string; // judul posisi
+  company: string; // nama perusahaan
   // Tidak dibaca di file ini: kartu tidak menampilkan logo perusahaan (tidak ada elemen gambar).
   company_logo?: string;
-  location: string;
+  location: string; // lokasi (teks bebas dari sumber)
   // Kode jenis kerja di database (mis. "full-time"); jobTypeLabel() menerjemahkannya. workplace_type (remote, hybrid,
   // on-site) diterjemahkan oleh workplaceLabel().
   type: string;
-  workplace_type: string;
+  workplace_type: string; // jenis tempat kerja (remote, on-site, hybrid); diterjemahkan workplaceLabel
   // Kolom gaji dibaca lewat salaryText() dan benchmarkView() di lib/jobDetail.ts. Nilai 0, null, atau teks bukan angka
   // dianggap "tidak mencantumkan gaji".
   salary_min?: number;
-  salary_max?: number;
-  salary_currency: string;
-  salary_period: string;
+  salary_max?: number; // batas atas gaji (opsional)
+  salary_currency: string; // kode mata uang gaji
+  salary_period: string; // periode gaji (per bulan, per tahun, dan seterusnya)
   // Teks dari scraper dan bisa memuat tag HTML. Sebelum ditampilkan dibersihkan oleh cleanJobDescription() di bawah.
   description: string;
   // Kolom requirements, responsibilities, dan benefits bertipe jsonb di Postgres. Bila sumbernya menulis jelek, nilainya
@@ -217,25 +217,25 @@ export interface JobData {
   // sampai detail lengkap (match.status "pending-detail").
   // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   detail_state?: JobDetailState | null;
-  responsibilities: string[];
-  benefits: string[];
-  platform_source: string;
-  external_url?: string;
+  responsibilities: string[]; // tanggung jawab (jsonb), dibungkus listOrEmpty sebelum dipakai
+  benefits: string[]; // manfaat (jsonb), dibungkus listOrEmpty sebelum dipakai
+  platform_source: string; // id sumber lowongan (jobstreet, dealls, dan seterusnya)
+  external_url?: string; // tautan lowongan di situs asal; dibersihkan safeExternalHref sebelum dipakai
   // match_score, acceptance_potential, company_culture_score, growth_potential: tidak pernah dibaca kartu. Skor Cocok
   // berasal dari prop `match`, bukan dari kolom ini (lihat komentar di dekat `matchScore` di bawah). Kolom-kolom ini
   // hanya terisi pada data contoh (mocks/mockData.ts).
   match_score: number;
-  acceptance_potential: number;
-  company_culture_score: number;
-  growth_potential: number;
+  acceptance_potential: number; // tidak dibaca kartu; hanya data contoh
+  company_culture_score: number; // tidak dibaca kartu; hanya data contoh
+  growth_potential: number; // tidak dibaca kartu; hanya data contoh
   // ai_strategy, ai_actions, skill_gaps, skill_matches, salary_benchmark: kolom analisis AI. Menurut komentar di
   // lib/jobCardData.ts, kolomnya ada di tabel live tetapi tidak ada alur yang mengisinya untuk baris asli, hanya data
   // contoh. Karena itu tiap bagiannya di kartu baru tampil bila isinya memang ada.
   ai_strategy: string;
-  ai_actions: AIAction[];
-  skill_gaps: SkillGap[];
-  skill_matches: SkillMatch[];
-  salary_benchmark: SalaryBenchmark;
+  ai_actions: AIAction[]; // langkah rencana lamaran (data contoh)
+  skill_gaps: SkillGap[]; // kesenjangan skill (data contoh)
+  skill_matches: SkillMatch[]; // skill yang cocok (data contoh)
+  salary_benchmark: SalaryBenchmark; // pembanding gaji versi data contoh
   // Status lowongan di server. Nilai "closed" (ditulis server saat situs asal menyatakan lowongan ditutup) membuat
   // isClosedJob() true: kartu menampilkan catatan "ditutup" dan tombol Lamar mati. Halaman induk hanya memuat "active".
   status: string;
@@ -245,38 +245,38 @@ export interface JobData {
 
 // AIAction: satu langkah "Rencana lamaran AI" (lihat TimelineItem). Hanya ada pada data contoh.
 interface AIAction {
-  step: number;
-  title: string;
-  description: string;
-  status: "pending" | "in-progress" | "done";
-  estimated_time: string;
+  step: number; // nomor urut langkah
+  title: string; // judul langkah
+  description: string; // penjelasan langkah
+  status: "pending" | "in-progress" | "done"; // status langkah: menunggu, berjalan, selesai
+  estimated_time: string; // perkiraan waktu (teks)
 }
 
 // SkillGap: satu skill yang diminta lowongan tetapi levelnya di bawah level pengguna (lihat bagian "Skill yang belum
 // ada di profilmu:" di kartu). Hanya ada pada data contoh.
 interface SkillGap {
-  skill: string;
-  required_level: number;
-  user_level: number;
-  gap: number;
+  skill: string; // nama skill
+  required_level: number; // level yang diminta lowongan
+  user_level: number; // level yang dimiliki pengguna
+  gap: number; // selisih level
 }
 
 // SkillMatch: satu skill beserta levelnya. Dipakai radarFromMatches() sebagai sumber grafik radar (lib/jobCardData.ts).
 // Di file ini tipe ini hanya muncul sebagai tipe kolom JobData.skill_matches.
 interface SkillMatch {
-  skill: string;
-  level: number;
-  matched: boolean;
+  skill: string; // nama skill
+  level: number; // level skill
+  matched: boolean; // true bila cocok dengan profil
 }
 
 // SalaryBenchmark: bentuk kolom salary_benchmark pada baris lowongan (rata-rata, tertinggi, terendah pasar, persentil).
 // Hanya data contoh yang mengisinya; dipakai jalur cadangan SalaryBar di bawah. Jangan tertukar dengan
 // SalaryBenchmarkResult (dari lib/jobDetail.ts), yaitu jawaban endpoint salary-benchmark yang dipakai jalur utama.
 interface SalaryBenchmark {
-  market_average: number;
-  market_high: number;
-  market_low: number;
-  percentile: number;
+  market_average: number; // gaji rata-rata pasar
+  market_high: number; // gaji tertinggi pasar
+  market_low: number; // gaji terendah pasar
+  percentile: number; // persentil posisi gaji
 }
 
 /**
@@ -313,8 +313,8 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
   // garis digambar separuh ke dalam dan separuh ke luar dari jari-jari, jadi jari-jarinya harus lebih kecil dari
   // setengah ukuran SVG.
   const strokeWidth = 6;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
+  const radius = (size - strokeWidth) / 2; // jari-jari = setengah dari (ukuran dikurangi tebal garis)
+  const circumference = 2 * Math.PI * radius; // keliling lingkaran = 2 kali pi kali jari-jari; dipakai sebagai panjang total garis putus-putus
   // `value ?? 0`: operator `??` (nullish coalescing) memakai 0 hanya bila value null atau undefined. Berbeda dengan `||`,
   // angka 0 yang sah tidak ikut diganti. Di sini 0 sebagai pengganti dipakai khusus untuk menghitung offset cincin;
   // teks yang tampil tetap "—" untuk null.
@@ -327,9 +327,13 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
   // menyisipkan ekspresi JavaScript, mirip `{{ $var }}` di Blade. `className` adalah atribut `class` (nama diganti
   // karena `class` kata cadangan JavaScript) dan isinya kelas utilitas Tailwind CSS.
   return (
+    // Pembungkus kolom rata tengah; title menjadi tooltip bawaan browser.
     <div className="flex flex-col items-center" title={title}>
+      {/* Kotak berukuran tetap untuk SVG dan angka di tengahnya. */}
       <div className="relative" style={{ width: size, height: size }}>
+        {/* Kanvas SVG diputar -90 derajat supaya busur mulai dari atas. */}
         <svg width={size} height={size} className="transform -rotate-90">
+          {/* Lingkaran latar abu-abu (cincin kosong). */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -338,6 +342,7 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
             stroke="#EFEFEF"
             strokeWidth={strokeWidth}
           />
+          {/* Lingkaran berwarna: strokeDasharray dan strokeDashoffset menentukan panjang busur sesuai persen. */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -351,12 +356,16 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
             className="transition-all duration-1000"
           />
         </svg>
+        {/* Lapisan angka persen di tengah cincin. */}
         <div className="absolute inset-0 flex items-center justify-center">
+          {/* Angka persen (abu-abu bila null). */}
           <span className="text-lg font-bold" style={{ color: value === null ? "#999999" : color }}>
+            {/* Isi: tanda strip bila null, selain itu persen. */}
             {value === null ? "—" : `${value}%`}
           </span>
         </div>
       </div>
+      {/* Label di bawah cincin. */}
       <span className="text-xs text-muted-foreground mt-1 font-medium">{label}</span>
     </div>
   );
@@ -387,17 +396,17 @@ function CircularProgress({ value, label, color, size = 80, title }: { value: nu
 function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
   // Geometri tetap: kanvas 140 px, pusat di tengah, jari-jari terluar 55 px (sisanya ruang untuk label di tepi).
   const size = 140;
-  const center = size / 2;
-  const radius = 55;
-  const angleStep = (2 * Math.PI) / skills.length;
+  const center = size / 2; // titik tengah kanvas
+  const radius = 55; // jari-jari terluar grafik (px)
+  const angleStep = (2 * Math.PI) / skills.length; // sudut antar-skill dalam radian (satu putaran dibagi jumlah skill)
 
   // `map` mengubah tiap skill menjadi satu titik {x, y} di kanvas (padanan `$skills->map(fn ...)` Collection Laravel).
   const points = skills.map((skill, i) => {
-    const angle = i * angleStep - Math.PI / 2;
-    const r = (skill.value / 100) * radius;
-    return {
-      x: center + r * Math.cos(angle),
-      y: center + r * Math.sin(angle),
+    const angle = i * angleStep - Math.PI / 2; // sudut skill ke-i, digeser -90 derajat supaya skill pertama berada di atas
+    const r = (skill.value / 100) * radius; // jarak titik dari pusat sebanding nilai skill (0 sampai 100)
+    return { // kembalikan satu objek titik untuk skill ini
+      x: center + r * Math.cos(angle), // x = pusat + jarak kali kosinus sudut
+      y: center + r * Math.sin(angle), // y = pusat + jarak kali sinus sudut
     };
   });
 
@@ -412,10 +421,13 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
   // transparan, titik <circle> di tiap sudut, dan <text> label. Atribut `key` pada elemen hasil `.map` wajib diberikan:
   // React memakainya untuk melacak elemen mana yang berubah.
   return (
+    // Pembungkus rata tengah.
     <div className="flex items-center justify-center">
+      {/* Kanvas SVG grafik radar. */}
       <svg width={size} height={size} role="img" aria-label={`Grafik radar kecocokan skill: ${summary}`}>
         {/* Background circles */}
         {[25, 50, 75, 100].map((level) => (
+          // Satu lingkaran panduan per tingkat (25, 50, 75, 100 persen).
           <circle
             key={level}
             cx={center}
@@ -429,10 +441,11 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
         ))}
         {/* Axes */}
         {skills.map((_, i) => {
-          const angle = i * angleStep - Math.PI / 2;
-          const x = center + radius * Math.cos(angle);
-          const y = center + radius * Math.sin(angle);
-          return (
+          const angle = i * angleStep - Math.PI / 2; // sudut sumbu ke-i
+          const x = center + radius * Math.cos(angle); // ujung sumbu: x
+          const y = center + radius * Math.sin(angle); // ujung sumbu: y
+          return ( // kembalikan satu garis
+            // Garis sumbu dari pusat ke ujung sumbu ke-i.
             <line
               key={i}
               x1={center}
@@ -453,15 +466,17 @@ function RadarChart({ skills }: { skills: { name: string; value: number }[] }) {
         />
         {/* Data points */}
         {points.map((p, i) => (
+          // Titik bulat di sudut tiap skill.
           <circle key={i} cx={p.x} cy={p.y} r={3} fill="#0A5BE0" />
         ))}
         {/* Labels */}
         {skills.map((skill, i) => {
-          const angle = i * angleStep - Math.PI / 2;
-          const labelRadius = radius + 15;
-          const x = center + labelRadius * Math.cos(angle);
-          const y = center + labelRadius * Math.sin(angle);
+          const angle = i * angleStep - Math.PI / 2; // sudut label ke-i
+          const labelRadius = radius + 15; // label ditaruh 15 px di luar lingkaran terluar
+          const x = center + labelRadius * Math.cos(angle); // posisi label: x
+          const y = center + labelRadius * Math.sin(angle); // posisi label: y
           return (
+            // Teks nama skill di luar lingkaran terluar.
             <text
               key={i}
               x={x}
@@ -498,35 +513,46 @@ function TimelineItem({ action, isLast }: { action: AIAction; isLast: boolean })
   // Peta (objek) dari status ke kelas Tailwind warna bulatan: seperti array asosiatif PHP `['done' => 'bg-green-500', ...]`.
   // Memakai kunci dengan tanda kutip ("in-progress") karena ada tanda hubung. Hasil lookup: `statusColors[action.status]`.
   const statusColors = {
-    done: "bg-green-500",
-    "in-progress": "bg-[#0A5BE0] animate-pulse",
-    pending: "bg-[#E0E0E0]",
+    done: "bg-green-500", // langkah selesai: hijau
+    "in-progress": "bg-[#0A5BE0] animate-pulse", // sedang berjalan: biru berdenyut
+    pending: "bg-[#E0E0E0]", // menunggu: abu-abu
   };
 
   // Sama seperti di atas, tetapi nilainya elemen JSX (ikon), bukan teks.
   const statusIcons = {
-    done: <CheckCircle2 className="h-3 w-3 text-white" />,
-    "in-progress": <Bot className="h-3 w-3 text-white" />,
-    pending: <Clock className="h-3 w-3 text-[#999999]" />,
+    done: <CheckCircle2 className="h-3 w-3 text-white" />, // ikon centang
+    "in-progress": <Bot className="h-3 w-3 text-white" />, // ikon robot (agen bekerja)
+    pending: <Clock className="h-3 w-3 text-[#999999]" />, // ikon jam
   };
 
   // Struktur JSX: dua kolom flex. Kolom kiri: bulatan berwarna (ikon sesuai status) dan, bila bukan langkah terakhir,
   // garis vertikal penyambung `!isLast && <div ... />`. Kolom kanan: judul + lencana estimated_time, lalu deskripsi.
   return (
+    // Dua kolom: penanda di kiri, teks di kanan.
     <div className="flex gap-3">
+      {/* Kolom kiri: bulatan status dan garis penyambung. */}
       <div className="flex flex-col items-center">
+        {/* Bulatan berwarna sesuai status. */}
         <div className={`w-6 h-6 rounded-full flex items-center justify-center ${statusColors[action.status]}`}>
+          {/* Ikon sesuai status. */}
           {statusIcons[action.status]}
         </div>
+        {/* Garis vertikal penyambung, tidak digambar untuk langkah terakhir. */}
         {!isLast && <div className="w-0.5 h-8 bg-[#E0E0E0] mt-1" />}
       </div>
+      {/* Kolom kanan: judul dan penjelasan. */}
       <div className="flex-1 pb-4">
+        {/* Baris judul dan perkiraan waktu. */}
         <div className="flex items-center gap-2">
+          {/* Judul langkah. */}
           <span className="text-sm font-semibold">{action.title}</span>
+          {/* Lencana perkiraan waktu. */}
           <span className="text-xs text-muted-foreground bg-[#F5F5F5] px-2 py-0.5 rounded-full">
+            {/* Teks perkiraan waktu. */}
             {action.estimated_time}
           </span>
         </div>
+        {/* Penjelasan langkah. */}
         <p className="text-xs text-muted-foreground mt-0.5">{action.description}</p>
       </div>
     </div>
@@ -555,34 +581,43 @@ function TimelineItem({ action, isLast }: { action: AIAction; isLast: boolean })
 function SalaryBar({ current, marketAvg, marketHigh, marketLow }: { current: number; marketAvg: number; marketHigh: number; marketLow: number }) {
   // Skala 0..max dipetakan ke 0..100% lebar batang. Posisi tiap penanda = nilainya dibagi `max` dikali 100.
   const max = marketHigh * 1.1;
-  const currentPct = (current / max) * 100;
-  const avgPct = (marketAvg / max) * 100;
-  const lowPct = (marketLow / max) * 100;
-  const highPct = (marketHigh / max) * 100;
+  const currentPct = (current / max) * 100; // posisi gaji lowongan dalam persen lebar batang
+  const avgPct = (marketAvg / max) * 100; // posisi rata-rata pasar
+  const lowPct = (marketLow / max) * 100; // posisi batas bawah pasar
+  const highPct = (marketHigh / max) * 100; // posisi batas atas pasar
 
   // Struktur JSX: batang `relative` setinggi 12 px berisi tiga elemen `absolute` yang diposisikan lewat `style={{ left: ... }}`:
   // pita rentang pasar (opacity 0,3), garis rata-rata selebar 1%, dan bulatan gaji lowongan. Di bawahnya tiga label
   // rupiah (terendah, teks "Rata-rata pasar", tertinggi). `style={{ ... }}` memakai dua kurung kurawal: yang luar
   // untuk ekspresi JSX, yang dalam untuk objek JavaScript.
   return (
+    // Pembungkus batang dan legenda.
     <div className="space-y-2">
+      {/* Batang abu-abu sebagai kanvas posisi. */}
       <div className="relative h-3 bg-[#EFEFEF] rounded-full">
+        {/* Pita rentang pasar (opacity 0,3) dari batas bawah ke batas atas. */}
         <div
           className="absolute top-0 bottom-0 bg-[#D2F801] rounded-full"
           style={{ left: `${lowPct}%`, width: `${highPct - lowPct}%`, opacity: 0.3 }}
         />
+        {/* Garis rata-rata pasar selebar 1 persen. */}
         <div
           className="absolute top-0 bottom-0 bg-[#0A5BE0] rounded-full"
           style={{ left: `${avgPct - 0.5}%`, width: "1%" }}
         />
+        {/* Bulatan penanda gaji lowongan. */}
         <div
           className="absolute top-1/2 -translate-y-1/2 w-4 h-4 bg-[#0A5BE0] rounded-full border-2 border-white shadow-md"
           style={{ left: `${currentPct}%` }}
         />
       </div>
+      {/* Baris legenda tiga kolom. */}
       <div className="flex justify-between text-xs">
+        {/* Gaji terendah pasar. */}
         <span className="text-muted-foreground">{formatCurrency(marketLow)}</span>
+        {/* Teks Rata-rata pasar. */}
         <span className="text-[#0A5BE0] font-semibold">{JOB_LABELS.card.marketAverage}</span>
+        {/* Gaji tertinggi pasar. */}
         <span className="text-muted-foreground">{formatCurrency(marketHigh)}</span>
       </div>
     </div>
@@ -611,17 +646,19 @@ function SalaryBar({ current, marketAvg, marketHigh, marketLow }: { current: num
 function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
   // Ukuran SVG 96 px, tebal garis 12 px. Panjang busur hijau = share x keliling (share 0..1 dari matchBreakdown).
   const size = 96;
-  const stroke = 12;
-  const center = size / 2;
-  const radius = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const matchedLength = breakdown.share * circumference;
+  const stroke = 12; // tebal garis donat
+  const center = size / 2; // titik tengah
+  const radius = (size - stroke) / 2; // jari-jari = (ukuran dikurangi tebal garis) dibagi 2
+  const circumference = 2 * Math.PI * radius; // keliling lingkaran
+  const matchedLength = breakdown.share * circumference; // panjang busur hijau = porsi skill cocok kali keliling
 
   // Struktur JSX: div flex berisi <svg role="img" aria-label="..."> (donat) dan <ul> legenda dua baris:
   // bulatan hijau "N cocok" dan bulatan kuning "N belum dimiliki". aria-label merangkum angka untuk pembaca layar,
   // sedangkan bulatan warnanya `aria-hidden` karena hanya hiasan.
   return (
+    // Donat di kiri, legenda di kanan.
     <div className="flex items-center gap-4">
+      {/* Kanvas SVG donat; aria-label merangkum angka untuk pembaca layar. */}
       <svg
         width={size}
         height={size}
@@ -629,8 +666,11 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
         role="img"
         aria-label={`Grafik donat kecocokan skill: ${breakdown.matched} cocok dan ${breakdown.missing} belum dimiliki dari ${breakdown.total} skill yang diminta`}
       >
+        {/* Cincin kuning penuh (skill belum dimiliki) sebagai latar. */}
         <circle cx={center} cy={center} r={radius} fill="none" stroke="#F59E0B" strokeWidth={stroke} />
+        {/* Busur hijau, hanya bila ada skill yang cocok. */}
         {breakdown.matched > 0 && (
+          // Busur hijau sepanjang matchedLength, diputar -90 derajat agar mulai dari atas.
           <circle
             cx={center}
             cy={center}
@@ -642,16 +682,22 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
             transform={`rotate(-90 ${center} ${center})`}
           />
         )}
+        {/* Teks jumlah cocok per total di tengah donat. */}
         <text x={center} y={center} textAnchor="middle" dominantBaseline="central" className="fill-[#16150F] font-bold" style={{ fontSize: 16 }}>
           {breakdown.matched}/{breakdown.total}
         </text>
       </svg>
+      {/* Legenda dua baris. */}
       <ul className="space-y-1 text-xs">
+        {/* Baris legenda: cocok. */}
         <li className="flex items-center gap-2">
+          {/* Bulatan hijau (dekoratif). */}
           <span className="h-3 w-3 rounded-full bg-[#22C55E]" aria-hidden="true" />
           {breakdown.matched} cocok
         </li>
+        {/* Baris legenda: belum dimiliki. */}
         <li className="flex items-center gap-2">
+          {/* Bulatan kuning (dekoratif). */}
           <span className="h-3 w-3 rounded-full bg-[#F59E0B]" aria-hidden="true" />
           {breakdown.missing} belum dimiliki
         </li>
@@ -685,26 +731,38 @@ function MatchDonut({ breakdown }: { breakdown: MatchBreakdown }) {
 function BenchmarkBar({ view }: { view: Extract<BenchmarkView, { kind: "compare" }> }) {
   // s berisi persen posisi: bandLeft/bandWidth (pita p25-p75), medianAt (garis median), jobLeft/jobWidth (rentang gaji lowongan).
   const s = benchmarkScale(view);
-  const jobRange = formatMoneyRange(view.jobMin, view.jobMax, view.currency);
+  const jobRange = formatMoneyRange(view.jobMin, view.jobMax, view.currency); // teks rentang gaji lowongan, mis. Rp 5 sampai 7 jt
   // Struktur JSX: batang abu-abu `relative` berisi tiga lapis `absolute` (pita biru transparan 20%, garis median
   // hitam tipis, pita biru pekat rentang gaji lowongan), lalu legenda <ul> berisi tiga <li> (ikon kecil + teks angka).
   return (
+    // Pembungkus batang dan legenda.
     <div className="space-y-2">
+      {/* Batang abu-abu kanvas (dekoratif, disembunyikan dari pembaca layar). */}
       <div className="relative h-4 rounded-full bg-[#EFEFEF]" aria-hidden="true">
+        {/* Pita rentang tengah pasar (p25 sampai p75). */}
         <div className="absolute inset-y-0 rounded-full bg-[#0A5BE0]/20" style={{ left: `${s.bandLeft}%`, width: `${s.bandWidth}%` }} />
+        {/* Garis median pasar. */}
         <div className="absolute -inset-y-1 w-0.5 bg-[#16150F]" style={{ left: `${s.medianAt}%` }} />
+        {/* Pita rentang gaji lowongan ini. */}
         <div className="absolute inset-y-0.5 rounded-full bg-[#0A5BE0]" style={{ left: `${s.jobLeft}%`, width: `${s.jobWidth}%` }} />
       </div>
+      {/* Legenda tiga butir sebagai pengganti teks grafik. */}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {/* Butir 1: rentang tengah pasar. */}
         <li className="flex items-center gap-1.5">
+          {/* Contoh warna butir 1. */}
           <span className="h-2.5 w-4 rounded-full bg-[#0A5BE0]/20" aria-hidden="true" />
           Rentang tengah {formatMoneyRange(view.p25, view.p75, view.currency)}
         </li>
+        {/* Butir 2: median. */}
         <li className="flex items-center gap-1.5">
+          {/* Contoh warna butir 2. */}
           <span className="h-3 w-0.5 bg-[#16150F]" aria-hidden="true" />
           Median {formatMoney(view.median, view.currency)}
         </li>
+        {/* Butir 3: gaji lowongan ini. */}
         <li className="flex items-center gap-1.5">
+          {/* Contoh warna butir 3. */}
           <span className="h-2.5 w-4 rounded-full bg-[#0A5BE0]" aria-hidden="true" />
           Lowongan ini {jobRange}
         </li>
@@ -725,11 +783,12 @@ function BenchmarkBar({ view }: { view: Extract<BenchmarkView, { kind: "compare"
  * punya dua gaya penulisan rupiah.
  */
 function formatCurrency(amount: number) {
+  // Intl.NumberFormat = pemformat angka bawaan browser; id-ID memakai titik sebagai pemisah ribuan.
   return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+    style: "currency", // tampil sebagai mata uang
+    currency: "IDR", // rupiah
+    maximumFractionDigits: 0, // tanpa angka desimal
+  }).format(amount); // format(amount) menghasilkan teks, mis. Rp 5.000.000
 }
 
 /**
@@ -756,6 +815,7 @@ function formatCurrency(amount: number) {
 function cleanJobDescription(raw: unknown): string {
   // Penjaga tipe: parameter bertipe unknown, jadi harus dicek dulu sebelum memanggil metode string.
   if (typeof raw !== "string") return "";
+  // Rantai replace: tiap langkah menerima hasil langkah sebelumnya (seperti pipeline).
   return raw
     // Regex: `<` lalu spasi opsional `\s*`, `br`, spasi opsional, `/` opsional (`\/?`), `>`. Cocok untuk <br>, <br/>, < br />.
     .replace(/<\s*br\s*\/?>/gi, "\n")
@@ -771,7 +831,7 @@ function cleanJobDescription(raw: unknown): string {
     .replace(/\n[ \t]+/g, "\n")
     // Regex: tiga atau lebih baris baru berurutan menjadi dua (satu baris kosong).
     .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .trim(); // buang spasi di awal dan akhir
 }
 
 // Cadangan untuk prop detailAttempts. `new Set<string>()` adalah himpunan (kumpulan nilai unik) berisi id string;
@@ -844,8 +904,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // isSaved: apakah sudah tersimpan. onToggleSave dan onApply tidak membawa argumen: induk (jobs.tsx) sudah menutup
   // `job` di dalam fungsinya, mis. `onToggleSave={() => toggleSaveJob(job)}`.
   isSaved: boolean;
-  onToggleSave: () => void;
-  onApply: () => void;
+  onToggleSave: () => void; // dipanggil saat tombol simpan ditekan (induk yang menyimpan)
+  onApply: () => void; // dipanggil saat tombol Lamar dengan AI ditekan (induk membuka modal)
   /** Called with the job row after the server filled in its full detail, so the page can replace it and recompute the match. */
   onJobUpdated?: (job: JobData) => void;
   /** Penanda sudah dilamar dari server (lib/appliedStatus.ts); kosong = belum ada penanda atau belum dimuat. */
@@ -869,10 +929,10 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // `useState<DetailState>(...)`: bagian `<DetailState>` adalah generic yang memberi tahu TypeScript bentuk apa saja yang
   // boleh disimpan (tanpa itu, `{ phase: "idle" }` akan ditebak sebagai { phase: string }).
   const [expanded, setExpanded] = useState(false);
-  const [showAllRequirements, setShowAllRequirements] = useState(false);
-  const [detail, setDetail] = useState<DetailState>({ phase: "idle" });
-  const [detailRetry, setDetailRetry] = useState(0);
-  const [bench, setBench] = useState<BenchmarkState>({ phase: "idle" });
+  const [showAllRequirements, setShowAllRequirements] = useState(false); // true = tampilkan semua persyaratan, bukan 4 pertama
+  const [detail, setDetail] = useState<DetailState>({ phase: "idle" }); // fase pengambilan detail lengkap dari server
+  const [detailRetry, setDetailRetry] = useState(0); // pencacah yang dinaikkan tombol Coba lagi
+  const [bench, setBench] = useState<BenchmarkState>({ phase: "idle" }); // fase pembanding gaji
   // useRef(nilaiAwal) membuat kotak `{ current: nilaiAwal }` yang bertahan antar render. Berbeda dengan state:
   // mengubah `.current` TIDAK menggambar ulang. Di sini jadi bendera "pembanding gaji sudah pernah diminta".
   const benchRequested = useRef(false);
@@ -901,10 +961,10 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // Cards whose detail is already complete are checked too, silently: only the source page knows whether the posting
   // was closed (the server then sets status "closed" and the card says so).
   useEffect(() => {
-    if (!expanded || !shouldCheckSource(job) || detailAttempts.has(job.id)) return;
-    detailAttempts.add(job.id);
-    const showProgress = needsDetail(job);
-    if (showProgress) setDetail({ phase: "loading" });
+    if (!expanded || !shouldCheckSource(job) || detailAttempts.has(job.id)) return; // keluar bila kartu tertutup, lowongan tidak perlu dicek, atau id sudah pernah ditanyakan
+    detailAttempts.add(job.id); // catat id SEBELUM menunggu server supaya buka-tutup cepat tidak meminta dua kali
+    const showProgress = needsDetail(job); // true bila detail masih tipis (perlu indikator memuat)
+    if (showProgress) setDetail({ phase: "loading" }); // tampilkan indikator memuat
     // Fungsi di dalam useEffect tidak boleh `async` (React mengharapkan nilai kembalian berupa fungsi pembersih atau
     // kosong, bukan Promise). Maka dibuat fungsi async anonim lalu langsung dipanggil: `(async () => { ... })();` (IIFE).
     // `await` menunggu Promise selesai tanpa memblokir halaman; galat jaringan melempar exception yang ditangkap `catch`.
@@ -918,7 +978,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
     //      lengkap" atau "tidak ada data baru"): perbarui induk dan tutup indikator.
     //   e. selain itu gagal: tampilkan catatan alasan dan tombol "Coba lagi".
     (async () => {
-      try {
+      try { // galat jaringan atau server ditangkap di catch
         // POST /api/jobs/:id/enrich di backend Fastify: server mengambil halaman lowongan di situs sumber, menyimpan
         // deskripsi, requirements, dan gaji ke tabel jobs, lalu mengembalikan `{ job, enriched, reason }`. Bila status HTTP
         // bukan 2xx, apiFetch melempar galat dan loncat ke `catch` di bawah.
@@ -927,39 +987,40 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         // terbaru, mergeJobUpdate menimpa baris lama dengan kolom baru dari server (kolom yang tidak dikirim server
         // dipertahankan, dan id harus sama). Bila tidak ada, merged = null.
         const merged = res?.job ? mergeJobUpdate(job, res.job) : null;
-        if (!res) {
+        if (!res) { // jalur a: jawaban kosong
           // Jalur a: jawaban kosong. Tidak ada pesan galat; kartu tampil seperti semula.
           setDetail({ phase: "idle" });
           // Jalur b (cabang berikutnya): lowongan ditutup. `onJobUpdated?.(...)` memanggil prop hanya bila prop itu ada (tanda `?.` sebelum kurung).
         } else if (merged && isClosedJob(merged)) {
-          onJobUpdated?.(merged);
-          setDetail({ phase: "idle" });
-        } else if (!showProgress) {
+          onJobUpdated?.(merged); // beri tahu induk: lowongan ditutup
+          setDetail({ phase: "idle" }); // matikan indikator
+        } else if (!showProgress) { // jalur c: pengecekan senyap
           // Jalur c: pengecekan senyap. `res.enriched` true berarti server memang menambah data baru.
           if (merged && res.enriched) onJobUpdated?.(merged);
-          setDetail({ phase: "idle" });
-        } else if (merged && (res.enriched || !isThinDetail(merged) || DETAIL_SETTLED_REASONS.has(String(res.reason ?? "")))) {
+          setDetail({ phase: "idle" }); // matikan indikator
+        } else if (merged && (res.enriched || !isThinDetail(merged) || DETAIL_SETTLED_REASONS.has(String(res.reason ?? "")))) { // jalur d: hasil layak dipakai
           // Jalur d: `String(res.reason ?? "")` memastikan hasilnya teks (reason bisa undefined), lalu dicek ke
           // DETAIL_SETTLED_REASONS. Syarat jalur ini ada di baris `else if` di atas komentar ini.
           // Uji klik 20 November 2026: server menjawab enriched:false "sudah lengkap" karena percobaan sebelumnya
           // sudah menyimpan detailnya. Baris lengkap yang dikirim balik tetap dipakai, bukan dianggap gagal.
           onJobUpdated?.(merged);
-          setDetail({ phase: "idle" });
-        } else {
+          setDetail({ phase: "idle" }); // matikan indikator
+        } else { // jalur e: gagal mengambil detail
           // Jalur e: gagal mengambil detail. Bila server mengubah penanda detail_state dari "pending" menjadi "unavailable"
           // (artinya detailnya memang tidak bisa diambil), induk tetap diberi baris terbaru supaya skor kecocokan tidak terus
           // menunggu detail ("pending-detail", lihat computeJobCardMatch di lib/matchScore.ts) dan dihitung dari teks yang ada.
           // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
           if (merged && job.detail_state === "pending" && merged.detail_state === "unavailable") onJobUpdated?.(merged);
-          setDetail({ phase: "failed", note: enrichFailureNote(res.reason) });
+          setDetail({ phase: "failed", note: enrichFailureNote(res.reason) }); // tampilkan catatan alasan dan tombol Coba lagi
         }
-      } catch (err) {
-        console.error("Error enriching job:", err);
+      } catch (err) { // galat jaringan atau server
+        console.error("Error enriching job:", err); // catat untuk pengembang
         // Galat jaringan atau server (non-2xx): bila indikator "memuat" sudah ditampilkan, ubah menjadi catatan gagal. Bila
         // pengecekan berjalan senyap, kartu dibiarkan seperti semula supaya pengguna tidak melihat pesan galat yang tidak diminta.
         setDetail(showProgress ? { phase: "failed", note: enrichFailureNote() } : { phase: "idle" });
       }
     })();
+  // Dependensi: efek jalan ulang bila kartu dibuka atau ditutup, lowongan berganti, atau tombol Coba lagi ditekan.
   }, [expanded, job.id, detailRetry]);
 
   // retryDetail: dipasang pada tombol "Coba lagi". Dua langkah: (1) hapus id dari detailAttempts supaya penjaga di
@@ -980,17 +1041,18 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // Salary comparison with similar postings: fetched when the card is first opened, once per card.
   useEffect(() => {
     if (!expanded || benchRequested.current) return;
-    benchRequested.current = true;
-    setBench({ phase: "loading" });
-    (async () => {
-      try {
-        const res = await automationApi.getSalaryBenchmark(job.id);
-        setBench(res ? { phase: "ready", data: res } : { phase: "unavailable" });
-      } catch (err) {
-        console.error("Error loading salary benchmark:", err);
-        setBench({ phase: "unavailable" });
+    benchRequested.current = true; // tandai sudah diminta (satu kali per kartu)
+    setBench({ phase: "loading" }); // tampilkan indikator memuat
+    (async () => { // fungsi async langsung dipanggil, karena fungsi efek tidak boleh async
+      try { // galat ditangkap di catch
+        const res = await automationApi.getSalaryBenchmark(job.id); // GET /api/jobs/:id/salary-benchmark; null bila datanya tidak ada
+        setBench(res ? { phase: "ready", data: res } : { phase: "unavailable" }); // ada hasil: ready; tidak ada: unavailable
+      } catch (err) { // galat jaringan atau server
+        console.error("Error loading salary benchmark:", err); // catat untuk pengembang
+        setBench({ phase: "unavailable" }); // pembanding tidak tersedia
       }
     })();
+  // Dependensi: efek jalan ulang bila kartu dibuka atau ditutup atau lowongan berganti.
   }, [expanded, job.id]);
 
   // ---- NILAI TURUNAN ---------------------------------------------------------------------------------------------
@@ -1005,21 +1067,21 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // detailLoading: indikator "Mengambil detail lengkap..." sedang tampil. thinDetail: deskripsi pendek atau persyaratan
   // kosong. closed: lowongan sudah ditutup di situs asal.
   const detailLoading = detail.phase === "loading";
-  const thinDetail = isThinDetail(job);
-  const closed = isClosedJob(job);
+  const thinDetail = isThinDetail(job); // true bila deskripsi pendek atau persyaratan kosong
+  const closed = isClosedJob(job); // true bila lowongan sudah ditutup di situs asal
   // appliedInfo = appliedView(applied): lencana, label tombol, alasan nonaktif, dan peringatan dari jawaban server.
   // applyBlocked: tombol Lamar mati bila lowongan ditutup atau penjaga lamaran ganda menandai lowongan ini sudah
   // dilamar (`appliedInfo.applyDisabled`). Tidak ada aturan "satu perusahaan" di kartu; aturannya hanya di server.
   // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Penanda sudah dilamar dan keadaan tombol berasal dari aturan penjaga lamaran ganda di server (tidak ada aturan perusahaan di klien).
   const appliedInfo = appliedView(applied);
-  const applyBlocked = closed || appliedInfo.applyDisabled;
+  const applyBlocked = closed || appliedInfo.applyDisabled; // tombol Lamar mati bila ditutup atau ditandai sudah dilamar
   // external_url datang dari scraper dan klien MCP: hanya http(s) yang dijadikan tautan (BS-P1-02).
   const externalHref = safeExternalHref(job.external_url);
   // channelInfo: jalur lamaran hasil tebakan dari domain URL (lencana "Formulir ATS · Agen", "Email Gmail", dst.).
   // safety: hasil pendeteksi penipuan (flags dan riskLevel).
   const channelInfo = classifyJobChannel(job);
-  const safety = assessJobSafety(job);
+  const safety = assessJobSafety(job); // hasil pendeteksi penipuan: flags dan riskLevel
   // topSafetyFlag: satu flag yang ditampilkan di kartu. `find` mengambil flag pertama yang cocok, atau undefined bila
   // tidak ada. Prioritas: severity "high", lalu "caution", lalu null. `??` menyambung pencarian bila yang sebelumnya
   // undefined. Flag "info" (mis. tanggal tayang tidak tercantum) tidak ditampilkan sebagai lencana.
@@ -1028,12 +1090,12 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // (tone "extension") biru muda bergaris. Daftar tone ada di ChannelClassification (lib/applyChannel.ts).
   const channelPillClass =
     channelInfo.badgeTone === "ats"
-      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+      ? "bg-emerald-50 text-emerald-800 border-emerald-200" // hijau untuk jalur ATS
       : channelInfo.badgeTone === "email"
-        ? "bg-blue-50 text-blue-800 border-blue-200"
+        ? "bg-blue-50 text-blue-800 border-blue-200" // biru untuk email
         : channelInfo.badgeTone === "manual"
-          ? "bg-amber-50 text-amber-900 border-amber-200"
-          : "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20";
+          ? "bg-amber-50 text-amber-900 border-amber-200" // kuning untuk manual
+          : "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20"; // selain itu biru muda (ekstensi)
 
   // ---- DATA UNTUK BAGIAN YANG DIBUKA ------------------------------------------------------------------------------
   // Baris lowongan asli tidak membawa analisis AI (lihat lib/jobCardData.ts), jadi tiap bagian dibungkus pembantu yang
@@ -1046,11 +1108,11 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // `listOrEmpty<SkillGap>(...)`: pemanggilan fungsi generic dengan tipe elemen eksplisit. Hasilnya SkillGap[] dan
   // selalu array walau nilai aslinya null.
   const skillGaps = listOrEmpty<SkillGap>(job.skill_gaps);
-  const aiActions = listOrEmpty<AIAction>(job.ai_actions);
-  const requirements = listOrEmpty<string>(job.requirements);
-  const responsibilities = listOrEmpty<string>(job.responsibilities);
-  const benefits = listOrEmpty<string>(job.benefits);
-  const cleanedDescription = cleanJobDescription(job.description);
+  const aiActions = listOrEmpty<AIAction>(job.ai_actions); // langkah rencana lamaran (data contoh)
+  const requirements = listOrEmpty<string>(job.requirements); // daftar persyaratan, selalu array
+  const responsibilities = listOrEmpty<string>(job.responsibilities); // daftar tanggung jawab, selalu array
+  const benefits = listOrEmpty<string>(job.benefits); // daftar manfaat, selalu array
+  const cleanedDescription = cleanJobDescription(job.description); // deskripsi tanpa tag HTML
   // Hanya 4 persyaratan pertama bila belum "Lihat semua". `slice(0, 4)` mengambil indeks 0..3. Angka 4 muncul juga
   // sebagai `requirements.length > 4` di JSX (syarat tombol "Lihat semua persyaratan"). Bila diubah, kedua tempat harus
   // diubah bersamaan.
@@ -1096,49 +1158,76 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
   // "Lihat semua persyaratan" (bentuk updater: v adalah nilai terkini); `retryDetail` untuk "Coba lagi"; onToggleSave dan
   // onApply langsung diteruskan ke induk. Tombol Lamar sendiri tidak punya logika kirim; ia hanya memanggil onApply.
   return (
+    // Kotak kartu: sudut membulat, garis tepi biru saat kursor di atasnya.
     <div className="rounded-2xl border-2 border-[#999999] bg-white overflow-hidden hover:border-[#0A5BE0] transition-colors">
       {/* Header */}
       <div className="p-5">
+        {/* Baris atas header: kiri info lowongan, kanan tombol simpan. */}
         <div className="flex items-start justify-between gap-3">
+          {/* Kolom kiri, min-w-0 agar judul panjang bisa dipotong. */}
           <div className="flex-1 min-w-0">
+            {/* Baris judul dan lencana Cocok denganmu. */}
             <div className="flex items-center gap-2 mb-1">
+              {/* Judul posisi, dipotong bila panjang. */}
               <h3 className="font-bold text-lg truncate">{job.title}</h3>
+              {/* Lencana Cocok denganmu, hanya bila skor di atas batas tinggi. */}
               {matchScore !== null && matchScore >= HIGH_MATCH_THRESHOLD && (
+                // Lencana hijau lime.
                 <span className="shrink-0 inline-flex items-center gap-1 text-xs bg-[#D2F801] text-[#16150F] px-2 py-0.5 rounded-full font-semibold">
+                  {/* Ikon kilau. */}
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  {/* Teks lencana: perkiraan bila deskripsi pendek, selain itu teks biasa. */}
                   {isProvisionalMatch(job) ? "Cocok (perkiraan)" : JOB_LABELS.card.matchBadge}
                 </span>
               )}
             </div>
+            {/* Baris perusahaan, lokasi, dan jenis kerja. */}
             <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
+              {/* Perusahaan. */}
               <span className="inline-flex items-center gap-1">
+                {/* Ikon gedung. */}
                 <Building2 className="h-3.5 w-3.5" />
+                {/* Nama perusahaan. */}
                 {job.company}
               </span>
+              {/* Lokasi. */}
               <span className="inline-flex items-center gap-1">
+                {/* Ikon pin. */}
                 <MapPin className="h-3.5 w-3.5" />
+                {/* Teks lokasi. */}
                 {job.location}
               </span>
+              {/* Lencana Di luar Indonesia, bila backend menandainya (lihat penanda STATUS di bawah). */}
               {/* STATUS UAT-022: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E BELUM */}
               {outsideIndonesia && (
                 <span data-testid="outside-indonesia-badge" className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
                   Di luar Indonesia
                 </span>
               )}
+              {/* Jenis kerja. */}
               <span className="inline-flex items-center gap-1">
+                {/* Ikon tas. */}
                 <Briefcase className="h-3.5 w-3.5" />
+                {/* Teks jenis kerja. */}
                 {jobTypeLabel(job.type)}
               </span>
+              {/* Jenis tempat kerja (remote, hybrid, on-site), hanya bila datanya ada. */}
               {job.workplace_type && (
+                // Teks jenis tempat kerja dengan ikon.
                 <span className="inline-flex items-center gap-1">
+                  {/* Ikon petir. */}
                   <Zap className="h-3.5 w-3.5" />
+                  {/* Teks dari workplaceLabel. */}
                   {workplaceLabel(job.workplace_type)}
                 </span>
               )}
             </div>
+            {/* Lencana sudah dilamar (src/components/AppliedMarkers.tsx) dari hasil appliedView. */}
             <AppliedMarkers view={appliedInfo} />
           </div>
+          {/* Kolom kanan header: tombol simpan. */}
           <div className="flex items-center gap-2">
+            {/* Tombol simpan (bookmark): onClick memanggil onToggleSave dari induk; aria-pressed menandai sudah tersimpan. */}
             <button
               type="button"
               onClick={onToggleSave}
@@ -1146,18 +1235,24 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               aria-label={isSaved ? `Hapus ${job.title} dari lowongan tersimpan` : `Simpan lowongan ${job.title}`}
               className="h-11 w-11 rounded-lg border border-[#999999] grid place-items-center hover:border-[#0A5BE0] transition"
             >
+              {/* Ikon berganti: bookmark bercentang bila tersimpan. */}
               {isSaved ? (
+                // Ikon bookmark bercentang.
                 <BookmarkCheck className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
-              ) : (
+              ) : ( // belum tersimpan
+                // Ikon bookmark kosong.
                 <Bookmark className="h-4 w-4 text-[#666666]" aria-hidden="true" />
               )}
             </button>
           </div>
         </div>
 
+        {/* Baris kecocokan: cincin skor di kiri, teks keterangan di kanan (lihat penanda STATUS di bawah). */}
         {/* STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah */}
         <div className="flex items-center gap-4 mt-4 pt-4 border-t border-[#E0E0E0]">
+          {/* Cincin skor disembunyikan saat detail lowongan masih ditunggu (pending-detail). */}
           {match?.status !== "pending-detail" && (
+            // Cincin persen kecocokan; title berisi penjelasan arti persen.
             <CircularProgress
               value={matchScore}
               label={JOB_LABELS.card.matchLabel}
@@ -1166,28 +1261,41 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               title="Persentase skill yang disebut lowongan dan ada di profilmu. Tanda — berarti belum bisa dihitung."
             />
           )}
+          {/* Kolom teks keterangan kecocokan. */}
           <div className="min-w-0 text-sm">
+            {/* Pilih satu keterangan menurut keadaan match. */}
             {match === null ? (
+              // Match null: sedang dihitung atau tidak tersedia (role alert bila ada alasan).
               <p className="text-muted-foreground" role={matchUnavailable ? "alert" : "status"}>
+                {/* Teks alasan, atau Menghitung kecocokan. */}
                 {matchUnavailable ?? "Menghitung kecocokan..."}
               </p>
-            ) : match.status === "no-profile-skills" ? (
+            ) : match.status === "no-profile-skills" ? ( // profil belum punya skill
+              // Tautan ke halaman Profil agar pengguna mengisi skill.
               <Link to="/profile" className="inline-flex min-h-11 items-center font-medium text-[#0A5BE0] underline underline-offset-4">
+                {/* Teks ajakan mengisi skill. */}
                 {NO_PROFILE_SKILLS_TEXT}
               </Link>
-            ) : (
+            ) : ( // match ada: tampil keterangan skor
+              // Fragment pembungkus beberapa paragraf.
               <>
+                {/* Keterangan skor; title menampilkan skill yang cocok. */}
                 <p
                   className="font-medium"
                   role={match.status === "pending-detail" ? "status" : undefined}
                   title={match.matched.length > 0 ? `Cocok: ${match.matched.join(", ")}` : undefined}
                 >
+                  {/* Kalimat 3 dari 5 skill cocok. */}
                   {matchCaption(match)}
                 </p>
+                {/* Dasar hitungan, hanya bila match berstatus ok. */}
                 {match.status === "ok" && (
+                  // Paragraf dasar hitungan.
                   <p className="text-xs text-muted-foreground">{JOB_LABELS.card.matchBasis}</p>
                 )}
+                {/* Catatan perkiraan, bila deskripsi lowongan masih pendek. */}
                 {match.status === "ok" && isProvisionalMatch(job) && (
+                  // Paragraf catatan perkiraan.
                   <p className="text-xs text-[#92400E]">{PROVISIONAL_MATCH_NOTE}</p>
                 )}
               </>
@@ -1197,18 +1305,26 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
         {/* Salary & Platform */}
         <div className="flex items-center justify-between mt-4 text-sm">
+          {/* Kolom kiri: gaji. */}
           <div className="inline-flex items-center gap-1.5 text-[#0A5BE0] font-semibold">
+            {/* Ikon dolar. */}
             <DollarSign className="h-4 w-4" />
+            {/* Teks gaji, atau teks tidak dicantumkan. */}
             {salary ?? JOB_LABELS.card.salaryMissing}
           </div>
+          {/* Kolom kanan: lencana kanal, risiko, sumber, tanggal. */}
           <div className="flex items-center gap-2 flex-wrap justify-end">
+            {/* Lencana kanal lamaran; title berisi alasan pemilihan kanal. */}
             <span
               className={`text-xs font-medium border px-2 py-0.5 rounded-full ${channelPillClass}`}
               title={channelInfo.reason}
             >
+              {/* Label kanal. */}
               {channelInfo.badgeLabel}
             </span>
+            {/* Lencana risiko, hanya bila ada flag dan risiko bukan low. */}
             {topSafetyFlag && safety.riskLevel !== "low" && (
+              // Lencana risiko: merah bila high, kuning selain itu.
               <span
                 className={`text-xs font-medium border px-2 py-0.5 rounded-full ${
                   safety.riskLevel === "high"
@@ -1217,18 +1333,26 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                 }`}
                 title={topSafetyFlag.detail}
               >
+                {/* Teks flag risiko. */}
                 {topSafetyFlag.label}
               </span>
             )}
+            {/* Lencana sumber lowongan. */}
             <span className="text-xs text-muted-foreground bg-[#F5F5F5] px-2 py-1 rounded-full">
+              {/* Teks Sumber dan nama platform. */}
               {JOB_LABELS.card.sourcePrefix} {platformLabel(job.platform_source)}
             </span>
+            {/* Tanggal tayang bila diketahui. */}
             {posted ? (
+              // Tanggal tayang dengan ikon kalender.
               <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                {/* Ikon kalender. */}
                 <Calendar className="h-3 w-3" />
+                {/* Tanggal format hari dan bulan singkat (lokal id-ID). */}
                 {posted.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
               </span>
-            ) : (
+            ) : ( // tanggal tidak diketahui
+              // Teks tanggal tayang tidak tercantum.
               <span className="text-xs text-muted-foreground">Tanggal tayang tidak tercantum</span>
             )}
           </div>
@@ -1237,7 +1361,9 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
       {/* Expandable Content */}
       {expanded && (
+        // Bagian terbuka: garis atas dan jarak antarbagian.
         <div className="border-t border-[#E0E0E0] p-5 space-y-6">
+          {/* Catatan lowongan ditutup, hanya bila closed. */}
           {closed && (
             <p role="alert" className="rounded-xl bg-[#FEE2E2] p-3 text-sm font-medium text-[#991B1B]">
               {CLOSED_JOB_NOTE}
@@ -1245,20 +1371,30 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           )}
           {/* Detail lengkap dari situs asal: status pengambilan, atau alasan bila tidak bisa */}
           {detailLoading && (
+            // Indikator mengambil detail (role status).
             <p role="status" className="flex items-center gap-2 rounded-xl bg-[#F5F5F5] p-3 text-sm text-muted-foreground">
+              {/* Spinner kecil. */}
               <Loader2 className="h-4 w-4 animate-spin text-[#0A5BE0]" aria-hidden="true" />
               Mengambil detail lengkap dari {platformLabel(job.platform_source)}...
             </p>
           )}
+          {/* Catatan gagal mengambil detail, beserta tombol Coba lagi dan tautan ke situs asal. */}
           {detail.phase === "failed" && (
+            // Kotak catatan kuning.
             <p role="status" className="rounded-xl bg-[#FEF3C7] p-3 text-sm text-[#92400E]">
+              {/* Teks alasan gagal dan satu spasi. */}
               {detail.note}{" "}
+              {/* Tombol Coba lagi: onClick memanggil retryDetail. */}
               <button type="button" onClick={retryDetail} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                 Coba lagi
               </button>
+              {/* Tautan ke situs asal, hanya bila alamat aman. */}
               {externalHref && (
+                // Fragment pembungkus spasi dan tautan.
                 <>
+                  {/* Spasi eksplisit antara tombol dan tautan. */}
                   {" "}
+                  {/* Tautan tab baru ke situs asal; rel noopener noreferrer. */}
                   <a href={externalHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                     Buka di situs asal
                   </a>
@@ -1266,12 +1402,19 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               )}
             </p>
           )}
+          {/* Catatan untuk lowongan Glints (detail tidak bisa diambil otomatis). */}
           {needsGlintsNote(job) && (
+            // Kotak catatan abu-abu.
             <p className="rounded-xl bg-[#F5F5F5] p-3 text-sm text-muted-foreground">
+              {/* Teks catatan Glints. */}
               {GLINTS_DETAIL_NOTE}
+              {/* Tautan ke situs asal, hanya bila alamat aman. */}
               {externalHref && (
+                // Fragment pembungkus spasi dan tautan.
                 <>
+                  {/* Spasi eksplisit. */}
                   {" "}
+                  {/* Tautan tab baru ke situs asal. */}
                   <a href={externalHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-[#0A5BE0] underline underline-offset-4">
                     Buka di situs asal
                   </a>
@@ -1282,34 +1425,55 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
           {/* Ringkasan & detail lowongan */}
           {(cleanedDescription || responsibilities.length > 0 || benefits.length > 0) && (
+            // Pembungkus deskripsi, tanggung jawab, dan benefit.
             <div className="space-y-4">
+              {/* Deskripsi pekerjaan, bila ada. */}
               {cleanedDescription && (
+                // Satu blok deskripsi.
                 <div>
+                  {/* Judul blok. */}
                   <h4 className="text-sm font-semibold mb-1.5">Deskripsi Pekerjaan</h4>
+                  {/* Teks deskripsi; whitespace pre-line menjaga baris baru. */}
                   <p className="text-sm text-muted-foreground whitespace-pre-line leading-relaxed">
+                    {/* Isi deskripsi yang sudah dibersihkan dari tag HTML. */}
                     {cleanedDescription}
                   </p>
                 </div>
               )}
+              {/* Tanggung jawab, bila ada. */}
               {responsibilities.length > 0 && (
+                // Satu blok tanggung jawab.
                 <div>
+                  {/* Judul blok. */}
                   <h4 className="text-sm font-semibold mb-1.5">Tanggung Jawab</h4>
+                  {/* Daftar tanggung jawab. */}
                   <ul className="space-y-1">
+                    {/* Satu li per butir; indeks i sebagai key. */}
                     {responsibilities.map((item, i) => (
+                      // Satu butir tanggung jawab.
                       <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                        {/* Titik biru (dekoratif). */}
                         <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[#0A5BE0] shrink-0" aria-hidden="true" />
+                        {/* Teks butir. */}
                         <span>{item}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               )}
+              {/* Benefit, bila ada. */}
               {benefits.length > 0 && (
+                // Satu blok benefit.
                 <div>
+                  {/* Judul blok. */}
                   <h4 className="text-sm font-semibold mb-1.5">Benefit &amp; Fasilitas</h4>
+                  {/* Daftar benefit berbentuk lencana. */}
                   <ul className="flex flex-wrap gap-1.5">
+                    {/* Satu li per benefit. */}
                     {benefits.map((b, i) => (
+                      // Satu lencana benefit.
                       <li key={i} className="text-xs rounded-full border border-[#E0E0E0] bg-[#F5F5F5] px-2.5 py-1 text-[#16150F]">
+                        {/* Teks benefit. */}
                         {b}
                       </li>
                     ))}
@@ -1321,39 +1485,62 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
           {/* AI Strategy */}
           {job.ai_strategy && (
+            // Kotak strategi AI (data contoh).
             <div className="rounded-xl bg-[#0A5BE0]/5 border border-[#0A5BE0]/20 p-4">
+              {/* Baris judul strategi. */}
               <div className="flex items-center gap-2 mb-2">
+                {/* Ikon otak. */}
                 <Brain className="h-4 w-4 text-[#0A5BE0]" />
+                {/* Judul strategi. */}
                 <span className="font-semibold text-sm">{JOB_LABELS.card.strategy}</span>
               </div>
+              {/* Teks strategi. */}
               <p className="text-sm text-muted-foreground leading-relaxed">{job.ai_strategy}</p>
             </div>
           )}
 
+          {/* Grid dua kolom di layar sedang ke atas: analisis skill dan pembanding gaji. */}
           <div className="grid md:grid-cols-2 gap-6">
             {/* Skill Radar */}
             <div>
+              {/* Judul analisis skill. */}
               <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
+                {/* Ikon target. */}
                 <Target className="h-4 w-4 text-[#0A5BE0]" />
+                {/* Teks judul. */}
                 {JOB_LABELS.card.skillAnalysis}
               </h4>
+              {/* Daftar skill cocok dan skill belum dimiliki, hanya bila match berstatus ok. */}
               {match?.status === "ok" && (
+                // Wadah dua daftar skill.
                 <div className="mb-3 space-y-2">
+                  {/* Skill yang cocok, bila ada. */}
                   {match.matched.length > 0 && (
+                    // Satu blok skill cocok.
                     <div>
+                      {/* Judul blok (hijau). */}
                       <p className="mb-1 text-xs font-medium text-green-700">{JOB_LABELS.card.skillsMatched}</p>
+                      {/* Daftar lencana skill cocok. */}
                       <ul className="flex flex-wrap gap-1.5" aria-label={JOB_LABELS.card.skillsMatched}>
+                        {/* Satu li per skill cocok. */}
                         {match.matched.map((s) => (
+                          // Satu lencana skill cocok.
                           <li key={s} className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">{s}</li>
                         ))}
                       </ul>
                     </div>
                   )}
+                  {/* Skill yang belum dimiliki, bila ada. */}
                   {match.missing.length > 0 && (
+                    // Satu blok skill belum dimiliki.
                     <div>
+                      {/* Judul blok (kuning). */}
                       <p className="mb-1 text-xs font-medium text-[#92400E]">{JOB_LABELS.card.skillsMissing}</p>
+                      {/* Daftar lencana skill belum dimiliki. */}
                       <ul className="flex flex-wrap gap-1.5" aria-label={JOB_LABELS.card.skillsMissing}>
+                        {/* Satu li per skill belum dimiliki. */}
                         {match.missing.map((s) => (
+                          // Satu lencana skill belum dimiliki.
                           <li key={s} className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-xs text-[#92400E]">{s}</li>
                         ))}
                       </ul>
@@ -1361,10 +1548,15 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                   )}
                 </div>
               )}
+              {/* Donat kecocokan, bila hitungannya ada. */}
               {breakdown && <MatchDonut breakdown={breakdown} />}
+              {/* Grafik radar, bila data skill contoh ada. */}
               {radarSkills && <RadarChart skills={radarSkills} />}
+              {/* Catatan penjelasan bila belum ada grafik apa pun. */}
               {!breakdown && !radarSkills && (
+                // Paragraf catatan; role alert bila ada alasan tidak tersedia.
                 <p className="text-xs text-muted-foreground" role={match === null && matchUnavailable ? "alert" : "status"}>
+                  {/* Teks catatan dari skillAnalysisNote berdasarkan status match, alasan, dan keadaan detail. */}
                   {skillAnalysisNote({
                     status: match?.status ?? null,
                     unavailable: matchUnavailable,
@@ -1373,14 +1565,22 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
                   })}
                 </p>
               )}
+              {/* Skill yang kurang menurut data contoh, bila ada. */}
               {skillGaps.length > 0 && (
+                // Blok skill kurang.
                 <div className="mt-3">
+                  {/* Judul blok dengan ikon peringatan. */}
                   <p className="text-xs font-medium text-[#F59E0B] mb-1.5 flex items-center gap-1">
+                    {/* Ikon peringatan. */}
                     <AlertCircle className="h-3 w-3" />
+                    {/* Teks judul. */}
                     {JOB_LABELS.card.skillGaps}
                   </p>
+                  {/* Wadah lencana skill kurang. */}
                   <div className="flex flex-wrap gap-1.5">
+                    {/* Satu lencana per skill kurang. */}
                     {skillGaps.map((gap, i) => (
+                      // Lencana skill kurang: nama dan level pengguna per level diminta.
                       <span key={i} className="text-xs bg-[#FEF3C7] text-[#92400E] px-2 py-0.5 rounded-full">
                         {gap.skill} ({gap.user_level}/{gap.required_level})
                       </span>
@@ -1392,41 +1592,60 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
             {/* Salary Benchmark */}
             <div>
+              {/* Judul pembanding gaji. */}
               <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
+                {/* Ikon tren naik. */}
                 <TrendingUp className="h-4 w-4 text-[#0A5BE0]" />
+                {/* Teks judul. */}
                 {JOB_LABELS.card.salaryBenchmark}
               </h4>
+              {/* Teks memuat selama pembanding diambil. */}
               {benchLoading && (
+                // Teks status memuat.
                 <p role="status" className="text-xs text-muted-foreground">Memuat pembanding gaji...</p>
               )}
+              {/* Pembanding berbentuk perbandingan dengan lowongan serupa. */}
               {benchView?.kind === "compare" && (
+                // Wadah batang dan kalimat.
                 <div className="space-y-3">
+                  {/* Batang perbandingan (BenchmarkBar). */}
                   <BenchmarkBar view={benchView} />
+                  {/* Kalimat penjelasan dari benchmarkText. */}
                   <p className="text-sm leading-relaxed">{benchmarkText(benchView)}</p>
                 </div>
               )}
+              {/* Pembanding berbentuk lain (data kurang atau hanya pasar): hanya kalimat. */}
               {benchView && benchView.kind !== "compare" && (
+                // Kalimat penjelasan.
                 <p className="text-sm leading-relaxed">{benchmarkText(benchView)}</p>
               )}
+              {/* Jalur cadangan bila pembanding dari server tidak ada. */}
               {!benchView && !benchLoading && (
                 job.salary_min && job.salary_max && job.salary_benchmark ? (
                   // Fallback: the salary_benchmark column, only demo rows carry it (see lib/jobCardData.ts).
                   <div className="space-y-3">
+                    {/* Batang posisi gaji (SalaryBar) dengan gaji tengah lowongan. */}
                     <SalaryBar
                       current={(job.salary_min + job.salary_max) / 2}
                       marketAvg={job.salary_benchmark.market_average}
                       marketHigh={job.salary_benchmark.market_high}
                       marketLow={job.salary_benchmark.market_low}
                     />
+                    {/* Baris persentil dan posisi pasar. */}
                     <div className="flex items-center justify-between text-xs bg-[#F5F5F5] p-3 rounded-lg">
+                      {/* Kolom persentil. */}
                       <span>
+                        {/* Teks label persentil. */}
                         <span className="text-muted-foreground mr-1">{JOB_LABELS.card.percentile}</span>
+                        {/* Angka persentil. */}
                         <span className="text-[#0A5BE0] font-bold text-lg">{job.salary_benchmark.percentile}</span>
                       </span>
+                      {/* Teks posisi pasar. */}
                       <span className="text-muted-foreground">{marketPositionLabel(job.salary_benchmark.percentile)}</span>
                     </div>
                   </div>
-                ) : (
+                ) : ( // tidak ada data cadangan
+                  // Teks pembanding gaji belum tersedia.
                   <p className="text-xs text-muted-foreground">Pembanding gaji belum tersedia untuk lowongan ini.</p>
                 )
               )}
@@ -1435,13 +1654,20 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
           {/* AI Action Timeline */}
           {aiActions.length > 0 && (
+            // Blok rencana lamaran AI (data contoh).
             <div>
+              {/* Judul rencana. */}
               <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
+                {/* Ikon robot. */}
                 <Bot className="h-4 w-4 text-[#0A5BE0]" />
+                {/* Teks judul. */}
                 {JOB_LABELS.card.plan}
               </h4>
+              {/* Wadah langkah. */}
               <div className="space-y-0">
+                {/* Satu TimelineItem per langkah. */}
                 {aiActions.map((action, i) => (
+                  // Satu langkah; isLast menyembunyikan garis penyambung pada langkah terakhir.
                   <TimelineItem key={i} action={action} isLast={i === aiActions.length - 1} />
                 ))}
               </div>
@@ -1450,17 +1676,26 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
           {/* Requirements Preview */}
           {requirements.length > 0 && (
+            // Blok persyaratan utama.
             <div>
+              {/* Judul blok. */}
               <h4 className="text-sm font-semibold mb-2">{JOB_LABELS.card.requirements}</h4>
+              {/* Daftar persyaratan. */}
               <ul className="space-y-1.5">
+                {/* Satu li per persyaratan yang tampil (4 pertama atau semua). */}
                 {visibleRequirements.map((req, i) => (
+                  // Satu persyaratan.
                   <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
+                    {/* Ikon centang. */}
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#0A5BE0] mt-0.5 shrink-0" />
+                    {/* Teks persyaratan. */}
                     {req}
                   </li>
                 ))}
               </ul>
+              {/* Tombol Lihat semua, hanya bila persyaratan lebih dari 4. */}
               {requirements.length > 4 && (
+                // Tombol membalik tampil semua atau 4 pertama; label berubah menurut keadaan.
                 <button
                   type="button"
                   onClick={() => setShowAllRequirements((v) => !v)}
@@ -1476,24 +1711,33 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
 
       {/* Footer Actions */}
       <div className="border-t border-[#E0E0E0] p-4 flex flex-wrap items-center gap-3">
+        {/* Tombol Lihat detail atau Ringkas: membalik expanded; aria-expanded memberi tahu pembaca layar. */}
         <button
           type="button"
           onClick={() => setExpanded(!expanded)}
           aria-expanded={expanded}
           className="min-h-11 px-4 rounded-lg border border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition flex items-center gap-1.5"
         >
+          {/* Isi tombol sesuai keadaan. */}
           {expanded ? (
+            // Keadaan terbuka: ikon panah atas dan label Ringkas.
             <>
+              {/* Ikon panah atas. */}
               <ChevronUp className="h-4 w-4" />
+              {/* Label Ringkas. */}
               {JOB_LABELS.card.collapse}
             </>
-          ) : (
+          ) : ( // keadaan tertutup
+            // Keadaan tertutup: ikon panah bawah dan label Lihat detail.
             <>
+              {/* Ikon panah bawah. */}
               <ChevronDown className="h-4 w-4" />
+              {/* Label Lihat detail. */}
               {JOB_LABELS.card.seeDetail}
             </>
           )}
         </button>
+        {/* Tombol Lamar dengan AI: onClick memanggil onApply dari induk; mati bila ditutup atau sudah dilamar; aria-describedby menunjuk alasan. */}
         <button
           type="button"
           onClick={onApply}
@@ -1502,10 +1746,14 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
           data-testid="job-apply-button"
           className="flex-1 min-h-11 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:bg-[#999999] disabled:hover:opacity-100"
         >
+          {/* Ikon kirim. */}
           <Send className="h-4 w-4" />
+          {/* Label: ditutup, label dari penanda sudah dilamar, atau teks bawaan. */}
           {closed ? JOB_LABELS.card.closed : appliedInfo.applyLabel ?? JOB_LABELS.card.apply}
         </button>
+        {/* Tautan ikon ke situs asal, hanya bila alamat aman. */}
         {externalHref && (
+          // Tautan tab baru; aria-label menyebut judul lowongan.
           <a
             href={externalHref}
             target="_blank"
@@ -1513,11 +1761,15 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
             aria-label={`Buka lowongan ${job.title} di situs asal (tab baru)`}
             className="h-11 w-11 shrink-0 rounded-lg border border-[#999999] grid place-items-center hover:border-[#0A5BE0] transition"
           >
+            {/* Ikon tautan keluar. */}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
         )}
+        {/* Alasan tombol mati, hanya bila tidak ditutup. */}
         {!closed && appliedInfo.applyReason && (
+          // Teks alasan (id dipakai aria-describedby pada tombol Lamar).
           <p id={`apply-reason-${job.id}`} data-testid="apply-disabled-reason" className="basis-full text-xs text-muted-foreground">
+            {/* Isi alasan. */}
             {appliedInfo.applyReason}
           </p>
         )}

@@ -104,11 +104,11 @@ import { automationQueue } from "@/services/automationQueue";
 // - requestApprovalForDraft: mengajukan draf ke antrean (POST /api/approvals); idempoten, tidak membuat dobel.
 // - syncPendingApprovalCoverLetter: menyamakan surat di antrean dengan surat yang baru disunting (PATCH).
 import {
-  APPROVAL_COVER_SYNC_FAILED,
-  describeApprovalError,
-  getPendingApprovalFor,
-  requestApprovalForDraft,
-  syncPendingApprovalCoverLetter,
+  APPROVAL_COVER_SYNC_FAILED, // teks peringatan bila surat gagal disinkronkan ke antrean
+  describeApprovalError, // mengubah galat pengajuan menjadi kalimat Indonesia
+  getPendingApprovalFor, // mencari persetujuan pending milik satu draf
+  requestApprovalForDraft, // mengajukan draf ke antrean persetujuan
+  syncPendingApprovalCoverLetter, // menyamakan surat di antrean dengan surat yang disunting
 } from "@/services/approvalService";
 // Service profil: `getSummary(userId)` menghitung isi profil (nama, jabatan, jumlah skill / pengalaman / pendidikan)
 // lewat beberapa query Supabase paralel. Dipakai checkProfile.
@@ -164,13 +164,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 // needsAttention / countNeedingAttention = jawaban yang perlu dicek pengguna; normalizeAnswers = merapikan kolom
 // `answers` (jsonb) dari server apa pun bentuknya; ApprovalAnswer = tipenya.
 import {
-  LEVEL_LABEL,
-  SOURCE_LABEL,
-  confidenceLevel,
-  countNeedingAttention,
-  needsAttention,
-  normalizeAnswers,
-  type ApprovalAnswer,
+  LEVEL_LABEL, // teks tingkat keyakinan (Tinggi, Sedang, Rendah)
+  SOURCE_LABEL, // teks asal jawaban
+  confidenceLevel, // mengubah angka 0 sampai 1 menjadi tingkat keyakinan
+  countNeedingAttention, // menghitung jawaban yang perlu dicek pengguna
+  needsAttention, // apakah satu jawaban perlu dicek
+  normalizeAnswers, // merapikan kolom answers (jsonb) dari server
+  type ApprovalAnswer, // tipe satu jawaban formulir
 } from "@/lib/answerReview";
 // sonner: pustaka notifikasi toast (kotak pesan singkat yang hilang sendiri). `toast.success / info / warning / error`
 // ~ flash message di Laravel.
@@ -179,20 +179,20 @@ import { toast } from "sonner";
 import { APPROVAL_VALID_TEXT } from "@/lib/approvalExpiry";
 // lucide-react: kumpulan ikon SVG yang dipakai sebagai komponen, mis. `<Bot className="h-5 w-5" />`.
 import {
-  Bot,
-  ShieldCheck,
-  ArrowRight,
-  Loader2,
-  Sparkles,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Edit3,
-  Target,
-  Zap,
-  Eye,
-  AlertTriangle,
-  UserCog,
+  Bot, // ikon robot: header modal, kartu model, info model
+  ShieldCheck, // ikon perisai: tombol Ajukan ke Persetujuan dan Periksa sekarang
+  ArrowRight, // panah kanan: tautan dan tombol lanjut
+  Loader2, // spinner berputar saat menunggu
+  Sparkles, // ikon kilau (tanda fitur AI)
+  CheckCircle2, // centang bulat pada kartu Siap
+  Clock, // ikon jam untuk teks sisa kuota
+  FileText, // ikon dokumen: tab Surat Lamaran
+  Edit3, // ikon pensil: tombol Sunting
+  Target, // ikon target: kartu skill disorot
+  Zap, // ikon petir: tab Strategi AI
+  Eye, // ikon mata: tab Saran Skill CV
+  AlertTriangle, // segitiga peringatan: kotak galat dan peringatan
+  UserCog, // ikon pengguna berpengaturan: ajakan melengkapi profil
 } from "lucide-react";
 
 /**
@@ -202,8 +202,8 @@ import {
 interface AIApplyModalProps {
   // jobId = id lowongan (kolom jobs.id). jobTitle dan company = teks untuk judul modal dan isi pesan.
   jobId: string;
-  jobTitle: string;
-  company: string;
+  jobTitle: string; // judul posisi, dipakai di header modal dan pesan
+  company: string; // nama perusahaan, dipakai di header modal dan pesan
   // jobData = seluruh baris lowongan dari tabel jobs (bertipe any karena bentuknya bergantung sumber lowongan). Dipakai
   // untuk klasifikasi kanal (platform, external_url) dan tautan "Buka lowongan di situsnya".
   jobData: any;
@@ -220,7 +220,7 @@ interface AIApplyModalProps {
   // onClose = dipanggil agar induk menutup modal. onSuccess = dipanggil setelah draf berhasil diajukan atau tugas masuk
   // antrean, supaya induk memuat ulang daftar lowongan dan kuota. Keduanya fungsi tanpa argumen dan tanpa nilai kembali.
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void; // dipanggil setelah draf diajukan atau tugas masuk antrean
   /** Dipanggil setelah draf baru dibuat (satu kuota terpakai), supaya halaman di belakang jendela membaca ulang kuotanya. */
   onDraftCreated?: () => void;
 }
@@ -230,9 +230,9 @@ interface AIApplyModalProps {
  * null bila belum diketahui, tidak pernah diisi angka bawaan.
  */
 interface QuotaState {
-  remaining: number;
-  quota: number;
-  used: number;
+  remaining: number; // sisa draf bulan ini
+  quota: number; // batas draf per bulan
+  used: number; // jumlah draf yang sudah terpakai bulan ini
 }
 
 /**
@@ -242,10 +242,10 @@ interface QuotaState {
  *   checking = sedang mencari, none = tidak ada draf, found = ada draf (ditampilkan), error = pencarian gagal.
  */
 type ExistingDraft =
-  | { state: "checking" }
-  | { state: "none" }
-  | { state: "found" }
-  | { state: "error"; message: string };
+  | { state: "checking" } // sedang mencari draf lama
+  | { state: "none" } // tidak ada draf lama
+  | { state: "found" } // ada draf lama (ditampilkan)
+  | { state: "error"; message: string }; // pencarian gagal; message berisi kalimat galatnya
 
 /**
  * Status pemeriksaan kelengkapan profil (discriminated union seperti ExistingDraft):
@@ -253,10 +253,10 @@ type ExistingDraft =
  *   error = pemeriksaan gagal (`message`). Selain "ok", kuota AI tidak boleh dipakai.
  */
 type ProfileCheck =
-  | { state: "checking" }
-  | { state: "ok" }
-  | { state: "blocked"; missing: string[] }
-  | { state: "error"; message: string };
+  | { state: "checking" } // sedang memeriksa profil
+  | { state: "ok" } // profil lengkap
+  | { state: "blocked"; missing: string[] } // ada yang kurang; missing berisi kalimat per kekurangan
+  | { state: "error"; message: string }; // pemeriksaan gagal; message berisi kalimat galatnya
 
 /**
  * Komponen modal "Lamar dengan AI".
@@ -311,7 +311,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // `needsExtension` = lowongan dikerjakan Ekstensi Browser: portal login (needsLoginExtension) atau ATS rawan CAPTCHA (Ashby, Lever,
   // SmartRecruiters: extensionFirst). Keduanya menyembunyikan "Isi Formulir Saja" (percobaan agen server) dan menawarkan sambungkan ekstensi.
   const needsLoginExtension = needsBrowserExtension(channelInfo);
-  const needsExtension = needsLoginExtension || runsExtensionFirst(channelInfo);
+  const needsExtension = needsLoginExtension || runsExtensionFirst(channelInfo); // gabungan: portal login ATAU ATS rawan CAPTCHA
   // Blok state (useState). Nama pertama = nilai saat ini, nama kedua = fungsi pengubah. Nilai dalam kurung = nilai awal.
   // `generating` = true selama generate() menunggu Edge Function (draf baru, memotong kuota); layar berganti spinner.
   const [generating, setGenerating] = useState(false);
@@ -381,9 +381,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // `<...>` (inline type). `Record<string, any>` = objek dengan kunci teks dan nilai apa saja. Catatan: `optimizedCV`
   // disimpan di sini tetapi tidak dibaca oleh tampilan di file ini (tab CV memakai shownSkills).
   const [aiGenerated, setAiGenerated] = useState<{
-    coverLetter: string;
-    optimizedCV: Record<string, any>;
-    aiNotes: string;
+    coverLetter: string; // isi surat lamaran
+    optimizedCV: Record<string, any>; // CV hasil optimasi (disimpan, tidak dibaca tampilan ini)
+    aiNotes: string; // catatan strategi AI
   } | null>(null);
   // Daftar skill mentah dari draf (kolom tailored_skills). `unknown` = tipe paling aman: nilainya wajib dicek dulu
   // sebelum dipakai (di sini dicek oleh highlightedSkills).
@@ -396,7 +396,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // Skill yang ditampilkan di tab "Saran Skill CV" dan kartu "Skill disorot AI": rawSkills disaring oleh
   // highlightedSkills (tanpa duplikat, maks 8; bila skill profil sudah dimuat, hanya skill yang ada di profil yang lolos).
   const shownSkills = useMemo(
+    // Fungsi hitung: saring rawSkills memakai skill profil (maksimal 8, tanpa duplikat).
     () => highlightedSkills(rawSkills, profileSkills),
+    // Dependensi: hitung ulang hanya bila rawSkills atau profileSkills berubah.
     [rawSkills, profileSkills],
   );
 
@@ -405,7 +407,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // The chain of models rotates (see PLAN_MODELS), so before a draft exists the UI names the plan, not a model.
   // After a draft it names the model the Edge Function reports in analysis.modelUsed.
   const planLabel = aiPlanLabel(tier);
-  const modelName = modelDisplay(modelUsed, tier);
+  const modelName = modelDisplay(modelUsed, tier); // nama model bila draf sudah ada, selain itu label paket
   // Skor kecocokan (0..100) dari daftar lowongan untuk pengguna ini. `match?.score ?? null`: `?.` = baca score hanya bila
   // match bukan null; `?? null` = jadikan null bila hasilnya undefined. null ditampilkan sebagai tanda "—", bukan "0%".
   // The per-user score from the job list (profile skills against skills the posting names), never jobs.match_score,
@@ -422,6 +424,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Lowongan atau perusahaan yang sudah dilamar (aturan penjaga di server): draf baru tidak dibuat, jadi kuota tidak terbuang.
   const appliedInfo = appliedView(applied);
+  // canApply benar hanya bila kuota belum habis, profil lengkap, dan penanda sudah dilamar tidak menonaktifkan pembuatan draf.
   const canApply = !quotaExhausted && profileOk && !appliedInfo.applyDisabled;
   // editable = ada draf DAN statusnya masih bisa diajukan (draft atau ready). Draf yang sudah terkirim, dijawab, atau
   // ditutup hanya ditampilkan, tidak diajukan lagi.
@@ -429,8 +432,8 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   const editable = application !== null && canRequestApproval(application.status);
   // Teks "sisa / batas draf" untuk layar; "belum bisa dimuat" bila kuota tidak diketahui.
   const quotaText = quota
-    ? `${quota.remaining} / ${quota.quota} draf`
-    : "belum bisa dimuat";
+    ? `${quota.remaining} / ${quota.quota} draf` // kuota diketahui: tampil sisa dan batas
+    : "belum bisa dimuat"; // kuota tidak diketahui
 
   /**
    * Memeriksa kelengkapan profil sebelum kuota boleh dipakai: draf dari profil kosong sia-sia.
@@ -450,14 +453,16 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    * Kalau diubah: bila catch menyetel "ok", profil yang gagal dibaca dianggap lengkap dan kuota bisa terbuang.
    */
   const checkProfile = useCallback(async () => {
+    // Mulai pemeriksaan: kunci tombol sampai jawabannya ada.
     setProfileCheck({ state: "checking" });
-    try {
+    try { // galat apa pun ditangkap di catch
       // Destructuring bersarang: `const { data: { user } } = await ...` mengambil `data.user` dari objek jawaban
       // supabase.auth.getUser() (~ Auth::user()). `await` menunggu Promise selesai tanpa membekukan layar.
       const { data: { user } } = await supabase.auth.getUser();
+      // Bila tidak ada pengguna yang login (sesi habis), tampilkan galat dan berhenti.
       if (!user) {
-        setProfileCheck({ state: "error", message: "Sesi masuk berakhir. Masuk lagi untuk melanjutkan." });
-        return;
+        setProfileCheck({ state: "error", message: "Sesi masuk berakhir. Masuk lagi untuk melanjutkan." }); // simpan keadaan galat; tombol tetap terkunci
+        return; // berhenti: baris di bawah tidak dijalankan
       }
       // getSummary menjalankan beberapa SELECT paralel (setara: SELECT full_name, current_title FROM profiles WHERE id = ?
       // ditambah COUNT(*) pada user_skills, work_experiences, dan education per user_id). applyBlockers lalu menyaring
@@ -465,10 +470,11 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       const missing = applyBlockers(await profileService.getSummary(user.id));
       // Ternary: `kondisi ? nilaiJikaBenar : nilaiJikaSalah`.
       setProfileCheck(missing.length > 0 ? { state: "blocked", missing } : { state: "ok" });
-    } catch (err) {
+    } catch (err) { // menangkap galat jaringan atau galat dari Supabase
       // Gagal memeriksa profil = tombol tetap terkunci: lebih baik menunggu daripada membuang kuota.
       setProfileCheck({ state: "error", message: describeError(err, "Profilmu belum bisa diperiksa.") });
     }
+  // Dependensi kosong: fungsi dibuat sekali dan identitasnya tetap.
   }, []);
 
   /**
@@ -497,48 +503,52 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // Look for a draft this user already made for the job. Found: show it (and whether it already waits for approval).
   // The lookup failing is an error, not "no draft": drafting stays blocked until it answers.
   const loadExistingDraft = useCallback(async () => {
+    // Mulai pencarian: layar menampilkan Memeriksa draf.
     setExisting({ state: "checking" });
-    try {
+    try { // galat pencarian ditangkap di catch paling bawah
       // `app` berisi baris ai_applications atau null.
       const app = await aiApplicationService.getDraftForJob(jobId);
+      // Bila tidak ada draf lama, tandai none (layar awal tampil) lalu berhenti.
       if (!app) {
-        setExisting({ state: "none" });
-        return;
+        setExisting({ state: "none" }); // tandai tidak ada draf
+        return; // berhenti: baris di bawah tidak dijalankan
       }
       // `view.tailoredSkills` ikut terisi tetapi tidak dipakai layar: daftar skill yang tampil dihitung saat render dari
       // rawSkills (diisi dari `app.tailored_skills`), supaya skill profil yang telat dimuat tetap ikut menyaring.
       // Daftar skill yang tampil dihitung saat render dari rawSkills (shownSkills), bukan dari view.tailoredSkills.
       const view = draftToGenerated(app);
+      // Simpan baris draf yang ditemukan ke state.
       setApplication(app);
       // Draf baru menyimpan modelnya; draf lama (null) tetap memakai label paket.
       if (app.model_used) setModelUsed(app.model_used);
-      setAiGenerated(view);
-      setRawSkills(app.tailored_skills);
+      setAiGenerated(view); // isi surat, CV, dan catatan strategi untuk layar
+      setRawSkills(app.tailored_skills); // skill mentah, disaring nanti saat render
       // React menggabungkan deretan setter ini menjadi satu render ulang (batching), jadi layar tidak berkedip. Persetujuan
       // pending baru dicek sesudah draf ditandai "found" (di bawah), terpisah dari pengisian layar.
       setEditedCoverLetter(view.coverLetter);
-      setExisting({ state: "found" });
+      setExisting({ state: "found" }); // tandai draf ditemukan (banner Kamu sudah punya draf tampil)
       // Hanya draf yang belum terkirim (draft / ready) yang mungkin punya persetujuan pending.
       if (canRequestApproval(app.status)) {
-        try {
+        try { // cek persetujuan pending diberi try sendiri agar kegagalannya tidak fatal
           // Memanggil GET /api/approvals/pending lalu mencari baris untuk draf ini yang belum kedaluwarsa. Hasil null berarti
           // belum diajukan; `pending.answers` dirapikan normalizeAnswers (bentuknya jsonb apa saja).
           const pending = await getPendingApprovalFor(app.id);
-          if (pending) {
-            setApprovalId(pending.id);
-            setPreparedAnswers(normalizeAnswers(pending.answers));
+          if (pending) { // ada persetujuan pending untuk draf ini
+            setApprovalId(pending.id); // simpan id persetujuan: tombol berubah menjadi Periksa sekarang
+            setPreparedAnswers(normalizeAnswers(pending.answers)); // simpan jawaban formulir yang disiapkan agen
           }
-        } catch (err) {
+        } catch (err) { // galat cek pending hanya dicatat, draf tetap tampil
           // Kegagalan di sini tidak mematikan modal: draf tetap tampil, hanya status "sudah diajukan" yang tidak diketahui.
           // Not fatal here: "Ajukan ke Persetujuan" checks the pending list again and reports a failure itself.
           console.error("Error checking pending approval:", err);
         }
       }
-    } catch (err) {
+    } catch (err) { // galat pencarian draf lama: tampil kotak galat dan draf baru diblokir
       // `console.error` hanya menulis ke konsol browser (untuk developer); pesan untuk pengguna ada di state `existing`.
       console.error("Error loading existing draft:", err);
-      setExisting({ state: "error", message: describeError(err, "Draf yang sudah ada belum bisa diperiksa.") });
+      setExisting({ state: "error", message: describeError(err, "Draf yang sudah ada belum bisa diperiksa.") }); // simpan galat ke state existing
     }
+  // Dependensi [jobId]: fungsi dibuat ulang hanya bila lowongan berganti.
   }, [jobId]);
 
   // Efek pemuat awal. Dijalankan SESUDAH render pertama dan diulang bila `jobId`, `checkProfile`, atau `loadExistingDraft`
@@ -548,9 +558,10 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // tiap render, sehingga memasukkannya membuat efek berulang di setiap render. Fungsi itu didefinisikan di bawah efek
   // ini; itu aman karena efek baru berjalan setelah render selesai, saat `loadQuota` sudah ada.
   useEffect(() => {
-    loadQuota();
-    checkProfile();
-    loadExistingDraft();
+    loadQuota(); // Muat sisa kuota dan paket pengguna.
+    checkProfile(); // Periksa kelengkapan profil.
+    loadExistingDraft(); // Cari draf lama untuk lowongan ini.
+  // Dependensi: efek jalan ulang bila lowongan atau salah satu pemuat berganti.
   }, [jobId, checkProfile, loadExistingDraft]);
 
   /**
@@ -570,8 +581,10 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    * tetap penegak sebenarnya (Edge Function menolak bila habis).
    */
   const loadQuota = async () => {
-    try {
+    try { // galat tak terduga ditangkap di catch
+      // Ambil pengguna yang login dari Supabase Auth (setara Auth::user di Laravel).
       const { data: { user } } = await supabase.auth.getUser();
+      // Tanpa pengguna login, berhenti diam-diam.
       if (!user) return;
       // Promise.all menunggu semua Promise di dalam array selesai dan mengembalikan hasilnya dalam urutan yang sama; kedua
       // query berjalan bersamaan, bukan berurutan. Destructuring array `[statusRes, subRes]` memberi nama pada kedua hasil.
@@ -582,7 +595,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       // Quota comes from the database function the Edge Function also uses (it counts this month's drafts);
       // the plan tier comes from subscriptions. The old code read columns that do not exist in schema.sql.
       const [statusRes, subRes] = await Promise.all([
+        // Panggilan 1: fungsi Postgres get_quota_status untuk pengguna ini.
         supabase.rpc("get_quota_status", { p_user_id: user.id }),
+        // Panggilan 2: baca ai_model_tier dari tabel subscriptions untuk pengguna ini (nol atau satu baris).
         supabase.from("subscriptions").select("ai_model_tier").eq("user_id", user.id).maybeSingle(),
       ]);
       // Supabase tidak melempar exception untuk galat query; ia mengembalikan objek { data, error }, jadi `error` harus
@@ -590,21 +605,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       if (statusRes.error) {
         // A failed RPC must not look like a full quota: keep it unknown and say so.
         console.error("Error loading quota:", statusRes.error);
-        setQuota(null);
-        setQuotaError(describeError(statusRes.error, "Sisa kuota belum bisa dimuat."));
-      } else {
+        setQuota(null); // kuota dibiarkan null (tidak diketahui), bukan angka karangan
+        setQuotaError(describeError(statusRes.error, "Sisa kuota belum bisa dimuat.")); // simpan pesan galat; tombol Muat kuota lagi tampil
+      } else { // cabang sukses
         // Mengurai JSON jawaban RPC (menormalkan angka dan nama kolom) menjadi { quota, used, remaining }.
         const q = parseQuotaStatus(statusRes.data);
-        setQuota({ quota: q.quota, used: q.used, remaining: q.remaining });
-        setQuotaError("");
+        setQuota({ quota: q.quota, used: q.used, remaining: q.remaining }); // simpan kuota hasil urai
+        setQuotaError(""); // hapus pesan galat lama
       }
       // `subRes.data?.ai_model_tier === "pro" ? "pro" : "free"`: `?.` mencegah galat bila data null; nilai selain "pro"
       // (termasuk null) menjadi "free".
       if (!subRes.error) setTier(subRes.data?.ai_model_tier === "pro" ? "pro" : "free");
-    } catch (err) {
-      console.error("Error loading quota:", err);
-      setQuota(null);
-      setQuotaError(describeError(err, "Sisa kuota belum bisa dimuat."));
+    } catch (err) { // menangkap galat tak terduga (jaringan putus dan sebagainya)
+      console.error("Error loading quota:", err); // catat untuk pengembang
+      setQuota(null); // kuota tidak diketahui
+      setQuotaError(describeError(err, "Sisa kuota belum bisa dimuat.")); // simpan pesan galat untuk layar
     }
   };
 
@@ -616,17 +631,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // Kalau diubah: bila cleanup dihapus, timer lama terus berjalan setiap kali draf dibuat ulang.
   // Penghitung detik hanya berjalan selama draf dibuat; dibersihkan saat selesai, gagal, atau jendela ditutup.
   useEffect(() => {
+    // Bila tidak sedang membuat draf: nolkan hitungan dan tidak perlu timer.
     if (!generating) {
-      setGeneratingElapsed(0);
-      return;
+      setGeneratingElapsed(0); // reset penghitung detik
+      return; // keluar tanpa cleanup
     }
     // Date.now() = milidetik sejak 1 Januari 1970 (epoch). Detik berjalan = selisih sekarang dan startedAt dibagi 1000,
     // dibulatkan ke bawah (Math.floor). Dihitung dari jam, bukan dengan menambah 1 tiap tick, agar akurat walau tab
     // browser sempat melambat.
     const startedAt = Date.now();
-    setGeneratingElapsed(0);
+    setGeneratingElapsed(0); // mulai dari nol
+    // Setiap 1000 ms hitung ulang detik berjalan dari jam sistem; setInterval mengembalikan nomor timer.
     const timer = setInterval(() => setGeneratingElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    // Cleanup: hentikan timer saat generating berubah atau modal ditutup.
     return () => clearInterval(timer);
+  // Dependensi [generating]: efek jalan tiap kali status membuat draf berganti.
   }, [generating]);
 
   /**
@@ -659,32 +678,33 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     if (inFlight.current.generate) return; // klik ganda: satu permintaan saja, kuota tidak terpotong dua kali
     // Nyalakan penjaga SEBELUM pemanggilan asinkron pertama (kata kunci yang menunggu), supaya klik kedua yang datang beberapa milidetik kemudian sudah terblokir.
     inFlight.current.generate = true;
-    try {
+    try { // bagian yang bisa gagal; galat ditangkap di catch
+      // Nyalakan spinner dan teks kemajuan.
       setGenerating(true);
-      setError("");
+      setError(""); // hapus galat lama
       // Destructuring dengan ganti nama: `application: app` mengambil properti `application` tetapi menamainya `app` di sini.
       // Jawabannya: `application` (baris draf yang tersimpan), `analysis` (skillGaps, warnings, modelUsed, quota; hanya
       // untuk layar), dan `reused` (true bila server memakai lamaran aktif yang sudah ada).
       const { application: app, analysis, reused } = await aiApplicationService.createDraftWithAnalysis({ jobId, tone: "professional" });
-      setApplication(app);
-      setSkillGaps(analysis.skillGaps);
-      setModelUsed(analysis.modelUsed);
+      setApplication(app); // simpan draf baru sebagai state
+      setSkillGaps(analysis.skillGaps); // skill yang kurang menurut model
+      setModelUsed(analysis.modelUsed); // model yang menulis draf
       // `as Record<string, any>` = type assertion (memberi tahu TypeScript bentuknya; tidak ada efek saat jalan). `|| {}` =
       // pakai objek kosong bila nilainya null / undefined.
       setAiGenerated({
-        coverLetter: app.cover_letter,
-        optimizedCV: (app.optimized_cv as Record<string, any>) || {},
-        aiNotes: app.ai_notes,
+        coverLetter: app.cover_letter, // surat lamaran dari AI
+        optimizedCV: (app.optimized_cv as Record<string, any>) || {}, // CV hasil optimasi, objek kosong bila null
+        aiNotes: app.ai_notes, // catatan strategi dari AI
       });
-      setRawSkills(app.tailored_skills);
-      setEditedCoverLetter(app.cover_letter);
+      setRawSkills(app.tailored_skills); // skill mentah untuk disaring saat render
+      setEditedCoverLetter(app.cover_letter); // isi kolom sunting disamakan dengan surat baru
       // A new draft replaces whatever was on screen (an earlier draft stays saved in Lamaran Saya).
       setExisting({ state: "none" });
-      setConfirmNewDraft(false);
-      setApprovalId(null);
-      setPreparedAnswers([]);
-      setApprovalError("");
-      setIsEditing(false);
+      setConfirmNewDraft(false); // tutup konfirmasi draf baru
+      setApprovalId(null); // draf baru belum diajukan
+      setPreparedAnswers([]); // kosongkan jawaban formulir lama
+      setApprovalError(""); // kosongkan galat pengajuan lama
+      setIsEditing(false); // keluar dari mode sunting
       // `fn?.()` = panggil fungsi hanya bila ada (prop ini opsional). Dipanggil juga saat `reused` true; tidak berbahaya karena
       // induk hanya memuat ulang kuota dan penanda.
       // Draf terbuat berarti kuota terpakai: lencana kuota di halaman Lowongan (di belakang jendela ini) harus
@@ -698,19 +718,20 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       // The Edge Function reports the quota after this draft; use it so the screen is right at once.
       // Without it (older response), ask the database again.
       if (analysis.quota) {
-        setQuota({ quota: analysis.quota.quota, used: analysis.quota.used, remaining: analysis.quota.remaining });
-        setQuotaError("");
-      } else {
-        await loadQuota();
+        setQuota({ quota: analysis.quota.quota, used: analysis.quota.used, remaining: analysis.quota.remaining }); // pakai kuota dari jawaban Edge Function
+        setQuotaError(""); // hapus pesan galat kuota
+      } else { // jawaban tidak memuat kuota
+        await loadQuota(); // baca ulang kuota dari database
       }
-    } catch (err: any) {
+    } catch (err: any) { // menangkap galat (kuota habis, jaringan, AI sibuk, dan sebagainya)
       // `catch (err: any)` memberi tipe any pada galat (secara bawaan unknown) agar bisa dibaca bebas. describeError mengubah
       // galat (kuota habis, jaringan, AI sibuk, batas waktu browser) menjadi kalimat yang jelas untuk pengguna.
       // Blok `finally` di bawah jalan baik sukses maupun gagal: penjaga dibuka kembali dan spinner dimatikan supaya tombol tidak macet.
       setError(describeError(err, "Draf belum bisa dibuat. Coba lagi."));
+    // finally: selalu dijalankan, baik sukses maupun gagal.
     } finally {
       inFlight.current.generate = false;
-      setGenerating(false);
+      setGenerating(false); // matikan spinner
     }
   };
 
@@ -735,22 +756,23 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    */
   // Free preview-style regeneration (mode "analyze" — does NOT consume quota)
   const performRegenerate = async () => {
+    // Tanpa draf tidak ada yang bisa ditulis ulang, berhenti.
     if (!application) return;
-    try {
-      setRegenerating(true);
-      setConfirmRewrite(false);
-      setError("");
+    try { // galat ditangkap di catch
+      setRegenerating(true); // nyalakan penanda tulis ulang
+      setConfirmRewrite(false); // tutup kotak konfirmasi
+      setError(""); // hapus galat lama
       // Hasil mode "analyze" tidak disimpan oleh server; karena itu langkah penyimpanan dilakukan sendiri di bawah.
       const insights = await aiApplicationService.getJobInsights(jobId);
-      setSkillGaps(insights.skillGaps);
-      if (insights.modelUsed) setModelUsed(insights.modelUsed);
-      setEditedCoverLetter(insights.coverLetter);
-      setAiGenerated({
-        coverLetter: insights.coverLetter,
-        optimizedCV: insights.optimizedCV as Record<string, any>,
-        aiNotes: insights.aiNotes,
+      setSkillGaps(insights.skillGaps); // perbarui skill kurang
+      if (insights.modelUsed) setModelUsed(insights.modelUsed); // catat model baru bila ada
+      setEditedCoverLetter(insights.coverLetter); // isi kolom sunting dengan surat baru
+      setAiGenerated({ // perbarui isi draf di layar
+        coverLetter: insights.coverLetter, // surat baru
+        optimizedCV: insights.optimizedCV as Record<string, any>, // CV baru
+        aiNotes: insights.aiNotes, // catatan strategi baru
       });
-      setRawSkills(insights.tailoredSkills);
+      setRawSkills(insights.tailoredSkills); // skill mentah baru
       // Setara `UPDATE ai_applications SET cover_letter = ?, updated_at = now() WHERE id = ?` (Eloquent:
       // AIApplication::find($id)->update([...])).
       await aiApplicationService.updateCoverLetter(application.id, insights.coverLetter);
@@ -760,14 +782,14 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       // Spread `{ ...application, cover_letter: x }` = salin semua properti application lalu timpa cover_letter dengan nilai
       // baru; objek lama tidak diubah (state React harus diganti dengan objek baru, bukan dimodifikasi di tempat).
       setApplication({ ...application, cover_letter: insights.coverLetter });
-      setIsEditing(false);
+      setIsEditing(false); // keluar dari mode sunting
       // Dua baris ini satu rantai if / else if: sukses -> toast hijau, gagal -> toast peringatan; "skipped" tidak menampilkan apa pun.
       if (synced === "synced") toast.success("Surat baru ikut diperbarui di antrean Persetujuan.");
-      else if (synced === "failed") toast.warning(APPROVAL_COVER_SYNC_FAILED);
-    } catch (err: any) {
-      setError(describeError(err, "Surat belum bisa ditulis ulang. Coba lagi."));
-    } finally {
-      setRegenerating(false);
+      else if (synced === "failed") toast.warning(APPROVAL_COVER_SYNC_FAILED); // gagal: toast peringatan
+    } catch (err: any) { // menangkap galat tulis ulang
+      setError(describeError(err, "Surat belum bisa ditulis ulang. Coba lagi.")); // tampilkan galat ramah
+    } finally { // selalu dijalankan
+      setRegenerating(false); // matikan penanda tulis ulang
     }
   };
 
@@ -778,12 +800,14 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    * Kalau diubah: bila pembandingan dihapus, editan manual bisa tertimpa tanpa peringatan.
    */
   const regenerate = () => {
+    // Tanpa draf tidak ada yang bisa ditulis ulang, berhenti.
     if (!application) return;
     // `?? ""` = jadikan string kosong bila cover_letter null / undefined, supaya pembandingan tidak salah.
     if (editedCoverLetter !== (application.cover_letter ?? "")) {
-      setConfirmRewrite(true);
-      return;
+      setConfirmRewrite(true); // minta konfirmasi dulu
+      return; // jangan langsung menulis ulang
     }
+    // Tidak ada editan yang terancam hilang: langsung tulis ulang. void = sengaja tidak menunggu Promise.
     void performRegenerate();
   };
 
@@ -794,17 +818,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    * dibaca agen nanti adalah surat di antrean.
    */
   const handleSaveEdit = async () => {
+    // Tanpa draf tidak ada yang disimpan, berhenti.
     if (!application) return;
-    try {
-      setError("");
+    try { // galat ditangkap di catch
+      setError(""); // hapus galat lama
+      // Simpan surat baru ke tabel ai_applications.
       await aiApplicationService.updateCoverLetter(application.id, editedCoverLetter);
+      // Samakan surat di antrean persetujuan bila draf sudah diajukan; hasilnya synced, skipped, atau failed.
       const synced = await syncPendingApprovalCoverLetter(approvalId, editedCoverLetter);
-      setApplication({ ...application, cover_letter: editedCoverLetter });
-      setIsEditing(false);
+      setApplication({ ...application, cover_letter: editedCoverLetter }); // perbarui state draf dengan surat baru
+      setIsEditing(false); // tutup mode sunting
+      // Sukses: toast hijau.
       if (synced === "synced") toast.success("Perubahan surat ikut diperbarui di antrean Persetujuan.");
-      else if (synced === "failed") toast.warning(APPROVAL_COVER_SYNC_FAILED);
-    } catch (err: any) {
-      setError(describeError(err, "Perubahan belum tersimpan. Coba lagi."));
+      else if (synced === "failed") toast.warning(APPROVAL_COVER_SYNC_FAILED); // gagal: toast peringatan
+    } catch (err: any) { // menangkap galat penyimpanan
+      setError(describeError(err, "Perubahan belum tersimpan. Coba lagi.")); // tampilkan galat ramah
     }
   };
 
@@ -814,8 +842,8 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
    * Kalau diubah: bila `setIsEditing(false)` dihapus, kolom sunting tetap terbuka walau isinya sudah dikembalikan.
    */
   const handleCancelEdit = () => {
-    setEditedCoverLetter(application?.cover_letter ?? aiGenerated?.coverLetter ?? "");
-    setIsEditing(false);
+    setEditedCoverLetter(application?.cover_letter ?? aiGenerated?.coverLetter ?? ""); // Kembalikan isi kolom ke surat tersimpan, atau surat AI, atau string kosong.
+    setIsEditing(false); // tutup mode sunting
   };
 
   /**
@@ -831,7 +859,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     if (application && editedCoverLetter && editedCoverLetter !== application.cover_letter) {
       await aiApplicationService.updateCoverLetter(application.id, editedCoverLetter);
       await syncPendingApprovalCoverLetter(approvalId, editedCoverLetter);
-      setApplication({ ...application, cover_letter: editedCoverLetter });
+      setApplication({ ...application, cover_letter: editedCoverLetter }); // perbarui state draf
     }
   };
 
@@ -859,14 +887,15 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // Human-in-the-loop gate: the reviewed draft goes to the approval queue. Only an approval
   // (Approvals page -> POST /api/approvals/:id/approve) lets the agent submit it.
   const handleRequestApproval = async () => {
+    // Tanpa draf tidak ada yang diajukan, berhenti.
     if (!application) return;
     // Penjaga klik ganda untuk pengajuan.
     if (inFlight.current.request) return; // klik ganda: satu persetujuan saja
-    inFlight.current.request = true;
-    try {
-      setRequesting(true);
-      setError("");
-      setApprovalError("");
+    inFlight.current.request = true; // nyalakan penjaga klik ganda
+    try { // galat ditangkap di catch
+      setRequesting(true); // nyalakan penanda mengajukan
+      setError(""); // hapus galat umum
+      setApprovalError(""); // hapus galat pengajuan lama
       // Surat yang diajukan = surat yang dilihat pengguna di layar.
       await persistPendingEdit();
       // Objek argumen berisi data yang dibutuhkan backend untuk membuat baris persetujuan. `created` = apakah baris baru
@@ -874,10 +903,10 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       // Same call as the "Ajukan ke Persetujuan" button on Lamaran Saya. A draft that already waits for approval
       // is not queued twice: that approval comes back with created = false.
       const { approval, created } = await requestApprovalForDraft({
-        applicationId: application.id,
-        jobId,
-        jobTitle,
-        company,
+        applicationId: application.id, // id draf di ai_applications
+        jobId, // id lowongan
+        jobTitle, // judul posisi
+        company, // nama perusahaan
         // Sumber lowongan (mis. "dealls", "greenhouse"); null bila tidak diketahui.
         platform: jobData?.platform_source ?? null,
         // `||` memakai surat di layar; bila kosong, jatuh ke surat tersimpan.
@@ -888,28 +917,29 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       setApprovalId(approval?.id ?? "pending");
       // `answers` dari backend (jsonb) bisa berupa array, string JSON, atau null; normalizeAnswers merapikannya.
       const answers = normalizeAnswers(approval?.answers);
-      setPreparedAnswers(answers);
+      setPreparedAnswers(answers); // simpan jawaban untuk daftar di layar
       // Jumlah jawaban yang keyakinannya tidak tinggi atau perlu ditinjau; ditampilkan di toast.
       const check = countNeedingAttention(answers);
       // Rantai ternary: (1) bukan baru -> "sudah ada di antrean"; (2) baru dan ada jawaban perlu dicek -> sebut jumlahnya;
       // (3) selain itu -> kalimat biasa.
       toast.success(
-        !created
-          ? "Draf ini sudah ada di antrean persetujuan. Setujui di halaman Persetujuan."
-          : check > 0
-            ? `Draf masuk antrean persetujuan. ${check} jawaban formulir perlu kamu cek di halaman Persetujuan.`
-            : "Draf masuk antrean persetujuan. Setujui di halaman Persetujuan."
+        !created // kasus 1: persetujuan sudah ada, tidak dibuat dobel
+          ? "Draf ini sudah ada di antrean persetujuan. Setujui di halaman Persetujuan." // hasil bila persetujuan sudah ada
+          : check > 0 // kasus 2: ada jawaban yang perlu dicek
+            ? `Draf masuk antrean persetujuan. ${check} jawaban formulir perlu kamu cek di halaman Persetujuan.` // hasil bila ada jawaban yang perlu dicek
+            : "Draf masuk antrean persetujuan. Setujui di halaman Persetujuan." // kasus 3: pengajuan biasa
       );
+      // Beri tahu induk supaya memuat ulang daftar dan kuota.
       onSuccess();
-    } catch (err: any) {
+    } catch (err: any) { // menangkap galat pengajuan
       // Pesan galat ditulis sekali lalu dipakai dua tempat (footer dan toast), supaya tidak hilang bila pengguna menggulir.
       const message = `${describeApprovalError(err, "Draf belum bisa diajukan.")} Draf tetap tersimpan di menu Lamaran.`;
-      setApprovalError(message);
-      toast.error(message);
-    } finally {
+      setApprovalError(message); // tampil di footer
+      toast.error(message); // tampil juga sebagai toast
+    } finally { // selalu dijalankan
       // Buka kembali penjaga pengajuan.
       inFlight.current.request = false;
-      setRequesting(false);
+      setRequesting(false); // matikan penanda mengajukan
     }
   };
 
@@ -927,21 +957,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   const handleAutoApply = async () => {
     // Penjaga klik ganda untuk antrean formulir.
     if (inFlight.current.enqueue) return; // klik ganda: satu tugas antrean saja
-    inFlight.current.enqueue = true;
-    try {
-      setEnqueuing(true);
-      setError("");
+    inFlight.current.enqueue = true; // nyalakan penjaga klik ganda
+    try { // galat ditangkap di catch
+      setEnqueuing(true); // nyalakan penanda mengantre
+      setError(""); // hapus galat lama
       // Backend memasukkan satu baris ke tabel antrean agen (automation_queue) berstatus pending; worker mengambilnya
       // (polling) dan mengerjakannya.
       await automationQueue.enqueueAutoApply(jobId);
-      toast.success("Tugas masuk antrean. Agen akan mengisi formulir tanpa menekan kirim. Pantau di menu Lamaran, bagian Antrean Agen.");
-      onSuccess();
-      onClose();
-    } catch (err: any) {
-      setError(describeError(err, "Tugas belum bisa dimasukkan ke antrean. Coba lagi."));
-    } finally {
-      inFlight.current.enqueue = false;
-      setEnqueuing(false);
+      toast.success("Tugas masuk antrean. Agen akan mengisi formulir tanpa menekan kirim. Pantau di menu Lamaran, bagian Antrean Agen."); // beri tahu pengguna bahwa tugas masuk antrean
+      onSuccess(); // induk memuat ulang data
+      onClose(); // tutup modal
+    } catch (err: any) { // menangkap galat antrean
+      setError(describeError(err, "Tugas belum bisa dimasukkan ke antrean. Coba lagi.")); // tampilkan galat ramah
+    } finally { // selalu dijalankan
+      inFlight.current.enqueue = false; // buka kembali penjaga klik ganda
+      setEnqueuing(false); // matikan penanda mengantre
     }
   };
 
@@ -949,9 +979,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   // "cv" | "strategy", cocok dengan tipe state activeTab. `icon` menyimpan KOMPONEN ikon (bukan elemen); di JSX dirender
   // sebagai `<tab.icon />`. Tabnya sendiri digambar dengan tabs.map(...) di tampilan, mirip @foreach di Blade.
   const tabs = [
-    { key: "cover", label: "Surat Lamaran", icon: FileText },
-    { key: "cv", label: "Saran Skill CV", icon: Eye },
-    { key: "strategy", label: "Strategi AI", icon: Zap },
+    { key: "cover", label: "Surat Lamaran", icon: FileText }, // tab pertama: isi surat lamaran
+    { key: "cv", label: "Saran Skill CV", icon: Eye }, // tab kedua: skill yang disarankan untuk CV
+    { key: "strategy", label: "Strategi AI", icon: Zap }, // tab ketiga: catatan strategi AI
   ] as const;
 
   // ATURAN TAMPIL YANG SERING DITANYA (kondisi di JSX di bawah)
@@ -1016,21 +1046,32 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   //       sudah diajukan), teks bantu dan tombol kecil "Isi Formulir Saja"
   // Kalau diubah: urutan cabang menentukan prioritas, mis. `generating` harus di atas supaya spinner menang saat membuat draf.
   return (
+    // Dialog shadcn/ui: open tanpa nilai berarti selalu terbuka selama komponen ada; Esc, klik luar, atau tombol X memanggil onClose.
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      {/* Kotak isi dialog: kolom vertikal, tinggi maksimal 90 persen layar, tanpa padding supaya header, isi, dan footer mengatur sendiri. */}
       <DialogContent className="flex w-full max-w-3xl max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
         {/* Header */}
         <DialogHeader className="border-b border-[#E0E0E0] p-5 pr-14">
+          {/* Baris header: kiri ikon dan judul, kanan lencana model. */}
           <div className="flex items-center justify-between gap-3">
+            {/* Sisi kiri header. */}
             <div className="flex items-center gap-3 text-left">
+              {/* Kotak ikon robot (dekoratif). */}
               <div className="h-10 w-10 shrink-0 rounded-xl bg-[#0A5BE0]/10 grid place-items-center" aria-hidden="true">
+                {/* Ikon robot. */}
                 <Bot className="h-5 w-5 text-[#0A5BE0]" />
               </div>
+              {/* Kolom teks judul. */}
               <div className="min-w-0">
+                {/* Judul modal (nama dialog untuk pembaca layar). */}
                 <DialogTitle className="text-lg font-bold">Lamar dengan AI</DialogTitle>
+                {/* Deskripsi dialog: perusahaan dan judul posisi, dipotong bila panjang. */}
                 <DialogDescription className="truncate">{company} · {jobTitle}</DialogDescription>
               </div>
             </div>
+            {/* Lencana nama model; hidden di layar kecil, tampil mulai lebar sm. */}
             <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[#F5F5F5] px-2.5 py-1 text-xs font-semibold text-muted-foreground sm:inline-flex">
+              {/* Ikon kilau dan nama model. */}
               <Sparkles className="h-3 w-3" aria-hidden="true" /> {modelName}
             </span>
           </div>
@@ -1038,16 +1079,23 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
         {/* Kuota habis: jelaskan kapan pulih dan apa yang masih bisa dilakukan */}
         {quota && quotaExhausted && (
+          // Kotak peringatan kuota habis; role alert membuatnya dibacakan pembaca layar.
           <div role="alert" className="mx-5 mt-4 rounded-xl border border-[#FDE68A] bg-[#FEF3C7] p-3">
+            {/* Paragraf ikon dan teks. */}
             <p className="flex items-start gap-2 text-sm text-[#92400E]">
+              {/* Ikon peringatan. */}
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {/* Teks penjelasan kuota habis. */}
               <span>
                 Kuota draf bulan ini sudah habis ({quota.used} dari {quota.quota} terpakai). Kuota dihitung per bulan dan akan
                 direset bulan depan. Sementara itu kamu masih bisa melihat lowongan dan memeriksa lamaran yang sudah ada.
               </span>
             </p>
+            {/* Baris tautan: ke daftar lamaran dan ke Persetujuan. */}
             <div className="mt-2 flex flex-wrap gap-2 pl-6">
+              {/* Tautan ke Lamaran Saya; onClick menutup modal. */}
               <Link to="/applications" onClick={onClose} className="inline-flex min-h-11 items-center rounded-lg border-2 border-[#92400E]/40 px-4 text-sm font-semibold text-[#92400E] hover:bg-[#92400E]/10">Lihat lamaranku</Link>
+              {/* Tautan ke halaman Persetujuan; onClick menutup modal. */}
               <Link to="/approvals" onClick={onClose} className="inline-flex min-h-11 items-center rounded-lg border-2 border-[#92400E]/40 px-4 text-sm font-semibold text-[#92400E] hover:bg-[#92400E]/10">Buka Persetujuan</Link>
             </div>
           </div>
@@ -1055,27 +1103,39 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5">
+          {/* Pilih satu dari enam tampilan, dicek berurutan; yang pertama benar menang. */}
           {generating ? (
+            // Cabang 1: sedang membuat draf, tampil spinner dan hitung detik.
             <div className="flex flex-col items-center justify-center py-12 text-center">
               {/* Hanya teks tetap ini yang dibacakan pembaca layar; penghitung detik di bawahnya diam. */}
               <div role="status" aria-live="polite" className="flex flex-col items-center">
+                {/* Spinner besar. */}
                 <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0] mb-3" aria-hidden="true" />
+                {/* Teks tetap yang dibacakan pembaca layar. */}
                 <p className="text-sm text-muted-foreground">
                   {planLabel} sedang menulis lamaranmu...
                 </p>
               </div>
+              {/* Teks kemajuan dengan hitung detik (data-testid untuk tes otomatis). */}
               <p data-testid="draft-progress" className="mt-3 text-sm font-semibold tabular-nums text-[#16150F]">
+                {/* Isi dari draftProgressText (src/lib/draftProgress.ts). */}
                 {draftProgressText(generatingElapsed)}
               </p>
+              {/* Petunjuk layanan lambat: tampil hanya bila draftWaitHint mengembalikan teks. */}
               {draftWaitHint(generatingElapsed) && (
+                // Paragraf petunjuk lambat.
                 <p data-testid="draft-wait-hint" className="mt-1 max-w-sm text-xs text-muted-foreground">
+                  {/* Isi petunjuk. */}
                   {draftWaitHint(generatingElapsed)}
                 </p>
               )}
             </div>
-          ) : error && !application ? (
+          ) : error && !application ? ( // cabang 2: ada galat dan belum ada draf
+            // Wadah kotak galat dan tombol coba lagi.
             <div className="space-y-3">
+              {/* Kotak galat umum. */}
               <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">{error}</div>
+              {/* Tombol Coba lagi: memanggil generate, mati bila canApply false. */}
               <button
                 type="button"
                 onClick={generate}
@@ -1085,28 +1145,39 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 Coba lagi
               </button>
             </div>
-          ) : existing.state === "checking" ? (
+          ) : existing.state === "checking" ? ( // cabang 3: masih mencari draf lama
+            // Penunjuk memeriksa draf lama; role status dibacakan pembaca layar.
             <div className="flex flex-col items-center justify-center py-12" role="status" aria-live="polite">
+              {/* Spinner. */}
               <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0] mb-3" aria-hidden="true" />
+              {/* Teks memeriksa. */}
               <p className="text-sm text-muted-foreground">Memeriksa draf yang sudah ada untuk lowongan ini...</p>
             </div>
-          ) : existing.state === "error" ? (
+          ) : existing.state === "error" ? ( // cabang 4: pencarian draf lama gagal
+            // Wadah galat dan tombol coba lagi.
             <div className="space-y-3">
+              {/* Kotak galat; draf baru diblokir agar kuota tidak terpakai untuk draf kedua. */}
               <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-700">
                 {existing.message} Draf baru belum dibuat, supaya kuota tidak terpakai untuk draf kedua.
               </div>
+              {/* Tombol Coba lagi: memanggil loadExistingDraft. */}
               <button type="button" onClick={loadExistingDraft} className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold">
                 Coba lagi
               </button>
             </div>
-          ) : !application || !aiGenerated ? (
+          ) : !application || !aiGenerated ? ( // cabang 5: belum ada draf, layar awal
             /* Layar sebelum draf dibuat */
             <div className="flex flex-col items-center justify-center py-10 text-center gap-4">
+              {/* Kotak ikon (dekoratif). */}
               <div className="h-14 w-14 rounded-2xl bg-[#0A5BE0]/10 grid place-items-center" aria-hidden="true">
+                {/* Ikon kilau. */}
                 <Sparkles className="h-7 w-7 text-[#0A5BE0]" />
               </div>
+              {/* Kolom judul dan penjelasan. */}
               <div className="max-w-md">
+                {/* Judul layar awal. */}
                 <h3 className="font-bold text-lg">Buat draf lamaran dengan AI</h3>
+                {/* Penjelasan fitur dengan nama posisi dan perusahaan. */}
                 <p className="text-sm text-muted-foreground mt-1">
                   {planLabel} akan menulis surat lamaran yang dioptimalkan untuk sistem seleksi (ATS)
                   dan menganalisis kecocokanmu untuk <b>{jobTitle}</b> di <b>{company}</b>.
@@ -1115,9 +1186,13 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
               {/* Lowongan atau perusahaan yang sudah dilamar: ditampilkan sebelum tombol yang memakai kuota */}
               {(appliedInfo.badges.length > 0 || appliedInfo.warning) && (
+                // Wadah penanda sudah dilamar.
                 <div className="w-full max-w-md text-left">
+                  {/* Komponen lencana sudah dilamar (src/components/AppliedMarkers.tsx); onNavigate menutup modal. */}
                   <AppliedMarkers view={appliedInfo} onNavigate={onClose} />
+                  {/* Alasan tombol dinonaktifkan, bila ada. */}
                   {appliedInfo.applyReason && (
+                    // Paragraf alasan; role alert.
                     <p role="alert" data-testid="apply-disabled-reason" className="mt-2 text-sm text-amber-900">{appliedInfo.applyReason}</p>
                   )}
                 </div>
@@ -1125,81 +1200,115 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
               {/* Profil harus lengkap dulu: kuota tidak dipakai untuk profil kosong */}
               {profileCheck.state === "checking" && (
+                // Penunjuk memeriksa profil.
                 <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                  {/* Spinner dan teks. */}
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memeriksa profilmu...
                 </p>
               )}
+              {/* Profil belum lengkap: tampil daftar kekurangan. */}
               {profileCheck.state === "blocked" && (
+                // Kotak peringatan kuning.
                 <div role="alert" className="w-full max-w-md rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-left">
+                  {/* Judul kotak. */}
                   <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                    {/* Ikon dan teks. */}
                     <UserCog className="h-4 w-4" aria-hidden="true" /> Lengkapi profil dulu
                   </p>
+                  {/* Penjelasan: kuota belum dipakai. */}
                   <p className="mt-1 text-sm text-amber-900">
                     AI memakai profilmu untuk menulis lamaran. Dengan profil yang masih kosong, drafnya akan sia-sia dan kuotamu terbuang. Kuotamu belum dipakai.
                   </p>
+                  {/* Daftar kekurangan. */}
                   <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-amber-900">
+                    {/* Satu li per kekurangan; key memakai teksnya. */}
                     {profileCheck.missing.map((m) => <li key={m}>{m}</li>)}
                   </ul>
+                  {/* Baris tombol. */}
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {/* Tautan ke halaman Profil; menutup modal. */}
                     <Link to="/profile" onClick={onClose} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3]">
+                      {/* Teks tautan dan ikon panah. */}
                       Lengkapi profil <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
+                    {/* Tombol periksa lagi: memanggil checkProfile. */}
                     <button type="button" onClick={checkProfile} className="min-h-11 rounded-xl border-2 border-amber-400 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100">
                       Sudah kulengkapi, periksa lagi
                     </button>
                   </div>
                 </div>
               )}
+              {/* Pemeriksaan profil gagal: tampil galat dan tombol coba lagi. */}
               {profileCheck.state === "error" && (
+                // Kotak galat merah.
                 <div role="alert" className="w-full max-w-md rounded-xl border-2 border-red-200 bg-red-50 p-4 text-left text-sm text-red-700">
+                  {/* Pesan galat. */}
                   <p>{profileCheck.message} Draf belum bisa dibuat sebelum profilmu terperiksa, supaya kuota tidak terbuang.</p>
+                  {/* Tombol Coba lagi: memanggil checkProfile. */}
                   <button type="button" onClick={checkProfile} className="mt-2 min-h-11 rounded-lg bg-red-600 px-4 font-semibold text-white">Coba lagi</button>
                 </div>
               )}
 
+              {/* Baris sisa kuota. */}
               <div className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                {/* Ikon jam. */}
                 <Clock className="h-4 w-4" aria-hidden="true" />
+                {/* Kuota diketahui atau tidak. */}
                 {quota ? (
+                  // Kuota diketahui: tampil sisa dan batas.
                   <>Sisa kuota bulan ini: <b>{quota.remaining}</b> / {quota.quota} draf</>
-                ) : (
+                ) : ( // kuota tidak diketahui
+                  // Pesan kuota belum bisa dimuat.
                   <span role="status">Sisa kuota belum bisa dimuat. Server tetap membatasi kuota saat draf dibuat.</span>
                 )}
               </div>
+              {/* Tombol muat kuota lagi: hanya bila kuota gagal dimuat. */}
               {quotaError && !quota && (
+                // Tombol Muat kuota lagi: memanggil loadQuota.
                 <button type="button" onClick={loadQuota} className="min-h-11 rounded-lg border-2 border-[#999999] px-4 text-sm font-medium hover:border-[#0A5BE0]">
                   Muat kuota lagi
                 </button>
               )}
+              {/* Tombol utama Buat draf dengan AI: memanggil generate; mati bila canApply false. */}
               <button
                 type="button"
                 onClick={generate}
                 disabled={!canApply}
                 className="min-h-12 px-6 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 flex items-center gap-2"
               >
+                {/* Ikon kilau. */}
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
+                {/* Label tombol dipilih berurutan: sudah dilamar, kuota habis, profil belum lengkap, atau teks normal. */}
                 {appliedInfo.applyDisabled
-                  ? appliedInfo.applyLabel
-                  : quotaExhausted
-                    ? "Kuota bulan ini habis"
-                    : !profileOk
-                      ? "Lengkapi profil dulu"
+                  ? appliedInfo.applyLabel // sudah dilamar: label dari appliedInfo
+                  : quotaExhausted // lalu
+                    ? "Kuota bulan ini habis" // kuota habis
+                    : !profileOk // lalu
+                      ? "Lengkapi profil dulu" // profil belum lengkap
                       : "Buat draf dengan AI (pakai 1 kuota)"}
               </button>
             </div>
-          ) : (
+          ) : ( // cabang 6: draf sudah ada, tampil isi draf
+            // Wadah isi draf.
             <div className="space-y-5">
               {/* A draft saved earlier for this job: shown here, not made again. A new one needs a confirmation (1 quota). */}
               {existing.state === "found" && (
+                // Banner draf yang sudah ada.
                 <div role="status" className="rounded-xl border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/5 p-4 text-sm">
+                  {/* Judul banner. */}
                   <p className="font-semibold">Kamu sudah punya draf untuk lowongan ini</p>
+                  {/* Keterangan tanggal dan status draf. */}
                   <p className="mt-1 text-muted-foreground">
                     Dibuat {new Date(application.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })},
                     status {applicationStatusLabel(application.status)}. Draf yang ada ditampilkan di sini dan kuota tidak terpakai.
                   </p>
+                  {/* Petunjuk bila lamaran lama masih aktif (draf baru belum boleh). */}
                   {!canStartNewDraft(application.status) && (
                     <p className="mt-2 text-muted-foreground">{ACTIVE_APPLICATION_HINT}</p>
                   )}
+                  {/* Tombol Buat draf baru: hanya bila boleh dan belum dikonfirmasi. */}
                   {canApply && canStartNewDraft(application.status) && !confirmNewDraft && (
+                    // Tombol Buat draf baru (pakai 1 kuota); onClick membuka konfirmasi.
                     <button
                       type="button"
                       onClick={() => setConfirmNewDraft(true)}
@@ -1208,15 +1317,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                       Buat draf baru (pakai 1 kuota)
                     </button>
                   )}
+                  {/* Kotak konfirmasi draf baru: tampil sesudah tombol di atas ditekan. */}
                   {canApply && canStartNewDraft(application.status) && confirmNewDraft && (
+                    // Kotak peringatan konfirmasi.
                     <div role="alert" className="mt-3 rounded-lg border-2 border-amber-300 bg-amber-50 p-3 text-amber-900">
+                      {/* Pertanyaan konfirmasi. */}
                       <p>
                         Draf baru memakai 1 kuota (sisa {quotaText}). Draf yang lama tetap tersimpan di menu Lamaran. Lanjutkan?
                       </p>
+                      {/* Baris tombol konfirmasi. */}
                       <div className="mt-2 flex flex-wrap gap-2">
+                        {/* Tombol Ya: memanggil generate. */}
                         <button type="button" onClick={generate} className="min-h-11 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white">
                           Ya, buat draf baru
                         </button>
+                        {/* Tombol Batal: menutup konfirmasi. */}
                         <button type="button" onClick={() => setConfirmNewDraft(false)} className="min-h-11 rounded-lg border-2 border-amber-400 px-4 text-sm font-semibold">
                           Batal
                         </button>
@@ -1238,6 +1353,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 }
               />
 
+              {/* Kotak Jalur lamaran: kuning bila hanya bisa manual, biru selain itu. */}
               <div
                 className={`rounded-xl border p-3 text-xs ${
                   channelInfo.manualOnly
@@ -1245,15 +1361,22 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     : "border-[#0A5BE0]/20 bg-[#0A5BE0]/5 text-[#16150F]"
                 }`}
               >
+                {/* Judul kotak dengan label kanal. */}
                 <span className="font-semibold">Jalur lamaran ({channelInfo.badgeLabel}): </span>
+                {/* Alasan pemilihan kanal. */}
                 <span>{channelInfo.reason}</span>
+                {/* Ajakan menyambungkan ekstensi, hanya bila lowongan dikerjakan ekstensi. */}
                 {needsExtension && (
+                  // Fragment pembungkus tanpa elemen HTML.
                   <>
+                    {/* Teks anjuran. */}
                     <p className="mt-1.5 font-semibold text-[#0A5BE0]">
+                      {/* Teks dipilih menurut kasus: portal login atau ATS rawan CAPTCHA. */}
                       {needsLoginExtension
-                        ? "Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan."
+                        ? "Portal ini butuh Ekstensi Browser. Bila kamu mencoba tanpa ekstensi, pilih lowongan berlabel [UJI] di halaman Lowongan." // kasus portal login
                         : "Belum memasang atau menyambungkan ekstensi? Lakukan dulu di bawah ini."}
                     </p>
+                    {/* Tautan Sambungkan ekstensi: ke pengaturan, dengan hash ekstensi (lihat penanda STATUS di bawah). */}
                     {/* STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFromApply.test.ts) | E2E BELUM */}
                     {/* Jalan langsung ke pemasangan ekstensi dari alur Lamar (dulu hanya lewat banner /jobs yang bisa ditutup). */}
                     <Link
@@ -1264,10 +1387,12 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                       data-testid="apply-connect-extension"
                       className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0]/30 bg-white px-3 text-sm font-semibold text-[#0A5BE0] hover:border-[#0A5BE0]"
                     >
+                      {/* Teks tautan dan ikon panah. */}
                       Sambungkan ekstensi <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                     {/* REQ-061: jalan keluar tanpa ekstensi untuk ATS rawan CAPTCHA: buka lowongan dan lamar sendiri di situsnya. */}
                     {!needsLoginExtension && safeExternalHref(jobData?.external_url) && (
+                      // Tautan Buka lowongan di situsnya (tab baru, rel aman).
                       <a
                         href={safeExternalHref(jobData?.external_url) ?? undefined}
                         target="_blank"
@@ -1282,24 +1407,35 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 )}
               </div>
 
+              {/* Kotak galat umum. */}
               {error && (
+                // Kotak galat merah.
                 <div role="alert" className="rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
               )}
 
               {/* Form answers prepared for the approval, low-confidence ones highlighted */}
               {approvalId && preparedAnswers.length > 0 && (
+                // Kotak jawaban formulir yang disiapkan agen.
                 <div className="rounded-xl border-2 border-[#16150F]/10 p-4">
+                  {/* Judul kotak. */}
                   <h4 className="text-sm font-semibold">Jawaban formulir yang disiapkan agen</h4>
+                  {/* Ringkasan jumlah jawaban yang perlu dicek. */}
                   <p className="mt-0.5 mb-3 text-xs text-muted-foreground">
+                    {/* Kalimat ringkasan bergantung hasil countNeedingAttention. */}
                     {countNeedingAttention(preparedAnswers) > 0
-                      ? `${countNeedingAttention(preparedAnswers)} dari ${preparedAnswers.length} perlu dicek. `
+                      ? `${countNeedingAttention(preparedAnswers)} dari ${preparedAnswers.length} perlu dicek. ` // ada jawaban perlu dicek: sebut jumlahnya
                       : "Semua berkeyakinan tinggi. "}
                     Tinjau lengkapnya di halaman Persetujuan sebelum menyetujui.
                   </p>
+                  {/* Daftar jawaban. */}
                   <ul className="space-y-1.5">
+                    {/* Satu li per jawaban; indeks i dipakai sebagai key. */}
                     {preparedAnswers.map((a, i) => {
+                      // Apakah jawaban ini perlu perhatian (keyakinan rendah atau perlu ditinjau).
                       const attention = needsAttention(a);
+                      // Kembalikan satu baris daftar.
                       return (
+                        // Satu baris jawaban; warna oranye bila perlu perhatian.
                         <li
                           key={i}
                           data-confidence={confidenceLevel(a.confidence)}
@@ -1307,21 +1443,31 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                             attention ? "bg-[#D9741A]/10 border border-[#D9741A]/40" : "bg-[#F5F5F5]"
                           }`}
                         >
+                          {/* Kolom kiri: pertanyaan, jawaban, alasan. */}
                           <span className="min-w-0">
+                            {/* Teks pertanyaan formulir. */}
                             <span className="font-medium">{a.question}</span>
+                            {/* Jawaban dan asalnya, dipotong bila panjang. */}
                             <span className="block truncate text-muted-foreground">
+                              {/* Isi jawaban, atau kosong. */}
                               {a.answer.trim() || "(kosong)"}
+                              {/* Asal jawaban (profil, AI, dan sebagainya) bila diketahui. */}
                               {a.source ? ` · ${SOURCE_LABEL[a.source]}` : ""}
                             </span>
+                            {/* Alasan jawaban dari agen, tampil bila ada (lihat penanda STATUS di bawah). */}
                             {/* STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM */}
                             {a.reason && (
                               <span data-testid="answer-reason" className="mt-0.5 block text-muted-foreground">
+                                {/* Isi alasan. */}
                                 {a.reason}
                               </span>
                             )}
                           </span>
+                          {/* Kolom kanan: persen keyakinan dan tingkatnya. */}
                           <span className={`shrink-0 font-mono ${attention ? "font-semibold text-[#B45309]" : "text-muted-foreground"}`}>
+                            {/* Ikon peringatan bila perlu perhatian. */}
                             {attention && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />}
+                            {/* Persen dan label Tinggi, Sedang, atau Rendah. */}
                             {Math.round(a.confidence * 100)}% {LEVEL_LABEL[confidenceLevel(a.confidence)]}
                           </span>
                         </li>
@@ -1332,45 +1478,71 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
               )}
 
               {/* AI Info */}
+              {/* Baris info model dan kuota. */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                {/* Kiri: model. */}
                 <span className="inline-flex items-center gap-1">
+                  {/* Ikon robot. */}
                   <Bot className="h-3 w-3" aria-hidden="true" />
                   Model: {modelName}
                 </span>
+                {/* Kanan: sisa kuota. */}
                 <span className="inline-flex items-center gap-1">
+                  {/* Ikon jam. */}
                   <Clock className="h-3 w-3" aria-hidden="true" />
                   Sisa kuota: {quotaText}
                 </span>
               </div>
 
               {/* AI Scores */}
+              {/* Empat kartu skor dalam grid. */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* Kartu 1: jumlah skill yang disorot AI. */}
                 <div className="rounded-xl bg-[#0A5BE0]/5 border border-[#0A5BE0]/20 p-3 text-center">
+                  {/* Ikon target. */}
                   <Target className="h-5 w-5 mx-auto text-[#0A5BE0] mb-1" aria-hidden="true" />
+                  {/* Angka jumlah skill. */}
                   <div className="text-lg font-bold text-[#0A5BE0]">{shownSkills.length}</div>
+                  {/* Keterangan kartu. */}
                   <div className="text-xs text-muted-foreground">Skill disorot AI</div>
                 </div>
+                {/* Kartu 2: skor kecocokan. */}
                 <div className="rounded-xl bg-[#D2F801]/10 border border-[#D2F801]/30 p-3 text-center">
+                  {/* Ikon kilau. */}
                   <Sparkles className="h-5 w-5 mx-auto text-[#16150F] mb-1" aria-hidden="true" />
+                  {/* Skor persen, atau tanda strip bila tidak ada dasar skor. */}
                   <div className="text-lg font-bold">{matchScore !== null ? `${matchScore}%` : "—"}</div>
+                  {/* Keterangan kartu. */}
                   <div className="text-xs text-muted-foreground">Skor Kecocokan</div>
+                  {/* Teks rincian skill cocok, bila match ada. */}
                   {match && <div className="text-xs text-muted-foreground">{matchCaption(match)}</div>}
                 </div>
+                {/* Kartu 3: model dan paket. */}
                 <div className="rounded-xl bg-purple-50 border border-purple-200 p-3 text-center">
+                  {/* Ikon robot. */}
                   <Bot className="h-5 w-5 mx-auto text-purple-700 mb-1" aria-hidden="true" />
+                  {/* Nama model. */}
                   <div className="text-sm font-bold text-purple-700">{modelName}</div>
+                  {/* Nama paket: Pro atau Free. */}
                   <div className="text-xs text-muted-foreground">{tier === "pro" ? "Paket Pro" : "Paket Free"}</div>
                 </div>
+                {/* Kartu 4: Siap. */}
                 <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-center">
+                  {/* Ikon centang. */}
                   <CheckCircle2 className="h-5 w-5 mx-auto text-green-700 mb-1" aria-hidden="true" />
+                  {/* Teks Siap. */}
                   <div className="text-lg font-bold text-green-700">Siap</div>
+                  {/* Keterangan kartu. */}
                   <div className="text-xs text-muted-foreground">Surat &amp; CV</div>
                 </div>
               </div>
 
               {/* Tabs */}
+              {/* Daftar tab (role tablist untuk pembaca layar). */}
               <div role="tablist" aria-label="Isi draf" className="flex gap-2 overflow-x-auto border-b border-[#E0E0E0]">
+                {/* Gambar satu tombol tab per elemen tabs. */}
                 {tabs.map((tab) => (
+                  // Tombol tab: aria-selected menandai tab aktif; onClick mengganti activeTab.
                   <button
                     key={tab.key}
                     type="button"
@@ -1385,45 +1557,64 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
+                    {/* Ikon tab. */}
                     <tab.icon className="h-4 w-4" aria-hidden="true" />
+                    {/* Teks tab. */}
                     {tab.label}
                   </button>
                 ))}
               </div>
 
               {/* Tab Content */}
+              {/* Area isi tab. */}
               <div className="min-h-[200px]">
+                {/* Tab Surat: tampil hanya bila activeTab sama dengan cover. */}
                 {activeTab === "cover" && (
+                  // Panel surat (role tabpanel).
                   <div role="tabpanel" id="apply-panel-cover" aria-labelledby="apply-tab-cover" className="space-y-3">
+                    {/* Baris judul dan tombol aksi. */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* Judul panel. */}
                       <span className="text-sm font-medium flex items-center gap-1.5">
+                        {/* Ikon robot. */}
                         <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" />
                         Surat lamaran dari AI
                       </span>
+                      {/* Kelompok tombol Sunting dan Tulis ulang. */}
                       <div className="flex gap-2">
+                        {/* Tombol Sunting atau Batal: membalik mode sunting. */}
                         <button
                           type="button"
                           onClick={isEditing ? handleCancelEdit : () => setIsEditing(true)}
                           className="min-h-11 px-3 rounded-lg border border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition flex items-center gap-1"
                         >
+                          {/* Ikon pensil. */}
                           <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {/* Teks tombol bergantung mode. */}
                           {isEditing ? "Batal" : "Sunting"}
                         </button>
+                        {/* Tombol Tulis ulang (gratis): memanggil regenerate; mati saat berjalan. */}
                         <button
                           type="button"
                           onClick={regenerate}
                           disabled={regenerating}
                           className="min-h-11 px-3 rounded-lg bg-[#0A5BE0]/10 text-[#0A5BE0] text-sm font-medium hover:bg-[#0A5BE0]/20 transition flex items-center gap-1 disabled:opacity-60"
                         >
+                          {/* Ikon: spinner saat berjalan, selain itu ikon kilau. */}
                           {regenerating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
                           Tulis ulang (gratis)
                         </button>
                       </div>
                     </div>
+                    {/* Kotak konfirmasi tulis ulang: tampil bila ada editan manual. */}
                     {confirmRewrite && (
+                      // Kotak peringatan konfirmasi.
                       <div role="alert" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-2">
+                        {/* Penjelasan risiko editan tertimpa. */}
                         <p className="font-semibold">Kamu punya editan manual pada surat lamaran. Menulis ulang akan mengganti isi yang belum diajukan.</p>
+                        {/* Baris tombol. */}
                         <div className="flex flex-wrap gap-2">
+                          {/* Tombol Ya: langsung menjalankan performRegenerate. */}
                           <button
                             type="button"
                             onClick={() => { void performRegenerate(); }}
@@ -1432,6 +1623,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                           >
                             Ya, tulis ulang
                           </button>
+                          {/* Tombol Batal: menutup konfirmasi. */}
                           <button
                             type="button"
                             onClick={() => setConfirmRewrite(false)}
@@ -1442,15 +1634,20 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                         </div>
                       </div>
                     )}
+                    {/* Mode sunting atau mode baca. */}
                     {isEditing ? (
+                      // Mode sunting: label, kolom teks, tombol simpan.
                       <div className="space-y-2">
+                        {/* Label tersembunyi (sr-only) untuk kolom teks. */}
                         <label htmlFor="apply-cover-edit" className="sr-only">Isi surat lamaran</label>
+                        {/* Kolom teks: nilai dari editedCoverLetter, onChange memperbarui state. */}
                         <textarea
                           id="apply-cover-edit"
                           value={editedCoverLetter}
                           onChange={(e) => setEditedCoverLetter(e.target.value)}
                           className="w-full h-64 p-4 rounded-xl border-2 border-[#999999] text-base md:text-sm resize-none focus:outline-none focus:border-[#0A5BE0]"
                         />
+                        {/* Tombol Simpan Perubahan: memanggil handleSaveEdit. */}
                         <button
                           type="button"
                           onClick={handleSaveEdit}
@@ -1459,32 +1656,45 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                           Simpan Perubahan
                         </button>
                       </div>
-                    ) : (
+                    ) : ( // mode baca
+                      // Kotak teks surat; whitespace-pre-wrap mempertahankan baris baru.
                       <div className="rounded-xl bg-[#F5F5F5] p-5 text-sm whitespace-pre-wrap leading-relaxed">
+                        {/* Isi surat: hasil editan atau surat dari draf. */}
                         {editedCoverLetter || application.cover_letter}
                       </div>
                     )}
                   </div>
                 )}
 
+                {/* Tab Skill: tampil hanya bila activeTab sama dengan cv. */}
                 {activeTab === "cv" && (
+                  // Panel skill (role tabpanel).
                   <div role="tabpanel" id="apply-panel-cv" aria-labelledby="apply-tab-cv" className="space-y-4">
+                    {/* Kotak abu-abu pembungkus. */}
                     <div className="rounded-xl bg-[#F5F5F5] p-5 space-y-4">
                       {/* optimizedCV.summary diisi Edge Function dengan aiNotes (catatan strategi orang ketiga), jadi tidak
                           ditampilkan di sini sebagai ringkasan profil; teks itu sudah ada di tab Strategi AI. */}
                       <div>
+                        {/* Judul bagian. */}
                         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Skill yang Disorot</h4>
+                        {/* Penjelasan: saran untuk CV, bukan berkas PDF. */}
                         <p className="mb-3 text-xs text-muted-foreground">
                           Ini daftar skill dan kata kunci dari profilmu yang paling cocok dengan lowongan ini, sebagai saran untuk CV. Bukan berkas PDF baru.
                         </p>
+                        {/* Daftar skill. */}
                         <ul className="flex flex-wrap gap-2">
+                          {/* Satu li per skill hasil saring. */}
                           {shownSkills.map((skill, i) => (
+                            // Satu skill berbentuk lencana.
                             <li key={i} className="text-xs bg-[#0A5BE0]/10 text-[#0A5BE0] px-2.5 py-1 rounded-full font-medium">
+                              {/* Teks skill. */}
                               {skill}
                             </li>
                           ))}
                         </ul>
+                        {/* Pesan bila daftar skill kosong. */}
                         {shownSkills.length === 0 && (
+                          // Teks kosong.
                           <p className="text-xs text-muted-foreground">Belum ada skill di profilmu yang cocok dengan lowongan ini.</p>
                         )}
                       </div>
@@ -1492,30 +1702,46 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                   </div>
                 )}
 
+                {/* Tab Strategi: tampil hanya bila activeTab sama dengan strategy. */}
                 {activeTab === "strategy" && (
+                  // Panel strategi (role tabpanel).
                   <div role="tabpanel" id="apply-panel-strategy" aria-labelledby="apply-tab-strategy" className="space-y-3">
+                    {/* Info model yang menulis draf, bila diketahui. */}
                     {formatModelUsed(modelUsed) && (
+                      // Paragraf info model.
                       <p className="text-xs text-muted-foreground">
                         Model yang menulis draf: <b>{formatModelUsed(modelUsed)}</b> ({planLabel})
                       </p>
                     )}
+                    {/* Kotak catatan strategi. */}
                     <div className="rounded-xl bg-[#F5F5F5] p-5">
+                      {/* Catatan AI apa adanya (pre menjaga format), atau tanda strip bila kosong. */}
                       <pre className="text-sm whitespace-pre-wrap leading-relaxed font-sans">{aiGenerated.aiNotes || "—"}</pre>
                     </div>
+                    {/* Kotak skill kurang: tampil bila model melaporkan daftarnya (bukan null). */}
                     {shownSkillGaps !== null && (
+                      // Kotak kuning.
                       <div className="rounded-xl border-2 border-[#FDE68A] bg-[#FFFBEB] p-4">
+                        {/* Judul kotak. */}
                         <p className="text-xs font-semibold text-[#92400E] flex items-center gap-1.5">
+                          {/* Ikon dan teks. */}
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Skill yang diminta lowongan tetapi belum ada di profilmu
                         </p>
+                        {/* Daftar ada isi atau kosong. */}
                         {shownSkillGaps.length > 0 ? (
+                          // Daftar skill kurang.
                           <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Kesenjangan skill">
+                            {/* Satu li per skill kurang. */}
                             {shownSkillGaps.map((g) => (
+                              // Satu skill kurang berbentuk lencana.
                               <li key={g} className="text-xs bg-white border border-[#FCD34D] text-[#92400E] px-2 py-0.5 rounded-full">{g}</li>
                             ))}
                           </ul>
-                        ) : (
+                        ) : ( // daftar kosong
+                          // Teks bahwa model tidak melaporkan kekurangan.
                           <p className="mt-1 text-xs text-[#92400E]">Model tidak melaporkan kesenjangan skill.</p>
                         )}
+                        {/* Catatan bahwa ini perkiraan model bahasa. */}
                         <p className="mt-2 text-xs text-[#92400E]/90">Perkiraan model bahasa, bukan hasil pengukuran. Tambahkan skill yang benar-benar kamu kuasai di halaman Profil.</p>
                       </div>
                     )}
@@ -1527,37 +1753,53 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
         </div>
 
         {/* Footer Actions */}
+        {/* Footer aksi: garis atas dan jarak antarelemen. */}
         <div className="p-5 border-t border-[#E0E0E0] space-y-3">
+          {/* Galat umum di footer, hanya bila sudah ada draf. */}
           {error && application && (
+            // Kotak galat merah.
             <div role="alert" className="rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {/* Baris ikon dan pesan. */}
               <p className="flex items-start gap-2">
+                {/* Ikon peringatan. */}
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {/* Pesan galat. */}
                 <span>{error}</span>
               </p>
             </div>
           )}
+          {/* Galat pengajuan persetujuan, tepat di atas tombolnya. */}
           {approvalError && (
+            // Kotak galat; id dipakai aria-describedby pada tombol ajukan.
             <div role="alert" id="apply-approval-error" className="rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {/* Baris ikon dan pesan. */}
               <p className="flex items-start gap-2">
+                {/* Ikon peringatan. */}
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {/* Pesan galat pengajuan. */}
                 <span>{approvalError}</span>
               </p>
             </div>
           )}
+          {/* Catatan khusus status ready: agen sudah pernah mengisi formulir. */}
           {editable && !approvalId && application?.status === "ready" && (
             // Status ready ditulis worker sesudah mengisi formulir tanpa menekan tombol kirim.
             <p className="text-sm text-muted-foreground">
               Agen sudah pernah mengisi formulir ini tanpa mengirim. Mengajukan lagi membuat agen mengisi ulang.
             </p>
           )}
+          {/* Baris tombol footer. */}
           <div className="flex flex-wrap items-center gap-3">
+            {/* Tombol Tutup: memanggil onClose; label bergantung ada draf atau tidak. */}
             <button
               type="button"
               onClick={onClose}
               className="min-h-11 px-5 rounded-xl border-2 border-[#999999] text-sm font-medium hover:border-[#0A5BE0] transition"
             >
+              {/* Teks tombol. */}
               {application ? "Tutup (draf tersimpan)" : "Tutup"}
             </button>
+            {/* Pilih antara tautan Periksa sekarang dan tombol ajukan. */}
             {approvalId ? (
               // STATUS REQ-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewDeepLink.test.ts, e2e approvals-deeplink.spec) | E2E BELUM
               // Langsung membuka layar periksa draf ini di Persetujuan (bukan hanya halaman daftarnya).
@@ -1567,11 +1809,14 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 onClick={onClose}
                 className="flex-1 min-h-11 rounded-xl bg-[#16150F] text-white text-sm font-semibold hover:-translate-y-0.5 hover:shadow-lg transition flex items-center justify-center gap-2"
               >
+                {/* Ikon perisai. */}
                 <ShieldCheck className="h-4 w-4 text-[#D2F801]" aria-hidden="true" />
                 Periksa sekarang
+                {/* Ikon panah. */}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-            ) : editable && (
+            ) : editable && ( // belum diajukan dan draf masih bisa diajukan
+              // Tombol Ajukan ke Persetujuan: memanggil handleRequestApproval; mati saat requesting; aria-describedby menunjuk ke kotak galat bila ada.
               <button
                 type="button"
                 onClick={handleRequestApproval}
@@ -1579,21 +1824,29 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                 aria-describedby={approvalError ? "apply-approval-error" : undefined}
                 className="flex-1 min-h-11 rounded-xl bg-[#16150F] text-white text-sm font-semibold hover:-translate-y-0.5 hover:shadow-lg transition disabled:opacity-60 disabled:hover:translate-y-0 flex items-center justify-center gap-2"
               >
+                {/* Ikon: spinner saat mengajukan, selain itu perisai. */}
                 {requesting ? (
+                  // Spinner.
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
+                ) : ( // tidak sedang mengajukan
+                  // Ikon perisai.
                   <ShieldCheck className="h-4 w-4 text-[#D2F801]" aria-hidden="true" />
                 )}
+                {/* Label dipilih berurutan: Mengajukan, Coba ajukan lagi, Ajukan lagi, atau Ajukan. */}
                 {requesting ? "Mengajukan..." : approvalError ? "Coba ajukan lagi" : application?.status === "ready" ? "Ajukan lagi ke Persetujuan" : "Ajukan ke Persetujuan"}
               </button>
             )}
           </div>
+          {/* Teks bantu di bawah tombol, hanya bila draf bisa diajukan. */}
           {editable && (
+            // Paragraf teks bantu.
             <p id="apply-fill-hint" className="text-xs text-muted-foreground">
+              {/* Penjelasan tombol Ajukan ke Persetujuan. */}
               <strong className="font-semibold text-foreground">Ajukan ke Persetujuan</strong> untuk tinjau &amp; kirim lewat halaman Persetujuan.
               {/* Satu aksi utama di footer (ON-12, catatan 41). Uji isi tanpa kirim tetap ada sebagai tautan kecil. */}
               {jobData?.external_url && !channelInfo.manualOnly && !needsExtension && (
                 <> Tombol{" "}
+                  {/* Tombol kecil Isi Formulir Saja: memanggil handleAutoApply; mati saat mengantre. */}
                   <button
                     type="button"
                     onClick={handleAutoApply}
@@ -1601,6 +1854,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
                     title="Agen membuka formulir lowongan dan mengisinya, lalu berhenti sebelum tombol kirim."
                     className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#0A5BE0] underline underline-offset-2 disabled:opacity-60"
                   >
+                    {/* Spinner kecil saat mengantre. */}
                     {enqueuing && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
                     Isi Formulir Saja
                   </button>{" "}
