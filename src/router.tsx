@@ -44,14 +44,14 @@ import { routeTree } from "./routeTree.gen";
  * Kalau diubah: tidak berdampak pada aplikasi selama tidak ada yang memanggil fungsi ini.
  */
 export const getRouter = () => {
-  const router = createRouter({
-    routeTree,
-    context: {},
-    scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
-    defaultErrorComponent: DefaultErrorComponent,
-    defaultNotFoundComponent: DefaultNotFoundComponent,
+  const router = createRouter({ // createRouter membuat objek router TanStack dari pohon rute; dipanggil sekali per getRouter
+    routeTree, // pohon rute hasil generate otomatis dari folder src/routes (mirip file routes/web.php versi otomatis)
+    context: {}, // konteks kosong untuk semua rute (belum ada data bersama)
+    scrollRestoration: true, // ingat posisi gulir saat pengguna kembali ke halaman sebelumnya
+    defaultPreloadStaleTime: 0, // data pramuat dianggap basi seketika, jadi selalu diambil ulang saat dibutuhkan
+    defaultErrorComponent: DefaultErrorComponent, // layar galat berbahasa Indonesia untuk error tak terduga di halaman
+    defaultNotFoundComponent: DefaultNotFoundComponent, // layar 404 berbahasa Indonesia untuk alamat yang tidak cocok dengan rute
   });
 
-  return router;
+  return router; // kembalikan router ke pemanggil
 };

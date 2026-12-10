@@ -105,15 +105,15 @@ import { enqueueEmailApply } from "@/services/emailApplyService";
 //  - type ApprovalLike, EmailQueueRow : hanya tipe TypeScript (hilang saat build, tidak ada di JavaScript akhir).
 // Kata kunci `type` di dalam kurung kurawal berarti "impor tipe saja".
 import {
-  EMAIL_APPLY_EXPLANATION,
-  EMAIL_CV_RETRY_HINT,
-  EMAIL_CV_RETRY_LABEL,
-  canRetryWithCv,
-  describeQueueError,
-  getEmailApplyState,
-  isCvAttachmentFailure,
-  type ApprovalLike,
-  type EmailQueueRow,
+  EMAIL_APPLY_EXPLANATION, // teks penjelasan cara kerja kirim lewat email
+  EMAIL_CV_RETRY_HINT, // petunjuk bila unduhan CV gagal
+  EMAIL_CV_RETRY_LABEL, // label tombol coba lagi dengan CV
+  canRetryWithCv, // apakah boleh mengulang dengan CV
+  describeQueueError, // galat antrean menjadi pesan Indonesia
+  getEmailApplyState, // menghitung keadaan panel: terlihat, aktif, diblokir, pesan, galat email
+  isCvAttachmentFailure, // apakah kegagalan terakhir karena CV tidak bisa diunduh
+  type ApprovalLike, // tipe bentuk minimal persetujuan
+  type EmailQueueRow, // tipe baris antrean email
 } from "@/lib/emailApply";
 // Dari src/lib/emailAttachments.ts: tipe rencana lampiran (AttachmentPlan), tipe lampiran yang tercatat terkirim
 // (SentAttachments), dan dua fungsi yang mengubahnya menjadi kalimat ("CV (CV-Budi.pdf), Cover letter (PDF)").
@@ -134,12 +134,12 @@ import { describeNotAttached, describeSentAttachments, type AttachmentPlan, type
  *  - testMode, plan, sent, agentBlockedReason, onQueued : dijelaskan pada komentarnya masing-masing di bawah.
  */
 interface Props {
-  approval: ApprovalLike & { job_title?: string; company?: string };
-  gmailConnected: boolean | null;
-  gmailEmail: string | null;
-  used: boolean;
-  job?: EmailQueueRow | null;
-  suggestions?: string[];
+  approval: ApprovalLike & { job_title?: string; company?: string }; // persetujuan yang akan dikirim lewat email
+  gmailConnected: boolean | null; // status koneksi Gmail (true, false, atau null = tidak diketahui)
+  gmailEmail: string | null; // alamat Gmail pengirim
+  used: boolean; // true bila persetujuan ini sudah dikirim lewat email
+  job?: EmailQueueRow | null; // tugas email di antrean (bila ada)
+  suggestions?: string[]; // saran alamat email dari deskripsi lowongan
   /** Email terakhir selesai tanpa terkirim karena mode uji (log skipped): tampil "Belum dikirim (mode uji)". */
   testMode?: boolean;
   /** Lampiran yang akan dikirim (pratinjau). Tidak ada: profil atau lowongan tidak terbaca, daftar tidak ditampilkan. */
@@ -184,29 +184,32 @@ interface Props {
  * (see getEmailApplyState). It shows the exact letter that will be sent, asks for the recruiter address,
  * and asks once more before it enqueues an email_apply job; the backend and worker enforce the rest.
  */
+// KONSEP: ini opsi lain di luar jalur utama. Untuk lowongan yang meminta lamaran dikirim ke email rekruter, pengguna mengisi alamat, mengonfirmasi, lalu enqueueEmailApply memasukkan tugas email_apply ke antrean lewat backend (POST /api/automation/queue). Worker mengirim email lewat Gmail pengguna (OAuth) dengan surat yang SUDAH disetujui dan lampiran CV. Tidak ada email terkirim sebelum persetujuan dan konfirmasi dua langkah di panel ini.
+// Contoh: alamat "hrd@perusahaan.com", Gmail terhubung, CV ada. Klik "Kirim lewat Email" lalu "Ya, masukkan ke antrean": toast "Email masuk antrean" dan onQueued() memuat ulang kartu. Bila CV tidak ada: pengguna wajib mencentang "tanpa CV" dulu. Bila unduhan CV gagal: tombol coba lagi dengan CV tersedia.
+// Bila gagal: ApiError (400 alamat tidak valid, 401, 409 sudah diantre, 429, dst.) ditampilkan lewat describeQueueError dan konfirmasi ditutup. Kalau diubah: bila state.enabled diabaikan, panel bisa mengantrekan email ketika Gmail belum terhubung.
 export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, used, job, suggestions = [], testMode = false, plan = null, sent = null, agentBlockedReason = null, onQueued }: Props) {
   // `user` = pengguna login (atau null). Dipakai hanya untuk memutuskan menampilkan tombol "Hubungkan Gmail" (butuh user.id).
-  const { user } = useAuth();
+  const { user } = useAuth(); // pengguna yang login (konteks Auth)
   // Awalan ID unik untuk instance panel ini; dipakai membentuk id input, id label (htmlFor), dan id <datalist>.
-  const uid = useId();
+  const uid = useId(); // id unik untuk label dan input
   // ---- State lokal panel. Bentuk: const [nilai, setNilai] = useState(nilaiAwal). ----
   // open          : panel terbuka (tampil isi) atau tertutup (hanya kepala). Awal: tertutup.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // true bila panel dibuka
   // email         : alamat rekruter yang sedang diketik pengguna (tidak diisi otomatis, saran hanya lewat tombol).
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(""); // alamat email tujuan yang diketik
   // confirming    : true = kotak konfirmasi "Masukkan ke antrean" sedang tampil (langkah kedua); false = tombol awal.
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(false); // true bila kotak konfirmasi tampil
   // confirmNoCv   : pengguna sudah mencentang "Saya sadar lamaran ini akan dikirim tanpa CV".
-  const [confirmNoCv, setConfirmNoCv] = useState(false);
+  const [confirmNoCv, setConfirmNoCv] = useState(false); // true bila pengguna mencentang "kirim tanpa CV"
   // sending       : permintaan ke backend sedang berjalan (menonaktifkan tombol, menampilkan spinner).
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(false); // true saat tugas sedang diantrekan
   // retrying      : permintaan yang berjalan adalah "Coba kirim ulang (tetap wajib CV)"; hanya untuk menentukan
   //                 tombol mana yang menampilkan spinner.
-  const [retrying, setRetrying] = useState(false);
+  const [retrying, setRetrying] = useState(false); // true saat ulang dengan CV berjalan
   // connectingGmail : permintaan memulai OAuth Gmail sedang berjalan.
-  const [connectingGmail, setConnectingGmail] = useState(false);
+  const [connectingGmail, setConnectingGmail] = useState(false); // true saat membuka OAuth Gmail
   // error         : pesan galat terakhir untuk pengguna ("" = tidak ada galat, kotak merahnya tidak digambar).
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // pesan galat umum panel
 
   /**
    * Membuka (`true`) atau menutup (`false`) kotak konfirmasi, SELALU sambil mereset centang "tanpa CV".
@@ -219,6 +222,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    * Kalau diubah: bila baris setConfirmNoCv(false) dihapus, centang "tanpa CV" bisa tetap menyala pada
    * konfirmasi berikutnya sehingga email bisa terkirim tanpa CV tanpa persetujuan baru dari pengguna.
    */
+  // Menutup atau membuka kotak konfirmasi sekaligus mereset centang "tanpa CV", supaya persetujuan tanpa CV tidak terbawa ke konfirmasi berikutnya.
   const changeConfirmation = (next: boolean) => {
     setConfirmNoCv(false);
     setConfirming(next);
@@ -239,18 +243,18 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    * Kalau diubah: bila `finally` dihapus, tombol bisa tersangkut "Membuka..." setelah galat.
    */
   const handleConnectGmail = async () => {
-    setConnectingGmail(true);
-    setError("");
-    try {
+    setConnectingGmail(true); // tandai sedang menyambung
+    setError(""); // hapus galat lama
+    try { // OAuth bisa gagal
       // `await` = tunggu Promise (hasil panggilan jaringan) selesai tanpa membekukan layar. Hasilnya string URL (bisa kosong).
       const url = await automationApi.startGmailOAuth();
       // Hanya berpindah bila URL tidak kosong. `assign` menaruh halaman baru di riwayat browser (tombol Back tetap berfungsi).
       if (url) window.location.assign(url);
     // `e: any` = tipe galat dilonggarkan karena JavaScript boleh melempar apa saja; describeApiError menerima `unknown`.
     } catch (e: any) {
-      setError(describeApiError(e, "Koneksi Gmail belum bisa dimulai. Periksa koneksi internetmu lalu coba Hubungkan Gmail lagi. Draf dan persetujuanmu tidak hilang."));
+      setError(describeApiError(e, "Koneksi Gmail belum bisa dimulai. Periksa koneksi internetmu lalu coba Hubungkan Gmail lagi. Draf dan persetujuanmu tidak hilang.")); // tampilkan pesan Indonesia; draf dan persetujuan tidak hilang
     } finally {
-      setConnectingGmail(false);
+      setConnectingGmail(false); // lepas penanda
     }
   };
 
@@ -263,10 +267,10 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
   //   emailError : galat khusus untuk kolom email (hanya bila pengguna sudah mengetik sesuatu).
   // Fungsi ini dipanggil tiap render; `email` yang diketik ikut masuk (applyEmail) sehingga status tombol
   // berubah seiring pengguna mengetik.
-  const state = getEmailApplyState(approval, { used, job, gmailConnected, applyEmail: email, agentBlockedReason });
+  const state = getEmailApplyState(approval, { used, job, gmailConnected, applyEmail: email, agentBlockedReason }); // keadaan panel dihitung dari persetujuan, status antrean, Gmail, dan alamat yang diketik
   // Return dini: mengembalikan null = komponen tidak menggambar apa pun. Semua hook (useAuth, useId, useState)
   // sudah dipanggil di atas, jadi aturan hook terpenuhi. Hook baru jangan ditaruh di bawah baris ini.
-  if (!state.visible) return null;
+  if (!state.visible) return null; // bila tidak relevan (mis. sudah selesai) panel tidak ditampilkan
 
   // hasApprovalCv : persetujuan memiliki tautan CV (resume_url) yang tidak kosong. `typeof ... === "string"` dulu
   // karena nilainya bisa null/undefined; baru .trim() aman dipanggil.
@@ -293,14 +297,14 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
   const expires = approval.expires_at ? new Date(approval.expires_at) : null;
   // toLocaleString("id-ID", {...}) memformat tanggal gaya Indonesia: tanggal angka, bulan singkat, jam dan menit 2 digit.
   const expiresLabel = expires && Number.isFinite(expires.getTime())
-    ? expires.toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : "";
+    ? expires.toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) // format tanggal Indonesia: tanggal, bulan singkat, jam, menit
+    : ""; // bila tanggal tidak sah, kosong
 
   // ---- Ringkasan lampiran yang SUDAH terkirim (dari log worker), hanya bila persetujuan sudah dipakai ----
   // sentText    : "CV (...), Cover letter (PDF)" bila ada yang terlampir.
   // notSentText : daftar yang direncanakan tetapi tidak terlampir (mis. dilepas karena melewati batas 20 MB).
   const sentText = used && sent && sent.attached.length > 0 ? describeSentAttachments(sent) : "";
-  const notSentText = used && sent ? describeNotAttached(sent) : "";
+  const notSentText = used && sent ? describeNotAttached(sent) : ""; // teks lampiran yang tidak terkirim, hanya bila sudah terkirim
 
   /**
    * Inti pengiriman: memasukkan tugas email_apply ke antrean lewat backend.
@@ -321,21 +325,23 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    * Kalau diubah: bila changeConfirmation(false) di `catch` dihapus, kotak konfirmasi tetap terbuka dan pesan galat
    * tertutup di bawah tombol; bila onQueued dihapus, kartu tidak berubah menjadi "dalam antrean" sampai halaman memuat ulang data.
    */
+  // KONSEP: memasukkan tugas email_apply ke antrean lewat enqueueEmailApply (src/services/emailApplyService.ts). Parameter options { allowWithoutCv: true } hanya dikirim bila pengguna sudah menyatakan setuju tanpa CV; isRetry hanya menandai tombol mana yang memutar spinner.
+  // Bila gagal: pesan dari describeQueueError, konfirmasi ditutup, tugas tidak diantre. Kalau diubah: bila finally dihapus, tombol tetap mati setelah galat.
   const enqueue = async (options: { allowWithoutCv: true } | undefined, isRetry: boolean) => {
-    setSending(true);
-    setRetrying(isRetry);
-    setError("");
-    try {
-      await enqueueEmailApply(approval, email, options);
-      toast.success("Email masuk antrean. Agen akan memprosesnya.");
-      changeConfirmation(false);
-      onQueued(approval.id);
+    setSending(true); // tandai sedang mengantre
+    setRetrying(isRetry); // tandai apakah ini ulang dengan CV
+    setError(""); // hapus galat lama
+    try { // antrean bisa gagal
+      await enqueueEmailApply(approval, email, options); // POST ke backend; await menunggu hasil
+      toast.success("Email masuk antrean. Agen akan memprosesnya."); // beri tahu pengguna
+      changeConfirmation(false); // tutup konfirmasi
+      onQueued(approval.id); // beri tahu induk agar memuat ulang kartu
     } catch (err) {
-      setError(describeQueueError(err));
-      changeConfirmation(false);
+      setError(describeQueueError(err)); // tampilkan pesan Indonesia
+      changeConfirmation(false); // tutup konfirmasi
     } finally {
-      setSending(false);
-      setRetrying(false);
+      setSending(false); // lepas penanda mengantre
+      setRetrying(false); // lepas penanda ulang
     }
   };
 
@@ -350,8 +356,8 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    * allow_without_cv meski CV sebenarnya ada, bila centang sempat menyala.
    */
   const submit = async () => {
-    if (missingCv && !confirmNoCv) return;
-    await enqueue(missingCv && confirmNoCv ? { allowWithoutCv: true } : undefined, false);
+    if (missingCv && !confirmNoCv) return; // tanpa CV dan belum ada centang: berhenti
+    await enqueue(missingCv && confirmNoCv ? { allowWithoutCv: true } : undefined, false); // bila tanpa CV dan sudah dicentang kirim dengan allowWithoutCv, selain itu opsi kosong
   };
 
   /**
@@ -361,8 +367,8 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
    */
   // Tanpa allowWithoutCv: bila CV masih gagal diunduh, server atau worker menolak dan email tidak terkirim.
   const retryKeepingCv = async () => {
-    if (!retryWithCv || !state.enabled) return;
-    await enqueue(undefined, true);
+    if (!retryWithCv || !state.enabled) return; // hanya bila memang boleh mengulang dengan CV
+    await enqueue(undefined, true); // antre ulang tanpa melonggarkan syarat CV
   };
 
   // ---- Struktur JSX di bawah (JSX = HTML di dalam JavaScript; padanan Blade template). ----
@@ -387,79 +393,113 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
   // Kelas seperti "px-3 py-2 rounded-lg" adalah utilitas Tailwind CSS (gaya langsung di class, bukan file CSS terpisah).
   return (
     <div className="mt-3 rounded-xl border-2 border-black/[8%] bg-black/[2%]">
+      {/* Tombol pembuka panel (ikon, judul, penanda, panah); onClick membalik open; aria-expanded memberi tahu pembaca layar. */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"
       >
+        {/* Teks judul tombol dan penanda status. */}
         <span className="inline-flex flex-wrap items-center gap-2 text-xs font-semibold">
+          {/* Ikon surat dan judul opsi. */}
           <Mail className="h-4 w-4 text-[#0A5BE0]" /> Opsi lain: Kirim lewat Email
+          {/* Penjelasan untuk lowongan yang meminta lamaran ke email. */}
           <span className="font-normal text-muted-foreground">(untuk lowongan yang meminta lamaran ke email rekruter)</span>
+          {/* Penanda "sudah dipakai" bila email sudah terkirim. */}
           {state.block === "used" && <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-700">sudah dipakai</span>}
+          {/* Penanda "dalam antrean" bila tugas email menunggu. */}
           {(state.block === "queued") && <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">dalam antrean</span>}
+          {/* Penanda mode uji (kirim sungguhan dimatikan), tidak tampil bila sudah dipakai. */}
           {testMode && state.block !== "used" && (
             <span data-testid="email-test-mode" className="text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{EMAIL_TEST_MODE_LABEL}</span>
           )}
         </span>
+        {/* Panah naik atau turun sesuai open. */}
         {open ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
       </button>
 
+      {/* Ringkasan lampiran yang terkirim, hanya bila ada. */}
       {sentText && (
         <p data-testid="email-sent-attachments" className="px-3 pb-2.5 -mt-1 text-xs text-muted-foreground flex gap-1.5">
+          {/* Ikon klip. */}
           <Paperclip className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+          {/* Teks lampiran terkirim dan tidak terlampir. */}
           <span>
             Terkirim dengan lampiran: {sentText}.
+            {/* Daftar yang tidak terlampir, hanya bila ada. */}
             {notSentText && <> Tidak terlampir: {notSentText}.</>}
           </span>
         </p>
       )}
 
+      {/* Isi panel, hanya saat dibuka. */}
       {open && (
         <div className="px-3 pb-3 space-y-3 border-t-2 border-black/[6%] pt-3">
+          {/* Penjelasan cara kerja kirim lewat email. */}
           <p className="text-xs text-muted-foreground leading-relaxed flex gap-1.5">
+            {/* Ikon perisai. */}
             <ShieldCheck className="h-3.5 w-3.5 mt-0.5 shrink-0 text-[#0A5BE0]" />
+            {/* Teks penjelasan dan batas waktu persetujuan. */}
             <span>
+              {/* Penjelasan standar. */}
               {EMAIL_APPLY_EXPLANATION}
+              {/* Batas waktu persetujuan, hanya bila ada. */}
               {expiresLabel && <> Persetujuan ini berlaku sampai {expiresLabel}.</>}
             </span>
           </p>
 
+          {/* Petunjuk mode uji, hanya bila aktif dan belum dipakai. */}
           {testMode && state.block !== "used" && (
             <p role="status" className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">{EMAIL_TEST_MODE_HINT}</p>
           )}
 
+          {/* Pratinjau isi email (surat yang disetujui), bisa dilipat. */}
           <details className="rounded-lg border-2 border-black/[8%] bg-white">
+            {/* Judul lipatan. */}
             <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium">Isi email (surat yang kamu setujui)</summary>
+            {/* Isi surat apa adanya (pre mempertahankan baris baru). */}
             <pre className="px-3 pb-3 pt-1 text-xs whitespace-pre-wrap font-sans text-muted-foreground max-h-60 overflow-auto">{approval.cover_letter}</pre>
           </details>
 
+          {/* Rencana lampiran, hanya bila ada dan email belum dipakai. */}
           {plan && !used && (
             <div data-testid="email-attachments" className="rounded-lg border-2 border-black/[8%] bg-white p-3 space-y-2">
+              {/* Judul rencana lampiran. */}
               <p className="text-xs font-semibold flex items-center gap-1.5"><Paperclip className="h-3.5 w-3.5 text-[#0A5BE0]" /> Lampiran yang akan dikirim</p>
+              {/* Daftar lampiran yang akan dikirim. */}
               <ul className="space-y-1 text-xs">
+                {/* Satu butir per lampiran. */}
                 {plan.items.map((item) => (
                   <li key={item.kind} data-testid={`email-attachment-${item.kind}`} className="break-all">{item.label}</li>
                 ))}
               </ul>
+              {/* Peringatan lampiran (mis. CV belum diunggah). */}
               {plan.warnings.map((w) => (
                 <p key={w.code + w.kind} role="status" data-testid={`email-attachment-warning-${w.code}`} className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">
+                  {/* Isi peringatan. */}
                   {w.message}{" "}
+                  {/* Tautan ke Profil, kecuali bila peringatan tentang CV pada persetujuan. */}
                   {w.code === "cv_not_on_approval" ? null : (
                     <Link to="/profile" className="font-semibold underline underline-offset-2">
+                      {/* Teks tautan sesuai jenis peringatan. */}
                       {w.code === "no_cv" ? "Unggah CV di Profil" : "Buka Profil"}
                     </Link>
                   )}
                 </p>
               ))}
+              {/* Catatan batas total lampiran. */}
               <p className="text-xs text-muted-foreground">Total lampiran dibatasi 20 MB. Bila lebih, dokumen opsional dilepas lebih dulu, lalu PDF surat; CV tidak pernah dilepas.</p>
             </div>
           )}
 
+          {/* Kolom alamat email rekruter. */}
           <div>
+            {/* Label kolom. */}
             <label htmlFor={`${uid}-to`} className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
               Email rekruter (tujuan)
             </label>
+            {/* Input email: controlled input (value dari state email); onChange menyimpan ketikan, menutup konfirmasi, dan menghapus galat; list menghubungkan ke daftar saran. */}
             <input
               id={`${uid}-to`}
               type="email"
@@ -472,24 +512,33 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               list={suggestions.length > 0 ? `${uid}-sugg` : undefined}
               className="mt-1 w-full h-10 rounded-lg bg-white border-2 border-black/[10%] px-3 text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"
             />
+            {/* Saran alamat dari lowongan, hanya bila ada. */}
             {suggestions.length > 0 && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                {/* Keterangan saran. */}
                 <span>Ditemukan di lowongan:</span>
+                {/* Satu tombol per saran; klik mengisi alamat. */}
                 {suggestions.map((s) => (
                   <button key={s} type="button" onClick={() => { setEmail(s); changeConfirmation(false); setError(""); }} className="px-2 py-0.5 rounded-md border-2 border-black/[8%] bg-white hover:border-[#0A5BE0]/40 hover:text-[#0A5BE0]">{s}</button>
                 ))}
+                {/* Daftar saran untuk input (datalist). */}
                 <datalist id={`${uid}-sugg`}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
               </div>
             )}
+            {/* Galat alamat email, hanya bila ada. */}
             {state.emailError && <p className="mt-1 text-xs text-red-600 flex items-center gap-1" role="alert"><AlertCircle className="h-3 w-3 shrink-0" /> {state.emailError}</p>}
           </div>
 
+          {/* Status koneksi Gmail. */}
           <p className="text-xs flex items-center gap-1.5">
+            {/* Tiga keadaan: terhubung, belum terhubung, atau tidak diketahui. */}
             {gmailConnected === true ? (
               <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-3.5 w-3.5" /> Gmail terhubung</span>
             ) : gmailConnected === false ? (
               <>
+                {/* Tulisan Gmail belum terhubung. */}
                 <span className="inline-flex items-center gap-1 text-amber-800"><AlertCircle className="h-3.5 w-3.5" /> Gmail belum terhubung.</span>
+                {/* Tombol Hubungkan Gmail, hanya bila pengguna login. */}
                 {user?.id && (
                   <button
                     type="button"
@@ -497,6 +546,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                     disabled={connectingGmail}
                     className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] hover:underline disabled:opacity-60"
                   >
+                    {/* Teks tombol sesuai keadaan. */}
                     {connectingGmail ? "Membuka..." : "Hubungkan Gmail"}
                   </button>
                 )}
@@ -506,28 +556,35 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
             )}
           </p>
 
+          {/* Pesan keadaan panel (mis. alasan tombol mati), hanya bila ada dan tidak bentrok dengan galat alamat. */}
           {state.message && !state.emailError && (
             <p className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2" role="status">{state.message}</p>
           )}
+          {/* Galat panel, hanya bila ada. */}
           {error && <p className="text-xs text-red-600 bg-red-50 border-2 border-red-100 rounded-lg p-2" role="alert">{error}</p>}
 
+          {/* Bila confirming tampil kotak konfirmasi; selain itu tombol Kirim lewat Email. */}
           {confirming ? (
             <div className="rounded-lg border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/[4%] p-3 space-y-2">
+              {/* Ringkasan yang akan dikirim. */}
               <p className="text-xs leading-relaxed">
                 Masukkan ke antrean: surat yang disetujui akan dikirim apa adanya ke <b className="break-all">{email.trim()}</b> untuk lowongan
                 {" "}<b>{approval.job_title ?? "ini"}</b>{approval.company ? <> di <b>{approval.company}</b></> : null}. Email yang sudah terkirim tidak bisa ditarik kembali.
               </p>
+              {/* Pengirim email (akun Gmail). */}
               <p data-testid="email-confirm-sender" className="text-xs leading-relaxed">
                 <b>Pengirim:</b> {gmailEmail
                   ? <b className="break-all">{gmailEmail}</b>
                   : <>akun Gmail yang terhubung (sambungkan ulang Gmail di Pengaturan agar alamat pengirim tampil di sini)</>}.
               </p>
+              {/* Ringkasan lampiran, hanya bila ada rencana. */}
               {plan && (
                 <p data-testid="email-confirm-attachments" className="text-xs leading-relaxed">
                   <b>Lampiran:</b> {plan.items.length > 0 ? plan.items.map((i) => i.label).join(", ") : "tidak ada"}
                   {plan.noCv ? <> (tanpa CV)</> : null}.
                 </p>
               )}
+              {/* Catatan bila unduhan CV pernah gagal. */}
               {lastFailedCvDownload && !planNoCv && (
                 <p data-testid="email-confirm-cv-retry-note" className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">
                   Percobaan sebelumnya gagal mengunduh berkas CV. {EMAIL_CV_RETRY_HINT} Kamu juga bisa mengunggah ulang CV di{" "}
@@ -535,8 +592,10 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                   lalu mengajukan draf baru, atau centang di bawah untuk tetap mengirim tanpa CV.
                 </p>
               )}
+              {/* Kotak centang "kirim tanpa CV", hanya bila CV tidak ada. */}
               {missingCv && (
                 <label className="flex min-h-11 items-center gap-2 text-xs leading-relaxed">
+                  {/* Checkbox tanpa CV; nilainya state confirmNoCv. */}
                   <input
                     data-testid="email-confirm-no-cv"
                     type="checkbox"
@@ -547,7 +606,9 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                   Saya sadar lamaran ini akan dikirim tanpa CV.
                 </label>
               )}
+              {/* Baris tombol konfirmasi. */}
               <div className="flex flex-wrap gap-2">
+                {/* Tombol ulangi dengan CV, hanya bila boleh mengulang. */}
                 {retryWithCv && (
                   <button
                     type="button"
@@ -556,9 +617,11 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                     disabled={sending || !state.enabled}
                     className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] disabled:opacity-60 inline-flex items-center gap-1.5"
                   >
+                    {/* Spinner dan label tombol ulang. */}
                     {sending && retrying && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {EMAIL_CV_RETRY_LABEL}
                   </button>
                 )}
+                {/* Tombol utama: submit memasukkan ke antrean; mati bila mengirim, tombol mati, atau tanpa CV belum dicentang. */}
                 <button
                   type="button"
                   onClick={submit}
@@ -567,8 +630,10 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                     retryWithCv ? "border-2 border-black/[8%] bg-white hover:bg-black/[4%]" : "bg-[#0A5BE0] text-white hover:bg-[#0256d3]"
                   }`}
                 >
+                  {/* Spinner dan label tombol sesuai keadaan. */}
                   {sending && !retrying && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {retryWithCv ? "Kirim tanpa CV" : "Ya, masukkan ke antrean"}
                 </button>
+                {/* Tombol Batal: menutup konfirmasi. */}
                 <button type="button" onClick={() => changeConfirmation(false)} disabled={sending} className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-white text-sm hover:bg-black/[4%]">Batal</button>
               </div>
             </div>
@@ -579,6 +644,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               disabled={!state.enabled}
               className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
             >
+              {/* Ikon surat dan teks tombol. */}
               <Mail className="h-3.5 w-3.5" /> Kirim lewat Email
             </button>
           )}

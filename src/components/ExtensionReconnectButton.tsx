@@ -55,13 +55,13 @@ import { EXTENSION_TOKEN_TTL_SECONDS } from "@/lib/extensionConnect";
 // Teks tombol/pesan (satu sumber teks), browserLinkDeps (merakit dependensi: pengiriman pesan ke ekstensi dan pencatatan metadata
 // di browser), dan connectExtension (minta token lalu titipkan ke ekstensi) dari src/lib/extensionLink.ts.
 import {
-  EXTENSION_OPEN_SETTINGS_LABEL,
-  EXTENSION_RECONNECTING_LABEL,
-  EXTENSION_RECONNECT_FAILED_TEXT,
-  EXTENSION_RECONNECT_LABEL,
-  EXTENSION_RECONNECT_MINT_FAILED_TEXT,
-  browserLinkDeps,
-  connectExtension,
+  EXTENSION_OPEN_SETTINGS_LABEL, // label tautan cadangan: "Buka Pengaturan"
+  EXTENSION_RECONNECTING_LABEL, // label tombol saat proses berjalan ("Menyambungkan...")
+  EXTENSION_RECONNECT_FAILED_TEXT, // kalimat yang tampil bila ekstensi tidak menjawab: sambungkan sendiri dari Pengaturan
+  EXTENSION_RECONNECT_LABEL, // label tombol saat diam ("Hubungkan ulang ekstensi")
+  EXTENSION_RECONNECT_MINT_FAILED_TEXT, // kalimat bila backend gagal membuat token
+  browserLinkDeps, // penyusun dependensi nyata untuk connectExtension (window, penyimpanan, pembuat token)
+  connectExtension, // fungsi utama: buat token, titipkan ke ekstensi, kembalikan status connected/manual/mint_failed
 } from "@/lib/extensionLink";
 
 // Empat keadaan tombol (union type = salah satu nilai literal ini): idle = menunggu klik; working = sedang proses;
@@ -92,15 +92,15 @@ export function ExtensionReconnectButton({ onReconnected }: { onReconnected?: ()
   //  4. status "connected": kembali "idle", panggil onReconnected?.() (tanda `?.` = panggil hanya bila fungsi diberikan), selesai.
   //  5. selain itu: "mint_failed" bila backend gagal, kalau tidak "failed" (ekstensi tidak menjawab atau menolak).
   const reconnect = async () => {
-    setState("working");
-    const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
-    const outcome = await connectExtension(browserLinkDeps(user?.id ?? "", mint));
-    if (outcome.status === "connected") {
-      setState("idle");
-      onReconnected?.();
-      return;
+    setState("working"); // tombol mati dan ikon berputar sebelum jaringan dipanggil; cara lain: useReducer, hasilnya sama; kalau baris ini dihapus, klik ganda bisa memicu dua permintaan
+    const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS); // mint dibungkus fungsi supaya connectExtension yang memanggilnya (token baru berumur 8 jam, EXTENSION_TOKEN_TTL_SECONDS); cara lain: kirim token jadi, tetapi memintanya dulu tanpa perlu menghasilkan token yang gagal dititipkan
+    const outcome = await connectExtension(browserLinkDeps(user?.id ?? "", mint)); // await menunggu: buat token (POST ke backend) lalu kirim lewat window.postMessage dan tunggu konfirmasi ekstensi sekitar 3 detik; fungsi ini tidak melempar galat, semuanya dikembalikan sebagai status
+    if (outcome.status === "connected") { // jalur sukses: ekstensi sudah menerima token
+      setState("idle"); // kembali ke keadaan diam; tombol aktif dan tidak ada pesan
+      onReconnected?.(); // kartu induk memuat ulang statusnya (mis. status tugas yang menunggu ekstensi); tanda ?. = panggil hanya bila props diberikan
+      return; // keluar lebih awal supaya baris di bawah tidak menimpa state "idle"
     }
-    setState(outcome.status === "mint_failed" ? "mint_failed" : "failed");
+    setState(outcome.status === "mint_failed" ? "mint_failed" : "failed"); // mint_failed (backend gagal) atau failed (ekstensi tidak menjawab/menolak); keduanya menampilkan pesan, bedanya failed menawarkan tautan ke Pengaturan
   };
 
   // Struktur JSX di bawah (komentar tidak boleh di dalam JSX): <div> > <button onClick={reconnect} disabled saat working> yang
@@ -109,6 +109,7 @@ export function ExtensionReconnectButton({ onReconnected }: { onReconnected?: ()
   // `{state === "x" && (...)}` = render bersyarat (seperti @if). Ekspresi `a ? b : c` memilih ikon/label.
   return (
     <div className="mt-2 space-y-2">
+      {/* Tombol utama: menjalankan reconnect; nonaktif selama proses (disabled mengikuti state). */}
       <button
         type="button"
         onClick={reconnect}
@@ -116,24 +117,32 @@ export function ExtensionReconnectButton({ onReconnected }: { onReconnected?: ()
         data-testid="extension-reconnect-button"
         className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
       >
+        {/* Ikon: spinner berputar saat proses, ikon muat ulang saat diam. */}
         {state === "working" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+        {/* Label tombol sesuai state. */}
         {state === "working" ? EXTENSION_RECONNECTING_LABEL : EXTENSION_RECONNECT_LABEL}
       </button>
+      {/* Pesan hanya tampil bila state "failed": ekstensi tidak menjawab atau menolak token. */}
       {state === "failed" && (
         <div role="alert" data-testid="extension-reconnect-failed" className="space-y-1.5">
+          {/* Kalimat penjelasan dari konstanta teks. */}
           <p>{EXTENSION_RECONNECT_FAILED_TEXT}</p>
+          {/* Tautan cadangan ke halaman Pengaturan bagian ekstensi (jalur salin tempel); Link dari TanStack Router berpindah halaman tanpa memuat ulang seluruh situs. */}
           <Link
             to="/settings"
             hash="ekstensi"
             data-testid="extension-reconnect-link"
             className="inline-flex min-h-9 items-center gap-1 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
           >
+            {/* Tulisan tautan. */}
             {EXTENSION_OPEN_SETTINGS_LABEL}
           </Link>
         </div>
       )}
+      {/* Pesan hanya tampil bila state "mint_failed": backend gagal membuat token (jaringan, sesi habis, atau galat server). */}
       {state === "mint_failed" && (
         <p role="alert" data-testid="extension-reconnect-mint-failed">
+          {/* Teks pesan galat; role="alert" dibacakan segera oleh pembaca layar. */}
           {EXTENSION_RECONNECT_MINT_FAILED_TEXT}
         </p>
       )}

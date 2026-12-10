@@ -76,10 +76,10 @@ import "./styles.css";
  * (tes tests/jobsPage.test.ts menjaga dua baris ini tetap ada).
  */
 const router = createRouter({
-  routeTree,
+  routeTree, // pohon rute hasil generate otomatis dari folder src/routes
   // Layar cadangan berbahasa Indonesia untuk error tak terduga dan alamat yang tidak ada.
   defaultErrorComponent: DefaultErrorComponent,
-  defaultNotFoundComponent: DefaultNotFoundComponent,
+  defaultNotFoundComponent: DefaultNotFoundComponent, // layar 404 berbahasa Indonesia untuk alamat yang tidak cocok dengan rute
 });
 
 /*
@@ -90,8 +90,8 @@ const router = createRouter({
  * Kalau dihapus: aplikasi tetap jalan, tetapi nama rute tidak lagi diperiksa TypeScript.
  */
 declare module "@tanstack/react-router" {
-  interface Register {
-    router: typeof router;
+  interface Register { // Register adalah antarmuka milik pustaka yang diperluas di sini (declaration merging)
+    router: typeof router; // tipe router aplikasi ini, supaya Link dan useNavigate mengenal nama rute
   }
 }
 
@@ -110,7 +110,9 @@ declare module "@tanstack/react-router" {
  */
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    {/* AuthProvider menyediakan data login (useAuth) ke semua komponen di bawahnya, termasuk RouterProvider. */}
     <AuthProvider>
+      {/* RouterProvider merender halaman yang cocok dengan URL saat ini memakai router di atas. */}
       <RouterProvider router={router} />
     </AuthProvider>
   </StrictMode>

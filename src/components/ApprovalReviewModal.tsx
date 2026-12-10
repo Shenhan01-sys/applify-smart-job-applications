@@ -74,31 +74,31 @@
 // - useId: membuat id unik yang stabil untuk menghubungkan label dengan input.
 // `type FormEvent` dan `type ReactNode` hanya tipe TypeScript (dihapus saat kompilasi, tidak ada di JavaScript akhir).
 // FormEvent = tipe objek event saat form dikirim; ReactNode = apa saja yang bisa dirender React (teks, elemen, null).
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react' // React: useState (state), useEffect (efek sesudah render), useId (id unik untuk aksesibilitas), useRef (rujukan ke elemen DOM)
 // Link dari TanStack Router: pengganti tag <a> untuk pindah halaman di dalam aplikasi tanpa memuat ulang seluruh halaman
 // (aplikasi satu halaman atau SPA). Padanan Laravel: helper `route('nama')` yang dibungkus menjadi tautan.
-import { Link } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router' // tautan navigasi SPA TanStack Router
 // automationApi = kumpulan fungsi pemanggil backend Fastify (src/services/automationApi.ts). Padanan Laravel: kelas
 // Service atau API client yang membungkus `Http::withToken(...)->post(...)`. Dipakai di sini untuk approve, reject,
 // regenerate, simpan sunting jawaban, serta baca dan simpan pengaturan agen.
-import { automationApi } from '@/services/automationApi'
+import { automationApi } from '@/services/automationApi' // automationApi: pemanggil backend (src/services/automationApi.ts)
 // Mengubah galat dari API (kode status dan isi JSON) menjadi kalimat Indonesia yang bisa dibaca pengguna.
-import { describeApiError } from '@/lib/apiErrors'
+import { describeApiError } from '@/lib/apiErrors' // describeApiError: galat API menjadi kalimat Indonesia
 // Membaca jawaban POST /approve: true bila lamaran belum diantre karena pengguna harus mengizinkan ekstensi browser dulu.
-import { consentRequiredFrom } from '@/lib/extensionConsent'
+import { consentRequiredFrom } from '@/lib/extensionConsent' // consentRequiredFrom: membaca jawaban approve untuk tahu apakah perlu izin ekstensi
 // Diagram langkah "Draf AI > Persetujuanmu > Antrean > Agen isi form > Terkirim" dengan satu langkah disorot.
-import { HitlTrack } from '@/components/HitlTrack'
+import { HitlTrack } from '@/components/HitlTrack' // HitlTrack: penanda tahapan human-in-the-loop
 // Mengubah id platform huruf kecil (misalnya "jobstreet") menjadi nama tampilan ("JobStreet").
-import { platformLabel } from '@/lib/platforms'
+import { platformLabel } from '@/lib/platforms' // platformLabel: nama platform yang enak dibaca
 // lib/approveOutcome.ts: teks yang bergantung pada jalur kirim lowongan.
 // - afterApproveText: penjelasan "apa yang terjadi sesudah kamu menyetujui" (agen server, ekstensi, atau umum).
 // - approvedToast: teks notifikasi sesudah Setujui berhasil.
 // - notQueuedRouteFrom: membaca apakah lamaran sengaja tidak diantre ("manual" untuk LinkedIn, "email_direct").
 // - NotQueuedRoute: tipe hasilnya (hanya tipe, tidak ada di JavaScript akhir).
-import { afterApproveText, approvedToast, notQueuedRouteFrom, type NotQueuedRoute } from '@/lib/approveOutcome'
+import { afterApproveText, approvedToast, notQueuedRouteFrom, type NotQueuedRoute } from '@/lib/approveOutcome' // teks hasil persetujuan, toast, dan rute "tidak diantre"
 // lib/personalData.ts: PERSONAL_DATA_LINK_LABEL = teks tautan "Isi Data Pribadi"; personalDataHint = kalimat petunjuk
 // yang menyebut isian kosong mana saja yang berasal dari Data Pribadi (string kosong bila tidak ada).
-import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from '@/lib/personalData'
+import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from '@/lib/personalData' // label tautan dan petunjuk data pribadi
 // lib/personalDataFields.ts: pemetaan label isian formulir lowongan (misalnya "Phone", "Zip code") ke kolom
 // `user_automation_settings` yang dipakai tab Data Pribadi, beserta validasinya.
 // - PERSONAL_FORM_TEXT: kumpulan teks tampilan formulir mini (judul, tombol, pesan).
@@ -109,13 +109,13 @@ import { PERSONAL_DATA_LINK_LABEL, personalDataHint } from '@/lib/personalData'
 // - validatePersonalValues: galat per kolom untuk nilai yang diketik.
 // - PersonalFieldKey: tipe gabungan nama kolom (hanya tipe).
 import {
-  PERSONAL_FORM_TEXT,
-  buildPersonalPatch,
-  missingPersonalFields,
-  personalFieldCovered,
-  personalFieldKeys,
-  validatePersonalValues,
-  type PersonalFieldKey,
+  PERSONAL_FORM_TEXT, // teks form data pribadi
+  buildPersonalPatch, // menyusun patch pengaturan dari isian pengguna
+  missingPersonalFields, // daftar field pribadi yang belum terisi
+  personalFieldCovered, // apakah field pribadi sudah tercakup di pengaturan
+  personalFieldKeys, // kunci field pribadi dari daftar pertanyaan kosong
+  validatePersonalValues, // validasi isian data pribadi
+  type PersonalFieldKey, // tipe nama field pribadi
 } from '@/lib/personalDataFields'
 // lib/answerReview.ts: aturan murni (tanpa React) untuk jawaban formulir di layar persetujuan.
 // - LEVEL_LABEL dan SOURCE_LABEL: teks tampilan tingkat keyakinan ("Tinggi") dan asal jawaban ("Dari Profil").
@@ -130,34 +130,34 @@ import {
 // - rejectReasonHint: petunjuk di dekat tombol "Konfirmasi Tolak" selama alasan masih kosong.
 // - showsConfidence: angka keyakinan hanya ditampilkan untuk jawaban yang bukan tulisan pengguna.
 import {
-  LEVEL_LABEL,
-  MAX_ANSWER_EDIT_LENGTH,
-  SOURCE_LABEL,
-  answerDraftChanged,
-  answerDraftError,
-  applyLocalAnswerEdit,
-  canEditAnswer,
-  confidenceLevel,
-  editableQuestionSet,
-  countNeedingAttention,
-  needsAttention,
-  normalizeAnswers,
-  rejectReasonHint,
-  showsConfidence,
+  LEVEL_LABEL, // label tingkat keyakinan jawaban
+  MAX_ANSWER_EDIT_LENGTH, // batas panjang suntingan jawaban
+  SOURCE_LABEL, // label sumber jawaban
+  answerDraftChanged, // apakah draf jawaban berubah dari yang tersimpan
+  answerDraftError, // pesan galat draf jawaban
+  applyLocalAnswerEdit, // menerapkan suntingan jawaban ke daftar lokal
+  canEditAnswer, // apakah jawaban boleh disunting
+  confidenceLevel, // tingkat keyakinan satu jawaban
+  editableQuestionSet, // himpunan pertanyaan yang boleh disunting
+  countNeedingAttention, // jumlah jawaban yang butuh perhatian
+  needsAttention, // apakah satu jawaban butuh perhatian
+  normalizeAnswers, // mengubah data mentah menjadi daftar jawaban
+  rejectReasonHint, // petunjuk alasan penolakan
+  showsConfidence, // apakah keyakinan perlu ditampilkan
 } from '@/lib/answerReview'
 // Komponen dialog dari shadcn/ui, yang membungkus pustaka Radix UI (komponen UI tanpa gaya yang sudah memegang urusan
 // fokus keyboard, tombol Esc, dan atribut aksesibilitas). Dialog = kotak modal utama; DialogContent = isinya;
 // DialogHeader, DialogTitle, DialogDescription = bagian judul dan keterangan. Padanan: komponen modal Bootstrap.
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog' // dialog dari shadcn/ui (Radix)
 // AlertDialog = modal kecil untuk konfirmasi (di sini: "Ada editan yang belum disetujui"). Sama-sama dari shadcn/ui
 // dan Radix, tetapi tidak menutup saat klik di luar kotak, sehingga pengguna dipaksa memilih.
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog' // dialog konfirmasi dengan tombol aksi
 // lib/approvalDraft.ts: baca, simpan, dan hapus draf surat di sessionStorage browser (kunci per id persetujuan).
-import { clearApprovalDraft, readApprovalDraft, saveApprovalDraft } from '@/lib/approvalDraft'
+import { clearApprovalDraft, readApprovalDraft, saveApprovalDraft } from '@/lib/approvalDraft' // menyimpan draf surat di penyimpanan sesi browser (hilang saat tab ditutup)
 // lucide-react = pustaka ikon SVG. Setiap nama adalah komponen ikon yang dipakai seperti tag (misalnya <Clock />).
-import { ShieldCheck, XCircle, Clock, AlertTriangle, Loader2, Edit3, Eye, Sparkles } from 'lucide-react'
+import { ShieldCheck, XCircle, Clock, AlertTriangle, Loader2, Edit3, Eye, Sparkles } from 'lucide-react' // ikon lucide-react
 // sonner = pustaka notifikasi pop-up kecil ("toast"). toast.success(...) dan toast.error(...) menampilkan pesan sementara.
-import { toast } from 'sonner'
+import { toast } from 'sonner' // toast sonner
 
 /**
  * Bentuk satu permintaan persetujuan seperti yang diterima modal dari halaman /approvals.
@@ -175,21 +175,21 @@ import { toast } from 'sonner'
  * data dengan interface ini tidak diperiksa kompiler; kebenarannya bergantung pada apa yang dikirim backend.
  */
 interface ApprovalRequest {
-  id: string
-  job_title: string
-  company: string
-  platform: string
+  id: string // id persetujuan
+  job_title: string // judul lowongan
+  company: string // nama perusahaan
+  platform: string // platform lowongan
   /** approval_requests.apply_channel: 'extension' berarti Setujui mengantre ke Ekstensi Browser (BL-018, REQ-061). */
   apply_channel?: string | null
-  cover_letter?: string
+  cover_letter?: string // surat lamaran dari draf
   /** jsonb from approval_requests.answers; cleaned by normalizeAnswers() before use */
   answers?: unknown
   /** UAT-062: teks pertanyaan kartu yang boleh disunting (diisi server pada persetujuan pending). */
   editable_questions?: unknown
-  resume_url?: string
-  status: string
-  expires_at: string
-  created_at: string
+  resume_url?: string // URL CV yang akan dilampirkan
+  status: string // status persetujuan
+  expires_at: string // batas waktu persetujuan (setelah itu kedaluwarsa)
+  created_at: string // waktu persetujuan dibuat
 }
 
 /**
@@ -209,14 +209,14 @@ interface ApprovalRequest {
  * - onAnswersChanged: dipanggil setelah satu jawaban formulir berhasil disimpan, agar daftar di induk ikut diperbarui.
  */
 interface ApprovalReviewModalProps {
-  request: ApprovalRequest
+  request: ApprovalRequest // data persetujuan yang ditinjau
   /** Tautan lowongan dari data halaman Persetujuan; menentukan teks jalur kirim (Ashby, Lever, SmartRecruiters lewat ekstensi). */
   jobUrl?: string | null
-  open: boolean
-  onClose: () => void
+  open: boolean // true bila dialog terbuka
+  onClose: () => void // callback menutup dialog
   /** `consentRequired`: lamaran belum diantre; pengguna harus mengizinkan Ekstensi Browser di kartu persetujuan (tab Menunggu). */
   onApproved: (result?: { consentRequired: boolean; notQueued?: NotQueuedRoute | null }) => void
-  onRejected: () => void
+  onRejected: () => void // callback bila ditolak
   /** UAT-062: daftar jawaban terbaru sesudah satu jawaban disunting dan tersimpan, supaya daftar di halaman ikut diperbarui. */
   onAnswersChanged?: (approvalId: string, answers: unknown) => void
 }
@@ -240,10 +240,10 @@ type PersonalLoad = 'idle' | 'loading' | 'ready' | 'error'
  * isi teksnya.
  */
 const REJECT_PRESETS = [
-  "Posisi kurang cocok",
-  "Gaji belum sesuai",
-  "Lokasi atau model kerja tidak cocok",
-  "Butuh skill yang belum kupunya",
+  "Posisi kurang cocok", // alasan tolak siap pakai 1
+  "Gaji belum sesuai", // alasan tolak siap pakai 2
+  "Lokasi atau model kerja tidak cocok", // alasan tolak siap pakai 3
+  "Butuh skill yang belum kupunya", // alasan tolak siap pakai 4
 ] as const;
 
 /**
@@ -294,14 +294,17 @@ const REJECT_PRESETS = [
  * tampil di layar, atau menyetujui persetujuan yang sudah kedaluwarsa (backend akan menolak dengan 410, tetapi
  * pengalaman pengguna menjadi buruk).
  */
+// KONSEP: ApprovalReviewModal adalah gerbang human-in-the-loop (HITL). Draf lamaran yang dibuat AI tidak pernah dikirim sebelum pengguna membuka dialog ini, membaca surat dan jawaban formulir, lalu menekan Setujui. Pilihan lain: Tolak (dengan alasan) atau Tulis ulang (minta AI menulis ulang surat).
+// Contoh: pengguna menyunting satu kalimat surat, menekan Setujui. handleApprove memanggil POST /api/approvals/:id/approve dengan surat hasil sunting. Backend menjawab { success: true, apply_channel: "worker", queue_job_id } lalu toast sukses dan onApproved() dipanggil. Bila 409 (sudah dilamar) atau 410 (kedaluwarsa), toast galat tampil dan tidak ada tugas yang diantre.
+// Kalau diubah: bila handleApprove dipanggil tanpa tombol (mis. otomatis), prinsip HITL hilang dan lamaran terkirim tanpa pengawasan; bila batas waktu isExpired dihapus, pengguna bisa menyetujui persetujuan lama yang ditolak server.
 export default function ApprovalReviewModal({
-  request,
-  jobUrl,
-  open,
-  onClose,
-  onApproved,
-  onRejected,
-  onAnswersChanged,
+  request, // data persetujuan yang ditinjau
+  jobUrl, // alamat lowongan asli (untuk tautan)
+  open, // true bila dialog terbuka
+  onClose, // callback menutup dialog
+  onApproved, // callback sesudah disetujui; membawa info izin ekstensi dan rute "tidak diantre"
+  onRejected, // callback sesudah ditolak
+  onAnswersChanged, // callback sesudah satu jawaban disimpan
 }: ApprovalReviewModalProps) {
   // useState(nilaiAwal) mengembalikan pasangan [nilai, fungsiPengubah]. Memanggil fungsiPengubah menjadwalkan render ulang
   // dengan nilai baru; nilai yang sedang dipegang tidak berubah di tengah render yang sama. Tiap baris di bawah memakai
@@ -311,7 +314,7 @@ export default function ApprovalReviewModal({
   const [loading, setLoading] = useState(false)
   // rejectReason: isi kolom "Kenapa ditolak?". showRejectForm: apakah formulir alasan tolak (dan footer mode tolak) tampil.
   const [rejectReason, setRejectReason] = useState('')
-  const [showRejectForm, setShowRejectForm] = useState(false)
+  const [showRejectForm, setShowRejectForm] = useState(false) // true bila tombol Setujui, Tolak, atau Tulis ulang sedang menunggu server
   // useRef: kotak `{ current }` yang bertahan antar render dan TIDAK memicu render ulang bila diubah. Di sini dipasang ke
   // elemen <textarea> alasan tolak (lewat atribut ref) supaya kodenya bisa memanggil scrollIntoView dan focus pada elemen
   // DOM aslinya. `<HTMLTextAreaElement>` adalah tipe isinya; awalnya null karena elemennya belum ada.
@@ -328,8 +331,8 @@ export default function ApprovalReviewModal({
   // draftSaved: true bila draf berhasil tersimpan di sessionStorage (atau baru dipulihkan darinya); dipakai teks status
   // di bawah surat. confirmDiscardOpen: apakah modal konfirmasi buang draf sedang tampil.
   const [isEditing, setIsEditing] = useState(false)
-  const [draftSaved, setDraftSaved] = useState(false)
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false) // true bila draf surat tersimpan di sessionStorage
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false) // true bila dialog konfirmasi "buang draf" terbuka
   // Peringatan dari penjaga mutu backend setelah "Tulis ulang": angka yang tidak ada di surat asli.
   const [regenWarnings, setRegenWarnings] = useState<string[]>([])
   // now: "waktu sekarang" (milidetik sejak 1970) yang disimpan sebagai state supaya hitung mundur bisa digambar ulang saat
@@ -342,12 +345,13 @@ export default function ApprovalReviewModal({
   // suratnya berubah dari server, draf dibaca ulang dari sessionStorage, teks layar diganti, status draf disesuaikan,
   // dan mode sunting dimatikan. Pada render pertama efek ini ikut jalan dan hasilnya sama dengan lazy initializer di atas
   // (tidak berbahaya, hanya mengulang). Tidak ada cleanup karena tidak ada yang perlu dilepas.
+  // useEffect: saat id persetujuan atau surat asli berubah, pulihkan draf yang tersimpan (agar sunting tidak hilang bila dialog tertutup tidak sengaja). Cara lain yang hasilnya sama: mengisi useState dari fungsi inisialisasi (hanya jalan sekali, jadi tidak ikut berubah bila request berganti, dan itu sebabnya efek ini dipakai). Kalau diubah: dependency [] membuat surat tidak ikut berganti saat pengguna membuka persetujuan lain.
   useEffect(() => {
-    const restored = readApprovalDraft(request.id, originalCoverLetter)
-    setEditedCoverLetter(restored)
-    setDraftSaved(restored !== originalCoverLetter)
-    setIsEditing(false)
-  }, [request.id, originalCoverLetter])
+    const restored = readApprovalDraft(request.id, originalCoverLetter) // baca draf dari sessionStorage; bila tidak ada pakai surat asli
+    setEditedCoverLetter(restored) // isi kotak surat dengan hasil pemulihan
+    setDraftSaved(restored !== originalCoverLetter) // penanda draf tersimpan bila isinya berbeda dari asli
+    setIsEditing(false) // keluar dari mode sunting
+  }, [request.id, originalCoverLetter]) // dependency: ulangi bila id persetujuan atau surat asli berubah
 
   /**
    * Mengubah teks surat di layar sekaligus menyimpannya sebagai draf di sessionStorage.
@@ -365,8 +369,8 @@ export default function ApprovalReviewModal({
    * setEditedCoverLetter dihapus, textarea tidak bisa diketik (controlled input yang nilainya tidak pernah berubah).
    */
   const updateCoverLetterDraft = (value: string) => {
-    setEditedCoverLetter(value)
-    setDraftSaved(saveApprovalDraft(request.id, value, originalCoverLetter))
+    setEditedCoverLetter(value) // perbarui teks surat di layar
+    setDraftSaved(saveApprovalDraft(request.id, value, originalCoverLetter)) // simpan ke sessionStorage; hasilnya true bila draf tersimpan
   }
 
   /**
@@ -380,11 +384,11 @@ export default function ApprovalReviewModal({
    * selamat bila draf sempat tersimpan di sessionStorage lewat updateCoverLetterDraft.
    */
   const handleCloseRequest = () => {
-    if (editedCoverLetter !== originalCoverLetter) setConfirmDiscardOpen(true)
-    else {
-      clearApprovalDraft(request.id)
-      setDraftSaved(false)
-      onClose()
+    if (editedCoverLetter !== originalCoverLetter) setConfirmDiscardOpen(true) // surat berubah: tanya dulu (buang atau simpan draf)
+    else { // surat tidak berubah: tutup langsung
+      clearApprovalDraft(request.id) // hapus sisa draf
+      setDraftSaved(false) // penanda draf mati
+      onClose() // tutup dialog
     }
   }
 
@@ -393,9 +397,9 @@ export default function ApprovalReviewModal({
    * dipulihkan saat modal persetujuan yang sama dibuka lagi di tab browser ini.
    */
   const closeAndKeepDraft = () => {
-    saveApprovalDraft(request.id, editedCoverLetter, originalCoverLetter)
-    setConfirmDiscardOpen(false)
-    onClose()
+    saveApprovalDraft(request.id, editedCoverLetter, originalCoverLetter) // simpan draf surat
+    setConfirmDiscardOpen(false) // tutup dialog konfirmasi
+    onClose() // tutup dialog utama
   }
 
   /**
@@ -405,11 +409,11 @@ export default function ApprovalReviewModal({
    * tidak melepas komponen setelah onClose.
    */
   const discardDraftAndClose = () => {
-    clearApprovalDraft(request.id)
-    setEditedCoverLetter(originalCoverLetter)
-    setDraftSaved(false)
-    setConfirmDiscardOpen(false)
-    onClose()
+    clearApprovalDraft(request.id) // hapus draf
+    setEditedCoverLetter(originalCoverLetter) // kembalikan surat ke versi asli
+    setDraftSaved(false) // penanda draf mati
+    setConfirmDiscardOpen(false) // tutup dialog konfirmasi
+    onClose() // tutup dialog utama
   }
 
   // Efek 2: timer hitung mundur. Selama modal terbuka, `now` diperbarui tiap 15 detik sehingga lencana "x menit lagi" dan
@@ -421,11 +425,11 @@ export default function ApprovalReviewModal({
   // Kalau diubah: angka 15_000 menentukan seberapa sering tampilan menyegarkan waktu; mengecilkannya membuat lebih sering
   // render ulang tanpa manfaat besar, membesarkannya membuat status "kedaluwarsa" terlambat tampil.
   useEffect(() => {
-    if (!open) return
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000)
-    return () => window.clearInterval(timer)
-  }, [open, request.expires_at])
+    if (!open) return // hanya jalankan timer saat dialog terbuka
+    setNow(Date.now()) // segarkan jam sekarang saat dialog dibuka
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000) // perbarui "sekarang" tiap 15 detik agar hitung mundur kedaluwarsa tetap akurat
+    return () => window.clearInterval(timer) // cleanup: hentikan timer saat dialog tertutup atau komponen dilepas (tanpa ini timer menumpuk)
+  }, [open, request.expires_at]) // dependency: ulangi bila dialog dibuka atau batas waktu berubah
 
   // Nilai turunan waktu (dihitung ulang tiap render dari `now` dan expires_at):
   // - timeRemaining: sisa milidetik; negatif bila sudah lewat. `new Date(teksISO).getTime()` = milidetik sejak 1970.
@@ -434,12 +438,12 @@ export default function ApprovalReviewModal({
   // - minutesLeft: menit dibulatkan, tidak pernah di bawah 0.
   // - timeLeft: bila 120 menit atau lebih ditampilkan dalam jam, selain itu dalam menit.
   const timeRemaining = new Date(request.expires_at).getTime() - now
-  const isExpired = Number.isFinite(timeRemaining) && timeRemaining <= 0
+  const isExpired = Number.isFinite(timeRemaining) && timeRemaining <= 0 // true bila waktu sisa sudah nol atau negatif
   const isExpiringSoon = timeRemaining < 15 * 60 * 1000 // 15 minutes
-  const minutesLeft = Math.max(0, Math.round(timeRemaining / 60000))
-  const timeLeft = minutesLeft >= 120
-    ? { value: Math.round(minutesLeft / 60), unit: 'jam' }
-    : { value: minutesLeft, unit: 'menit' }
+  const minutesLeft = Math.max(0, Math.round(timeRemaining / 60000)) // menit tersisa dibulatkan, tidak kurang dari 0
+  const timeLeft = minutesLeft >= 120 // tampilkan jam bila lebih dari atau sama dengan 120 menit, selain itu menit
+    ? { value: Math.round(minutesLeft / 60), unit: 'jam' } // jam = menit dibagi 60, dibulatkan
+    : { value: minutesLeft, unit: 'menit' } // satuan menit
   // edited: true bila teks di layar berbeda dari surat asli. Dipakai untuk lencana "diedit", teks status draf, dan untuk
   // memutuskan apakah surat ikut dikirim saat Setujui (hanya bila diedit).
   const edited = editedCoverLetter !== (request.cover_letter || '')
@@ -451,21 +455,21 @@ export default function ApprovalReviewModal({
   // STATUS UAT-062: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (kartu persetujuan Manatal Team Online IT Tester (Yogyakarta), jawaban disunting lalu terkirim, persetujuan cd5d59ff, bukti vault 51) | BEKU: jangan ubah
   // Jawaban formulir yang bisa disunting: salinan lokal dari request.answers, diganti daftar terbaru dari server sesudah simpan.
   const [answersRaw, setAnswersRaw] = useState<unknown>(request.answers)
-  const [editingQuestion, setEditingQuestion] = useState<string | null>(null)
-  const [answerDraft, setAnswerDraft] = useState('')
-  const [answerError, setAnswerError] = useState<string | null>(null)
-  const [savingAnswer, setSavingAnswer] = useState(false)
+  const [editingQuestion, setEditingQuestion] = useState<string | null>(null) // jawaban yang sedang disunting (null = tidak ada)
+  const [answerDraft, setAnswerDraft] = useState('') // teks draf jawaban yang sedang diketik
+  const [answerError, setAnswerError] = useState<string | null>(null) // galat validasi atau server untuk jawaban
+  const [savingAnswer, setSavingAnswer] = useState(false) // true saat jawaban sedang disimpan ke server
   // Efek 3: selaraskan salinan lokal dengan props. Bila induk mengirim persetujuan lain atau daftar jawaban baru (misalnya
   // setelah daftar dimuat ulang), salinan lokal ikut diganti. Tanpa ini, answersRaw tetap membawa data persetujuan lama.
   useEffect(() => {
-    setAnswersRaw(request.answers)
-  }, [request.id, request.answers])
+    setAnswersRaw(request.answers) // sinkronkan state lokal bila data jawaban dari induk berubah
+  }, [request.id, request.answers]) // dependency: id persetujuan atau jawaban dari induk
   // Efek 4: pindah ke persetujuan lain membatalkan sunting yang sedang terbuka, agar editor tidak "menempel" ke kartu
   // persetujuan sebelumnya.
   useEffect(() => {
-    setEditingQuestion(null)
-    setAnswerError(null)
-  }, [request.id])
+    setEditingQuestion(null) // tutup mode sunting jawaban saat berpindah persetujuan
+    setAnswerError(null) // hapus galat jawaban lama
+  }, [request.id]) // dependency: id persetujuan
   // Nilai turunan jawaban formulir:
   // - answers: daftar bersih. normalizeAnswers menerima kolom jsonb dalam bentuk apa pun (array, string JSON, null, baris
   //   lama tanpa angka keyakinan) dan mengembalikan array ApprovalAnswer yang aman dipakai.
@@ -474,9 +478,9 @@ export default function ApprovalReviewModal({
   // - needAttention: jumlah kartu yang perlu dicek (keyakinan tidak tinggi, perlu tinjau, atau kosong).
   // - editedSaved: kartu tersimpan yang sedang disunting (find mengembalikan undefined bila tidak ada).
   const answers = normalizeAnswers(answersRaw)
-  const editableQuestions = editableQuestionSet(request.editable_questions)
-  const needAttention = countNeedingAttention(answers)
-  const editedSaved = answers.find((a) => a.question === editingQuestion)
+  const editableQuestions = editableQuestionSet(request.editable_questions) // himpunan pertanyaan yang boleh disunting
+  const needAttention = countNeedingAttention(answers) // jumlah jawaban yang butuh perhatian
+  const editedSaved = answers.find((a) => a.question === editingQuestion) // baris jawaban yang sedang disunting
   // unsavedAnswerEdit: true bila ada kartu dalam mode sunting DAN isinya berbeda dari yang tersimpan. `editedSaved?.answer ??
   // ''` = jawaban tersimpan, atau teks kosong bila kartunya tidak ketemu (`?.` berhenti dengan undefined bila editedSaved
   // undefined; `??` memberi nilai cadangan hanya untuk null atau undefined). Nilai ini mematikan tombol Setujui supaya
@@ -490,14 +494,14 @@ export default function ApprovalReviewModal({
    * Efek: mengubah tiga state. Tidak memanggil server.
    */
   const startAnswerEdit = (question: string, current: string) => {
-    setEditingQuestion(question)
-    setAnswerDraft(current)
-    setAnswerError(null)
+    setEditingQuestion(question) // masuk mode sunting jawaban
+    setAnswerDraft(current) // isi draf dengan jawaban sekarang
+    setAnswerError(null) // hapus galat lama
   }
   /** Membatalkan sunting: menutup editor tanpa menyimpan dan menghapus pesan galat. Isi answerDraft dibiarkan (ditimpa saat sunting berikutnya). */
   const cancelAnswerEdit = () => {
-    setEditingQuestion(null)
-    setAnswerError(null)
+    setEditingQuestion(null) // keluar dari mode sunting
+    setAnswerError(null) // hapus galat lama
   }
   /**
    * Menyimpan hasil sunting satu jawaban formulir ke server.
@@ -522,14 +526,14 @@ export default function ApprovalReviewModal({
     // Guard: tanpa pertanyaan yang disunting tidak ada yang perlu disimpan. Pemeriksaan ini juga mempersempit tipe
     // editingQuestion dari `string | null` menjadi `string` untuk baris-baris berikutnya (narrowing TypeScript).
     if (editingQuestion === null) return
-    const problem = answerDraftError(answerDraft)
-    if (problem) {
-      setAnswerError(problem)
-      return
+    const problem = answerDraftError(answerDraft) // validasi draf jawaban (kosong atau terlalu panjang)
+    if (problem) { // ada masalah: tampilkan dan berhenti
+      setAnswerError(problem) // tampilkan galat
+      return // berhenti, tidak memanggil server
     }
-    setSavingAnswer(true)
-    setAnswerError(null)
-    try {
+    setSavingAnswer(true) // tandai sedang menyimpan
+    setAnswerError(null) // hapus galat lama
+    try { // pemanggilan server bisa gagal
       // `await` menjeda fungsi ini sampai Promise dari server selesai; baris sesudahnya baru jalan. Bila Promise gagal,
       // pengecualian dilempar dan lompat ke blok catch.
       const result = await automationApi.updateApprovalAnswer(request.id, editingQuestion, answerDraft.trim())
@@ -538,18 +542,18 @@ export default function ApprovalReviewModal({
       const fromServer = result?.approval?.answers
       // Array.isArray menjadi type guard: bila true, kompiler tahu fromServer adalah array. Selain itu dihitung lokal.
       const next = Array.isArray(fromServer) ? fromServer : applyLocalAnswerEdit(answersRaw, editingQuestion, answerDraft)
-      setAnswersRaw(next)
+      setAnswersRaw(next) // simpan jawaban baru di state lokal
       // `?.(` memanggil fungsi hanya bila ada (prop ini opsional). Induk memakainya memperbarui daftar dan persetujuan yang
       // sedang dibuka, sehingga membuka "Periksa" lagi menampilkan teks yang tersimpan, bukan salinan lama.
       onAnswersChanged?.(request.id, next)
-      setEditingQuestion(null)
-      toast.success('Jawaban disimpan.')
+      setEditingQuestion(null) // tutup mode sunting
+      toast.success('Jawaban disimpan.') // beri tahu pengguna
     // `error: any` = tipe sengaja dilonggarkan karena hal yang dilempar bisa berupa apa saja; describeApiError menerima
     // unknown dan menerjemahkannya menjadi kalimat Indonesia, dengan teks cadangan di argumen kedua.
     } catch (error: any) {
-      setAnswerError(describeApiError(error, 'Jawaban belum tersimpan. Coba lagi.'))
+      setAnswerError(describeApiError(error, 'Jawaban belum tersimpan. Coba lagi.')) // tampilkan galat dari server; jawaban lama tetap di layar
     } finally {
-      setSavingAnswer(false)
+      setSavingAnswer(false) // selalu jalan: lepas penanda menyimpan
     }
   }
   // personalHint: kalimat petunjuk bila ada jawaban kosong yang labelnya tampak seperti isian Data Pribadi (telepon, kota,
@@ -574,34 +578,35 @@ export default function ApprovalReviewModal({
   // personalSettings: isi baris pengaturan agen dari server (null sebelum dimuat), dan diperbarui lokal setelah menyimpan.
   // personalLoad: status pemuatan; lihat tipe PersonalLoad.
   const [personalSettings, setPersonalSettings] = useState<PersonalSettingsRow | null>(null)
-  const [personalLoad, setPersonalLoad] = useState<PersonalLoad>('idle')
+  const [personalLoad, setPersonalLoad] = useState<PersonalLoad>('idle') // status pemuatan pengaturan pribadi: idle, loading, ready, atau error
   // Efek 5: memuat pengaturan agen (GET /api/automation/settings) saat modal terbuka dan ada kolom Data Pribadi yang
   // dibutuhkan. Efek dijalankan ulang bila modal dibuka, persetujuan berganti, atau kumpulan kolom yang dibutuhkan berubah.
   // Hanya dimuat bila `open` dan `personalNeedKey` tidak kosong; selain itu keluar tanpa kerja.
   useEffect(() => {
-    if (!open || !personalNeedKey) return
+    if (!open || !personalNeedKey) return // tidak ada kebutuhan data pribadi atau dialog tertutup: tidak perlu memuat
     // Penjaga "efek sudah usang" (race condition). Bila efek ini diulang atau komponen dilepas sebelum GET selesai, cleanup di
     // bawah mengubah `cancelled` menjadi true, sehingga hasil GET yang terlambat diabaikan dan tidak menimpa state milik
     // efek yang lebih baru atau memanggil setState pada komponen yang sudah tidak ada.
     let cancelled = false
-    setPersonalLoad('loading')
+    setPersonalLoad('loading') // tandai sedang memuat pengaturan
     // Rantai Promise (cara lain menulis async/await): .then(...) jalan bila sukses, .catch(...) bila gagal.
+    // Pengaturan pribadi dimuat lewat automationApi.getSettings (GET /api/automation/settings) hanya saat dialog terbuka dan ada pertanyaan pribadi kosong. Flag cancelled mencegah setState sesudah dialog ditutup atau berganti persetujuan (cara lain: AbortController). Kalau diubah: dependency [] membuat pengaturan tidak dimuat ulang saat berganti persetujuan.
     automationApi
-      .getSettings()
-      .then((row) => {
-        if (cancelled) return
+      .getSettings() // kirim permintaan ke backend
+      .then((row) => { // sukses
+        if (cancelled) return // abaikan hasil bila efek sudah dibatalkan
         // Hanya objek yang diterima sebagai baris pengaturan; selain itu dipakai objek kosong supaya semua kolom dianggap kosong.
         // `row as PersonalSettingsRow` = type assertion: memberi tahu kompiler tipenya, tanpa mengubah nilai.
         setPersonalSettings(row && typeof row === 'object' ? (row as PersonalSettingsRow) : {})
-        setPersonalLoad('ready')
+        setPersonalLoad('ready') // pengaturan siap dipakai
       })
-      .catch(() => {
-        if (!cancelled) setPersonalLoad('error')
+      .catch(() => { // galat jaringan atau server
+        if (!cancelled) setPersonalLoad('error') // tandai galat bila belum dibatalkan
       })
-    return () => {
-      cancelled = true
+    return () => { // cleanup: tandai dibatalkan
+      cancelled = true // flag dibaca oleh callback async di atas
     }
-  }, [open, request.id, personalNeedKey])
+  }, [open, request.id, personalNeedKey]) // dependency: dialog, persetujuan, dan daftar kebutuhan pribadi
   // personalCovered(label): true bila pengaturan sudah dimuat dan kolom yang dipetakan dari label itu SUDAH terisi. Kartu
   // jawaban kosong lalu menampilkan "(diisi dari Data Pribadi saat agen mengisi formulir)" alih-alih "(kosong...)", karena agen
   // memang membaca kolom itu saat mengisi formulir sesudah persetujuan.
@@ -614,14 +619,14 @@ export default function ApprovalReviewModal({
   // efek (sesudah DOM terbentuk) `.current` sudah terisi. Bila belum (null), efek berhenti.
   // Kolom alasan ada di dasar isi yang panjang: setelah "Tolak", gulir ke sana dan beri fokus supaya terlihat dan bisa langsung diketik.
   useEffect(() => {
-    if (!showRejectForm) return
-    const field = rejectReasonRef.current
-    if (!field) return
+    if (!showRejectForm) return // hanya saat form tolak terbuka
+    const field = rejectReasonRef.current // ambil kotak teks alasan tolak dari ref
+    if (!field) return // bila elemen belum ada, berhenti
     // scrollIntoView menggulir area isi sampai elemen ada di tengah (`block: 'center'`). focus({ preventScroll: true }) memberi
     // fokus keyboard tanpa menggulir lagi, supaya tidak berebut dengan scrollIntoView di atasnya.
     field.scrollIntoView({ block: 'center' })
-    field.focus({ preventScroll: true })
-  }, [showRejectForm])
+    field.focus({ preventScroll: true }) // beri fokus ke kotak alasan tanpa menggulir ulang
+  }, [showRejectForm]) // dependency: form tolak terbuka atau tertutup
 
   /**
    * Handler tombol "Setujui & Masukkan Antrean". Inilah satu-satunya tempat modal ini meminta server menyetujui lamaran.
@@ -644,16 +649,18 @@ export default function ApprovalReviewModal({
    * Kalau diubah: mengirim `editedCoverLetter` tanpa memeriksa `edited` tetap benar tetapi mengirim ulang surat yang sama;
    * mengirim selalu `undefined` membuat editan pengguna diam-diam tidak ikut disetujui padahal layar menunjukkannya.
    */
+  // KONSEP: inilah klik yang memberi izin kirim. Alur: tombol Setujui -> handleApprove -> POST /api/approvals/:id/approve (surat hasil sunting dikirim bila berubah). Backend memeriksa kedaluwarsa, penjaga lamaran ganda, memilih kanal (worker, ekstensi, manual, email), lalu mengantre tugas. Worker/ekstensi baru bekerja SESUDAH ini.
+  // Bila gagal: ApiError ditangkap di catch dan tampil sebagai toast galat; loading dikembalikan false di finally, dialog tetap terbuka supaya pengguna bisa mencoba lagi. Kalau diubah: bila clearApprovalDraft dipindah sebelum await dan API gagal, sunting pengguna hilang.
   const handleApprove = async () => {
-    setLoading(true)
-    try {
+    setLoading(true) // tandai menunggu server (mematikan tombol)
+    try { // galat dari server atau jaringan ditangkap di catch
       // Argumen kedua: operator ternary `kondisi ? a : b`. Bila surat diedit kirim teks di layar; bila tidak, undefined (properti
       // cover_letter tidak dikirim sama sekali dan server memakai suratnya sendiri).
       // The version on screen (including edits) is the one being approved.
       const result = await automationApi.approveApplication(request.id, edited ? editedCoverLetter : undefined)
       // Dijalankan hanya bila await di atas sukses (kalau gagal, lompat ke catch dan draf tetap ada untuk percobaan ulang).
       clearApprovalDraft(request.id)
-      setDraftSaved(false)
+      setDraftSaved(false) // penanda draf mati
       // Situs yang perlu login: lamaran belum diantre sampai pengguna mengizinkan ekstensi (kartu di tab Menunggu).
       const consentRequired = consentRequiredFrom(result)
       // LinkedIn dan lowongan email langsung tidak diantre (queued false): toast dan kartu tidak boleh menjanjikan antrean agen.
@@ -664,9 +671,9 @@ export default function ApprovalReviewModal({
     // Galat jaringan atau respons non-2xx (misalnya 410 kedaluwarsa, 404 sudah diproses, 409 konflik kanal). Pesan ramah dibuat
     // describeApiError; teks 'Gagal menyetujui' dipakai bila respons tidak dikenali.
     } catch (error: any) {
-      toast.error(describeApiError(error, 'Gagal menyetujui'))
+      toast.error(describeApiError(error, 'Gagal menyetujui')) // tampilkan galat; persetujuan tetap pending
     } finally {
-      setLoading(false)
+      setLoading(false) // selalu jalan: lepas penanda menunggu
     }
   }
 
@@ -684,17 +691,17 @@ export default function ApprovalReviewModal({
    * di layar ("Alasanmu tersimpan di riwayat persetujuan").
    */
   const handleReject = async () => {
-    setLoading(true)
-    try {
-      await automationApi.rejectApplication(request.id, rejectReason)
-      clearApprovalDraft(request.id)
-      setDraftSaved(false)
-      toast.success('Ditolak. Alasanmu tersimpan di riwayat persetujuan.')
-      onRejected()
+    setLoading(true) // tandai menunggu server
+    try { // galat ditangkap di catch
+      await automationApi.rejectApplication(request.id, rejectReason) // POST /api/approvals/:id/reject dengan alasan
+      clearApprovalDraft(request.id) // hapus draf surat
+      setDraftSaved(false) // penanda draf mati
+      toast.success('Ditolak. Alasanmu tersimpan di riwayat persetujuan.') // beri tahu pengguna alasan tersimpan
+      onRejected() // beri tahu induk: kartu pindah ke riwayat
     } catch (error: any) {
-      toast.error(describeApiError(error, 'Gagal menolak'))
+      toast.error(describeApiError(error, 'Gagal menolak')) // tampilkan galat; persetujuan tetap pending
     } finally {
-      setLoading(false)
+      setLoading(false) // selalu jalan: lepas penanda menunggu
     }
   }
 
@@ -721,12 +728,12 @@ export default function ApprovalReviewModal({
    * setEditedCoverLetter saja membuat draf lama di sessionStorage tetap membawa teks sebelum tulis ulang.
    */
   const handleRegenerate = async () => {
-    setLoading(true)
-    try {
+    setLoading(true) // tandai menunggu server
+    try { // galat ditangkap di catch
       // `result: any` = tipe dilonggarkan karena bentuk jawaban belum diketik; bagian yang dibaca diperiksa dengan `?.` di bawah.
       const result: any = await automationApi.regenerateCoverLetter(
-        request.id,
-        'Make it more concise and highlight relevant experience'
+        request.id, // id persetujuan
+        'Make it more concise and highlight relevant experience' // petunjuk tetap untuk AI (bahasa Inggris dalam kode): lebih ringkas dan tonjolkan pengalaman relevan
       )
       if (result?.cover_letter) {
         // Lewat updateCoverLetterDraft supaya draf tersimpan ikut diganti hasil tulis ulang, bukan suntingan lama.
@@ -734,20 +741,20 @@ export default function ApprovalReviewModal({
         // Array.isArray(...) ? daftar : [] memastikan nilainya selalu array. Tiap peringatan {message} diubah jadi teks
         // (`w?.message ?? ''`), lalu .filter(Boolean) membuang teks kosong ('' dianggap salah).
         setRegenWarnings(
-          Array.isArray(result.warnings)
-            ? result.warnings.map((w: any) => String(w?.message ?? '')).filter(Boolean)
-            : []
+          Array.isArray(result.warnings) // bila server mengirim daftar peringatan, ubah menjadi teks
+            ? result.warnings.map((w: any) => String(w?.message ?? '')).filter(Boolean) // ambil pesan tiap peringatan, buang yang kosong
+            : [] // tanpa peringatan: daftar kosong
         )
-        toast.success('Surat lamaran ditulis ulang.')
+        toast.success('Surat lamaran ditulis ulang.') // beri tahu pengguna
       } else {
         // The backend answered without a new letter: keep the current text, never pretend it was rewritten.
         toast.info('AI tidak mengembalikan surat baru. Edit langsung lalu setujui.')
-        setIsEditing(true)
+        setIsEditing(true) // aktifkan mode sunting supaya pengguna menyunting sendiri
       }
     } catch (error: any) {
-      toast.error(describeApiError(error, 'Gagal menulis ulang'))
+      toast.error(describeApiError(error, 'Gagal menulis ulang')) // tampilkan galat
     } finally {
-      setLoading(false)
+      setLoading(false) // selalu jalan: lepas penanda menunggu
     }
   }
 
@@ -796,13 +803,20 @@ export default function ApprovalReviewModal({
   // Pola yang berulang: `kondisi && (<elemen/>)` = tampil bila benar; `kondisi ? <A/> : <B/>` = pilih salah satu; `key=...`
   // pada elemen hasil map memberi React identitas stabil tiap item agar pembaruan daftar efisien (di daftar jawaban dipakai
   // `index`, cukup karena urutan daftar tidak diacak).
+  // Struktur tampilan: satu fragment berisi dua dialog sejajar. Dialog utama = kartu peninjauan (waktu sisa, surat, jawaban formulir, tombol Tolak dan Setujui). AlertDialog kedua = konfirmasi "simpan atau buang editan" saat dialog ditutup dengan surat yang sudah diubah.
   return (
     <>
+    {/* Dialog utama: open dari induk; menutupnya (Esc, klik luar, silang) lewat handleCloseRequest agar editan yang belum disetujui tidak hilang tanpa tanya. */}
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && handleCloseRequest()}>
+      {/* Isi dialog: kolom vertikal berlayar maksimum 90% tinggi; bagian tengah bisa digulir. */}
       <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col gap-4 rounded-2xl border-2 border-[#16150F]/15 bg-white p-0">
+        {/* Kepala dialog: judul, lencana waktu, penjelasan, dan peringatan kirim. */}
         <DialogHeader className="px-6 pt-6">
+          {/* Baris judul dan lencana waktu. */}
           <div className="flex items-center justify-between gap-3">
+            {/* Judul dialog. */}
             <DialogTitle className="font-display text-2xl text-[#16150F]">Persetujuan Lamaran</DialogTitle>
+            {/* Lencana waktu sisa: merah bila kedaluwarsa atau kurang dari 15 menit, selain itu krem. */}
             <span
               className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-xs font-semibold ${
                 isExpired || isExpiringSoon
@@ -810,13 +824,17 @@ export default function ApprovalReviewModal({
                   : 'border-[#16150F]/15 bg-[#F4F1E8] text-[#16150F]'
               }`}
             >
+              {/* Ikon jam. */}
               <Clock className="h-3 w-3" />
+              {/* Teks: "Sudah kedaluwarsa" atau sisa waktu (angka dan satuan jam atau menit). */}
               {isExpired ? 'Sudah kedaluwarsa' : <><span className="font-mono">{timeLeft.value}</span> {timeLeft.unit} lagi</>}
             </span>
           </div>
+          {/* Penjelasan: tidak ada yang terkirim sebelum pengguna menyetujui. */}
           <DialogDescription className="text-sm text-[#16150F]/70">
             Tidak ada yang terkirim sebelum kamu menyetujui. Edit dulu bila perlu: versi di layar inilah yang disetujui.
           </DialogDescription>
+          {/* Peringatan kuning tentang apa yang terjadi sesudah Setujui; isinya teks dari afterApproveText (src/lib/approveOutcome.ts) menurut platform dan kanal; data-testid dipakai tes. */}
           <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="real-submit-warning">
             {afterApproveText(request.platform, { applyChannel: request.apply_channel, jobUrl })}
           </p>
@@ -827,6 +845,7 @@ export default function ApprovalReviewModal({
             tidak pernah terselesaikan dan isi di bawah surat (jawaban formulir dan keyakinannya) tidak bisa digulir.
             Ditemukan saat uji klik produksi 19 November 2026. */}
         <div className="flex-1 min-h-0 overflow-y-auto px-6" data-testid="approval-review-scroll">
+          {/* Penanda tahap alur human-in-the-loop: posisi "gerbang" persetujuan. */}
           <HitlTrack
             stage="gate"
             caption="Setujui untuk memasukkan lamaran ke antrean agen, atau tolak bila tidak sesuai."
@@ -835,44 +854,59 @@ export default function ApprovalReviewModal({
 
           {/* Job */}
           <div className="mb-4 flex items-start justify-between gap-3 rounded-2xl border-2 border-[#16150F]/10 bg-[#F4F1E8] p-4">
+            {/* Kiri: judul lowongan dan perusahaan. */}
             <div className="min-w-0">
+              {/* Judul lowongan. */}
               <h3 className="font-display text-lg font-bold text-[#16150F] truncate">{request.job_title}</h3>
+              {/* Nama perusahaan. */}
               <p className="text-sm text-[#16150F]/70">{request.company}</p>
             </div>
+            {/* Lencana platform (kanan). */}
             <span className="shrink-0 rounded-full border-2 border-[#16150F]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#16150F]">
+              {/* Nama platform yang ramah. */}
               {platformLabel(request.platform)}
             </span>
           </div>
 
           {/* Cover letter */}
           <div className="mb-4">
+            {/* Baris judul bagian surat dan tombol Edit dan Tulis ulang. */}
             <div className="mb-2 flex items-center justify-between">
+              {/* Judul "Surat Lamaran" dengan lencana "diedit". */}
               <h4 className="flex items-center gap-1.5 text-sm font-semibold text-[#16150F]">
                 Surat Lamaran
+                {/* Lencana "diedit" tampil bila isi surat berbeda dari versi asli. */}
                 {edited && (
                   <span className="rounded-full bg-[#D2F801] px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-[#16150F]">
                     diedit
                   </span>
                 )}
               </h4>
+              {/* Kelompok tombol Edit dan Tulis ulang. */}
               <div className="flex gap-2">
+                {/* Tombol Edit/Pratinjau: membalik mode sunting (setIsEditing). Atribut onClick, className ada di tag. */}
                 <button
                   onClick={() => setIsEditing(!isEditing)}
                   className="flex min-h-11 items-center gap-1 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] transition hover:border-[#0A5BE0]"
                 >
+                  {/* Ikon sesuai mode. */}
                   {isEditing ? <Eye className="h-3 w-3" /> : <Edit3 className="h-3 w-3" />}
+                  {/* Teks sesuai mode. */}
                   {isEditing ? 'Pratinjau' : 'Edit'}
                 </button>
+                {/* Tombol Tulis ulang: handleRegenerate meminta AI menulis ulang surat; mati selama menunggu server. */}
                 <button
                   onClick={handleRegenerate}
                   disabled={loading}
                   className="flex min-h-11 items-center gap-1 rounded-lg bg-[#0A5BE0]/10 px-3 text-xs font-semibold text-[#0A5BE0] transition hover:bg-[#0A5BE0]/20 disabled:opacity-60"
                 >
+                  {/* Ikon percik (AI). */}
                   <Sparkles className="h-3 w-3" />
                   Tulis ulang
                 </button>
               </div>
             </div>
+            {/* Mode sunting: kotak teks; selain itu surat tampil sebagai teks biasa. */}
             {isEditing ? (
               <textarea
                 value={editedCoverLetter}
@@ -882,21 +916,29 @@ export default function ApprovalReviewModal({
               />
             ) : (
               <div className="whitespace-pre-wrap rounded-xl border-2 border-[#16150F]/10 bg-white p-4 text-sm leading-relaxed">
+                {/* Isi surat, atau teks pengganti bila kosong. */}
                 {editedCoverLetter || 'Belum ada surat lamaran.'}
               </div>
             )}
+            {/* Keterangan status draf, hanya bila surat sudah diubah. */}
             {edited && (
               <p className="mt-1 text-xs text-[#16150F]/60" role="status" aria-live="polite">
+                {/* Teks: draf tersimpan di sesi browser, atau peringatan bila tidak bisa disimpan. */}
                 {draftSaved ? 'Draf tersimpan di sesi browser ini.' : 'Draf belum bisa disimpan lokal. Jangan tutup halaman bila ingin mempertahankan editan.'}
               </p>
             )}
+            {/* Peringatan dari AI sesudah tulis ulang, hanya bila ada. */}
             {regenWarnings.length > 0 && (
               <div role="alert" className="mt-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]">
+                {/* Judul peringatan. */}
                 <p className="mb-1 flex items-center gap-1 font-semibold text-[#D9741A]">
+                  {/* Ikon peringatan. */}
                   <AlertTriangle className="h-3 w-3" />
                   Periksa dulu sebelum menyetujui
                 </p>
+                {/* Daftar peringatan. */}
                 <ul className="list-disc space-y-0.5 pl-4">
+                  {/* Satu butir per peringatan; key memakai teksnya. */}
                   {regenWarnings.map((message) => (
                     <li key={message}>{message}</li>
                   ))}
@@ -908,7 +950,9 @@ export default function ApprovalReviewModal({
           {/* Form answers prepared by the agent, with how sure it is about each one */}
           {answers.length > 0 && (
             <div className="mb-4">
+              {/* Judul bagian jawaban formulir. */}
               <h4 className="mb-1 text-sm font-semibold text-[#16150F]">Jawaban formulir</h4>
+              {/* Paragraf penjelasan: sumber jawaban, jumlah yang perlu dicek, dan catatan bahwa isian sebenarnya dibaca agen setelah persetujuan. */}
               <p className="mb-2 text-xs text-[#16150F]/60">
                 Jawaban standar yang disiapkan agen dari Profil dan Pengaturan Agen-mu.{' '}
                 {needAttention > 0 ? (
@@ -947,11 +991,13 @@ export default function ApprovalReviewModal({
                   }
                 />
               )}
+              {/* Daftar kartu jawaban. */}
               <div className="space-y-2">
+                {/* Satu kartu per jawaban formulir (answers.map). */}
                 {answers.map((answer, index) => {
-                  const level = confidenceLevel(answer.confidence)
-                  const attention = needsAttention(answer)
-                  return (
+                  const level = confidenceLevel(answer.confidence) // tingkat keyakinan jawaban (rendah, sedang, tinggi)
+                  const attention = needsAttention(answer) // true bila jawaban perlu dicek pengguna
+                  return ( // kembalikan kartu satu jawaban
                     <div
                       key={index}
                       data-confidence={level}
@@ -959,11 +1005,16 @@ export default function ApprovalReviewModal({
                         attention ? 'border-[#D9741A]/50 bg-[#D9741A]/5' : 'border-[#16150F]/10'
                       }`}
                     >
+                      {/* Baris atas kartu: pertanyaan dan tombol. */}
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        {/* Teks pertanyaan. */}
                         <span className="min-w-0 break-words text-sm font-medium">{answer.question}</span>
+                        {/* Kelompok penanda dan tombol Edit. */}
                         <span className="flex shrink-0 items-center gap-2">
+                          {/* Penanda "Perlu dicek" bila jawaban butuh perhatian. */}
                           {attention && (
                             <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#D9741A]">
+                              {/* Ikon peringatan. */}
                               <AlertTriangle className="h-3 w-3" />
                               Perlu dicek
                             </span>
@@ -978,14 +1029,17 @@ export default function ApprovalReviewModal({
                               disabled={loading || savingAnswer}
                               className="flex min-h-11 items-center gap-1 rounded-lg border-2 border-[#16150F]/15 px-3 text-xs font-semibold text-[#16150F] transition hover:border-[#0A5BE0] disabled:opacity-60"
                             >
+                              {/* Ikon pensil. */}
                               <Edit3 className="h-3 w-3" />
                               Edit
                             </button>
                           )}
                         </span>
                       </div>
+                      {/* Mode sunting jawaban: form; selain itu jawaban tampil sebagai teks. */}
                       {editingQuestion === answer.question ? (
                         <div className="mt-1" data-testid="answer-edit-form">
+                          {/* Kotak teks sunting jawaban (state answerDraft); mati saat menyimpan. */}
                           <textarea
                             data-testid="answer-edit-input"
                             aria-label={`Jawaban untuk: ${answer.question}`}
@@ -999,11 +1053,16 @@ export default function ApprovalReviewModal({
                             disabled={savingAnswer}
                             className="w-full resize-y rounded-xl border-2 border-[#16150F]/15 p-3 text-sm leading-relaxed focus:border-[#0A5BE0] focus:outline-none disabled:opacity-60"
                           />
+                          {/* Baris penghitung karakter dan tombol Batal dan Simpan. */}
                           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#16150F]/60">
+                            {/* Penghitung karakter; merah bila melewati batas. */}
                             <span className={answerDraft.trim().length > MAX_ANSWER_EDIT_LENGTH ? 'font-semibold text-red-700' : ''}>
+                              {/* Angka jumlah karakter dan batas. */}
                               <span className="font-mono">{answerDraft.trim().length.toLocaleString('id-ID')}</span> / {MAX_ANSWER_EDIT_LENGTH.toLocaleString('id-ID')} karakter
                             </span>
+                            {/* Kelompok tombol. */}
                             <span className="flex gap-2">
+                              {/* Tombol Batal: keluar mode sunting tanpa menyimpan. */}
                               <button
                                 type="button"
                                 data-testid="answer-edit-cancel"
@@ -1013,6 +1072,7 @@ export default function ApprovalReviewModal({
                               >
                                 Batal
                               </button>
+                              {/* Tombol Simpan jawaban: saveAnswerEdit memanggil backend; mati bila draf tidak valid. */}
                               <button
                                 type="button"
                                 data-testid="answer-edit-save"
@@ -1020,19 +1080,23 @@ export default function ApprovalReviewModal({
                                 disabled={savingAnswer || answerDraftError(answerDraft) !== null}
                                 className="flex min-h-11 items-center gap-1 rounded-lg bg-[#16150F] px-3 text-xs font-semibold text-white disabled:opacity-60"
                               >
+                                {/* Spinner saat menyimpan. */}
                                 {savingAnswer && <Loader2 className="h-3 w-3 animate-spin" />}
                                 Simpan jawaban
                               </button>
                             </span>
                           </div>
+                          {/* Galat sunting jawaban, hanya bila ada. */}
                           {answerError && (
                             <p role="alert" data-testid="answer-edit-error" className="mt-1 text-xs font-semibold text-red-700">
+                              {/* Isi pesan galat. */}
                               {answerError}
                             </p>
                           )}
                         </div>
                       ) : (
                         <p className="whitespace-pre-wrap text-sm text-[#16150F]/80">
+                          {/* Jawaban tampil; bila kosong: penanda "sudah tercakup data pribadi" atau "kosong, isi dulu". */}
                           {answer.answer.trim() ? (
                             answer.answer
                           ) : personalCovered(answer.question) ? (
@@ -1042,23 +1106,29 @@ export default function ApprovalReviewModal({
                           )}
                         </p>
                       )}
+                      {/* Catatan dari agen untuk jawaban ini, hanya bila ada. */}
                       {answer.note && (
                         <p data-testid="answer-note" className="mt-1 text-xs font-medium text-[#D9741A]">
+                          {/* Isi catatan. */}
                           {answer.note}
                         </p>
                       )}
                       {/* STATUS UAT-049: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/answerReason.test.ts) | E2E BELUM */}
                       {answer.reason && (
                         <p data-testid="answer-reason" className="mt-1 text-xs text-[#16150F]/70">
+                          {/* Alasan agen memilih jawaban ini, hanya bila ada. */}
                           {answer.reason}
                         </p>
                       )}
+                      {/* Baris keterangan: keyakinan dan sumber. */}
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-[#16150F]/50">
+                        {/* Persentase keyakinan, hanya bila perlu ditampilkan. */}
                         {showsConfidence(answer) && (
                           <span>
                             Keyakinan: <span className="font-mono">{Math.round(answer.confidence * 100)}%</span> ({LEVEL_LABEL[level]})
                           </span>
                         )}
+                        {/* Sumber jawaban (profil, pengaturan, atau AI), hanya bila ada. */}
                         {answer.source && <span>{SOURCE_LABEL[answer.source]}</span>}
                       </div>
                     </div>
@@ -1068,6 +1138,7 @@ export default function ApprovalReviewModal({
             </div>
           )}
 
+          {/* Tautan CV yang akan dilampirkan, hanya bila ada. */}
           {request.resume_url && (
             <a
               href={request.resume_url}
@@ -1079,15 +1150,20 @@ export default function ApprovalReviewModal({
             </a>
           )}
 
+          {/* Form alasan tolak, hanya setelah pengguna menekan Tolak. */}
           {showRejectForm && (
             <div className="mb-4 rounded-xl border-2 border-red-200 bg-red-50 p-4">
+              {/* Judul form (diacu aria-labelledby). */}
               <h4 id="reject-reason-label" className="mb-1 text-sm font-semibold text-red-800">
                 Kenapa ditolak? <span className="text-xs font-normal">(wajib diisi)</span>
               </h4>
+              {/* Keterangan bahwa alasan disimpan di riwayat. */}
               <p className="mb-2 text-xs text-red-700">
                 Alasanmu disimpan di riwayat persetujuan sebagai catatan keputusanmu.
               </p>
+              {/* Tombol alasan cepat (REJECT_PRESETS). */}
               <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Pilihan alasan cepat">
+                {/* Satu tombol per alasan siap pakai; klik mengisi kotak alasan. */}
                 {REJECT_PRESETS.map((preset) => (
                   <button
                     key={preset}
@@ -1099,10 +1175,12 @@ export default function ApprovalReviewModal({
                         : 'border-red-200 bg-white text-red-800 hover:border-red-400'
                     }`}
                   >
+                    {/* Teks alasan pada tombol. */}
                     {preset}
                   </button>
                 ))}
               </div>
+              {/* Kotak alasan tolak: wajib diisi; ref dipakai untuk fokus otomatis. */}
               <textarea
                 ref={rejectReasonRef}
                 aria-labelledby="reject-reason-label"
@@ -1118,45 +1196,60 @@ export default function ApprovalReviewModal({
           )}
         </div>
 
+        {/* Kaki dialog: waktu berlaku, petunjuk, dan tombol aksi. */}
         <div className="flex flex-col gap-3 border-t-2 border-[#16150F]/10 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+          {/* Kolom keterangan. */}
           <div className="flex flex-col gap-1">
+            {/* Batas waktu persetujuan dalam format Indonesia. */}
             <span className="text-xs text-[#16150F]/60">
               Berlaku sampai {new Date(request.expires_at).toLocaleString('id-ID')}
             </span>
+            {/* Petunjuk bila alasan tolak belum layak (role status). */}
             {rejectHint && (
               <span id="reject-reason-hint" role="status" className="text-xs font-semibold text-red-700">
+                {/* Isi petunjuk. */}
                 {rejectHint}
               </span>
             )}
+            {/* Petunjuk: simpan atau batalkan suntingan jawaban dulu agar yang disetujui sama dengan yang tampil. */}
             {unsavedAnswerEdit && !showRejectForm && (
               <span role="status" data-testid="answer-edit-unsaved-hint" className="text-xs font-semibold text-[#D9741A]">
                 Simpan atau batalkan suntingan jawabanmu dulu, supaya yang disetujui sama dengan yang di layar.
               </span>
             )}
           </div>
+          {/* Kelompok tombol aksi utama (tombol melebar penuh di layar kecil). */}
           <div className="flex gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
+            {/* Keadaan biasa: tombol Tolak dan Setujui; setelah Tolak ditekan: tombol Batal dan Konfirmasi Tolak. */}
             {!showRejectForm ? (
               <>
+                {/* Tombol Tolak: membuka form alasan (belum menolak sungguhan). */}
                 <button
                   onClick={() => setShowRejectForm(true)}
                   disabled={loading}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl border-2 border-red-200 px-4 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
                 >
+                  {/* Ikon silang. */}
                   <XCircle className="h-4 w-4" />
                   Tolak
                 </button>
+                {/* Tombol Setujui: handleApprove memanggil backend; mati bila menunggu, kedaluwarsa, ada suntingan jawaban yang belum disimpan, atau sedang menyimpan jawaban. */}
                 <button
                   onClick={handleApprove}
                   disabled={loading || isExpired || unsavedAnswerEdit || savingAnswer}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:hover:translate-y-0"
                 >
+                  {/* Ikon: spinner saat menunggu, selain itu perisai. */}
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4 text-[#D2F801]" />}
+                  {/* Teks singkat untuk layar kecil. */}
                   <span className="sm:hidden">{isExpired ? 'Kedaluwarsa' : 'Setujui'}</span>
+                  {/* Teks panjang untuk layar lebar. */}
                   <span className="hidden sm:inline">{isExpired ? 'Masa Berlaku Habis' : 'Setujui & Masukkan Antrean'}</span>
                 </button>
               </>
             ) : (
               <>
+                {/* Tombol Batal: menutup form alasan. */}
                 <button
                   onClick={() => setShowRejectForm(false)}
                   disabled={loading}
@@ -1164,11 +1257,13 @@ export default function ApprovalReviewModal({
                 >
                   Batal
                 </button>
+                {/* Tombol Konfirmasi Tolak: handleReject; mati bila alasan kosong. */}
                 <button
                   onClick={handleReject}
                   disabled={loading || !rejectReason.trim()}
                   className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
                 >
+                  {/* Ikon: spinner saat menunggu, selain itu silang. */}
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
                   Konfirmasi Tolak
                 </button>
@@ -1178,16 +1273,24 @@ export default function ApprovalReviewModal({
         </div>
       </DialogContent>
     </Dialog>
+    {/* Dialog konfirmasi buang editan (terbuka bila confirmDiscardOpen). */}
     <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+      {/* Isi dialog konfirmasi. */}
       <AlertDialogContent>
+        {/* Kepala dialog konfirmasi. */}
         <AlertDialogHeader>
+          {/* Judul konfirmasi. */}
           <AlertDialogTitle>Ada editan yang belum disetujui</AlertDialogTitle>
+          {/* Penjelasan konfirmasi. */}
           <AlertDialogDescription>
             Draf tersimpan hanya di sesi browser ini. Simpan untuk nanti agar bisa dipulihkan saat modal dibuka lagi, atau buang editannya.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {/* Kaki dialog konfirmasi: dua tombol. */}
         <AlertDialogFooter>
+          {/* Simpan untuk nanti: simpan draf lalu tutup. */}
           <AlertDialogAction onClick={closeAndKeepDraft} className="min-h-11">Simpan untuk nanti</AlertDialogAction>
+          {/* Buang editan: hapus draf lalu tutup. */}
           <AlertDialogAction onClick={discardDraftAndClose} className="min-h-11 bg-red-600 hover:bg-red-700">Buang editan</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1229,12 +1332,12 @@ export default function ApprovalReviewModal({
  * `fallback` (petunjuk lama dengan tautan) dipakai bila tidak ada isian yang jelas dipetakan atau pengaturan gagal dimuat.
  */
 function PersonalDataInline({
-  emptyLabels,
-  settings,
-  loadState,
-  onSaved,
-  onClose,
-  fallback,
+  emptyLabels, // data pertanyaan yang jawabannya kosong
+  settings, // pengaturan agen saat ini
+  loadState, // status pemuatan pengaturan
+  onSaved, // callback sesudah pengaturan tersimpan
+  onClose, // callback menutup dialog induk
+  fallback, // tampilan cadangan (tautan ke halaman pengaturan)
 }: {
   // Tipe props ditulis langsung di tempat (inline type literal). Setiap baris: nama: tipe.
   // emptyLabels: teks pertanyaan dari kartu jawaban yang kosong (hanya yang kosong).
@@ -1259,10 +1362,10 @@ function PersonalDataInline({
   // harus ada); errors = pesan galat per kolom; saving = sedang PUT; saved = sudah tersimpan (menampilkan pesan sukses);
   // saveError = galat umum di bawah form.
   const [values, setValues] = useState<Partial<Record<PersonalFieldKey, string>>>({})
-  const [errors, setErrors] = useState<Partial<Record<PersonalFieldKey, string>>>({})
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [saveError, setSaveError] = useState('')
+  const [errors, setErrors] = useState<Partial<Record<PersonalFieldKey, string>>>({}) // galat per field
+  const [saving, setSaving] = useState(false) // true saat menyimpan
+  const [saved, setSaved] = useState(false) // true sesudah berhasil menyimpan
+  const [saveError, setSaveError] = useState('') // pesan galat umum penyimpanan
   // Fokus pasca-simpan (REQ-053): savedRef menunjuk paragraf pesan "Tersimpan". useRef<HTMLParagraphElement>(null) =
   // kotak penyimpan elemen <p>, diisi React lewat atribut ref saat paragraf itu muncul.
   // STATUS REQ-053: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/reviewPolish.test.ts, e2e approvals.spec) | E2E BELUM
@@ -1272,8 +1375,8 @@ function PersonalDataInline({
   // Efek: tiap kali `saved` berubah menjadi true, pindahkan fokus keyboard ke pesan tersimpan. `?.` mencegah galat bila
   // paragraf belum ada. Paragraf diberi tabIndex -1 agar bisa difokuskan lewat kode (tidak lewat tombol Tab).
   useEffect(() => {
-    if (saved) savedRef.current?.focus()
-  }, [saved])
+    if (saved) savedRef.current?.focus() // setelah tersimpan, pindahkan fokus ke pesan sukses (untuk pembaca layar)
+  }, [saved]) // dependency: jalankan saat saved berubah
 
   // Penjaga render (early return), semuanya SESUDAH hook. Kondisi 1: tidak ada kolom yang jelas dipetakan, atau gagal memuat
   // pengaturan -> tampilkan `fallback`. `<>{fallback}</>` = fragment pembungkus nilai ReactNode.
@@ -1281,14 +1384,16 @@ function PersonalDataInline({
   // Kondisi 2: pengaturan belum siap ('idle' atau 'loading') -> penanda memuat. role="status" dan aria-live="polite" membuat
   // pembaca layar membacakan perubahan teks ini tanpa menginterupsi.
   if (loadState !== 'ready') {
-    return (
+    return ( // keadaan memuat: kembalikan kotak status
       <div
         data-testid="approval-personal-data-loading"
         role="status"
         aria-live="polite"
         className="mb-2 flex items-center gap-2 rounded-xl border-2 border-[#16150F]/10 bg-[#F4F1E8] p-3 text-xs text-[#16150F]/70"
       >
+        {/* Ikon spinner kecil. */}
         <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+        {/* Teks "memuat pengaturan". */}
         {PERSONAL_FORM_TEXT.loading}
       </div>
     )
@@ -1313,42 +1418,45 @@ function PersonalDataInline({
    * Kalau diubah: melewatkan validatePersonalValues berarti nomor telepon atau kode pos yang salah ikut tersimpan dan dipakai agen
    * mengisi formulir lowongan; melewatkan buildPersonalPatch berarti spasi berlebih dan kolom kosong ikut terkirim.
    */
+  // KONSEP: form kecil di dalam dialog agar pengguna bisa mengisi data pribadi (mis. kewarganegaraan, visa) yang kosong tanpa meninggalkan halaman persetujuan. Hanya pengguna yang mengisinya; agen tidak mengarang fakta pribadi. Alur: validasi lokal -> PUT /api/automation/settings lewat automationApi.updateSettings -> onSaved memperbarui state induk.
+  // Contoh ilustrasi input: values { require_visa: "Tidak" }. Contoh patch yang dikirim: { require_visa: "Tidak" } dan hasil: setSaved(true), pesan sukses. Bila gagal: ApiError (401, 5xx) -> setSaveError(pesan Indonesia), isian tetap di form supaya bisa dicoba lagi.
+  // Kalau diubah: bila event.preventDefault() dihapus, form HTML memuat ulang halaman dan isian hilang; bila validatePersonalValues dilewati, nilai tak sah (terlalu panjang atau kosong) bisa masuk ke pengaturan.
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     // Cegah perilaku bawaan form HTML (kirim dan muat ulang halaman); semua penyimpanan lewat JavaScript di bawah.
     event.preventDefault()
-    if (saving) return
-    setSaved(false)
-    setSaveError('')
+    if (saving) return // cegah kirim ganda
+    setSaved(false) // sembunyikan pesan sukses lama
+    setSaveError('') // hapus galat lama
     // validatePersonalValues mengembalikan objek { kolom: pesanGalat } hanya untuk kolom yang terisi dan tidak valid (telepon: 6
     // sampai 15 angka; kode pos: huruf, angka, spasi, tanda hubung; lainnya: wajib huruf dan batas panjang). Objek kosong = valid.
     const found = validatePersonalValues(fields, values)
-    setErrors(found)
+    setErrors(found) // tampilkan galat per field
     // Cari kolom pertama (urutan tampil) yang punya galat. `found[f.key]` bernilai teks bila ada galat, sehingga dianggap benar.
     const firstInvalid = fields.find((f) => found[f.key])
-    if (firstInvalid) {
+    if (firstInvalid) { // ada isian tidak sah
       // Pindahkan fokus ke input pertama yang salah. Id elemen dibentuk sama seperti di JSX: `${idBase}-${key}`. `?.` mencegah galat
       // bila elemen tidak ditemukan.
       document.getElementById(`${idBase}-${firstInvalid.key}`)?.focus()
-      return
+      return // berhenti; fokus sudah dipindah ke field pertama yang salah
     }
     // patch: objek { kolom: nilaiBersih } hanya untuk kolom yang diisi; spasi ganda diringkas jadi satu dan ujung dipangkas.
     const patch = buildPersonalPatch(fields, values)
     // Object.keys(patch) berisi nama kolom yang ada; panjang nol artinya pengguna belum mengisi satu pun kolom.
     if (Object.keys(patch).length === 0) {
-      setSaveError(PERSONAL_FORM_TEXT.nothingToSave)
-      return
+      setSaveError(PERSONAL_FORM_TEXT.nothingToSave) // tidak ada perubahan: beri tahu pengguna
+      return // berhenti
     }
-    setSaving(true)
+    setSaving(true) // tandai menyimpan
     // Simpan ke server. PUT /api/automation/settings hanya memperbarui kolom yang ada di patch (menurut komentar di atas fungsi).
     try {
-      await automationApi.updateSettings(patch)
-      onSaved(patch)
-      setSaved(true)
+      await automationApi.updateSettings(patch) // kirim pengaturan ke backend (PUT /api/automation/settings)
+      onSaved(patch) // beri tahu induk agar state ikut diperbarui
+      setSaved(true) // tampilkan pesan sukses
     // Gagal simpan (jaringan atau respons error): tampilkan pesan, form tetap terbuka beserta ketikan pengguna.
     } catch (error) {
-      setSaveError(describeApiError(error, PERSONAL_FORM_TEXT.saveFailed))
+      setSaveError(describeApiError(error, PERSONAL_FORM_TEXT.saveFailed)) // tampilkan galat dengan pesan cadangan
     } finally {
-      setSaving(false)
+      setSaving(false) // selalu jalan: lepas penanda menyimpan
     }
   }
 
@@ -1370,20 +1478,28 @@ function PersonalDataInline({
       onSubmit={submit}
       className="mb-2 rounded-xl border-2 border-[#D9741A]/40 bg-[#D9741A]/10 p-3 text-xs text-[#16150F]"
     >
+      {/* Judul form data pribadi. */}
       <h5 id={`${idBase}-title`} className="mb-1 text-sm font-semibold">
+        {/* Teks judul. */}
         {PERSONAL_FORM_TEXT.title}
       </h5>
+      {/* Pengantar form, hanya bila ada field yang perlu diisi. */}
       {fields.length > 0 && <p className="mb-3">{PERSONAL_FORM_TEXT.intro}</p>}
+      {/* Daftar field, hanya bila ada. */}
       {fields.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Satu field per data pribadi yang belum terisi. */}
           {fields.map((field) => {
-            const id = `${idBase}-${field.key}`
-            const error = errors[field.key]
-            return (
+            const id = `${idBase}-${field.key}` // id unik tiap input dari idBase dan kunci field
+            const error = errors[field.key] // pesan galat field ini (bila ada)
+            return ( // kembalikan satu blok field
               <div key={field.key} className="min-w-0">
+                {/* Label field. */}
                 <label htmlFor={id} className="mb-1 block font-semibold">
+                  {/* Teks label. */}
                   {field.label}
                 </label>
+                {/* Input field. Controlled input: value dari state values, onChange memperbarui state dan menghapus galat field itu; atribut aria menghubungkan galat atau keterangan. */}
                 <input
                   id={id}
                   name={field.key}
@@ -1405,11 +1521,15 @@ function PersonalDataInline({
                     error ? 'border-red-400' : 'border-[#16150F]/15'
                   }`}
                 />
+                {/* Keterangan formulir mana yang memakai isian ini. */}
                 <p id={`${id}-for`} className="mt-1 break-words text-[#16150F]/60">
+                  {/* Teks awalan dan daftar nama kolom formulir. */}
                   {PERSONAL_FORM_TEXT.formLabelsPrefix} {field.formLabels.join(', ')}
                 </p>
+                {/* Galat field, hanya bila ada. */}
                 {error && (
                   <p id={`${id}-error`} role="alert" className="mt-1 font-semibold text-red-700">
+                    {/* Isi galat. */}
                     {error}
                   </p>
                 )}
@@ -1418,34 +1538,45 @@ function PersonalDataInline({
           })}
         </div>
       )}
+      {/* Baris tombol Simpan dan tautan ke halaman pengaturan. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* Tombol Simpan hanya bila ada field yang perlu diisi. */}
         {fields.length > 0 && (
           <button
             type="submit"
             disabled={saving}
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:opacity-60 sm:w-auto"
           >
+            {/* Spinner saat menyimpan. */}
             {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {/* Teks tombol sesuai keadaan. */}
             {saving ? PERSONAL_FORM_TEXT.saving : PERSONAL_FORM_TEXT.save}
           </button>
         )}
+        {/* Tautan ke halaman Pengaturan Agen untuk mengisi semua data pribadi. */}
         <Link
           to="/automation-settings"
           search={{ dari: 'persetujuan' }}
           onClick={onClose}
           className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline"
         >
+          {/* Teks tautan. */}
           {PERSONAL_FORM_TEXT.openSettings}
         </Link>
       </div>
+      {/* Galat penyimpanan, hanya bila ada. */}
       {saveError && (
         <p role="alert" data-testid="approval-personal-data-error" className="mt-2 font-semibold text-red-700">
+          {/* Isi galat. */}
           {saveError}
         </p>
       )}
+      {/* Wilayah status: pembaca layar membacakan perubahan isinya. */}
       <div role="status" aria-live="polite">
+        {/* Pesan sukses, hanya sesudah tersimpan. */}
         {saved && (
           <p ref={savedRef} tabIndex={-1} data-testid="approval-personal-data-saved" className="mt-2 font-semibold text-emerald-800 focus:outline-none">
+            {/* Teks pesan sukses. */}
             {PERSONAL_FORM_TEXT.saved}
           </p>
         )}

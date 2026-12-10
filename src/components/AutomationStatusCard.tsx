@@ -53,14 +53,14 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 // lucide-react = pustaka ikon SVG (tiap nama = satu komponen ikon).
 import {
-  Bot,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  Zap,
-  ShieldCheck,
-  TrendingUp,
-  Loader2,
+  Bot, // ikon robot
+  Clock, // ikon jam
+  CheckCircle, // ikon centang
+  AlertCircle, // ikon peringatan
+  Zap, // ikon petir
+  ShieldCheck, // ikon perisai
+  TrendingUp, // ikon tren naik
+  Loader2, // ikon spinner
 } from 'lucide-react'
 // Link (TanStack Router) = tautan yang berpindah halaman tanpa memuat ulang browser.
 import { Link } from '@tanstack/react-router'
@@ -81,20 +81,20 @@ import { Link } from '@tanstack/react-router'
 export function AutomationStatusCard() {
   // Destructuring dengan alias: `loading: approvalsLoading` mengambil properti `loading` tetapi menamainya approvalsLoading, supaya tidak bentrok dengan `loading` dari hook kedua.
   const { pending, loading: approvalsLoading, loadPending } = useApprovalQueue()
-  const { limits, loading: limitsLoading, loadLimits } = useRateLimits()
+  const { limits, loading: limitsLoading, loadLimits } = useRateLimits() // kuota harian dari hook useRateLimits (src/hooks/useAutomation.ts)
 
   // Dependensi `[]` = jalan sekali saat komponen terpasang; memanggil dua fungsi pemuat (tanpa await, hasilnya masuk ke state hook masing-masing).
   useEffect(() => {
-    loadPending()
-    loadLimits()
+    loadPending() // muat persetujuan yang menunggu dari backend
+    loadLimits() // muat batas kuota harian dari backend
   }, [])
 
   // `limits?.quota` = optional chaining (aman bila limits masih null). Tiga baris berikutnya memakai `||` untuk nilai bawaan: batas harian 10, terpakai 0, sisa = batas.
   // Waspada: `||` menganggap 0 sebagai kosong (lihat pertanyaan penguji nomor 1 di header).
   const quota = limits?.quota || {}
-  const dailyLimit = quota.daily_limit || 10
-  const dailyUsed = quota.daily_used || 0
-  const dailyRemaining = quota.daily_remaining || dailyLimit
+  const dailyLimit = quota.daily_limit || 10 // batas harian; 10 bila tidak ada data
+  const dailyUsed = quota.daily_used || 0 // terpakai hari ini; 0 bila tidak ada data
+  const dailyRemaining = quota.daily_remaining || dailyLimit // sisa hari ini; sama dengan batas bila tidak ada data
 
   // Peta JSX (<Card>): (1) header dengan ikon Bot, judul "Automation Status", dan lencana "Active" (teks tetap);
   // (2) baris "Pending Approvals": lencana berisi jumlah (atau spinner saat loading) yang menjadi tautan ke /approvals;
@@ -103,26 +103,39 @@ export function AutomationStatusCard() {
   // (5) dua tombol dalam <Link>: Configure ke /automation-settings, Review (n) ke /approvals (tombol berwarna biru bila ada yang menunggu).
   return (
     <Card>
+      {/* Kepala kartu: judul dan lencana Active. */}
       <CardHeader>
+        {/* Baris judul dan lencana. */}
         <div className="flex items-center justify-between">
+          {/* Ikon robot dan judul. */}
           <div className="flex items-center gap-2">
+            {/* Ikon robot. */}
             <Bot className="h-5 w-5 text-[#0A5BE0]" />
+            {/* Judul kartu. */}
             <CardTitle className="text-base">Automation Status</CardTitle>
           </div>
+          {/* Lencana "Active" tetap (tidak membaca status sungguhan). */}
           <Badge variant="default" className="bg-green-100 text-green-800 hover:bg-green-100">
             Active
           </Badge>
         </div>
       </CardHeader>
+      {/* Isi kartu. */}
       <CardContent className="space-y-4">
         {/* Pending Approvals */}
         <div className="flex items-center justify-between">
+          {/* Kiri: ikon dan tulisan Pending Approvals. */}
           <div className="flex items-center gap-2">
+            {/* Ikon perisai. */}
             <ShieldCheck className="h-4 w-4 text-yellow-600" />
+            {/* Tulisan. */}
             <span className="text-sm">Pending Approvals</span>
           </div>
+          {/* Tautan ke halaman Persetujuan. */}
           <Link to="/approvals">
+            {/* Lencana jumlah persetujuan menunggu; spinner saat memuat. */}
             <Badge variant={pending.length > 0 ? 'default' : 'secondary'}>
+              {/* Spinner bila memuat, selain itu jumlahnya. */}
               {approvalsLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
               ) : (
@@ -134,12 +147,17 @@ export function AutomationStatusCard() {
 
         {/* Daily Quota */}
         <div>
+          {/* Baris judul kuota harian dan angka. */}
           <div className="flex justify-between text-sm mb-1">
+            {/* Ikon petir dan judul. */}
             <span className="flex items-center gap-2">
+              {/* Ikon petir. */}
               <Zap className="h-4 w-4 text-blue-500" />
               Daily Applications
             </span>
+            {/* Angka terpakai per batas. */}
             <span className="font-medium">
+              {/* Spinner bila memuat, selain itu angka. */}
               {limitsLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin inline" />
               ) : (
@@ -147,32 +165,45 @@ export function AutomationStatusCard() {
               )}
             </span>
           </div>
+          {/* Bilah kemajuan: persen terpakai dari batas harian (0 saat memuat). */}
           <Progress
             value={limitsLoading ? 0 : ((dailyUsed / dailyLimit) * 100)}
             className="h-1.5"
           />
+          {/* Sisa lamaran hari ini. */}
           <p className="text-xs text-gray-500 mt-1">
+            {/* Angka sisa. */}
             {dailyRemaining} applications remaining today
           </p>
         </div>
 
         {/* Platform Status */}
         <div className="border-t pt-3">
+          {/* Judul daftar platform. */}
           <p className="text-sm font-medium mb-2">Connected Platforms:</p>
+          {/* Daftar lencana platform. */}
           <div className="flex flex-wrap gap-2">
+            {/* Lencana LinkedIn (daftar tetap, bukan status sungguhan). */}
             <Badge variant="outline" className="text-xs bg-green-50">
+              {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
               LinkedIn
             </Badge>
+            {/* Lencana Greenhouse. */}
             <Badge variant="outline" className="text-xs bg-green-50">
+              {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
               Greenhouse
             </Badge>
+            {/* Lencana Lever. */}
             <Badge variant="outline" className="text-xs bg-green-50">
+              {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
               Lever
             </Badge>
+            {/* Lencana Workable. */}
             <Badge variant="outline" className="text-xs bg-green-50">
+              {/* Ikon centang. */}
               <CheckCircle className="h-3 w-3 mr-1 text-green-500" />
               Workable
             </Badge>
@@ -181,12 +212,16 @@ export function AutomationStatusCard() {
 
         {/* Quick Actions */}
         <div className="flex gap-2 pt-2">
+          {/* Tautan ke pengaturan otomasi. */}
           <Link to="/automation-settings" className="flex-1">
+            {/* Tombol Configure. */}
             <Button variant="outline" size="sm" className="w-full text-xs">
               Configure
             </Button>
           </Link>
+          {/* Tautan ke halaman Persetujuan. */}
           <Link to="/approvals" className="flex-1">
+            {/* Tombol Review dengan jumlah persetujuan; biru bila ada yang menunggu. */}
             <Button
               variant={pending.length > 0 ? 'default' : 'outline'}
               size="sm"

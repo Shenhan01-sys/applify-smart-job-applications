@@ -59,28 +59,29 @@ import { profileService } from "@/services/profileService";
 // dari describeError (pesan cadangan menyuruh coba simpan lagi atau muat ulang halaman Profil); bila tidak, kembalikan data. Tipe `PromiseLike<...>` =
 // apa pun yang bisa di-await. Kalau diubah: menghapus pemeriksaan error membuat kegagalan tulis diam-diam dianggap berhasil.
 async function unwrap(request: PromiseLike<{ data: unknown; error: { message?: string } | null }>): Promise<unknown> {
-  const res = await request;
-  if (res.error) throw new Error(describeError(res.error, "Data dari PDF belum tersimpan. Coba simpan lagi. Bila tetap gagal, muat ulang halaman Profil lalu impor ulang PDF LinkedIn."));
-  return res.data;
+  const res = await request; // tunggu hasil query Supabase; await mengubah Promise menjadi { data, error }
+  if (res.error) throw new Error(describeError(res.error, "Data dari PDF belum tersimpan. Coba simpan lagi. Bila tetap gagal, muat ulang halaman Profil lalu impor ulang PDF LinkedIn.")); // ada galat: ubah menjadi pesan Indonesia lalu lempar (galat tidak boleh lolos diam-diam)
+  return res.data; // tanpa galat: kembalikan baris data
 }
 
 // supabaseWriter(userId): mengembalikan objek ImportWriter yang menulis ke database. Penulis profil dasar memakai upsert pada baris profiles milik userId:
 // `{ id: userId, ...patch, updated_at: ... }` (spread: menyalin kolom hasil impor). Kolom lain pada baris yang sama tidak diubah.
 // Fungsi lain membungkus profileService.create* lewat unwrap sehingga galat menjadi pesan Indonesia.
 function supabaseWriter(userId: string): ImportWriter {
-  return {
-    async upsertProfile(patch) {
+  return { // objek penulis yang mengimplementasikan ImportWriter
+    async upsertProfile(patch) { // upsert profil dasar: menulis atau memperbarui satu baris profiles
       // Hanya kolom yang diimpor: kolom lain di baris yang sama tidak disentuh.
+      // Padanan SQL: INSERT INTO profiles (id, <kolom hasil impor>, updated_at) VALUES (:userId, ..., now()) ON CONFLICT (id) DO UPDATE SET <kolom hasil impor>, updated_at = now(). Hanya kolom yang ada di patch yang berubah. Padanan Eloquent: Profile::updateOrCreate(['id' => $userId], $patch). Kalau diubah: bila id dihapus dari objek, baris baru tidak punya kunci dan upsert gagal; bila diganti insert biasa, pengguna yang sudah punya profil mendapat galat kunci ganda.
       const { error } = await supabase.from("profiles").upsert({ id: userId, ...patch, updated_at: new Date().toISOString() });
-      if (error) throw new Error(describeError(error, "Profil dasar belum tersimpan."));
+      if (error) throw new Error(describeError(error, "Profil dasar belum tersimpan.")); // galat upsert: lempar pesan Indonesia
     },
-    createExperience: (row) => unwrap(profileService.createWorkExperience(row)),
-    createEducation: (row) => unwrap(profileService.createEducation(row)),
-    createCertification: (row) => unwrap(profileService.createCertification(row)),
-    createAchievement: (row) => unwrap(profileService.createAchievement(row)),
+    createExperience: (row) => unwrap(profileService.createWorkExperience(row)), // tambah satu pengalaman kerja lewat profileService (src/services/profileService.ts); unwrap mengubah galat menjadi pesan Indonesia
+    createEducation: (row) => unwrap(profileService.createEducation(row)), // tambah satu pendidikan
+    createCertification: (row) => unwrap(profileService.createCertification(row)), // tambah satu sertifikasi
+    createAchievement: (row) => unwrap(profileService.createAchievement(row)), // tambah satu penghargaan atau publikasi
     // Hanya kolom kosong yang masuk ke `patch` (lihat buildImportPlan), jadi pembaruan ini tidak menimpa isi yang ada.
     updateAchievement: (id, patch) => unwrap(profileService.updateAchievement(id, patch)),
-    createSkill: (row) => unwrap(profileService.createSkill(row)),
+    createSkill: (row) => unwrap(profileService.createSkill(row)), // tambah satu skill
   };
 }
 
@@ -88,20 +89,20 @@ function supabaseWriter(userId: string): ImportWriter {
 // demoWriter(userId): penulis tiruan untuk mode demo. `made` = pembuat baris palsu dengan id sementara (awalan + waktu + angka acak) dan user_id;
 // tipe generik `<R extends object>` = menerima objek apa pun lalu mengembalikan objek yang sama ditambah id dan user_id. Tidak ada kueri ke database.
 function demoWriter(userId: string): ImportWriter {
-  const made = <R extends object>(prefix: string, row: R) => ({ ...row, id: `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}`, user_id: userId });
-  return {
-    upsertProfile: async () => {},
-    createExperience: async (row) => made("exp", row),
-    createEducation: async (row) => made("edu", row),
-    createCertification: async (row) => made("cert", row),
-    createAchievement: async (row) => made("ach", row),
-    updateAchievement: async (id, patch) => ({ id, ...patch }),
-    createSkill: async (row) => made("sk", row),
+  const made = <R extends object>(prefix: string, row: R) => ({ ...row, id: `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}`, user_id: userId }); // pembuat baris palsu: salin isian, tambah id sementara (awalan + waktu + angka acak) dan user_id
+  return { // objek penulis tiruan; tidak ada query ke database
+    upsertProfile: async () => {}, // profil dasar: tidak melakukan apa-apa
+    createExperience: async (row) => made("exp", row), // pengalaman tiruan
+    createEducation: async (row) => made("edu", row), // pendidikan tiruan
+    createCertification: async (row) => made("cert", row), // sertifikasi tiruan
+    createAchievement: async (row) => made("ach", row), // penghargaan tiruan
+    updateAchievement: async (id, patch) => ({ id, ...patch }), // pembaruan penghargaan tiruan: kembalikan id dan patch
+    createSkill: async (row) => made("sk", row), // skill tiruan
   };
 }
 
 // commitLinkedInImport(userId, selection): memilih penulis (demo atau database) lalu menyerahkan ke applyImport. Mengembalikan Promise<CommitResult>.
 // Efek samping: menulis ke database pada mode normal. Kalau diubah: menukar kondisi isMockMode membuat mode demo menulis ke database sungguhan.
 export function commitLinkedInImport(userId: string, selection: ImportSelection): Promise<CommitResult> {
-  return applyImport(selection, isMockMode() ? demoWriter(userId) : supabaseWriter(userId));
+  return applyImport(selection, isMockMode() ? demoWriter(userId) : supabaseWriter(userId)); // mode demo memakai penulis tiruan, mode normal memakai penulis database; applyImport (src/lib/linkedinImport.ts) yang memilih dan melaporkan hasil
 }

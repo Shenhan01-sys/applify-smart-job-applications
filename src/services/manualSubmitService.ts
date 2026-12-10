@@ -37,6 +37,6 @@ import { cleanCoverLetter } from "@/lib/manualSubmit";
  * bila kosong. Melempar bila persetujuan tidak bisa dibaca; pemanggil memutuskan apa yang tampil.
  */
 export async function loadApprovedCoverLetter(approvalId: string): Promise<string | null> {
-  const approval = (await automationApi.getApproval(approvalId)) as { cover_letter?: unknown } | null;
-  return cleanCoverLetter(approval?.cover_letter);
+  const approval = (await automationApi.getApproval(approvalId)) as { cover_letter?: unknown } | null; // ambil persetujuan dari backend (GET /api/approvals/:id); as = bentuk dilonggarkan karena hanya surat yang dibaca
+  return cleanCoverLetter(approval?.cover_letter); // bersihkan surat (null bila kosong atau bukan teks)
 }

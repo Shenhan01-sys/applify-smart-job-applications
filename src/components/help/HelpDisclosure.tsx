@@ -45,14 +45,20 @@ import { ChevronDown } from "lucide-react";
  * modern membuka butir yang cocok). Isi tetap ada di DOM, jadi tidak ada informasi yang hilang.
  */
 export function HelpDisclosure({ items }: { items: readonly { title: string; body: string }[] }) {
+  // Komponen tanpa keadaan sendiri: buka-tutup diurus elemen details bawaan HTML, jadi tidak perlu hook React. Cara lain: tombol dengan state dan aria-expanded, hasil sama tetapi kodenya lebih panjang.
   return (
     <div className="mt-3 divide-y divide-black/[7%] rounded-xl border border-black/[8%] bg-white">
+      {/* items.map = perulangan (setara @foreach): satu lipatan per butir; key harus unik dan stabil. */}
       {items.map((item) => (
         <details key={item.title} className="group">
+          {/* Judul lipatan (bisa diklik). list-none menghilangkan segitiga bawaan browser; min-h-11 menjaga area sentuh minimal 44 px. */}
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50 [&::-webkit-details-marker]:hidden">
+            {/* Teks judul butir. */}
             <span className="flex-1">{item.title}</span>
+            {/* Panah penanda yang berputar 180 derajat saat lipatan terbuka (group-open), hiasan saja sehingga aria-hidden. */}
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
+          {/* Isi butir, terlihat hanya saat lipatan terbuka. Kalau diubah: teks ini tidak boleh dipotong karena Bantuan harus menampilkan isi utuh. */}
           <p className="px-3 pb-3 text-sm leading-relaxed text-foreground/85">{item.body}</p>
         </details>
       ))}

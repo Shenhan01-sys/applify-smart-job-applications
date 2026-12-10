@@ -79,11 +79,11 @@ import { automationApi } from "@/services/automationApi";
 //   AnswerRow                  = tipe baris yang disimpan (question_key, question_label, answer).
 // Kata `type` di depan AnswerRow berarti hanya tipe TypeScript: dihapus saat build, tidak ada di JavaScript hasil.
 import {
-  ANSWERS_TABLE_MISSING_TEXT,
-  MAX_ANSWER_LENGTH,
-  isMissingAnswersTable,
-  rerunStatusMessage,
-  type AnswerRow,
+  ANSWERS_TABLE_MISSING_TEXT, // teks bila tabel user_form_answers belum ada di database
+  MAX_ANSWER_LENGTH, // batas panjang satu jawaban
+  isMissingAnswersTable, // mengenali galat "tabel belum ada" dari Postgres
+  rerunStatusMessage, // status HTTP rerun menjadi kalimat Indonesia
+  type AnswerRow, // tipe satu jawaban yang akan disimpan
 } from "@/lib/formQuestions";
 
 /**
@@ -108,11 +108,11 @@ import {
  *   - updated_at  : waktu terakhir diubah (ISO string), null bila tidak terbaca.
  */
 export interface SavedAnswer {
-  id: string;
-  question_key: string;
-  question_label: string;
-  answer: string;
-  updated_at: string | null;
+  id: string; // id baris jawaban
+  question_key: string; // kunci pertanyaan yang sudah dinormalkan (dipakai mencocokkan pertanyaan formulir)
+  question_label: string; // teks pertanyaan asli
+  answer: string; // jawaban yang disimpan pengguna
+  updated_at: string | null; // waktu terakhir diubah
 }
 
 /**
@@ -131,8 +131,8 @@ export interface SavedAnswer {
 export class AnswersTableMissingError extends Error {
   // Properti `code` memberi penanda yang stabil (bukan teks pesan) supaya kode lain bisa mengecek jenis galatnya.
   code = "answers_table_missing";
-  constructor() {
-    super(ANSWERS_TABLE_MISSING_TEXT);
+  constructor() { // constructor tanpa argumen
+    super(ANSWERS_TABLE_MISSING_TEXT); // pesan tetap dari ANSWERS_TABLE_MISSING_TEXT
     // `name` diatur manual karena kelas turunan Error tidak otomatis memakai namanya sendiri di log dan di DevTools.
     this.name = "AnswersTableMissingError";
   }
@@ -150,9 +150,9 @@ export class AnswersTableMissingError extends Error {
  */
 /** Galat yang pesannya sudah berbahasa Indonesia dan boleh ditampilkan apa adanya. */
 export class AnswerInputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AnswerInputError";
+  constructor(message: string) { // constructor menerima pesan
+    super(message); // teruskan pesan ke Error bawaan
+    this.name = "AnswerInputError"; // nama kelas supaya bisa dikenali lewat instanceof
   }
 }
 
@@ -176,8 +176,8 @@ let mockRows: SavedAnswer[] = [];
  * Kalau diubah: menghapus baris pertama membuat galat "tabel belum ada" jatuh ke pesan umum, bukan pesan yang jelas.
  */
 function fail(error: unknown): never {
-  if (isMissingAnswersTable(error)) throw new AnswersTableMissingError();
-  throw error;
+  if (isMissingAnswersTable(error)) throw new AnswersTableMissingError(); // galat "tabel belum ada" menjadi galat khusus yang ramah
+  throw error; // galat lain dilempar apa adanya
 }
 
 /**
@@ -189,19 +189,19 @@ function fail(error: unknown): never {
  * Tidak ada efek samping. Baris rusak dibuang diam-diam oleh pemanggil (lihat filter di listAnswers).
  */
 function cleanRow(row: unknown): SavedAnswer | null {
-  if (typeof row !== "object" || row === null) return null;
+  if (typeof row !== "object" || row === null) return null; // bukan objek: baris tidak sah
   // `as Record<string, unknown>` = pernyataan tipe (type assertion): "anggap ini kamus string -> nilai tak dikenal".
   // Aman karena baris sebelumnya sudah memastikan row adalah objek bukan null. Nilai di dalamnya tetap diperiksa satu-satu.
   const r = row as Record<string, unknown>;
   // Tiga kolom ini wajib string (kolom NOT NULL di tabel). Bila salah satunya bukan string, baris dianggap rusak.
   if (typeof r.id !== "string" || typeof r.question_key !== "string" || typeof r.answer !== "string") return null;
-  return {
-    id: r.id,
-    question_key: r.question_key,
+  return { // kembalikan baris yang sudah bersih
+    id: r.id, // id baris
+    question_key: r.question_key, // kunci pertanyaan
     // Label kosong atau bukan string: pakai kunci pertanyaan sebagai teks tampil supaya kartu tidak kosong.
     question_label: typeof r.question_label === "string" && r.question_label ? r.question_label : r.question_key,
-    answer: r.answer,
-    updated_at: typeof r.updated_at === "string" ? r.updated_at : null,
+    answer: r.answer, // jawaban
+    updated_at: typeof r.updated_at === "string" ? r.updated_at : null, // waktu ubah bila berupa teks, selain itu null
   };
 }
 
@@ -226,13 +226,14 @@ function cleanRow(row: unknown): SavedAnswer | null {
 export async function listAnswers(): Promise<SavedAnswer[]> {
   // Mode demo: tidak menyentuh Supabase sama sekali.
   if (isMockMode()) return [...mockRows];
-  const { data, error } = await supabase
+  // Padanan SQL: SELECT id, question_key, question_label, answer, updated_at FROM user_form_answers ORDER BY updated_at DESC LIMIT 500. RLS membatasi baris ke pengguna sendiri. Padanan Eloquent: UserFormAnswer::latest('updated_at')->limit(500)->get(). Kalau diubah: tanpa .limit() semua jawaban ikut diunduh; ascending true menaruh jawaban terlama di atas.
+  const { data, error } = await supabase // kirim query (lihat padanan SQL di atas)
     .from(TABLE)
     .select("id, question_key, question_label, answer, updated_at")
     // ORDER BY updated_at DESC: jawaban yang paling baru diubah tampil di atas.
     .order("updated_at", { ascending: false })
     .limit(500);
-  if (error) fail(error);
+  if (error) fail(error); // bila ada galat, fail() melempar galat yang sesuai
   // `(r): r is SavedAnswer => r !== null` = type guard (penjaga tipe): memberi tahu TypeScript bahwa setelah filter ini
   // tidak ada lagi null di array, jadi hasilnya bertipe SavedAnswer[] tanpa null.
   return (data ?? []).map(cleanRow).filter((r): r is SavedAnswer => r !== null);
@@ -252,9 +253,9 @@ export async function listAnswers(): Promise<SavedAnswer[]> {
  */
 /** Jawaban per kunci pertanyaan, untuk mengisi formulir lebih dulu (initialAnswers). */
 export function answersByKey(rows: readonly SavedAnswer[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const r of rows) out[r.question_key] = r.answer;
-  return out;
+  const out: Record<string, string> = {}; // peta kosong kunci -> jawaban
+  for (const r of rows) out[r.question_key] = r.answer; // isi peta; jawaban dengan kunci sama menimpa yang sebelumnya
+  return out; // kembalikan peta
 }
 
 /**
@@ -281,21 +282,21 @@ export function answersByKey(rows: readonly SavedAnswer[]): Record<string, strin
 export async function saveAnswers(rows: readonly AnswerRow[]): Promise<void> {
   // Tidak ada baris sama sekali: pengguna menekan simpan tanpa mengisi apa pun.
   if (rows.length === 0) throw new AnswerInputError("Belum ada jawaban untuk disimpan.");
-  for (const r of rows) {
+  for (const r of rows) { // periksa setiap baris sebelum menyimpan apa pun
     // Empat syarat gagal: kunci kosong, label kosong, jawaban kosong/spasi saja, atau jawaban lebih dari batas kolom.
     // Batas ini sama dengan constraint check di tabel (answer 1..2000 karakter), jadi galat tertangkap sebelum ke database.
     if (!r.question_key || !r.question_label || !r.answer.trim() || r.answer.length > MAX_ANSWER_LENGTH) {
-      throw new AnswerInputError("Jawaban kosong atau terlalu panjang. Periksa lagi isiannya.");
+      throw new AnswerInputError("Jawaban kosong atau terlalu panjang. Periksa lagi isiannya."); // satu baris tidak sah membatalkan seluruh penyimpanan
     }
   }
-  if (isMockMode()) {
-    for (const r of rows) {
+  if (isMockMode()) { // mode demo: simpan di memori
+    for (const r of rows) { // telusuri baris yang disimpan
       // `...r` (spread) menyalin question_key, question_label, dan answer ke objek baru. id palsu dibuat dari kuncinya.
       const next: SavedAnswer = { id: `mock-${r.question_key}`, ...r, updated_at: new Date().toISOString() };
       // Taruh baris baru di depan dan buang baris lama berkunci sama: efek "timpa" seperti upsert di database.
       mockRows = [next, ...mockRows.filter((m) => m.question_key !== r.question_key)];
     }
-    return;
+    return; // selesai tanpa database
   }
   // Destructuring bersarang: ambil `data`, lalu dari `data` ambil `user`. user = null bila tidak ada sesi login.
   const { data: { user } } = await supabase.auth.getUser();
@@ -303,12 +304,14 @@ export async function saveAnswers(rows: readonly AnswerRow[]): Promise<void> {
   if (!user) throw new AnswerInputError("Sesi login berakhir. Masuk lagi, lalu simpan jawabanmu.");
   // Satu cap waktu untuk semua baris dalam sekali simpan (format ISO 8601, mis. 2026-12-09T03:04:05.000Z).
   const now = new Date().toISOString();
-  const { error } = await supabase
+  // Padanan SQL: INSERT INTO user_form_answers (user_id, question_key, question_label, answer, updated_at) VALUES (...) ON CONFLICT (user_id, question_key) DO UPDATE SET question_label = EXCLUDED.question_label, answer = EXCLUDED.answer, updated_at = EXCLUDED.updated_at. Padanan Eloquent: UserFormAnswer::updateOrCreate(['user_id' => $id, 'question_key' => $key], [...]). onConflict menyebut kolom kunci unik yang dipakai Postgres untuk memutuskan "baris sudah ada".
+  // Cara lain yang hasilnya sama: select dulu lalu insert atau update per baris (dua langkah dan rawan balapan bila dua tab menyimpan bersamaan). Kalau diubah: bila onConflict dihapus, jawaban kedua untuk pertanyaan yang sama ditolak (pelanggaran kunci unik) atau menjadi baris ganda; bila user_id dihapus dari baris, RLS menolak penyimpanan.
+  const { error } = await supabase // kirim UPSERT (lihat padanan SQL di atas)
     .from(TABLE)
     // map = ubah tiap baris jadi objek yang siap ditulis: tambah user_id dari sesi login dan updated_at. `...r` menyalin
     // tiga kolom dari baris asli. onConflict menunjuk batas unik (user_id, question_key) yang menentukan "menimpa".
     .upsert(rows.map((r) => ({ user_id: user.id, ...r, updated_at: now })), { onConflict: "user_id,question_key" });
-  if (error) fail(error);
+  if (error) fail(error); // bila ada galat, fail() melempar galat yang sesuai
 }
 
 /**
@@ -325,13 +328,14 @@ export async function saveAnswers(rows: readonly AnswerRow[]): Promise<void> {
  */
 /** Hapus satu jawaban tersimpan milik pengguna. */
 export async function deleteAnswer(id: string): Promise<void> {
-  if (!id) throw new AnswerInputError("Jawaban tidak dikenali.");
-  if (isMockMode()) {
-    mockRows = mockRows.filter((m) => m.id !== id);
-    return;
+  if (!id) throw new AnswerInputError("Jawaban tidak dikenali."); // id kosong: tidak ada yang bisa dihapus
+  if (isMockMode()) { // mode demo
+    mockRows = mockRows.filter((m) => m.id !== id); // buang dari memori
+    return; // selesai
   }
+  // Padanan SQL: DELETE FROM user_form_answers WHERE id = :id. Padanan Eloquent: UserFormAnswer::findOrFail($id)->delete(). Kalau diubah: tanpa .eq("id", id) semua jawaban pengguna ikut terhapus.
   const { error } = await supabase.from(TABLE).delete().eq("id", id);
-  if (error) fail(error);
+  if (error) fail(error); // bila ada galat, fail() melempar
 }
 
 /**
@@ -355,8 +359,9 @@ export async function deleteAnswer(id: string): Promise<void> {
  * berjalan lagi dengan jawaban tersimpan. Melempar ApiError bila backend menolak; pakai describeRerunError.
  */
 export async function rerunApproval(approvalId: string): Promise<{ queue_job_id: string | null }> {
+  // POST /api/approvals/:id/rerun lewat automationApi.rerunApproval (src/services/automationApi.ts): antre ulang tugas agen untuk persetujuan yang sama. Contoh output: { success: true, queue_job_id: "9a..." }. Bila gagal: ApiError (404 tidak ada, 409 sudah berjalan, 410 kedaluwarsa, 422, 429) yang diterjemahkan describeRerunError.
   const res = await automationApi.rerunApproval(approvalId);
-  if (!res || res.success !== true) throw new Error("Agen belum bisa dijalankan lagi.");
+  if (!res || res.success !== true) throw new Error("Agen belum bisa dijalankan lagi."); // jawaban tidak sukses: lempar galat umum
   // queue_job_id opsional di jawaban server; yang bukan string dijadikan null agar tipe kembali tetap jelas.
   return { queue_job_id: typeof res.queue_job_id === "string" ? res.queue_job_id : null };
 }
@@ -395,7 +400,7 @@ export function describeRerunError(err: unknown): string {
  */
 /** Galat bank jawaban -> pesan untuk pengguna: tabel belum ada dan galat masukan dijelaskan, selainnya memakai `fallback`. */
 export function describeAnswerError(err: unknown, fallback: string): string {
-  if (err instanceof AnswersTableMissingError || err instanceof AnswerInputError) return err.message;
-  if (isMissingAnswersTable(err)) return ANSWERS_TABLE_MISSING_TEXT;
-  return fallback;
+  if (err instanceof AnswersTableMissingError || err instanceof AnswerInputError) return err.message; // galat milik file ini: pakai pesannya langsung
+  if (isMissingAnswersTable(err)) return ANSWERS_TABLE_MISSING_TEXT; // tabel jawaban belum ada: pakai teks khusus
+  return fallback; // selain itu pakai pesan cadangan
 }

@@ -55,22 +55,31 @@ import { AlertTriangle } from "lucide-react";
 export function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   // Objek router; dipakai oleh handler tombol "Coba lagi" di bawah.
   const router = useRouter();
-  return (
+  return ( // kembalikan halaman galat
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      {/* Kotak peringatan (role alert). */}
       <div role="alert" className="max-w-md text-center">
+        {/* Lingkaran ikon peringatan. */}
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
+          {/* Ikon peringatan. */}
           <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
         </div>
+        {/* Judul halaman galat. */}
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Terjadi kesalahan</h1>
+        {/* Penjelasan: data aman, coba muat ulang. */}
         <p className="mt-2 text-sm text-muted-foreground">
           Halaman ini gagal dimuat. Data kamu aman. Coba muat ulang, dan kalau masih gagal, kembali ke beranda.
         </p>
+        {/* Rincian galat teknis hanya saat mode pengembangan. */}
         {import.meta.env.DEV && error?.message && (
           <pre className="mt-4 max-h-40 overflow-auto rounded-md bg-muted p-3 text-left font-mono text-xs text-destructive">
+            {/* Pesan galat teknis. */}
             {error.message}
           </pre>
         )}
+        {/* Baris tombol. */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {/* Tombol Coba lagi: router.invalidate() memaksa data rute dimuat ulang, reset() memulihkan batas galat. */}
           <button
             type="button"
             onClick={() => {
@@ -81,12 +90,14 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
           >
             Coba lagi
           </button>
+          {/* Tautan ke Dashboard. */}
           <a
             href="/dashboard"
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Ke Dashboard
           </a>
+          {/* Tautan ke beranda. */}
           <a
             href="/"
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
@@ -106,15 +117,21 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
  * Kalau diubah: mengganti to="/" mengubah tujuan tombol; Link memakai router (tanpa muat ulang halaman penuh).
  */
 export function DefaultNotFoundComponent() {
-  return (
+  return ( // kembalikan halaman 404
     <div className="flex min-h-screen items-center justify-center px-4">
+      {/* Kotak tengah. */}
       <div className="max-w-md text-center">
+        {/* Angka 404. */}
         <p className="text-7xl font-bold text-gradient-primary" aria-hidden="true">404</p>
+        {/* Judul tidak ditemukan. */}
         <h1 className="mt-4 text-xl font-semibold">Halaman tidak ditemukan</h1>
+        {/* Penjelasan. */}
         <p className="mt-2 text-sm text-muted-foreground">
           Halaman yang kamu cari tidak ada atau sudah dipindahkan. Kamu bisa kembali ke beranda dan melanjutkan dari sana.
         </p>
+        {/* Pembungkus tautan. */}
         <div className="mt-6">
+          {/* Tautan kembali ke beranda. */}
           <Link
             to="/"
             className="inline-flex min-h-11 items-center justify-center rounded-md gradient-primary px-5 py-2 text-sm font-medium text-white"

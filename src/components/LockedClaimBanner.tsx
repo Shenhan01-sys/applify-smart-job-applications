@@ -58,9 +58,9 @@ import { classifyClaimResolveError, shouldShowLockedClaimBanner } from "@/lib/cl
 // Bentuk props: approvalId = id persetujuan; row = status lamaran (boleh null/undefined bila belum dimuat);
 // onResolved = fungsi yang dipanggil setelah pemulihan agar induk memuat ulang data (boleh asinkron).
 interface Props {
-  approvalId: string;
-  row: AgentApplyRow | null | undefined;
-  onResolved: () => void | Promise<void>;
+  approvalId: string; // id persetujuan yang klaimnya terkunci
+  row: AgentApplyRow | null | undefined; // status agen terbaru (berisi claim_state)
+  onResolved: () => void | Promise<void>; // callback sesudah klaim dipulihkan; induk memuat ulang
 }
 
 // Props (destructuring): approvalId, row, onResolved. Nilai kembali: null (banner disembunyikan) atau JSX kotak kuning.
@@ -70,6 +70,8 @@ interface Props {
  * Panel pemulihan aman untuk persetujuan yang terkunci di `approval_submit_claims` karena worker/ekstensi
  * terhenti sebelum melapor. Tidak pernah melepas klaim lama yang berisiko ganda.
  */
+// KONSEP: penjaga kirim ganda. Setiap percobaan kirim "mengklaim" sebuah persetujuan. Bila percobaan mati tanpa melapor, klaim tetap terkunci supaya lamaran tidak terkirim dua kali. Banner ini meminta pengguna mengecek email dulu, lalu bila belum ada konfirmasi, pengguna boleh membuat persetujuan baru (POST /api/approvals/:id/resolve-claim dengan resolution create_fresh_approval).
+// Contoh output sukses: { ok: true, resolution: "create_fresh_approval", newApprovalId: "ap9" } lalu toast dan induk memuat ulang. Bila gagal: koneksi putus = pesan galat merah dan data aman; already_done (sudah dipulihkan di tab lain) = toast info lalu muat ulang; in_progress = toast peringatan. Kalau diubah: bila banner dihapus dan klaim dibuka paksa tanpa cek, lamaran bisa terkirim dua kali.
 export default function LockedClaimBanner({ approvalId, row, onResolved }: Props) {
   // busy = null (tidak sibuk) atau "create_fresh_approval" (sedang membuat persetujuan baru). Dipakai mematikan tombol dan memutar ikon.
   const [busy, setBusy] = useState<"create_fresh_approval" | null>(null);
@@ -90,36 +92,36 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
   // Tidak ada tombol "sudah kukirim": sesi agen berjalan di peramban worker yang tidak bisa dibuka pengguna
   // (Hans, 25 November 2026). Satu-satunya pemulihan dari sini adalah persetujuan baru.
   const resolve = async (resolution: "create_fresh_approval") => {
-    if (busy !== null) return;
-    setBusy(resolution);
-    setError("");
+    if (busy !== null) return; // cegah klik ganda
+    setBusy(resolution); // tandai sedang memproses
+    setError(""); // hapus galat lama
     try {
       // await = tunggu jawaban backend (async/await, seperti memanggil API dengan Http::post lalu menunggu hasil). Bila backend melempar galat,
       // eksekusi loncat ke blok catch.
       const res = await automationApi.resolveLockedClaim(approvalId, resolution);
-      toast.success(res.newApprovalId ? "Permintaan persetujuan baru dibuat di tab Menunggu." : "Permintaan persetujuan baru siap ditinjau.");
-      setDone(true);
-      await onResolved();
+      toast.success(res.newApprovalId ? "Permintaan persetujuan baru dibuat di tab Menunggu." : "Permintaan persetujuan baru siap ditinjau."); // toast sukses; pesan beda bila server mengembalikan id persetujuan baru
+      setDone(true); // sembunyikan banner
+      await onResolved(); // minta induk memuat ulang data
     } catch (err) {
       // failure.kind salah satu dari already_done, in_progress, atau jenis lain (galat jaringan/server); argumen kedua = pesan cadangan berbahasa Indonesia.
       const failure = classifyClaimResolveError(
-        err,
-        "Status klaim terkunci belum bisa dipulihkan. Periksa koneksi internetmu lalu coba tekan tombol di bawah lagi. Data lamaran dan persetujuanmu tidak hilang.",
+        err, // galat dari backend
+        "Status klaim terkunci belum bisa dipulihkan. Periksa koneksi internetmu lalu coba tekan tombol di bawah lagi. Data lamaran dan persetujuanmu tidak hilang.", // pesan cadangan bila galat tidak dikenali
       );
-      if (failure.kind === "already_done") {
+      if (failure.kind === "already_done") { // sudah dipulihkan di tempat lain
         // 409: klaim sudah diselesaikan (klik ganda atau tab lain). Sembunyikan banner dan muat ulang status.
         toast.info(failure.message);
-        setDone(true);
-        await onResolved();
+        setDone(true); // sembunyikan banner
+        await onResolved(); // muat ulang data
       } else if (failure.kind === "in_progress") {
         // 409: pengiriman masih berjalan. Jangan tawarkan pemulihan; muat ulang supaya statusnya mengikuti.
         toast.warning(failure.message);
-        await onResolved();
+        await onResolved(); // muat ulang data
       } else {
-        setError(failure.message);
+        setError(failure.message); // tampilkan pesan galat di banner
       }
     } finally {
-      setBusy(null);
+      setBusy(null); // selalu jalan: lepas penanda sibuk
     }
   };
 
@@ -128,26 +130,34 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
   // `{error && (<p>...)}` = render bersyarat (seperti @if). Fungsi panah `() => resolve("...")` membungkus panggilan agar tidak langsung jalan saat render.
   return (
     <div className="mt-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2.5">
+      {/* Baris peringatan: ikon dan penjelasan. */}
       <div className="flex items-start gap-2 text-xs text-amber-950">
+        {/* Ikon peringatan. */}
         <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+        {/* Penjelasan: klaim terkunci dan apa yang harus dicek. */}
         <p className="leading-relaxed">
           Klaim pengiriman untuk persetujuan ini terkunci karena percobaan sebelumnya tidak selesai melapor.
           Cek dulu kotak masuk emailmu. Bila sudah ada email konfirmasi dari perusahaan, lamaranmu sudah terkirim, jadi
           jangan buat persetujuan baru supaya tidak terkirim dua kali.
         </p>
       </div>
+      {/* Galat pemulihan, hanya bila ada. */}
       {error && (
         <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+          {/* Isi galat. */}
           {error}
         </p>
       )}
+      {/* Baris tombol. */}
       <div className="flex flex-wrap gap-2">
+        {/* Tombol buat persetujuan baru: resolve("create_fresh_approval"); mati saat proses. */}
         <button
           type="button"
           onClick={() => resolve("create_fresh_approval")}
           disabled={busy !== null}
           className="min-h-10 px-3 rounded-lg border-2 border-[#0A5BE0] text-[#0A5BE0] bg-white text-xs font-semibold hover:bg-[#0A5BE0]/5 transition disabled:opacity-60 inline-flex items-center gap-1.5"
         >
+          {/* Ikon: spinner saat proses, selain itu ikon segarkan. */}
           {busy === "create_fresh_approval" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
           Belum ada konfirmasi, buat persetujuan baru
         </button>

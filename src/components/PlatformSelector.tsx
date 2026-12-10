@@ -55,17 +55,17 @@ import { Globe, Loader2 } from 'lucide-react'
 
 // Bentuk satu platform dari backend: name = kunci unik, display_name = nama tampilan, type = jenis, is_active = aktif/maintenance, rate_limit = batas permintaan.
 interface Platform {
-  name: string
-  display_name: string
-  type: string
-  is_active: boolean
-  rate_limit: number
+  name: string // kunci unik platform (mis. nama internal); dipakai sebagai key React dan nilai yang disimpan di selected
+  display_name: string // nama untuk tampilan; bila kosong dipakai name
+  type: string // jenis platform (label kecil di kanan)
+  is_active: boolean // false berarti platform sedang maintenance
+  rate_limit: number // batas permintaan per platform dari backend (tidak ditampilkan di komponen ini)
 }
 
 // Props: selected = daftar nama platform terpilih (dimiliki induk); onChange = fungsi yang menerima daftar baru.
 interface PlatformSelectorProps {
-  selected: string[]
-  onChange: (platforms: string[]) => void
+  selected: string[] // daftar nama platform terpilih; dimiliki induk (komponen terkontrol), komponen ini tidak menyimpannya sendiri
+  onChange: (platforms: string[]) => void // fungsi dari induk yang menerima daftar baru; induk menyimpan hasilnya
 }
 
 // Nilai kembali: kartu spinner saat loading, selain itu kartu berisi satu baris per platform. Efek samping: memanggil backend sekali saat tampil.
@@ -73,34 +73,34 @@ interface PlatformSelectorProps {
 export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) {
   // platforms = daftar platform dari backend (awal kosong); loading = true sampai pemuatan selesai. Generics `<Platform[]>` = tipe isi state.
   const [platforms, setPlatforms] = useState<Platform[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(true) // true sampai pemuatan selesai
 
   // Efek sekali saat pertama tampil (dependensi `[]`): memuat daftar platform.
   useEffect(() => {
-    loadPlatforms()
+    loadPlatforms() // mulai muat; dependensi [] di bawah membuat ini jalan sekali saja
   }, [])
 
   // loadPlatforms: (1) loading true; (2) `await automationApi.getPlatforms()`; (3) `(data || [])` memakai array kosong bila data kosong, lalu
   // `as unknown as Platform[]` = pemaksaan tipe dua tahap (jawaban API dianggap Platform[]); (4) catch: hanya dicatat; (5) finally: loading false.
   const loadPlatforms = async () => {
-    try {
-      setLoading(true)
-      const data = await automationApi.getPlatforms()
-      setPlatforms((data || []) as unknown as Platform[])
-    } catch (error) {
-      console.error('Failed to load platforms')
-    } finally {
-      setLoading(false)
+    try { // try/catch/finally karena getPlatforms memanggil jaringan
+      setLoading(true) // tampilkan spinner (juga saat dimuat ulang)
+      const data = await automationApi.getPlatforms() // GET daftar platform dari backend; pada produksi ini memanggil API yang mengembalikan array platform
+      setPlatforms((data || []) as unknown as Platform[]) // (data || []) memakai array kosong bila respons kosong; as unknown as Platform[] memaksa tipe karena tipe kembalian API tidak persis sama dengan Platform
+    } catch (error) { // galat jaringan atau server
+      console.error('Failed to load platforms') // hanya dicatat di konsol; pengguna melihat daftar kosong (tidak ada pesan galat di layar)
+    } finally { // finally jalan pada sukses maupun galat
+      setLoading(false) // matikan spinner
     }
   }
 
   // togglePlatform: bila nama sudah terpilih, kirim daftar tanpa nama itu (filter); kalau belum, kirim daftar baru dengan nama itu di akhir
   // (spread `[...selected, nama]`). Induk menyimpan hasilnya lewat onChange.
   const togglePlatform = (platformName: string) => {
-    if (selected.includes(platformName)) {
-      onChange(selected.filter((p) => p !== platformName))
-    } else {
-      onChange([...selected, platformName])
+    if (selected.includes(platformName)) { // sudah terpilih: klik berarti membatalkan pilihan
+      onChange(selected.filter((p) => p !== platformName)) // kirim array baru tanpa nama itu (filter membuat array baru; state tidak boleh diubah langsung)
+    } else { // belum terpilih: klik berarti memilih
+      onChange([...selected, platformName]) // kirim array baru dengan nama itu di akhir (spread, bukan push)
     }
   }
 
@@ -108,7 +108,9 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
   if (loading) {
     return (
       <Card>
+        {/* Kartu berisi spinner di tengah. */}
         <CardContent className="py-6 flex justify-center">
+          {/* Spinner berputar saat memuat. */}
           <Loader2 className="h-6 w-6 animate-spin text-[#0A5BE0]" />
         </CardContent>
       </Card>
@@ -120,35 +122,51 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
   // `htmlFor` pada Label cocok dengan `id` Checkbox (template string `platform-${platform.name}`) agar klik label ikut mencentang.
   return (
     <Card>
+      {/* Kepala kartu: ikon dan judul. */}
       <CardHeader>
+        {/* Baris ikon dan judul. */}
         <div className="flex items-center gap-2">
+          {/* Ikon bola dunia dekoratif. */}
           <Globe className="h-5 w-5 text-[#0A5BE0]" />
+          {/* Judul kartu. */}
           <CardTitle className="text-base">Job Platforms</CardTitle>
         </div>
       </CardHeader>
+      {/* Isi kartu: satu baris per platform. */}
       <CardContent>
+        {/* Pembungkus daftar dengan jarak antarbaris. */}
         <div className="space-y-3">
+          {/* map = perulangan (setara @foreach): satu baris per platform; key harus unik. */}
           {platforms.map((platform) => (
             <div key={platform.name} className="flex items-center justify-between">
+              {/* Kolom kiri: kotak centang dan namanya. */}
               <div className="flex items-center space-x-3">
+                {/* Kotak centang terkontrol: checked bila nama ada di selected; klik memanggil togglePlatform. id harus sama dengan htmlFor label. */}
                 <Checkbox
                   id={`platform-${platform.name}`}
                   checked={selected.includes(platform.name)}
                   onCheckedChange={() => togglePlatform(platform.name)}
                 />
+                {/* Label yang terhubung lewat htmlFor, sehingga klik label ikut mencentang kotak. */}
                 <Label
                   htmlFor={`platform-${platform.name}`}
                   className="text-sm font-medium cursor-pointer"
                 >
+                  {/* Nama tampilan, cadangan nama internal. */}
                   {platform.display_name || platform.name}
                 </Label>
               </div>
+              {/* Kolom kanan: lencana jenis dan status. */}
               <div className="flex items-center gap-2">
+                {/* Lencana jenis platform. */}
                 <Badge variant="outline" className="text-xs">
+                  {/* Teks jenis platform. */}
                   {platform.type}
                 </Badge>
+                {/* Lencana Maintenance hanya bila platform tidak aktif. */}
                 {!platform.is_active && (
                   <Badge variant="secondary" className="text-xs">
+                    {/* Teks lencana. */}
                     Maintenance
                   </Badge>
                 )}

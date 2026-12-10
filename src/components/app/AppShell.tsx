@@ -102,16 +102,16 @@ import { NextStepBar } from "@/components/app/NextStepBar";
  * Kalau diubah: mengganti ikon sebuah rute hanya mengubah gambar di menu; tidak mempengaruhi routing.
  */
 const ICONS: Record<NavItem["to"], typeof Bot> = {
-  "/dashboard": LayoutDashboard,
-  "/jobs": Briefcase,
-  "/applications": FileCheck2,
-  "/approvals": ShieldCheck,
-  "/profile": User,
-  "/automation-settings": Bot,
-  "/skill-radar": Radar,
-  "/blind-mode": EyeOff,
-  "/green-career": Leaf,
-  "/settings": Settings,
+  "/dashboard": LayoutDashboard, // ikon menu Dashboard
+  "/jobs": Briefcase, // ikon menu Lowongan
+  "/applications": FileCheck2, // ikon menu Lamaran Saya
+  "/approvals": ShieldCheck, // ikon menu Persetujuan (perisai: lambang bahwa pengguna yang memutuskan)
+  "/profile": User, // ikon menu Profil
+  "/automation-settings": Bot, // ikon menu Pengaturan Otomasi
+  "/skill-radar": Radar, // ikon menu Skill Radar
+  "/blind-mode": EyeOff, // ikon menu Blind Mode
+  "/green-career": Leaf, // ikon menu Green Career
+  "/settings": Settings, // ikon menu Pengaturan
 };
 
 /**
@@ -160,16 +160,16 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
   // aplikasi (mis. ke halaman publik).
   // Kelas gaya aplikasi juga dipasang di <html> supaya dialog dan laci Radix (dirender di portal) ikut rapi.
   useEffect(() => {
-    document.documentElement.classList.add("app-ui");
-    return () => document.documentElement.classList.remove("app-ui");
-  }, []);
+    document.documentElement.classList.add("app-ui"); // tambahkan kelas app-ui ke elemen html supaya gaya khusus aplikasi berlaku di seluruh dokumen
+    return () => document.documentElement.classList.remove("app-ui"); // cleanup: lepas kelas itu saat AppShell dilepas, agar halaman publik (landing) tidak ikut kena gaya aplikasi
+  }, []); // dependensi kosong: jalan sekali saat AppShell tampil
 
   // Handler tombol Keluar (dipakai di sidebar dan di laci ponsel). Urutannya penting: tunggu signOut selesai (await) dulu,
   // baru pindah ke "/". `async/await` = menunggu Promise (pekerjaan yang selesai nanti, mis. request jaringan) tanpa
   // memblokir tampilan; mirip menunggu hasil pemanggilan API sebelum `redirect()`.
   const handleSignOut = async () => {
-    await signOut();
-    navigate({ to: "/" });
+    await signOut(); // keluar akun lebih dulu (hapus data lokal dan sesi) lalu pindah halaman
+    navigate({ to: "/" }); // arahkan ke beranda publik setelah keluar
   };
 
   // Struktur JSX AppShell (dari luar ke dalam). Komentar tidak boleh diselipkan di dalam markup JSX, jadi petanya ditulis di sini.
@@ -187,49 +187,74 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
   // Sintaks `{kondisi && (<tag/>)}` = tampilkan tag hanya bila kondisi benar (seperti `@if` di Blade).
   return (
     <div className="app-ui min-h-screen flex">
+      {/* ExtensionKeeper tidak menggambar apa pun; hanya memperbarui sambungan ekstensi di latar selama pengguna masuk akun. */}
       <ExtensionKeeper />
+      {/* Tautan Lewati ke konten utama: tersembunyi, muncul saat difokus dengan Tab; membantu pengguna keyboard melewati menu. */}
       <a
         href="#konten-utama"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-lg"
       >
+        {/* Teks tautan lewati. */}
         Lewati ke konten utama
       </a>
 
       {/* Sidebar — desktop */}
       <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-black/[6%] bg-card/80 px-4 py-5 sticky top-0 h-screen overflow-y-auto">
+        {/* Baris logo dan lonceng notifikasi di sidebar desktop. */}
         <div className="flex items-center justify-between gap-2">
+          {/* Logo Applify: tautan ke Dashboard. */}
           <Link to="/dashboard" className="flex items-center gap-2 px-2 min-h-11">
+            {/* Kotak logo huruf A. */}
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold" aria-hidden="true">A</div>
+            {/* Nama aplikasi. */}
             <span className="text-lg font-bold">Applify</span>
           </Link>
+          {/* Lonceng notifikasi dalam aplikasi (ambil data lewat backend). */}
           <InAppNotificationsBell />
         </div>
+        {/* Kartu pengguna: inisial, nama dari bagian depan email, dan email. */}
         <div className="mt-6 glass rounded-xl p-3 flex items-center gap-3">
+          {/* Lingkaran inisial dua huruf dari email. */}
           <div className="h-9 w-9 shrink-0 rounded-full gradient-primary grid place-items-center text-white text-sm font-bold" aria-hidden="true">{initials}</div>
+          {/* Kolom nama dan email; min-w-0 + truncate agar email panjang dipotong. */}
           <div className="min-w-0 flex-1">
+            {/* Nama tampilan (bagian email sebelum tanda @). */}
             <p className="text-sm font-semibold truncate">{displayName}</p>
+            {/* Email lengkap; atribut title menampilkan email utuh saat dihover. */}
             <p className="text-xs text-muted-foreground truncate" title={email}>{email}</p>
           </div>
         </div>
+        {/* Daftar menu utama (komponen NavList di bawah). */}
         <NavList path={path} />
+        {/* Catatan Kamu yang memutuskan: agen tidak mengirim sebelum pengguna menyetujui. */}
         <AgentNote />
+        {/* Tombol Keluar di sidebar desktop: memanggil handleSignOut. */}
         <button type="button" onClick={handleSignOut} className="mt-3 flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition">
+          {/* Ikon keluar. */}
           <LogOut className="h-4 w-4" aria-hidden="true" />
+          {/* Teks Keluar. */}
           Keluar
         </button>
       </aside>
 
       {/* Main */}
       <main id="konten-utama" tabIndex={-1} className="flex-1 min-w-0 flex flex-col lg:flex-row focus:outline-none">
+        {/* Kolom isi halaman; pb-28 memberi ruang agar isi tidak tertutup tab bar bawah di HP. */}
         <div className="flex-1 min-w-0 px-4 md:px-8 py-6 pb-28 lg:pb-8">
           {/* Mobile header */}
           <div className="lg:hidden flex items-center justify-between mb-5">
+            {/* Logo versi layar kecil: tautan ke Dashboard. */}
             <Link to="/dashboard" className="flex items-center gap-2 min-h-11">
+              {/* Kotak logo huruf A. */}
               <div className="grid h-8 w-8 place-items-center rounded-lg gradient-primary text-white font-bold" aria-hidden="true">A</div>
+              {/* Nama aplikasi. */}
               <span className="font-bold">Applify</span>
             </Link>
+            {/* Kelompok kanan header HP: lonceng dan tombol menu. */}
             <div className="flex items-center gap-2">
+              {/* Lonceng notifikasi versi HP. */}
               <InAppNotificationsBell />
+              {/* Tombol hamburger: membuka laci menu (menuOpen). aria-haspopup dan aria-expanded memberi tahu pembaca layar bahwa ini membuka dialog. */}
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
@@ -238,6 +263,7 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
                 aria-expanded={menuOpen}
                 className="h-11 w-11 rounded-full glass grid place-items-center"
               >
+                {/* Ikon menu. */}
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
@@ -246,25 +272,36 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
           <NextStepBar path={path} />
           {children ?? <Outlet />}
         </div>
+        {/* Panel kanan opsional dari halaman (rightPanel), hanya tampil di layar sangat lebar. */}
         {rightPanel && (
           <aside className="hidden xl:block w-[320px] shrink-0 border-l border-black/[6%] bg-card/80 px-5 py-6">
+            {/* Isi panel kanan dari halaman yang memakai AppShell. */}
             {rightPanel}
           </aside>
         )}
       </main>
 
+      {/* Tab bar bawah untuk HP (lima tujuan utama). */}
       <MobileTabBar path={path} />
 
       {/* Laci menu ponsel: Radix Sheet (Esc menutup, fokus terkunci, dibaca sebagai dialog) */}
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        {/* Isi laci menu dari kanan; hanya untuk layar kecil (lg:hidden). Komponen Sheet dari shadcn/ui memakai Radix Dialog, jadi fokus terkunci dan Esc menutup. */}
         <SheetContent side="right" className="lg:hidden w-72 max-w-[85%] overflow-y-auto bg-[#F4F1E8] p-4">
+          {/* Kepala laci: judul dan keterangan (dibaca pembaca layar). */}
           <SheetHeader className="mb-4 pr-8 text-left">
+            {/* Judul laci. */}
             <SheetTitle className="font-display font-extrabold">Menu Applify</SheetTitle>
+            {/* Keterangan laci: email pengguna atau Belum masuk. */}
             <SheetDescription className="truncate">{email || "Belum masuk"}</SheetDescription>
           </SheetHeader>
+          {/* Daftar menu di laci; onNavigate menutup laci setelah menu dipilih. */}
           <NavList path={path} onNavigate={() => setMenuOpen(false)} />
+          {/* Catatan Kamu yang memutuskan; menutup laci bila tautannya diklik. */}
           <AgentNote onNavigate={() => setMenuOpen(false)} />
+          {/* Tombol Keluar di laci. */}
           <button type="button" onClick={handleSignOut} className="mt-3 flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition">
+            {/* Ikon dan teks Keluar. */}
             <LogOut className="h-4 w-4" aria-hidden="true" /> Keluar
           </button>
         </SheetContent>
@@ -294,21 +331,25 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
  * mengubah `key` (harus unik di antara saudara) bisa membuat React salah memakai ulang elemen.
  */
 function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+  // Menggambar menu utama: tiap kelompok memuat judul dan daftar tautan.
   return (
     <nav aria-label="Menu utama" className="mt-6 flex-1 flex flex-col gap-4">
+      {/* Satu blok per kelompok menu (NAV_GROUPS); key harus unik. */}
       {NAV_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-1">
           {/* REQ-049: judul grup huruf biasa, bukan kapital berjarak (ciri tampilan templat). */}
           <p className="px-3 text-xs font-medium text-muted-foreground/80">{group.title}</p>
+          {/* Satu tautan per tujuan menu dalam kelompok itu. */}
           {group.items.map((to) => {
             // `key={...}` pada elemen hasil .map wajib unik di antara saudaranya; React memakainya untuk melacak elemen mana yang berubah antar render.
             // Di sini `find` mencari satu objek {to, label}; hasilnya bisa undefined bila rute tidak terdaftar.
             const it = NAV_ITEMS.find((item) => item.to === to);
-            if (!it) return null;
-            const active = isActivePath(path, it.to);
+            if (!it) return null; // lewati tujuan yang tidak ditemukan di daftar menu (pengaman)
+            const active = isActivePath(path, it.to); // menu aktif bila alamat saat ini sama atau berada di bawahnya
             // Huruf kapital `Icon` disengaja: di JSX, tag berawalan huruf besar dibaca sebagai komponen (variabel), bukan elemen HTML,
             // sehingga `<Icon />` menggambar ikon yang dipilih.
             const Icon = ICONS[it.to];
+            // Tautan menu; aria-current page memberi tahu pembaca layar menu mana yang sedang dibuka.
             return (
               <Link
                 key={it.to}
@@ -317,10 +358,14 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active ? "gradient-primary text-white shadow-md" : "text-muted-foreground hover:bg-black/[4%] hover:text-foreground"}`}
               >
+                {/* Ikon menu. */}
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {/* Nama menu; truncate agar nama panjang dipotong. */}
                 <span className="truncate">{it.label}</span>
+                {/* Penanda Pratinjau hanya untuk menu Blind Mode. */}
                 {it.to === "/blind-mode" && (
                   <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium ${active ? "bg-white/20 text-white" : "bg-black/[6%] text-muted-foreground"}`}>
+                    {/* Teks penanda. */}
                     Pratinjau
                   </span>
                 )}
@@ -343,19 +388,27 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
  * dijamin aplikasi: lamaran tidak dikirim tanpa persetujuan pengguna.
  */
 function AgentNote({ onNavigate }: { onNavigate?: () => void }) {
+  // Kotak catatan prinsip human-in-the-loop yang selalu terlihat di menu.
   return (
     <div className="mt-4 rounded-xl border border-teal/30 bg-teal/5 p-3 text-xs leading-relaxed">
+      {/* Judul kotak dengan ikon perisai. */}
       <p className="flex items-center gap-1.5 font-semibold text-foreground">
+        {/* Ikon perisai dan teks Kamu yang memutuskan. */}
         <ShieldCheck className="h-3.5 w-3.5 text-teal" aria-hidden="true" /> Kamu yang memutuskan
       </p>
+      {/* Kalimat penjelasan: agen tidak mengirim lamaran sebelum pengguna menyetujui di halaman Persetujuan. */}
       <p className="mt-1 text-muted-foreground">
+        {/* Awal kalimat; {" "} menyisipkan spasi eksplisit sebelum tautan. */}
         Agen tidak mengirim lamaran sebelum kamu menyetujuinya di{" "}
+        {/* Tautan ke halaman Persetujuan; onNavigate menutup laci menu bila ada. */}
         <Link to="/approvals" onClick={onNavigate} className="font-semibold text-primary underline-offset-2 hover:underline">
+          {/* Teks tautan. */}
           Persetujuan
         </Link>.
       </p>
       {/* Halaman Bantuan (cara kerja, glosarium, FAQ "kenapa belum terkirim") dari menu di semua layar. */}
       <Link to={HELP_NAV_ITEM.to} onClick={onNavigate} className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline-offset-2 hover:underline">
+        {/* Tautan ke halaman Bantuan (cara kerja dan tanya jawab). */}
         {HELP_NAV_ITEM.label}: cara kerja dan tanya jawab
       </Link>
     </div>
@@ -373,12 +426,16 @@ function AgentNote({ onNavigate }: { onNavigate?: () => void }) {
  * Kalau diubah: menambah item ke MOBILE_TAB_ITEMS tanpa mengubah `grid-cols-5` membuat tab turun ke baris kedua.
  */
 function MobileTabBar({ path }: { path: string }) {
+  // Tab bar bawah untuk HP: lima tujuan utama dari MOBILE_TAB_ITEMS.
   return (
     <nav aria-label="Menu cepat" className="lg:hidden fixed bottom-0 inset-x-0 z-40 glass-strong border-t border-black/[8%] px-1 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      {/* Grid lima kolom sama lebar. */}
       <div className="grid grid-cols-5 gap-1">
+        {/* Satu tab per tujuan utama. */}
         {MOBILE_TAB_ITEMS.map((it) => {
-          const active = isActivePath(path, it.to);
-          const Icon = ICONS[it.to];
+          const active = isActivePath(path, it.to); // tab aktif bila alamat saat ini sama atau berada di bawahnya
+          const Icon = ICONS[it.to]; // ikon tab dicari dari tabel ICONS menurut alamat
+          // Tautan tab; tinggi minimal 56 px agar mudah disentuh.
           return (
             <Link
               key={it.to}
@@ -386,7 +443,9 @@ function MobileTabBar({ path }: { path: string }) {
               aria-current={active ? "page" : undefined}
               className={`flex min-h-14 flex-col items-center justify-center rounded-lg py-1.5 ${active ? "text-primary font-semibold" : "text-muted-foreground"}`}
             >
+              {/* Ikon tab. */}
               <Icon className="h-5 w-5" aria-hidden="true" />
+              {/* Label tab. */}
               <span className="mt-0.5 text-xs leading-tight">{it.label}</span>
             </Link>
           );

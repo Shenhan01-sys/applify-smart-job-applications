@@ -78,36 +78,36 @@ let mockAppStore = [...mockAIApplications];
  * status = salah satu dari enam nilai (union type): draft, ready, submitted, follow_up, responded, closed.
  */
 export interface AIApplicationData {
-  id: string;
-  user_id: string;
-  job_id: string;
-  optimized_cv: Record<string, any>;
-  cover_letter: string;
-  tailored_skills: string[];
-  ai_notes: string;
-  status: "draft" | "ready" | "submitted" | "follow_up" | "responded" | "closed";
-  submitted_at?: string;
-  follow_up_scheduled?: string;
-  follow_up_sent: boolean;
-  company_response?: string;
-  response_received_at?: string;
+  id: string; // id lamaran AI (kunci utama ai_applications)
+  user_id: string; // id pemilik lamaran (pengguna)
+  job_id: string; // id lowongan yang dilamar
+  optimized_cv: Record<string, any>; // CV hasil optimasi AI (objek JSON bebas)
+  cover_letter: string; // surat lamaran
+  tailored_skills: string[]; // skill yang disesuaikan untuk lowongan ini
+  ai_notes: string; // catatan AI
+  status: "draft" | "ready" | "submitted" | "follow_up" | "responded" | "closed"; // status lamaran: draft, ready, submitted, follow_up, responded, atau closed
+  submitted_at?: string; // waktu ditandai terkirim
+  follow_up_scheduled?: string; // jadwal tindak lanjut
+  follow_up_sent: boolean; // true bila tindak lanjut sudah dilakukan
+  company_response?: string; // balasan perusahaan (teks)
+  response_received_at?: string; // waktu balasan diterima
   /** Model yang menulis draf (penyedia:model). Null untuk draf sebelum kolom ini ada. */
   model_used?: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string; // waktu baris dibuat
+  updated_at: string; // waktu baris terakhir diubah
 }
 
 // `as const` membuat larik baca-saja bertipe literal; `(typeof APPLICATION_STATUSES)[number]` = gabungan semua nilainya. Urutan ini juga dipakai papan Kanban.
 export const APPLICATION_STATUSES = ["draft", "ready", "submitted", "follow_up", "responded", "closed"] as const;
-export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number]; // tipe gabungan string dari daftar di atas; (typeof X)[number] = "semua elemen array"
 
 // announceStatus(id): meminta backend mengumumkan status tersimpan (Telegram/kanal pengguna). Tidak melakukan apa-apa di mode demo. Panggilan sengaja tidak di-await
 // dan galat hanya dicatat (console.warn) karena pengumuman bersifat best effort: gagalnya notifikasi tidak boleh menggagalkan penyimpanan status.
 /** Tell the backend to announce the saved status on Telegram. Never throws: notification is best effort. */
 function announceStatus(id: string) {
-  if (isMockMode()) return;
-  automationApi.notifyApplicationStatus(id).catch((err) => {
-    console.warn("[aiApplicationService] status notification skipped:", err?.message ?? err);
+  if (isMockMode()) return; // mode demo: tidak ada backend untuk dihubungi
+  automationApi.notifyApplicationStatus(id).catch((err) => { // beri tahu backend (tanpa await: berjalan di latar belakang); .catch menangkap galat agar tidak menjadi unhandled rejection
+    console.warn("[aiApplicationService] status notification skipped:", err?.message ?? err); // hanya catat peringatan: notifikasi gagal tidak boleh menggagalkan perubahan status
   });
 }
 
@@ -127,10 +127,10 @@ export interface DraftAnalysis {
 
 // Masukan pembuatan draf: jobId wajib; tone (nada surat: professional, casual, enthusiastic), highlightStrengths, dan additionalNotes opsional.
 export interface AIApplicationInput {
-  jobId: string;
-  tone?: "professional" | "casual" | "enthusiastic";
-  highlightStrengths?: string[];
-  additionalNotes?: string;
+  jobId: string; // id lowongan
+  tone?: "professional" | "casual" | "enthusiastic"; // nada surat: professional, casual, atau enthusiastic
+  highlightStrengths?: string[]; // kekuatan yang ingin ditonjolkan
+  additionalNotes?: string; // catatan tambahan dari pengguna
 }
 
 // invokeGenerate(jobId, mode, tone): panggil Edge Function `generate-application`. Parameter: mode "generate" (buat dan simpan draf, memakai 1 kuota bulanan) atau
@@ -142,20 +142,25 @@ export interface AIApplicationInput {
  * calls the providers with the keys kept server-side, and (for mode "generate")
  * persists the draft. The user's access token is attached automatically.
  */
+// KONSEP: Edge Function = fungsi server kecil milik Supabase yang dipanggil browser lewat supabase.functions.invoke (mirip endpoint API Laravel, tetapi berjalan di Deno milik Supabase). Fungsi generate-application menyusun prompt dari profil dan lowongan, memanggil model AI (rantai model menurut paket), memeriksa kuota bulanan, dan pada mode generate menyimpan draf. Browser tidak pernah memegang kunci AI.
+// Contoh input: invokeGenerate("j1", "generate", "professional") mengirim body { jobId: "j1", mode: "generate", tone: "professional" }. Contoh output mode generate: { application: {baris ai_applications}, analysis: { skillGaps, warnings, modelUsed, quota }, reused: false }. Mode analyze: hanya analisis (tanpa menyimpan draf) dan jawabannya memuat analysis dengan coverLetter, matchScore, dan sebagainya.
+// Bila gagal: model terlalu lama = Edge Function berhenti sendiri dan browser menyerah sedikit sesudahnya (lib/draftProgress.ts); error server atau jaringan juga berakhir sebagai Error dengan pesan yang bisa ditampilkan modal. Tidak ada draf tersimpan pada kasus galat.
+// Kalau diubah: bila nama "generate-application" salah ketik, panggilan gagal (fungsi tidak ditemukan). Bila mode analyze diganti generate, tombol analisis ikut menyimpan draf dan memakai kuota.
 async function invokeGenerate(
-  jobId: string,
-  mode: "generate" | "analyze",
-  tone = "professional"
+  jobId: string, // id lowongan yang dibuatkan draf
+  mode: "generate" | "analyze", // mode: generate (buat dan simpan draf) atau analyze (hanya analisis)
+  tone = "professional" // nada surat; bawaan professional
 ) {
   // The Edge Function stops its model chain after its own time budget; the browser gives up a little later
   // (lib/draftProgress.ts), so a stuck request ends with the retry message instead of waiting on every model.
   // A timeout, a server error and a network error all end as an Error with a message the modal can show
   // (invokeWithDraftTimeout in lib/draftProgress.ts, covered by tests/draftProgress.test.ts).
   // Tanda `(timeout) => ...` = fungsi yang menerima batas waktu dari pembungkus lalu meneruskannya ke supabase.functions.invoke bersama body { jobId, mode, tone }.
+  // Panggil Edge Function generate-application dengan body { jobId, mode, tone }; timeout berasal dari pembungkus invokeWithDraftTimeout (src/lib/draftProgress.ts).
   const data = await invokeWithDraftTimeout((timeout) =>
     supabase.functions.invoke("generate-application", { body: { jobId, mode, tone }, timeout }),
   );
-  return data as any;
+  return data as any; // kembalikan jawaban apa adanya (as any = bentuk jawaban fleksibel)
 }
 
 /*
@@ -169,7 +174,7 @@ export const aiApplicationService = {
    */
   // Create AI application draft (real AI via Edge Function; consumes 1 monthly quota)
   async createDraft(input: AIApplicationInput): Promise<AIApplicationData> {
-    return (await this.createDraftWithAnalysis(input)).application;
+    return (await this.createDraftWithAnalysis(input)).application; // ambil hanya bagian application dari hasil lengkap (await di dalam kurung agar properti dibaca setelah Promise selesai)
   },
 
   /**
@@ -184,43 +189,43 @@ export const aiApplicationService = {
   // `reused` = true: pengguna sudah punya lamaran aktif untuk lowongan ini, server mengembalikannya dan tidak membuat
   // draf baru (tanpa panggilan model, tanpa kuota). Lihat lib/activeApplication.ts.
   async createDraftWithAnalysis(input: AIApplicationInput): Promise<{ application: AIApplicationData; analysis: DraftAnalysis; reused: boolean }> {
-    if (isMockMode()) {
+    if (isMockMode()) { // mode demo: buat draf tiruan, tanpa AI sungguhan
       // Menunda 1,5 detik agar mode demo terasa seperti memanggil AI sungguhan (Promise yang selesai setelah setTimeout).
       await new Promise(r => setTimeout(r, 1500));
-      const newApp = {
-        id: `app-${Date.now()}`,
-        user_id: MOCK_USER_ID,
-        job_id: input.jobId,
-        optimized_cv: mockAiAnalysis.optimizedCV,
-        cover_letter: mockAiAnalysis.coverLetter,
-        tailored_skills: mockAiAnalysis.tailoredSkills,
-        ai_notes: mockAiAnalysis.aiNotes,
-        status: "draft" as const,
-        submitted_at: undefined,
-        follow_up_scheduled: undefined,
-        follow_up_sent: false,
-        company_response: undefined,
-        response_received_at: undefined,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        jobs: { title: "New Job", company: "Company" },
+      const newApp = { // objek draf tiruan
+        id: `app-${Date.now()}`, // id tiruan dari waktu
+        user_id: MOCK_USER_ID, // pengguna tiruan
+        job_id: input.jobId, // lowongan yang diminta
+        optimized_cv: mockAiAnalysis.optimizedCV, // CV tiruan
+        cover_letter: mockAiAnalysis.coverLetter, // surat tiruan
+        tailored_skills: mockAiAnalysis.tailoredSkills, // skill tiruan
+        ai_notes: mockAiAnalysis.aiNotes, // catatan AI tiruan
+        status: "draft" as const, // status awal draft; as const menjaga tipe literal
+        submitted_at: undefined, // belum terkirim
+        follow_up_scheduled: undefined, // belum ada jadwal tindak lanjut
+        follow_up_sent: false, // tindak lanjut belum dikirim
+        company_response: undefined, // belum ada balasan
+        response_received_at: undefined, // belum ada waktu balasan
+        created_at: new Date().toISOString(), // waktu dibuat sekarang
+        updated_at: new Date().toISOString(), // waktu diubah sekarang
+        jobs: { title: "New Job", company: "Company" }, // data lowongan tiruan
       };
-      mockAppStore = [newApp as any, ...mockAppStore];
-      return { application: newApp as AIApplicationData, analysis: { skillGaps: [], warnings: [], modelUsed: null, quota: null }, reused: false };
+      mockAppStore = [newApp as any, ...mockAppStore]; // taruh draf baru di depan daftar tiruan (spread menyalin daftar lama)
+      return { application: newApp as AIApplicationData, analysis: { skillGaps: [], warnings: [], modelUsed: null, quota: null }, reused: false }; // kembalikan draf tiruan, analisis kosong, reused false
     }
 
     // `input.tone || "professional"` = pakai nada bawaan bila tone kosong. `res?.error` = optional chaining: aman bila res null.
-    const res = await invokeGenerate(input.jobId, "generate", input.tone || "professional");
-    if (!res?.application) throw new Error(res?.error || "Draf AI belum bisa dibuat. Cek sisa kuota draf dan kelengkapan profilmu, lalu coba lagi.");
-    return {
-      application: res.application as AIApplicationData,
-      analysis: {
-        skillGaps: cleanStringList(res.analysis?.skillGaps),
-        warnings: cleanStringList(res.analysis?.warnings),
-        modelUsed: rawModelUsed(res.analysis?.modelUsed),
-        quota: quotaFromEdgeResponse(res.quota),
+    const res = await invokeGenerate(input.jobId, "generate", input.tone || "professional"); // panggil Edge Function mode generate; nada bawaan professional
+    if (!res?.application) throw new Error(res?.error || "Draf AI belum bisa dibuat. Cek sisa kuota draf dan kelengkapan profilmu, lalu coba lagi."); // jawaban tanpa application = gagal: lempar pesan dari server atau pesan umum (?. dan || sebagai cadangan)
+    return { // kembalikan tiga bagian: draf, analisis, penanda reused
+      application: res.application as AIApplicationData, // baris draf tersimpan dari server
+      analysis: { // bagian analisis dari jawaban
+        skillGaps: cleanStringList(res.analysis?.skillGaps), // daftar kesenjangan skill, dibersihkan jadi array string
+        warnings: cleanStringList(res.analysis?.warnings), // daftar peringatan, dibersihkan jadi array string
+        modelUsed: rawModelUsed(res.analysis?.modelUsed), // nama model dalam bentuk mentah (untuk label di UI)
+        quota: quotaFromEdgeResponse(res.quota), // ringkasan kuota dari jawaban server
       },
-      reused: res.reused === true,
+      reused: res.reused === true, // reused true hanya bila server menjawab persis true
     };
   },
 
@@ -232,22 +237,24 @@ export const aiApplicationService = {
    */
   // Get all AI applications for user
   async getApplications(): Promise<AIApplicationData[]> {
-    if (isMockMode()) {
-      return mockAppStore as unknown as AIApplicationData[];
+    if (isMockMode()) { // mode demo
+      return mockAppStore as unknown as AIApplicationData[]; // kembalikan daftar tiruan; as unknown as = paksa tipe karena data tiruan bentuknya tidak persis sama
     }
 
     // Ambil pengguna login. Destructuring bertingkat `{ data: { user } }` mengambil properti data.user dari hasil.
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Not authenticated");
+    const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login dari sesi Supabase
+    if (!user) throw new Error("Not authenticated"); // tanpa login tidak boleh membaca: lempar galat
 
-    const { data, error } = await supabase
+    // Padanan SQL: SELECT ai_applications.*, jobs.* FROM ai_applications LEFT JOIN jobs ON jobs.id = ai_applications.job_id WHERE ai_applications.user_id = :userId ORDER BY ai_applications.created_at DESC. select("*, jobs(*)") = embed PostgREST: Supabase otomatis mengikuti foreign key dan menaruh baris lowongan di properti jobs. Padanan Eloquent: AiApplication::with('job')->where('user_id', $id)->latest()->get().
+    // Cara lain yang hasilnya sama: dua query terpisah (ai_applications lalu jobs .in("id", ...)) dan digabung di JavaScript (lebih banyak kode, dua kali jalan). Kalau diubah: tanpa .eq("user_id", ...) kode bergantung pada RLS saja; tanpa jobs(*) kartu tidak punya judul dan perusahaan; ascending true membalik urutan.
+    const { data, error } = await supabase // kirim query; destructuring { data, error } = pola Supabase (tidak melempar sendiri, galat ada di properti error)
       .from("ai_applications")
       .select("*, jobs(*)")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
 
-    if (error) throw error;
-    return data || [];
+    if (error) throw error; // bila ada galat, lempar agar pemanggil menampilkan keadaan galat
+    return data || []; // data null dianggap daftar kosong
   },
 
   /**
@@ -259,20 +266,21 @@ export const aiApplicationService = {
   // The newest saved draft of this user for a job, or null. The AI Apply modal shows it instead of making a new one
   // (a new draft uses one monthly quota). Throws when the lookup fails: "no draft" must never be a guess.
   async getDraftForJob(jobId: string): Promise<AIApplicationData | null> {
-    if (isMockMode()) {
-      return (mockAppStore.find(a => (a as any).job_id === jobId) as unknown as AIApplicationData) ?? null;
+    if (isMockMode()) { // mode demo
+      return (mockAppStore.find(a => (a as any).job_id === jobId) as unknown as AIApplicationData) ?? null; // cari draf tiruan untuk lowongan ini; ?? null bila tidak ada
     }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Not authenticated");
-    const { data, error } = await supabase
+    const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login
+    if (!user) throw new Error("Not authenticated"); // tanpa login tidak boleh membaca
+    // Padanan SQL: SELECT * FROM ai_applications WHERE user_id = :userId AND job_id = :jobId ORDER BY created_at DESC LIMIT 1. Memakai .limit(1) lalu data?.[0] (bukan .single()) supaya nol baris menghasilkan null, bukan galat. Cara lain yang hasilnya sama: .maybeSingle() (nol baris = null, lebih dari satu baris = galat). Kalau diubah: .single() akan melempar galat PGRST116 bila belum ada draf.
+    const { data, error } = await supabase // kirim query (lihat padanan SQL di atas)
       .from("ai_applications")
       .select("*")
       .eq("user_id", user.id)
       .eq("job_id", jobId)
       .order("created_at", { ascending: false })
       .limit(1);
-    if (error) throw error;
-    return (data?.[0] as AIApplicationData | undefined) ?? null;
+    if (error) throw error; // bila ada galat, lempar
+    return (data?.[0] as AIApplicationData | undefined) ?? null; // ambil baris pertama bila ada, selain itu null
   },
 
   /**
@@ -281,19 +289,20 @@ export const aiApplicationService = {
    */
   // Get single application
   async getApplication(id: string): Promise<AIApplicationData & { job: any }> {
-    if (isMockMode()) {
-      const app = mockAppStore.find(a => a.id === id) || mockAppStore[0];
-      return { ...app, job: (app as any).jobs } as any;
+    if (isMockMode()) { // mode demo
+      const app = mockAppStore.find(a => a.id === id) || mockAppStore[0]; // cari lamaran tiruan menurut id; bila tidak ada pakai yang pertama
+      return { ...app, job: (app as any).jobs } as any; // sebar baris dan tambahkan properti job dari jobs
     }
 
-    const { data, error } = await supabase
+    // Padanan SQL: SELECT ai_applications.*, jobs.* FROM ai_applications LEFT JOIN jobs ON ... WHERE ai_applications.id = :id (tepat satu baris). .single() melempar galat bila hasilnya bukan tepat satu baris. Padanan Eloquent: AiApplication::with('job')->findOrFail($id).
+    const { data, error } = await supabase // kirim query (lihat padanan SQL di atas)
       .from("ai_applications")
       .select("*, jobs(*)")
       .eq("id", id)
       .single();
 
-    if (error) throw error;
-    return data as any;
+    if (error) throw error; // bila ada galat (termasuk baris tidak ditemukan), lempar
+    return data as any; // kembalikan baris tunggal; as any = bentuk gabungan tidak dimodelkan
   },
 
   /**
@@ -303,22 +312,23 @@ export const aiApplicationService = {
    */
   // Update cover letter
   async updateCoverLetter(id: string, coverLetter: string) {
-    if (isMockMode()) {
-      mockAppStore = mockAppStore.map(a =>
-        a.id === id ? { ...a, cover_letter: coverLetter, updated_at: new Date().toISOString() } : a
+    if (isMockMode()) { // mode demo
+      mockAppStore = mockAppStore.map(a => // ganti isi surat pada lamaran yang cocok; map membuat array baru (state tidak diubah langsung)
+        a.id === id ? { ...a, cover_letter: coverLetter, updated_at: new Date().toISOString() } : a // baris yang id-nya cocok diganti salinan dengan surat baru; lainnya dibiarkan
       );
-      return mockAppStore.find(a => a.id === id);
+      return mockAppStore.find(a => a.id === id); // kembalikan lamaran yang sudah diubah
     }
 
-    const { data, error } = await supabase
+    // Padanan SQL: UPDATE ai_applications SET cover_letter = :coverLetter, updated_at = now() WHERE id = :id RETURNING *. .select().single() = RETURNING * dan minta tepat satu baris. Padanan Eloquent: AiApplication::findOrFail($id)->update([...]). Kalau diubah: tanpa .eq("id", id) UPDATE mengenai semua baris yang boleh diubah pengguna; tanpa .select().single() hasilnya tidak berisi baris terbaru.
+    const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
       .from("ai_applications")
       .update({ cover_letter: coverLetter, updated_at: new Date().toISOString() })
       .eq("id", id)
       .select()
       .single();
 
-    if (error) throw error;
-    return data;
+    if (error) throw error; // bila ada galat, lempar
+    return data; // kembalikan baris terbaru
   },
 
   /**
@@ -328,21 +338,23 @@ export const aiApplicationService = {
    */
   // Submit application (mark as submitted + schedule follow-up + mark job applied)
   async submitApplication(id: string) {
-    if (isMockMode()) {
-      mockAppStore = mockAppStore.map(a =>
-        a.id === id
-          ? {
-              ...a,
-              status: "submitted",
-              submitted_at: new Date().toISOString(),
-              follow_up_scheduled: followUpDueAt(),
+    if (isMockMode()) { // mode demo
+      mockAppStore = mockAppStore.map(a => // tandai lamaran tiruan sebagai terkirim
+        a.id === id // hanya baris dengan id yang cocok
+          ? { // baris yang cocok diganti salinan
+              ...a, // salin semua kolom lama
+              status: "submitted", // status baru submitted
+              submitted_at: new Date().toISOString(), // catat waktu kirim
+              follow_up_scheduled: followUpDueAt(), // jadwalkan tindak lanjut
             }
-          : a
+          : a // baris lain dibiarkan
       );
-      return mockAppStore.find(a => a.id === id);
+      return mockAppStore.find(a => a.id === id); // kembalikan lamaran tiruan yang sudah diubah
     }
 
-    const { data, error } = await supabase
+    // Fungsi ini HANYA mengubah baris ai_applications di database; ia tidak menghubungi portal lowongan (pengiriman sungguhan dikerjakan worker atau ekstensi sesudah persetujuan). Padanan SQL: UPDATE ai_applications SET status = 'submitted', submitted_at = now(), follow_up_scheduled = :tanggalTindakLanjut, follow_up_sent = false WHERE id = :id RETURNING *.
+    // Kalau diubah: bila follow_up_sent: false dihapus, lamaran yang pernah ditandai tindak lanjut tetap tampak sudah ditindaklanjuti; bila announceStatus dihapus, notifikasi status tidak terkirim (perubahan status tetap tersimpan).
+    const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
       .from("ai_applications")
       .update({
         status: "submitted",
@@ -354,9 +366,9 @@ export const aiApplicationService = {
       .select()
       .single();
 
-    if (error) throw error;
-    announceStatus(id);
-    return data;
+    if (error) throw error; // bila ada galat, lempar
+    announceStatus(id); // minta backend mengirim notifikasi status (tidak ditunggu, galat ditelan)
+    return data; // kembalikan baris terbaru
   },
 
   /**
@@ -368,26 +380,27 @@ export const aiApplicationService = {
   // Move an application to another status (board drag, manual updates) and announce it on Telegram.
   // Penjaga tingkat layanan (FE-05): status `submitted` tidak pernah boleh disetel langsung oleh klien browser.
   async updateStatus(id: string, status: ApplicationStatus) {
-    if (!APPLICATION_STATUSES.includes(status)) throw new Error(`Status tidak dikenal: ${status}`);
-    assertClientStatusChangeAllowed(status);
-    if (isMockMode()) {
-      mockAppStore = mockAppStore.map(a => (a.id === id ? ({ ...a, status, updated_at: new Date().toISOString() } as any) : a));
-      return mockAppStore.find(a => a.id === id);
+    if (!APPLICATION_STATUSES.includes(status)) throw new Error(`Status tidak dikenal: ${status}`); // tolak status di luar daftar (jaga dari nilai salah ketik)
+    assertClientStatusChangeAllowed(status); // penjaga sisi klien: status tertentu tidak boleh diubah dari browser (lib/boardDnd.ts)
+    if (isMockMode()) { // mode demo
+      mockAppStore = mockAppStore.map(a => (a.id === id ? ({ ...a, status, updated_at: new Date().toISOString() } as any) : a)); // ubah status lamaran tiruan
+      return mockAppStore.find(a => a.id === id); // kembalikan lamaran tiruan yang sudah diubah
     }
 
     // patch = objek kolom yang akan diubah (hanya status dan updated_at). `Record<string, any>` = objek kunci teks nilai bebas.
-    const patch: Record<string, any> = { status, updated_at: new Date().toISOString() };
+    const patch: Record<string, any> = { status, updated_at: new Date().toISOString() }; // isi kolom yang diubah: status dan waktu ubah
 
-    const { data, error } = await supabase
+    // Padanan SQL: UPDATE ai_applications SET status = :status, updated_at = now() WHERE id = :id RETURNING *. Cara lain yang hasilnya sama: memanggil endpoint backend yang melakukan UPDATE yang sama (aturan transisi status bisa dipusatkan di server). Kalau diubah: bila assertClientStatusChangeAllowed dihapus, papan kanban bisa memindahkan kartu ke status yang seharusnya hanya diubah backend.
+    const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
       .from("ai_applications")
       .update(patch)
       .eq("id", id)
       .select()
       .single();
 
-    if (error) throw error;
-    announceStatus(id);
-    return data;
+    if (error) throw error; // bila ada galat, lempar
+    announceStatus(id); // kirim notifikasi status ke backend (tidak ditunggu)
+    return data; // kembalikan baris terbaru
   },
 
   /**
@@ -396,17 +409,18 @@ export const aiApplicationService = {
    */
   // Simpan hasil akhir (Wawancara/Tawaran/Ditolak) dan catatan bebas pengguna di kolom company_response (UX-P7-04, UX-P7-06).
   async updateCompanyResponse(id: string, companyResponse: string | null) {
-    const clean = companyResponse?.trim() ? companyResponse.trim() : null;
-    const now = new Date().toISOString();
-    if (isMockMode()) {
-      mockAppStore = mockAppStore.map((a) =>
-        a.id === id
-          ? ({ ...a, company_response: clean ?? undefined, response_received_at: clean ? now : undefined, updated_at: now } as any)
-          : a
+    const clean = companyResponse?.trim() ? companyResponse.trim() : null; // teks balasan dipangkas; kosong menjadi null
+    const now = new Date().toISOString(); // waktu sekarang dipakai bersama
+    if (isMockMode()) { // mode demo
+      mockAppStore = mockAppStore.map((a) => // ubah balasan pada lamaran tiruan
+        a.id === id // hanya baris dengan id yang cocok
+          ? ({ ...a, company_response: clean ?? undefined, response_received_at: clean ? now : undefined, updated_at: now } as any) // isi balasan dan waktu terima (undefined bila dihapus)
+          : a // baris lain dibiarkan
       );
-      return mockAppStore.find((a) => a.id === id);
+      return mockAppStore.find((a) => a.id === id); // kembalikan lamaran tiruan yang sudah diubah
     }
-    const { data, error } = await supabase
+    // Padanan SQL: UPDATE ai_applications SET company_response = :clean, response_received_at = (:clean IS NULL ? NULL : now), updated_at = now WHERE id = :id RETURNING *. Mengosongkan balasan juga mengosongkan waktu terima.
+    const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
       .from("ai_applications")
       .update({
         company_response: clean,
@@ -416,8 +430,8 @@ export const aiApplicationService = {
       .eq("id", id)
       .select()
       .single();
-    if (error) throw error;
-    return data;
+    if (error) throw error; // bila ada galat, lempar
+    return data; // kembalikan baris terbaru
   },
 
   /**
@@ -425,15 +439,16 @@ export const aiApplicationService = {
    */
   // Schedule follow-up
   async scheduleFollowUp(id: string, date: string) {
-    const { data, error } = await supabase
+    // Padanan SQL: UPDATE ai_applications SET follow_up_scheduled = :date WHERE id = :id RETURNING *.
+    const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
       .from("ai_applications")
       .update({ follow_up_scheduled: date })
       .eq("id", id)
       .select()
       .single();
 
-    if (error) throw error;
-    return data;
+    if (error) throw error; // bila ada galat, lempar
+    return data; // kembalikan baris terbaru
   },
 
   /**
@@ -447,23 +462,24 @@ export const aiApplicationService = {
   // `submitted`, sedangkan kartu yang sebelumnya berada di `follow_up` dikembalikan ke `submitted` agar keluar
   // dari hitungan perlu tindak lanjut. Tahap lanjut (`responded`, `closed`) tidak diubah.
   async markFollowUpSent(id: string) {
-    const now = new Date().toISOString();
-    const { data, error } = await supabase
+    const now = new Date().toISOString(); // waktu sekarang dipakai bersama
+    // Dua UPDATE berurutan. (1) Menandai follow_up_sent = true: UPDATE ai_applications SET follow_up_sent = true, updated_at = :now WHERE id = :id RETURNING *. (2) Memindahkan status follow_up kembali ke submitted: UPDATE ... SET status = 'submitted' WHERE id = :id AND status = 'follow_up'. Syarat AND status = 'follow_up' membuat langkah 2 aman: baris yang statusnya lain tidak disentuh, dan maybeSingle() menerima nol baris (hasil null).
+    const { data, error } = await supabase // kirim UPDATE pertama
       .from("ai_applications")
       .update({ follow_up_sent: true, updated_at: now })
       .eq("id", id)
       .select()
       .single();
 
-    if (error) throw error;
-    const { data: moved } = await supabase
+    if (error) throw error; // bila ada galat pada langkah pertama, lempar
+    const { data: moved } = await supabase // UPDATE kedua: hanya baris berstatus follow_up (galatnya diabaikan; hasil moved bisa null)
       .from("ai_applications")
       .update({ status: "submitted", updated_at: now })
       .eq("id", id)
       .eq("status", "follow_up")
       .select()
       .maybeSingle();
-    return moved ?? data;
+    return moved ?? data; // kembalikan baris yang dipindahkan, atau baris langkah pertama bila tidak ada yang berubah
   },
 
   /**
@@ -472,12 +488,13 @@ export const aiApplicationService = {
    */
   // Delete application
   async deleteApplication(id: string) {
-    if (isMockMode()) {
-      mockAppStore = mockAppStore.filter(a => a.id !== id);
-      return;
+    if (isMockMode()) { // mode demo
+      mockAppStore = mockAppStore.filter(a => a.id !== id); // buang lamaran dari daftar tiruan dengan filter
+      return; // selesai
     }
+    // Padanan SQL: DELETE FROM ai_applications WHERE id = :id. Padanan Eloquent: AiApplication::findOrFail($id)->delete(). Kalau diubah: tanpa .eq("id", id) semua baris yang boleh dihapus pengguna ikut terhapus.
     const { error } = await supabase.from("ai_applications").delete().eq("id", id);
-    if (error) throw error;
+    if (error) throw error; // bila ada galat, lempar
   },
 
   /**
@@ -487,33 +504,33 @@ export const aiApplicationService = {
    */
   // Get AI insights for a job (preview — does NOT consume monthly quota)
   async getJobInsights(jobId: string) {
-    if (isMockMode()) {
-      return {
-        coverLetter: mockAiAnalysis.coverLetter,
-        optimizedCV: mockAiAnalysis.optimizedCV,
-        tailoredSkills: mockAiAnalysis.tailoredSkills,
-        aiNotes: mockAiAnalysis.aiNotes,
-        matchScore: 85,
-        acceptancePotential: 78,
-        skillGaps: [] as string[],
-        modelUsed: null as string | null,
-        quota: null as QuotaSummary | null,
+    if (isMockMode()) { // mode demo
+      return { // kembalikan wawasan tiruan
+        coverLetter: mockAiAnalysis.coverLetter, // surat tiruan
+        optimizedCV: mockAiAnalysis.optimizedCV, // CV tiruan
+        tailoredSkills: mockAiAnalysis.tailoredSkills, // skill tiruan
+        aiNotes: mockAiAnalysis.aiNotes, // catatan AI tiruan
+        matchScore: 85, // skor kecocokan contoh
+        acceptancePotential: 78, // potensi diterima contoh
+        skillGaps: [] as string[], // tidak ada kesenjangan skill
+        modelUsed: null as string | null, // model tidak diketahui
+        quota: null as QuotaSummary | null, // kuota tidak diketahui
       };
     }
 
     // Mode "analyze": server hanya menganalisis dan tidak menyimpan.
     const res = await invokeGenerate(jobId, "analyze");
-    const a = res?.analysis ?? {};
-    return {
-      coverLetter: a.coverLetter ?? "",
-      optimizedCV: a.optimizedCV ?? {},
-      tailoredSkills: a.tailoredSkills ?? [],
-      aiNotes: a.aiNotes ?? "",
-      matchScore: a.matchScore ?? 0,
-      acceptancePotential: a.acceptancePotential ?? 0,
-      skillGaps: cleanStringList(a.skillGaps),
-      modelUsed: rawModelUsed(a.modelUsed),
-      quota: quotaFromEdgeResponse(res?.quota),
+    const a = res?.analysis ?? {}; // ambil bagian analysis; ?? {} bila tidak ada
+    return { // kembalikan wawasan dari analisis
+      coverLetter: a.coverLetter ?? "", // surat; ?? "" sebagai cadangan
+      optimizedCV: a.optimizedCV ?? {}, // CV hasil optimasi; ?? {} sebagai cadangan
+      tailoredSkills: a.tailoredSkills ?? [], // skill; ?? [] sebagai cadangan
+      aiNotes: a.aiNotes ?? "", // catatan AI
+      matchScore: a.matchScore ?? 0, // skor kecocokan; 0 bila tidak ada
+      acceptancePotential: a.acceptancePotential ?? 0, // potensi diterima; 0 bila tidak ada
+      skillGaps: cleanStringList(a.skillGaps), // kesenjangan skill, dibersihkan jadi array string
+      modelUsed: rawModelUsed(a.modelUsed), // nama model mentah
+      quota: quotaFromEdgeResponse(res?.quota), // ringkasan kuota dari jawaban server
     };
   },
 };

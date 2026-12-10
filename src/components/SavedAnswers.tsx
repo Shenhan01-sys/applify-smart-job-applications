@@ -57,12 +57,12 @@ import { ANSWERS_TABLE_MISSING_TEXT, MAX_ANSWER_LENGTH } from "@/lib/formQuestio
 //  - describeAnswerError(err, cadangan) : galat -> pesan Indonesia; memakai kalimat cadangan bila galat tidak dikenali.
 //  - type SavedAnswer         : bentuk satu baris jawaban (id, question_key, question_label, answer, updated_at); hanya tipe, hilang saat build.
 import {
-  AnswersTableMissingError,
-  deleteAnswer,
-  describeAnswerError,
-  listAnswers,
-  saveAnswers,
-  type SavedAnswer,
+  AnswersTableMissingError, // galat khusus: tabel jawaban belum ada di database (migrasi belum dijalankan)
+  deleteAnswer, // hapus satu jawaban (DELETE ... WHERE id = ...)
+  describeAnswerError, // ubah galat apa pun menjadi kalimat Indonesia yang aman ditampilkan
+  listAnswers, // ambil daftar jawaban milik pengguna (SELECT ... ORDER BY updated_at DESC LIMIT 500)
+  saveAnswers, // simpan atau timpa jawaban (UPSERT pada user_id + question_key)
+  type SavedAnswer, // tipe baris jawaban; kata type berarti hanya dipakai saat build, tidak ada di hasil akhir
 } from "@/services/formAnswerService";
 // Dari src/lib/savedAnswersView.ts (fungsi murni tanpa React):
 //  - SAVED_ANSWERS_SEARCH_MIN : kolom cari baru tampil mulai jumlah ini (6).
@@ -70,20 +70,20 @@ import {
 //  - visibleSavedAnswers(...) : pilih baris yang tampil (8 pertama, atau semua bila mencari/showAll) dan hitung yang tersembunyi.
 //  - savedAnswersCountText    : kalimat jumlah, mis. "12 jawaban tersimpan" atau "3 dari 12 jawaban cocok".
 import {
-  SAVED_ANSWERS_SEARCH_MIN,
-  filterSavedAnswers,
-  savedAnswersCountText,
-  visibleSavedAnswers,
+  SAVED_ANSWERS_SEARCH_MIN, // jumlah baris minimum agar kolom pencarian tampil
+  filterSavedAnswers, // fungsi penyaring: baris yang pertanyaan atau jawabannya mengandung kata pencarian
+  savedAnswersCountText, // kalimat keterangan jumlah: "N jawaban tersimpan" tanpa pencarian, "M dari N jawaban cocok" saat mencari
+  visibleSavedAnswers, // fungsi pemotong daftar ke baris yang boleh tampil (8 teratas ditambah keepIds)
 } from "@/lib/savedAnswersView";
 
 // Teks tampilan bila tabel sudah ada tetapi pengguna belum punya jawaban tersimpan. `export` agar tes dapat membandingkannya.
 export const SAVED_ANSWERS_EMPTY_TEXT =
-  "Belum ada jawaban tersimpan. Jawaban muncul di sini setelah kamu menjawab pertanyaan agen di halaman Persetujuan.";
+  "Belum ada jawaban tersimpan. Jawaban muncul di sini setelah kamu menjawab pertanyaan agen di halaman Persetujuan."; // kalimat yang tampil saat belum ada jawaban tersimpan (tes membaca teks ini persis)
 
 // String kelas Tailwind CSS untuk tombol netral (Ubah, Hapus, Batal, Tampilkan semua, Coba lagi). `min-h-11` = tinggi sentuh 44 px;
 // `disabled:` = gaya saat tombol dimatikan.
 const BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-black/[8%] bg-black/[4%] px-3 text-sm hover:bg-black/[7%] transition disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-black/[8%] bg-black/[4%] px-3 text-sm hover:bg-black/[7%] transition disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind bersama untuk tombol sekunder (tinggi min 44 px agar mudah disentuh)
 
 /**
  * Komponen utama (default export, tanpa props). (Deskripsi singkat dari penulis awal ada di blok komentar tepat di bawah ini.)
@@ -142,9 +142,9 @@ export default function SavedAnswers() {
   // Fokus tidak boleh jatuh ke body sesudah tombol yang ditekan hilang (Simpan/Batal sunting, Ya hapus): pindahkan
   // ke tombol pembuka baris itu, atau sesudah hapus ke baris berikutnya (atau keterangan jumlah bila daftar habis).
   const focusAfter = (id: string | null) =>
-    window.requestAnimationFrame(() => {
-      const target = (id && document.getElementById(`${uid}-toggle-${id}`)) || document.getElementById(`${uid}-count`);
-      target?.focus();
+    window.requestAnimationFrame(() => { // tunda ke frame berikutnya: pada saat itu React sudah menggambar ulang dan elemen yang dicari sudah ada
+      const target = (id && document.getElementById(`${uid}-toggle-${id}`)) || document.getElementById(`${uid}-count`); // id elemen memakai uid unik dari useId; bila tidak ketemu, jatuh ke keterangan jumlah
+      target?.focus(); // memfokuskan elemen supaya pengguna keyboard dan pembaca layar tidak kehilangan posisi
     });
 
   /**
@@ -152,11 +152,11 @@ export default function SavedAnswers() {
    * Membuat Set baru (`new Set(prev)`) lalu menambah/menghapus id; Set lama tidak diubah karena React hanya memicu render ulang bila objeknya baru.
    */
   const toggle = (id: string) =>
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
+    setOpenIds((prev) => { // updater function: React memberi nilai terbaru sebagai prev, aman walau dua klik cepat beruntun
+      const next = new Set(prev); // salin Set lama; Set tidak boleh diubah langsung agar React melihat objek baru dan menggambar ulang
+      if (next.has(id)) next.delete(id); // bila id sudah terbuka, tutup dengan menghapusnya
+      else next.add(id); // bila belum terbuka, buka dengan menambahkannya
+      return next; // kembalikan Set baru sebagai state berikutnya
     });
 
   /**
@@ -165,13 +165,13 @@ export default function SavedAnswers() {
    * AnswersTableMissingError, set missing; selain itu set pesan umum "belum bisa dimuat". Juga dipakai tombol "Coba lagi".
    */
   const load = () => {
-    setLoadError("");
-    setRows(null);
-    listAnswers()
-      .then(setRows)
-      .catch((err) => {
-        if (err instanceof AnswersTableMissingError) setMissing(true);
-        else setLoadError("Jawaban tersimpan belum bisa dimuat. Coba lagi.");
+    setLoadError(""); // kosongkan pesan galat lama sebelum memuat ulang
+    setRows(null); // null = belum dimuat; memicu tampilan "Memuat jawaban..."
+    listAnswers() // panggil service; di Laravel padanannya Model::where(user)->orderByDesc(updated_at)->limit(500)->get()
+      .then(setRows) // hasil sukses langsung dipakai sebagai state rows
+      .catch((err) => { // bila promise ditolak
+        if (err instanceof AnswersTableMissingError) setMissing(true); // tabel belum ada: tampilkan pesan khusus, bukan galat umum
+        else setLoadError("Jawaban tersimpan belum bisa dimuat. Coba lagi."); // galat lain (jaringan, 5xx): pesan umum plus tombol Coba lagi
       });
   };
   // Effect saat komponen pertama tampil (dependensi [] = sekali): memuat daftar. Padanan: memanggil controller index() saat halaman dibuka.
@@ -182,11 +182,11 @@ export default function SavedAnswers() {
    * `new Set(prev).add(row.id)` = salin Set lalu tambah id (Set.add mengembalikan Set itu sendiri).
    */
   const startEdit = (row: SavedAnswer) => {
-    setOpenIds((prev) => new Set(prev).add(row.id));
-    setEditingId(row.id);
-    setDraft(row.answer);
-    setConfirmId(null);
-    setRowError(null);
+    setOpenIds((prev) => new Set(prev).add(row.id)); // buka baris itu agar editor tampak (salin Set lama lalu tambah id)
+    setEditingId(row.id); // tandai baris yang sedang disunting
+    setDraft(row.answer); // isi kotak sunting dengan jawaban yang tersimpan sekarang
+    setConfirmId(null); // tutup konfirmasi hapus bila sedang terbuka di baris lain
+    setRowError(null); // hapus galat baris sisa percobaan sebelumnya
   };
 
   /**
@@ -202,24 +202,25 @@ export default function SavedAnswers() {
    * Kalau diubah: melewati pengecekan panjang di sini tetap aman karena saveAnswers dan constraint database menolaknya juga, tetapi pesannya lebih umum.
    */
   const saveEdit = async (row: SavedAnswer) => {
-    const answer = draft.trim();
+    const answer = draft.trim(); // buang spasi di awal dan akhir sebelum dicek dan disimpan
     // `return setRowError(...)`: keluar dari fungsi sambil memanggil setter (hasilnya undefined). Dua validasi ini mencegah panggilan jaringan yang pasti ditolak.
     if (!answer) return setRowError({ id: row.id, message: "Isi jawaban ini." });
-    if (answer.length > MAX_ANSWER_LENGTH) return setRowError({ id: row.id, message: `Jawaban terlalu panjang. Maksimal ${MAX_ANSWER_LENGTH} karakter.` });
-    setBusyId(row.id);
-    setRowError(null);
-    try {
+    if (answer.length > MAX_ANSWER_LENGTH) return setRowError({ id: row.id, message: `Jawaban terlalu panjang. Maksimal ${MAX_ANSWER_LENGTH} karakter.` }); // batas panjang sama dengan batas di database (MAX_ANSWER_LENGTH); service juga menolak, ini hanya agar pesannya jelas
+    setBusyId(row.id); // tombol baris dikunci selama menyimpan
+    setRowError(null); // hapus galat lama
+    try { // try/catch/finally: simpan memanggil jaringan dan bisa melempar galat
       // Satu elemen array berisi kunci pertanyaan, label, dan jawaban baru. user_id diambil dari sesi login di dalam saveAnswers (bukan dikirim dari sini).
       await saveAnswers([{ question_key: row.question_key, question_label: row.question_label, answer }]);
       // Perbarui salinan lokal tanpa memuat ulang: `.map` mengganti baris yang id-nya sama dengan salinan baru (`{ ...r, answer, updated_at }` = spread: salin
       // semua properti r lalu timpa dua properti); baris lain dibiarkan. `list ?? []` melindungi bila list null.
       setRows((list) => (list ?? []).map((r) => (r.id === row.id ? { ...r, answer, updated_at: new Date().toISOString() } : r)));
+      // Tutup mode sunting; tanpa baris ini editor tetap terbuka setelah tersimpan.
       setEditingId(null);
-      focusAfter(row.id);
-    } catch (err) {
-      setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa disimpan. Coba lagi.") });
-    } finally {
-      setBusyId(null);
+      focusAfter(row.id); // fokus pindah ke tombol pembuka baris, karena tombol Simpan hilang dari layar
+    } catch (err) { // galat dari service (jaringan, RLS, batas panjang di database)
+      setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa disimpan. Coba lagi.") }); // pesan galat ditempel pada baris yang bersangkutan saja, bukan seluruh daftar
+    } finally { // finally jalan pada sukses maupun galat
+      setBusyId(null); // buka kunci tombol baris
     }
   };
 
@@ -234,34 +235,36 @@ export default function SavedAnswers() {
    * Efek samping: menghapus baris di database secara permanen. Kalau diubah: menghapus langkah konfirmasi (confirmId) membuat satu klik langsung menghapus.
    */
   const remove = async (row: SavedAnswer) => {
-    setBusyId(row.id);
-    setRowError(null);
-    try {
-      await deleteAnswer(row.id);
-      const list = rows ?? [];
-      const at = list.findIndex((r) => r.id === row.id);
+    setBusyId(row.id); // kunci tombol baris selama menghapus
+    setRowError(null); // hapus galat baris lama
+    try { // try/catch/finally: penghapusan memanggil jaringan
+      await deleteAnswer(row.id); // DELETE di database; bila gagal, melempar galat dan baris di bawah tidak jalan sehingga daftar tidak berubah
+      const list = rows ?? []; // daftar sekarang (bukan yang disaring); rows tidak null di titik ini
+      const at = list.findIndex((r) => r.id === row.id); // posisi baris yang dihapus di daftar
       // Rantai `??` (nullish coalescing): pakai elemen berikutnya; bila tidak ada (undefined), pakai elemen sebelumnya; bila tidak ada juga, null.
       const neighbour = list[at + 1] ?? list[at - 1] ?? null;
-      setRows((current) => (current ?? []).filter((r) => r.id !== row.id));
-      focusAfter(neighbour?.id ?? null);
-      setConfirmId(null);
-    } catch (err) {
-      setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa dihapus. Coba lagi.") });
-    } finally {
-      setBusyId(null);
+      setRows((current) => (current ?? []).filter((r) => r.id !== row.id)); // buang baris dari salinan lokal tanpa memuat ulang dari server
+      focusAfter(neighbour?.id ?? null); // pindahkan fokus ke tetangga supaya tidak jatuh ke body
+      setConfirmId(null); // tutup konfirmasi hapus
+    } catch (err) { // galat dari service
+      setRowError({ id: row.id, message: describeAnswerError(err, "Jawaban belum bisa dihapus. Coba lagi.") }); // pesan galat pada baris itu; baris tidak dibuang
+    } finally { // finally selalu jalan
+      setBusyId(null); // buka kunci tombol baris
     }
   };
 
   // ---- Tampilan awal: dipilih berurutan, yang pertama cocok langsung dikembalikan (return dini). Semua hook sudah dipanggil di atas. ----
   // 1. Tabel belum ada -> pesan kuning.
   if (missing) {
-    return <p role="status" className="mt-4 rounded-lg border-2 border-amber-200 bg-amber-50 p-2 text-sm text-amber-800">{ANSWERS_TABLE_MISSING_TEXT}</p>;
+    return <p role="status" className="mt-4 rounded-lg border-2 border-amber-200 bg-amber-50 p-2 text-sm text-amber-800">{ANSWERS_TABLE_MISSING_TEXT}</p>; // kasus 1: tabel belum ada; pesan kuning, tidak ada tombol
   }
   // 2. Gagal memuat -> pesan merah dan tombol "Coba lagi" yang memanggil load.
   if (loadError) {
     return (
       <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-red-700">
+        {/* Pesan galat (span) dan tombol Coba lagi di sampingnya. */}
         <span className="inline-flex items-center gap-1.5"><AlertCircle className="h-4 w-4" aria-hidden="true" /> {loadError}</span>
+        {/* Tombol Coba lagi memanggil load: kosongkan error, muat ulang dari database. */}
         <button type="button" onClick={load} className={BUTTON}>Coba lagi</button>
       </div>
     );
@@ -270,6 +273,7 @@ export default function SavedAnswers() {
   if (rows === null) {
     return (
       <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground">
+        {/* Spinner dan teks sementara pemuatan berlangsung. */}
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat jawaban...
       </p>
     );
@@ -293,9 +297,12 @@ export default function SavedAnswers() {
   // bila ada baris tersembunyi. Pola `{kondisi && <X/>}` = tampilkan X hanya bila kondisi benar (@if); `{a ? <A/> : <B/>}` = if/else.
   return (
     <div className="mt-4 space-y-3">
+      {/* Kolom cari hanya tampil bila baris cukup banyak (SAVED_ANSWERS_SEARCH_MIN); untuk daftar pendek pencarian hanya membuat layar ramai. */}
       {rows.length >= SAVED_ANSWERS_SEARCH_MIN && (
         <div className="relative">
+          {/* Ikon kaca pembesar dekoratif (aria-hidden), tidak menangkap klik. */}
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          {/* Input pencarian terkontrol (controlled input): value dari state query, onChange menulis balik ke state; tiap ketikan memicu render ulang dan penyaringan. */}
           <input
             type="search"
             aria-label="Cari jawaban tersimpan"
@@ -306,9 +313,12 @@ export default function SavedAnswers() {
           />
         </div>
       )}
+      {/* Keterangan jumlah. aria-live="polite" membuat pembaca layar mengumumkan perubahan jumlah; tabIndex -1 agar bisa difokuskan lewat kode (focusAfter). */}
       <p id={`${uid}-count`} tabIndex={-1} className="text-xs text-muted-foreground focus:outline-none" aria-live="polite">{savedAnswersCountText(rows.length, filtered.length, query)}</p>
+      {/* Daftar baris hanya digambar bila ada baris untuk ditampilkan. */}
       {shown.length > 0 && (
         <ul className="divide-y divide-black/[7%] overflow-hidden rounded-xl border border-black/[8%] bg-white">
+          {/* map = perulangan: satu li per baris. Variabel di dalamnya dihitung per baris sebelum return. */}
           {shown.map((row) => {
             // ---- Di dalam callback map: satu baris daftar. Ini kode JavaScript biasa (di dalam kurung kurawal JSX), bukan markup. ----
             // editing : baris ini sedang disunting.
@@ -328,6 +338,7 @@ export default function SavedAnswers() {
             //   c. Pesan galat baris (role="alert").
             return (
               <li key={row.id}>
+                {/* Tombol judul baris: buka/tutup panel jawaban. aria-expanded memberi tahu pembaca layar apakah panel terbuka; aria-controls hanya diisi bila panel ada di DOM. */}
                 <button
                   type="button"
                   onClick={() => { if (!editing) toggle(row.id); }}
@@ -336,17 +347,25 @@ export default function SavedAnswers() {
                   id={`${uid}-toggle-${row.id}`}
                   className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50"
                 >
+                  {/* Pembungkus teks judul dan pratinjau jawaban; min-w-0 + truncate agar teks panjang dipotong, bukan melebarkan layar. */}
                   <span className="min-w-0 flex-1">
+                    {/* Teks pertanyaan (judul). title = tooltip berisi teks penuh. */}
                     <span className="block truncate text-sm font-medium" title={row.question_label}>{row.question_label}</span>
+                    {/* Pratinjau jawaban satu baris, hanya saat baris tertutup. */}
                     {!open && <span className="block truncate text-xs text-muted-foreground">{row.answer}</span>}
                   </span>
+                  {/* Panah yang berputar 180 derajat saat baris terbuka. */}
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
                 </button>
+                {/* Panel isi baris: ada di DOM hanya saat open benar (sedang dibuka atau disunting). */}
                 {open && (
                   <div id={panelId} className="px-3 pb-3">
+                    {/* Cabang if/else: mode sunting (textarea) atau mode lihat (teks jawaban dan tombol Ubah/Hapus). */}
                     {editing ? (
                       <div>
+                        {/* Label tersembunyi secara visual (sr-only) tetapi dibacakan pembaca layar; htmlFor mengikat ke textarea lewat id. */}
                         <label htmlFor={`${uid}-${row.id}`} className="sr-only">Jawaban untuk: {row.question_label}</label>
+                        {/* Textarea terkontrol: value dari draft, onChange menulis balik. maxLength mencegah ketikan melebihi batas; disabled saat menyimpan; aria-invalid bila ada galat. */}
                         <textarea
                           id={`${uid}-${row.id}`}
                           value={draft}
@@ -357,31 +376,46 @@ export default function SavedAnswers() {
                           aria-invalid={!!error}
                           className="w-full rounded-lg bg-white border-2 border-black/[10%] px-3 py-2 text-base md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"
                         />
+                        {/* Baris tombol Simpan dan Batal. */}
                         <div className="mt-1.5 flex flex-wrap gap-2">
+                          {/* Tombol Simpan: menjalankan saveEdit(row); nonaktif saat busy. */}
                           <button type="button" onClick={() => saveEdit(row)} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3] transition disabled:cursor-not-allowed disabled:opacity-60">
+                            {/* Spinner saat menyimpan lalu teks Simpan. */}
                             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Simpan
                           </button>
+                          {/* Tombol Batal: keluar dari mode sunting tanpa menyimpan, hapus galat baris, kembalikan fokus ke tombol pembuka baris. */}
                           <button type="button" onClick={() => { setEditingId(null); setRowError(null); focusAfter(row.id); }} disabled={busy} className={BUTTON}>Batal</button>
                         </div>
                       </div>
                     ) : (
                       <>
+                        {/* Jawaban ditampilkan apa adanya; whitespace-pre-wrap menjaga baris baru, break-words memecah kata panjang. */}
                         <p className="whitespace-pre-wrap break-words text-sm text-foreground/85">{row.answer}</p>
+                        {/* Baris tombol aksi: Ubah dan Hapus, atau konfirmasi hapus. */}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {/* Cabang if/else: tahap konfirmasi hapus (dua klik agar tidak terhapus tidak sengaja) atau tombol Ubah/Hapus biasa. */}
                           {confirmId === row.id ? (
                             <>
+                              {/* Pertanyaan konfirmasi. */}
                               <span className="text-xs">Hapus jawaban ini?</span>
+                              {/* Tombol Ya, hapus: memanggil remove(row); aksi tidak bisa dibatalkan. */}
                               <button type="button" onClick={() => remove(row)} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white hover:bg-red-700 transition disabled:cursor-not-allowed disabled:opacity-60">
+                                {/* Spinner saat menghapus dan teks tombol. */}
                                 {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Ya, hapus
                               </button>
+                              {/* Tombol Batal konfirmasi: tutup konfirmasi, jawaban tidak berubah. */}
                               <button type="button" onClick={() => setConfirmId(null)} disabled={busy} className={BUTTON}>Batal</button>
                             </>
                           ) : (
                             <>
+                              {/* Tombol Ubah: masuk mode sunting (startEdit). aria-label menyebut pertanyaannya agar pembaca layar membedakan tombol antarbaris. */}
                               <button type="button" onClick={() => startEdit(row)} className={BUTTON} aria-label={`Ubah jawaban: ${row.question_label}`}>
+                                {/* Ikon pensil dan teks Ubah. */}
                                 <Pencil className="h-4 w-4" aria-hidden="true" /> Ubah
                               </button>
+                              {/* Tombol Hapus: buka konfirmasi (confirmId = id baris), belum menghapus. */}
                               <button type="button" onClick={() => { setConfirmId(row.id); setRowError(null); }} className={BUTTON} aria-label={`Hapus jawaban: ${row.question_label}`}>
+                                {/* Ikon sampah dan teks Hapus. */}
                                 <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus
                               </button>
                             </>
@@ -389,8 +423,10 @@ export default function SavedAnswers() {
                         </div>
                       </>
                     )}
+                    {/* Galat baris hanya tampil pada baris yang bersangkutan (rowError.id sama dengan row.id). */}
                     {error && (
                       <p role="alert" className="mt-1.5 flex items-center gap-1 text-xs text-red-600">
+                        {/* Ikon peringatan dan teks galat; role alert dibacakan segera. */}
                         <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" /> {error}
                       </p>
                     )}
@@ -401,8 +437,10 @@ export default function SavedAnswers() {
           })}
         </ul>
       )}
+      {/* Tombol Tampilkan semua hanya bila ada baris yang disembunyikan (daftar dipotong ke 8 teratas). */}
       {hidden > 0 && (
         <button type="button" onClick={() => setShowAll(true)} className={BUTTON}>
+          {/* Teks tombol memuat jumlah semua baris hasil saring. */}
           Tampilkan semua ({filtered.length})
         </button>
       )}

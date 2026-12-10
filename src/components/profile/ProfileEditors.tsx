@@ -64,8 +64,8 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 // perusahaan), Calendar, MapPin, Layers (info baris pengalaman), Star (butir pencapaian), Pencil (ubah), Trash2 (hapus),
 // Plus (tambah), X (tutup atau hapus kapsul), Loader2 (ikon berputar saat menyimpan), AlertCircle (ikon pesan galat).
 import {
-  Briefcase, GraduationCap, Wrench, Building2, Calendar, MapPin, Layers, Star,
-  Pencil, Trash2, Plus, X, Loader2, AlertCircle, Trophy,
+  Briefcase, GraduationCap, Wrench, Building2, Calendar, MapPin, Layers, Star, // ikon lucide-react: pekerjaan, pendidikan, perkakas (skill), gedung, kalender, lokasi, lapisan, bintang
+  Pencil, Trash2, Plus, X, Loader2, AlertCircle, Trophy, // ikon lucide-react: ubah, hapus, tambah, tutup, spinner, peringatan, piala
 } from "lucide-react";
 // Semua yang diimpor dari src/lib/profileForms.ts, dikelompokkan:
 // - Batas dan pilihan: LIMITS (batas panjang kolom), ACHIEVEMENT_*_MAX (batas judul, penerbit, deskripsi penghargaan),
@@ -81,47 +81,47 @@ import {
 // - Tipe (hanya TypeScript): *Form = bentuk isian form, *Row = bentuk baris yang dikirim ke database, FieldErrors<F> =
 //   objek pesan galat per kolom F.
 import {
-  ACHIEVEMENT_CATEGORIES,
-  ACHIEVEMENT_DESCRIPTION_MAX,
-  ACHIEVEMENT_ISSUER_MAX,
-  ACHIEVEMENT_TITLE_MAX,
-  DEGREE_SUGGESTIONS,
-  saveFailureMessage,
-  EMPLOYMENT_TYPES,
-  LIMITS,
-  LOCATION_TYPES,
-  PROFICIENCY_LEVELS,
-  SKILL_CATEGORIES,
-  achievementDetails,
-  achievementToForm,
-  emptyAchievementForm,
-  emptyEducationForm,
-  emptyExperienceForm,
-  emptySkillForm,
-  educationToForm,
-  experienceToForm,
-  formatMonthYear,
-  hasYearOnlyExperienceNote,
-  normalizeAchievements,
-  normalizeStringList,
-  skillToForm,
-  sortAchievements,
-  sortEducation,
-  sortExperiences,
-  sortSkills,
-  validateAchievementForm,
-  validateEducation,
-  validateExperience,
-  validateSkill,
-  type AchievementForm,
-  type AchievementRow,
-  type EducationForm,
-  type EducationRow,
-  type ExperienceForm,
-  type ExperienceRow,
-  type FieldErrors,
-  type SkillForm,
-  type SkillRow,
+  ACHIEVEMENT_CATEGORIES, // opsi jenis penghargaan untuk dropdown
+  ACHIEVEMENT_DESCRIPTION_MAX, // batas panjang deskripsi penghargaan
+  ACHIEVEMENT_ISSUER_MAX, // batas panjang penyelenggara penghargaan
+  ACHIEVEMENT_TITLE_MAX, // batas panjang judul penghargaan
+  DEGREE_SUGGESTIONS, // saran jenjang pendidikan untuk datalist
+  saveFailureMessage, // mengubah galat simpan menjadi pesan Indonesia
+  EMPLOYMENT_TYPES, // opsi jenis pekerjaan
+  LIMITS, // batas panjang tiap kolom formulir
+  LOCATION_TYPES, // opsi model kerja (lokasi)
+  PROFICIENCY_LEVELS, // opsi tingkat kemahiran skill
+  SKILL_CATEGORIES, // opsi kategori skill
+  achievementDetails, // menyusun teks meta dan deskripsi penghargaan untuk kartu
+  achievementToForm, // baris database menjadi nilai awal formulir penghargaan
+  emptyAchievementForm, // formulir penghargaan kosong
+  emptyEducationForm, // formulir pendidikan kosong
+  emptyExperienceForm, // formulir pengalaman kosong
+  emptySkillForm, // formulir skill kosong
+  educationToForm, // baris pendidikan menjadi nilai awal formulir
+  experienceToForm, // baris pengalaman menjadi nilai awal formulir
+  formatMonthYear, // tanggal menjadi teks bulan dan tahun
+  hasYearOnlyExperienceNote, // apakah catatan menandai "hanya tahun"
+  normalizeAchievements, // kolom pencapaian menjadi daftar teks
+  normalizeStringList, // kolom daftar menjadi array string bersih
+  skillToForm, // baris skill menjadi nilai awal formulir
+  sortAchievements, // mengurutkan penghargaan
+  sortEducation, // mengurutkan pendidikan
+  sortExperiences, // mengurutkan pengalaman
+  sortSkills, // mengurutkan skill
+  validateAchievementForm, // validasi formulir penghargaan: { ok, row } atau { ok:false, errors }
+  validateEducation, // validasi formulir pendidikan
+  validateExperience, // validasi formulir pengalaman
+  validateSkill, // validasi formulir skill
+  type AchievementForm, // tipe isian formulir penghargaan (semua string)
+  type AchievementRow, // tipe baris penghargaan siap simpan
+  type EducationForm, // tipe isian formulir pendidikan
+  type EducationRow, // tipe baris pendidikan siap simpan
+  type ExperienceForm, // tipe isian formulir pengalaman
+  type ExperienceRow, // tipe baris pengalaman siap simpan
+  type FieldErrors, // tipe pesan galat per kolom
+  type SkillForm, // tipe isian formulir skill
+  type SkillRow, // tipe baris skill siap simpan
 } from "@/lib/profileForms";
 
 // Tailwind CSS: kelas utilitas, satu kelas = satu deklarasi CSS (`h-11` tinggi 44px, `rounded-lg` sudut membulat,
@@ -140,7 +140,7 @@ const textareaCls =
 const labelCls = "text-xs uppercase tracking-wider text-muted-foreground font-semibold";
 // dashedBtn: tombol lebar penuh bergaris putus-putus untuk "Tambah ..." di bawah daftar.
 const dashedBtn =
-  "w-full h-11 rounded-xl border-2 border-dashed border-black/[12%] text-sm text-muted-foreground hover:border-[#0A5BE0]/40 hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/[2%] transition-all duration-300 inline-flex items-center justify-center gap-2";
+  "w-full h-11 rounded-xl border-2 border-dashed border-black/[12%] text-sm text-muted-foreground hover:border-[#0A5BE0]/40 hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/[2%] transition-all duration-300 inline-flex items-center justify-center gap-2"; // kelas Tailwind tombol tambah dengan garis putus-putus
 
 /**
  * Field: pembungkus satu kolom form: label di atas, kontrol input (`children`) di tengah, lalu pesan galat atau petunjuk.
@@ -163,10 +163,13 @@ const dashedBtn =
  * Kalau diubah: menukar urutan ternary membuat hint menutupi galat; menghapus htmlFor memutus hubungan label dan input.
  */
 function Field({ label, error, hint, children, htmlFor }: { label: string; error?: string; hint?: string; children: ReactNode; htmlFor: string }) {
-  return (
+  return ( // kembalikan satu kolom formulir: label, kontrol, lalu galat atau petunjuk
     <div>
+      {/* Label yang terhubung ke kontrol lewat htmlFor. */}
       <label htmlFor={htmlFor} className={labelCls}>{label}</label>
+      {/* Kontrol input yang dikirim pemanggil sebagai children. */}
       {children}
+      {/* Galat (merah) menggantikan petunjuk bila ada; bila tidak ada galat tampil petunjuk, bila keduanya kosong tidak tampil apa pun. */}
       {error ? (
         <p className="mt-1 text-xs text-red-600 flex items-center gap-1" role="alert"><AlertCircle className="h-3 w-3 shrink-0" /> {error}</p>
       ) : hint ? (
@@ -187,10 +190,13 @@ function Field({ label, error, hint, children, htmlFor }: { label: string; error
  * Kalau diubah: bila `Icon` ditulis huruf kecil, JSX mencoba membuat elemen HTML bernama "icon" dan ikon tidak tampil.
  */
 function EmptyState({ icon: Icon, title, hint }: { icon: any; title: string; hint: string }) {
-  return (
+  return ( // kembalikan kotak "belum ada data"
     <div className="rounded-xl border-2 border-dashed border-black/[10%] bg-black/[2%] p-5 text-center">
+      {/* Lingkaran ikon. */}
       <div className="h-10 w-10 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center mx-auto mb-2"><Icon className="h-5 w-5" /></div>
+      {/* Judul keadaan kosong. */}
       <p className="text-sm font-semibold">{title}</p>
+      {/* Petunjuk apa yang harus dilakukan. */}
       <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto leading-relaxed">{hint}</p>
     </div>
   );
@@ -210,22 +216,32 @@ function EmptyState({ icon: Icon, title, hint }: { icon: any; title: string; hin
  * Kalau diubah: tanpa preventDefault, halaman memuat ulang dan state hilang. Bila `saving` tidak dipasang ke disabled,
  * pengguna bisa menekan Simpan berkali-kali dan membuat data ganda.
  */
+// KONSEP: form dengan noValidate dan onSubmit yang memanggil e.preventDefault(). Browser tidak memakai validasi bawaan dan tidak memuat ulang halaman; validasi dikerjakan fungsi validate* di src/lib/profileForms.ts. Cara lain yang hasilnya sama: react-hook-form + zod. Kalau diubah: bila e.preventDefault() dihapus, tombol Simpan memuat ulang halaman (perilaku bawaan form HTML) dan isian hilang.
 function FormShell({ title, saving, onCancel, onSubmit, error, children }: { title: string; saving: boolean; onCancel: () => void; onSubmit: () => void; error: string; children: ReactNode }) {
-  return (
+  return ( // kembalikan elemen form
     <form
       noValidate
       onSubmit={(e) => { e.preventDefault(); onSubmit(); }}
       className="rounded-xl border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/[3%] p-4 space-y-4"
     >
+      {/* Baris judul form dan tombol tutup. */}
       <div className="flex items-center justify-between">
+        {/* Judul form. */}
         <h4 className="text-sm font-semibold">{title}</h4>
+        {/* Tombol X: menutup form lewat onCancel. */}
         <button type="button" onClick={onCancel} aria-label="Tutup formulir" className="min-h-11 min-w-11 rounded-lg grid place-items-center text-muted-foreground hover:bg-black/[6%]"><X className="h-4 w-4" /></button>
       </div>
+      {/* Isi form (kolom-kolom) dari komponen pemanggil. */}
       {children}
+      {/* Kotak galat umum, hanya bila error tidak kosong. */}
       {error && <p className="text-xs text-red-600 bg-red-50 border-2 border-red-100 rounded-lg p-2" role="alert">{error}</p>}
+      {/* Baris tombol Batal dan Simpan. */}
       <div className="flex justify-end gap-2 pt-1">
+        {/* Tombol Batal: menutup form tanpa menyimpan; mati saat menyimpan. */}
         <button type="button" onClick={onCancel} disabled={saving} className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition disabled:opacity-50">Batal</button>
+        {/* Tombol Simpan (type submit memicu onSubmit); mati saat menyimpan. */}
         <button type="submit" disabled={saving} className="min-h-11 px-5 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0A5BE0]/90 transition disabled:opacity-60 inline-flex items-center gap-2">
+          {/* Spinner kecil saat menyimpan, lalu teks Simpan. */}
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} Simpan
         </button>
       </div>
@@ -252,6 +268,7 @@ export function DeleteButton({ onConfirm, busy, label, variant = "row" }: { onCo
   // const) tidak diingat antar render, state diingat.
   // asking = apakah sedang menampilkan "Hapus / Batal". Tiap item daftar punya DeleteButton sendiri, jadi konfirmasi satu
   // item tidak memengaruhi item lain.
+  // State asking: false = tampil tombol hapus biasa; true = tampil pilihan Ya/Batal. Cara lain yang hasilnya sama: window.confirm() (dialog bawaan browser, tidak bisa digayakan dan memblokir halaman) atau komponen AlertDialog. Kalau diubah: bila onConfirm dipanggil langsung pada klik pertama, satu klik tidak sengaja langsung menghapus data.
   const [asking, setAsking] = useState(false);
   // Variabel turunan (dihitung tiap render): true bila varian kapsul biru.
   const chip = variant === "chip";
@@ -259,17 +276,20 @@ export function DeleteButton({ onConfirm, busy, label, variant = "row" }: { onCo
   // (setAsking(false) dulu, onConfirm sesudahnya). Kelas border putih dan teks putih hanya ditambahkan pada varian chip agar
   // terbaca di latar biru (`${chip ? ... : ""}` = sisipan kelas kondisional dalam template literal).
   if (asking) {
-    return (
+    return ( // mode konfirmasi: tampilkan tombol Ya dan Batal
       <span className="inline-flex items-center gap-1">
+        {/* Tombol konfirmasi: tutup pilihan lalu jalankan onConfirm (hapus sungguhan); mati saat proses. */}
         <button type="button" onClick={() => { setAsking(false); onConfirm(); }} disabled={busy} aria-label={`Konfirmasi: ${label}`} className={`h-7 px-2 rounded-md bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60${chip ? " border border-white/70" : ""}`}>Hapus</button>
+        {/* Tombol batal: hanya menutup pilihan. */}
         <button type="button" onClick={() => setAsking(false)} aria-label={`Batal: ${label}`} className={chip ? "h-7 px-2 rounded-md border border-white/70 text-xs text-white hover:bg-white/20" : "h-7 px-2 rounded-md border-2 border-black/[8%] text-xs hover:bg-black/[5%]"}>Batal</button>
       </span>
     );
   }
   // Tampilan 2: varian kapsul. Saat `busy`, ikon X diganti ikon berputar (Loader2 dengan animate-spin) selama penghapusan.
   if (chip) {
-    return (
+    return ( // varian chip: tombol bulat kecil untuk kapsul skill
       <button type="button" onClick={() => setAsking(true)} disabled={busy} aria-label={label} title={label} className="h-6 w-6 rounded-full grid place-items-center hover:bg-white/20 disabled:opacity-50">
+        {/* Spinner saat proses, ikon X selain itu. */}
         {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
       </button>
     );
@@ -325,11 +345,11 @@ const labelOf = (list: ReadonlyArray<{ value: string | number; label: string }>,
  * database; bila setEditing(null) dilepas dari blok try, formulir tidak menutup sesudah sukses simpan.
  */
 export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange }: {
-  items: any[];
-  onSave: (row: ExperienceRow, id: string | null) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  now?: Date;
-  onEditingChange?: (open: boolean) => void;
+  items: any[]; // daftar pengalaman dari induk (bentuk baris database)
+  onSave: (row: ExperienceRow, id: string | null) => Promise<void>; // callback simpan: id null = tambah baru, id berisi = ubah; mengembalikan Promise
+  onDelete: (id: string) => Promise<void>; // callback hapus berdasarkan id
+  now?: Date; // tanggal acuan "sekarang" (opsional, untuk tes agar tanggal tetap)
+  onEditingChange?: (open: boolean) => void; // callback ke induk: true saat form terbuka
 }) {
   // useId: id unik stabil untuk instance editor ini (misalnya ":r1:"). Dipakai sebagai awalan id input (`${uid}-role`) supaya
   // label dan input terhubung dan tidak bentrok dengan editor lain di halaman yang sama.
@@ -342,10 +362,10 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
   // memberi tahu kompiler tipe isi state. errors: pesan galat per kolom (`FieldErrors<ExperienceForm>` = objek kolom -> pesan).
   // formError: galat umum di bawah form. saving: sedang menunggu onSave. busyId: id item yang sedang dihapus (untuk ikon berputar).
   const [form, setForm] = useState<ExperienceForm>(emptyExperienceForm());
-  const [errors, setErrors] = useState<FieldErrors<ExperienceForm>>({});
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldErrors<ExperienceForm>>({}); // galat per kolom (kolom jadi merah)
+  const [formError, setFormError] = useState(""); // galat umum form ("" = tidak ada)
+  const [saving, setSaving] = useState(false); // true saat simpan berjalan (tombol mati)
+  const [busyId, setBusyId] = useState<string | null>(null); // id item yang sedang dihapus (spinner pada tombolnya)
 
   // useEffect(fungsi, [dependensi]) menjalankan `fungsi` SESUDAH tampilan digambar, lalu mengulanginya hanya bila ada nilai di
   // array dependensi yang berubah (dibandingkan dengan Object.is). Fungsi yang dikembalikan efek ("cleanup") dijalankan
@@ -358,11 +378,11 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
   // Kalau diubah: tanpa efek ini induk tidak tahu ada formulir terbuka, sehingga peringatan "simpan atau batalkan dulu"
   // (pindah langkah, tutup tab) tidak muncul dan ketikan bisa hilang.
   useEffect(() => {
-    onEditingChange?.(editing !== null);
-    return () => {
-      onEditingChange?.(false);
+    onEditingChange?.(editing !== null); // laporkan ke induk apakah form sedang terbuka
+    return () => { // cleanup: dijalankan sebelum efek berikutnya dan saat komponen dilepas
+      onEditingChange?.(false); // laporkan false agar induk tidak mengira form masih terbuka
     };
-  }, [editing, onEditingChange]);
+  }, [editing, onEditingChange]); // dependency: jalankan ulang bila editing atau callback berubah
 
   // open(id, f): membuka formulir. id = "new" untuk tambah atau id item untuk ubah; f = isian awal (form kosong atau hasil
   // experienceToForm). Sekaligus membersihkan galat lama. Fungsi biasa (bukan hook), dibuat ulang tiap render.
@@ -392,28 +412,29 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
    * Kalau diubah: menukar urutan ke "setEditing(null) lalu await onSave" menutup form sebelum tahu hasilnya, sehingga
    * kegagalan simpan tidak terlihat dan isian hilang.
    */
+  // Cara lain yang hasilnya sama: react-hook-form + zod (validasi deklaratif, tanpa state errors manual) atau .then().catch().finally() alih-alih try/catch/finally.
   const submit = async () => {
-    const res = validateExperience(form, now);
+    const res = validateExperience(form, now); // validasi formulir; res.ok menentukan lanjut atau berhenti
     // Narrowing (penyempitan tipe): sesudah pemeriksaan `!res.ok`, kompiler tahu `res.errors` ada di dalam blok ini dan
     // `res.row` ada di luarnya.
     if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
-    setSaving(true); setFormError("");
-    try {
-      await onSave(res.row, editing === "new" ? null : editing);
-      setEditing(null);
+    setSaving(true); setFormError(""); // tandai sedang menyimpan dan bersihkan galat umum lama
+    try { // penyimpanan ke database lewat induk bisa gagal
+      await onSave(res.row, editing === "new" ? null : editing); // id null = tambah baru, selain itu ubah; induk menulis ke Supabase
+      setEditing(null); // sukses: tutup formulir
     // Dalam catch, `e` apa saja yang dilempar (`any` melonggarkan tipe). saveFailureMessage(e) memakai `e.message` bila berupa
     // teks, selain itu pesan umum "Belum tersimpan. Koneksimu mungkin terputus...".
     } catch (e: any) {
-      setFormError(saveFailureMessage(e));
-    } finally { setSaving(false); }
+      setFormError(saveFailureMessage(e)); // gagal: tampilkan pesan ramah, formulir tetap terbuka
+    } finally { setSaving(false); } // selalu jalan: lepas penanda menyimpan
   };
 
   // remove(id): hapus satu item. busyId menandai item itu agar tombolnya menampilkan ikon berputar dan nonaktif. try/finally
   // memastikan busyId dibersihkan walau onDelete melempar galat. Tidak ada catch di sini; induk (profile.tsx) menampilkan toast
   // bila penghapusan gagal. Kalau diubah: tanpa finally, tombol hapus bisa tertahan nonaktif selamanya setelah galat.
   const remove = async (id: string) => {
-    setBusyId(id);
-    try { await onDelete(id); } finally { setBusyId(null); }
+    setBusyId(id); // tandai item yang sedang dihapus
+    try { await onDelete(id); } finally { setBusyId(null); } // hapus lewat induk; finally melepas penanda sibuk walau galat
   };
 
   // sorted: salinan items yang diurutkan untuk tampilan (tanggal mulai terbaru dulu; pekerjaan "saat ini" di atas yang sudah
@@ -440,6 +461,7 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
   // memicu garis merah (lihat inputCls); `maxLength={LIMITS.name}` membatasi ketikan sama dengan batas validasi.
   return (
     <div className="space-y-3">
+      {/* EmptyState bila belum ada pengalaman dan form sedang tertutup. */}
       {sorted.length === 0 && editing === null && (
         <EmptyState
           icon={Briefcase}
@@ -448,49 +470,70 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
         />
       )}
 
+      {/* Satu kartu per pengalaman (sorted.map); item yang sedang diubah dilewati karena formulirnya tampil di bawah. */}
       {sorted.map((exp, i) => {
         // Item yang sedang diubah tidak digambar sebagai kartu (formulirnya ada di bawah daftar).
         if (editing === exp.id) return null;
         // Kolom jsonb dari database bisa berupa array teks, array objek { title, detail }, atau string JSON; normalize* meratakannya
         // menjadi array teks supaya aman dirender (objek mentah sebagai anak elemen membuat React error).
-        const achievements = normalizeAchievements(exp.achievements);
-        const skills = normalizeStringList(exp.skills_used);
-        return (
+        const achievements = normalizeAchievements(exp.achievements); // pencapaian sebagai daftar teks bersih
+        const skills = normalizeStringList(exp.skills_used); // skill yang dipakai sebagai daftar string bersih
+        return ( // kembalikan kartu satu pengalaman
           <div key={exp.id} className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all duration-300" style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}>
+            {/* Baris atas kartu: ikon, posisi, perusahaan, lencana, dan tombol aksi. */}
             <div className="flex items-start justify-between gap-2">
+              {/* Kiri: ikon dan teks posisi serta perusahaan. */}
               <div className="flex items-center gap-3 min-w-0">
+                {/* Ikon gedung dalam kotak biru muda. */}
                 <div className="h-10 w-10 rounded-lg bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center shrink-0"><Building2 className="h-5 w-5" /></div>
+                {/* Teks posisi dan perusahaan (min-w-0 agar truncate bekerja). */}
                 <div className="min-w-0">
+                  {/* Nama posisi. */}
                   <p className="text-sm font-semibold truncate">{exp.role_title}</p>
+                  {/* Nama perusahaan. */}
                   <p className="text-xs text-muted-foreground truncate">{exp.company_name}</p>
                 </div>
               </div>
+              {/* Kanan: lencana status dan tombol aksi. */}
               <div className="flex items-center gap-1 shrink-0">
+                {/* Lencana: hijau "Saat ini" bila is_current, abu "Selesai" bila tidak. */}
                 <span className={`text-xs px-2 py-1 rounded-full font-medium ${exp.is_current ? "bg-green-100 text-green-700" : "bg-black/[5%] text-muted-foreground"}`}>{exp.is_current ? "Saat ini" : "Selesai"}</span>
+                {/* Tombol pensil: open() mengisi form dengan data pengalaman ini. */}
                 <button type="button" onClick={() => open(exp.id, experienceToForm(exp))} aria-label={`Ubah pengalaman ${exp.role_title}`} title="Ubah" className="h-7 w-7 rounded-md grid place-items-center text-muted-foreground hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/10"><Pencil className="h-3.5 w-3.5" /></button>
+                {/* Tombol hapus dua langkah; remove(id) memanggil onDelete. */}
                 <DeleteButton onConfirm={() => remove(exp.id)} busy={busyId === exp.id} label={`Hapus pengalaman ${exp.role_title}`} />
               </div>
             </div>
+            {/* Baris info: tanggal, lencana hanya tahun, model kerja, jenis pekerjaan. */}
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              {/* Rentang tanggal mulai sampai selesai. */}
               <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" /> {formatMonthYear(exp.start_date)} - {exp.is_current ? "Sekarang" : formatMonthYear(exp.end_date) || "-"}</span>
+              {/* Lencana "Hanya tahun" bila catatan menandai bulan hanya perkiraan. */}
               {hasYearOnlyExperienceNote(exp.notes) && (
                 <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
                   Hanya tahun (bulan perkiraan)
                 </span>
               )}
+              {/* Model kerja, hanya bila terisi. */}
               {exp.location_type && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> {labelOf(LOCATION_TYPES, exp.location_type)}</span>}
+              {/* Jenis pekerjaan, hanya bila terisi. */}
               {exp.employment_type && <span className="inline-flex items-center gap-1"><Layers className="h-3 w-3" /> {labelOf(EMPLOYMENT_TYPES, exp.employment_type)}</span>}
             </div>
+            {/* Deskripsi, hanya bila ada. */}
             {exp.description && <p className="mt-2 text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{exp.description}</p>}
+            {/* Daftar pencapaian, hanya bila ada. */}
             {achievements.length > 0 && (
               <div className="mt-2 space-y-1">
+                {/* Satu baris per pencapaian; key memakai indeks karena teks bisa kembar. */}
                 {achievements.map((a, j) => (
                   <div key={j} className="flex items-start gap-1.5 text-xs"><Star className="h-3 w-3 mt-0.5 text-[#D2F801] shrink-0" /><span className="text-muted-foreground">{a}</span></div>
                 ))}
               </div>
             )}
+            {/* Kapsul skill yang dipakai, hanya bila ada. */}
             {skills.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
+                {/* Satu kapsul per skill; key memakai teks skill. */}
                 {skills.map((s) => <span key={s} className="text-xs px-2 py-0.5 rounded-md bg-black/[5%] text-muted-foreground">{s}</span>)}
               </div>
             )}
@@ -498,37 +541,57 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
         );
       })}
 
+      {/* Bila editing tidak null tampil form, selain itu tombol Tambah. */}
       {editing !== null ? (
         <FormShell title={editing === "new" ? "Tambah pengalaman kerja" : "Ubah pengalaman kerja"} saving={saving} onCancel={() => setEditing(null)} onSubmit={submit} error={formError}>
+          {/* Grid dua kolom (satu kolom di layar sempit). */}
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* Kolom Posisi. Controlled input: value dari state form, onChange memanggil set(). Cara lain: input tak terkontrol dengan ref atau FormData. Kalau diubah: value tanpa onChange membuat input terkunci (tidak bisa diketik). */}
             <Field label="Posisi" htmlFor={`${uid}-role`} error={errors.role_title}>
+              {/* Input teks posisi; aria-invalid memicu garis merah; maxLength sama dengan batas validasi. */}
               <input id={`${uid}-role`} className={inputCls} aria-invalid={!!errors.role_title} maxLength={LIMITS.name} value={form.role_title} onChange={(e) => set("role_title", e.target.value)} placeholder="Contoh: Staf Administrasi" />
             </Field>
+            {/* Kolom Perusahaan. */}
             <Field label="Perusahaan" htmlFor={`${uid}-company`} error={errors.company_name}>
+              {/* Input teks perusahaan. */}
               <input id={`${uid}-company`} className={inputCls} aria-invalid={!!errors.company_name} maxLength={LIMITS.name} value={form.company_name} onChange={(e) => set("company_name", e.target.value)} placeholder="Contoh: PT Maju Jaya" />
             </Field>
+            {/* Kolom jenis pekerjaan. */}
             <Field label="Jenis pekerjaan" htmlFor={`${uid}-etype`} error={errors.employment_type}>
+              {/* Dropdown jenis pekerjaan. */}
               <select id={`${uid}-etype`} className={inputCls} value={form.employment_type} onChange={(e) => set("employment_type", e.target.value)}>
+                {/* Satu opsi per jenis pekerjaan. */}
                 {EMPLOYMENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </Field>
+            {/* Kolom model kerja. */}
             <Field label="Model kerja" htmlFor={`${uid}-ltype`} error={errors.location_type}>
+              {/* Dropdown model kerja. */}
               <select id={`${uid}-ltype`} className={inputCls} value={form.location_type} onChange={(e) => set("location_type", e.target.value)}>
+                {/* Satu opsi per model kerja. */}
                 {LOCATION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </Field>
+            {/* Kolom bulan mulai. */}
             <Field label="Mulai" htmlFor={`${uid}-start`} error={errors.start_date}>
+              {/* Input bertipe month (nilai "YYYY-MM"). */}
               <input id={`${uid}-start`} type="month" className={inputCls} aria-invalid={!!errors.start_date} value={form.start_date} onChange={(e) => set("start_date", e.target.value)} />
             </Field>
+            {/* Kolom bulan selesai. */}
             <Field label="Selesai" htmlFor={`${uid}-end`} error={errors.end_date}>
+              {/* Input bulan selesai; mati dan dikosongkan bila masih bekerja. */}
               <input id={`${uid}-end`} type="month" className={`${inputCls} disabled:opacity-50`} aria-invalid={!!errors.end_date} disabled={form.is_current} value={form.is_current ? "" : form.end_date} onChange={(e) => set("end_date", e.target.value)} />
             </Field>
           </div>
+          {/* Kotak centang "Masih bekerja di sini" (is_current). */}
           <label className="flex items-center gap-2 text-sm cursor-pointer">
+            {/* Checkbox is_current; set() memperbarui state. */}
             <input type="checkbox" checked={form.is_current} onChange={(e) => set("is_current", e.target.checked)} className="h-4 w-4 accent-[#0A5BE0]" />
             Masih bekerja di sini
           </label>
+          {/* Kotak centang "Hanya ingat tahunnya" (year_only). */}
           <label className="flex items-center gap-2 text-sm cursor-pointer">
+            {/* Checkbox year_only (atribut dijelaskan: checked dari state, onChange memanggil set). */}
             <input
               type="checkbox"
               checked={form.year_only === true}
@@ -537,13 +600,19 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
             />
             Hanya ingat tahunnya (bulan mulai atau selesai belum pasti)
           </label>
+          {/* Kolom Deskripsi dengan penghitung karakter sebagai petunjuk. */}
           <Field label="Deskripsi" htmlFor={`${uid}-desc`} error={errors.description} hint={`${form.description.trim().length}/${LIMITS.longText}. Tulis tugas utama dengan fakta yang benar; draf AI hanya boleh memakai fakta dari profilmu.`}>
+            {/* Textarea deskripsi. */}
             <textarea id={`${uid}-desc`} rows={3} className={textareaCls} aria-invalid={!!errors.description} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Tugas dan tanggung jawab utama" />
           </Field>
+          {/* Kolom Pencapaian, satu per baris. */}
           <Field label="Pencapaian (satu per baris)" htmlFor={`${uid}-ach`} error={errors.achievements} hint="Opsional. Tulis hanya yang benar-benar terjadi.">
+            {/* Textarea pencapaian. */}
             <textarea id={`${uid}-ach`} rows={3} className={textareaCls} aria-invalid={!!errors.achievements} value={form.achievements} onChange={(e) => set("achievements", e.target.value)} />
           </Field>
+          {/* Kolom Skill yang dipakai, dipisah koma. */}
           <Field label="Skill yang dipakai (pisahkan dengan koma)" htmlFor={`${uid}-skills`} error={errors.skills_used}>
+            {/* Input skill yang dipakai. */}
             <input id={`${uid}-skills`} className={inputCls} aria-invalid={!!errors.skills_used} value={form.skills_used} onChange={(e) => set("skills_used", e.target.value)} placeholder="Excel, Komunikasi, SQL" />
           </Field>
         </FormShell>
@@ -571,55 +640,55 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
  * tahun tidak masuk akal tersimpan.
  */
 export function EducationEditor({ items, onSave, onDelete, now, onEditingChange }: {
-  items: any[];
-  onSave: (row: EducationRow, id: string | null) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  now?: Date;
-  onEditingChange?: (open: boolean) => void;
+  items: any[]; // daftar pendidikan dari induk
+  onSave: (row: EducationRow, id: string | null) => Promise<void>; // callback simpan: id null = tambah baru
+  onDelete: (id: string) => Promise<void>; // callback hapus berdasarkan id
+  now?: Date; // tanggal acuan opsional
+  onEditingChange?: (open: boolean) => void; // callback ke induk: true saat form terbuka
 }) {
   // Pola state yang sama dengan ExperienceEditor: uid (id unik), editing (null, "new", atau id item), form, errors, formError,
   // saving, busyId. Lihat penjelasan di ExperienceEditor.
   const uid = useId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState<EducationForm>(emptyEducationForm());
-  const [errors, setErrors] = useState<FieldErrors<EducationForm>>({});
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // id yang sedang diedit: null = tutup, "new" = tambah, selain itu id item
+  const [form, setForm] = useState<EducationForm>(emptyEducationForm()); // isian formulir (semua berupa string)
+  const [errors, setErrors] = useState<FieldErrors<EducationForm>>({}); // galat per kolom
+  const [formError, setFormError] = useState(""); // galat umum form
+  const [saving, setSaving] = useState(false); // true saat simpan berjalan
+  const [busyId, setBusyId] = useState<string | null>(null); // id item yang sedang dihapus
 
   // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor; cleanup melapor false saat dilepas).
   useEffect(() => {
-    onEditingChange?.(editing !== null);
-    return () => {
-      onEditingChange?.(false);
+    onEditingChange?.(editing !== null); // laporkan ke induk apakah form terbuka
+    return () => { // cleanup efek
+      onEditingChange?.(false); // laporkan false saat dilepas
     };
-  }, [editing, onEditingChange]);
+  }, [editing, onEditingChange]); // dependency: editing dan callback
 
   // open(id, f) membuka formulir ("new" atau id item) dengan isian awal f dan membersihkan galat. set(kolom, nilai) mengubah satu
   // isian (generic K = nama kolom EducationForm). Keduanya identik dengan ExperienceEditor.
   const open = (id: string | null, f: EducationForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
-  const set = <K extends keyof EducationForm>(k: K, v: EducationForm[K]) => setForm((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof EducationForm>(k: K, v: EducationForm[K]) => setForm((p) => ({ ...p, [k]: v })); // mengubah satu kolom form tanpa menimpa kolom lain
 
   // submit: validateEducation(form, now) -> bila gagal tampilkan galat per kolom dan berhenti; bila lolos await onSave(row, id
   // atau null) lalu tutup formulir; kegagalan memunculkan saveFailureMessage dan formulir tetap terbuka. `now` dipakai validator
   // untuk membatasi tahun: tahun masuk antara 1950 dan tahun ini; tahun lulus (dicek bila bukan "Masih menempuh") paling jauh 8
   // tahun ke depan dan tidak boleh sebelum tahun masuk. Bila IPK diisi dan skala dikosongkan, skala dianggap 4.
   const submit = async () => {
-    const res = validateEducation(form, now);
-    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
-    setSaving(true); setFormError("");
-    try {
-      await onSave(res.row, editing === "new" ? null : editing);
-      setEditing(null);
-    } catch (e: any) {
-      setFormError(saveFailureMessage(e));
-    } finally { setSaving(false); }
+    const res = validateEducation(form, now); // validasi formulir pendidikan
+    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; } // tidak valid: simpan galat per kolom dan berhenti
+    setSaving(true); setFormError(""); // tandai menyimpan dan bersihkan galat umum
+    try { // penyimpanan bisa gagal
+      await onSave(res.row, editing === "new" ? null : editing); // id null = tambah baru, selain itu ubah
+      setEditing(null); // sukses: tutup formulir
+    } catch (e: any) { // galat dari induk
+      setFormError(saveFailureMessage(e)); // tampilkan pesan ramah; form tetap terbuka
+    } finally { setSaving(false); } // selalu jalan: lepas penanda menyimpan
   };
 
   // remove(id): tandai item sibuk, panggil onDelete, bersihkan penanda di finally (sama dengan ExperienceEditor).
   const remove = async (id: string) => {
-    setBusyId(id);
-    try { await onDelete(id); } finally { setBusyId(null); }
+    setBusyId(id); // tandai item yang sedang dihapus
+    try { await onDelete(id); } finally { setBusyId(null); } // hapus lewat induk; finally melepas penanda
   };
 
   // Daftar tampil, diurutkan menurut tahun masuk terbaru dulu (sortEducation mengembalikan salinan).
@@ -634,70 +703,107 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
   // atau tombol "Tambah Pendidikan".
   return (
     <div className="space-y-3">
+      {/* EmptyState bila belum ada pendidikan dan form tertutup. */}
       {sorted.length === 0 && editing === null && (
         <EmptyState icon={GraduationCap} title="Belum ada riwayat pendidikan" hint="Tambahkan pendidikan terakhirmu, misalnya S1 atau SMK. Riwayat pendidikan dipakai pada CV hasil AI." />
       )}
 
+      {/* Satu kartu per riwayat pendidikan; yang sedang diubah dilewati. */}
       {sorted.map((edu, i) => {
         // Item yang sedang diubah tidak digambar sebagai kartu.
         if (editing === edu.id) return null;
-        return (
+        return ( // kembalikan kartu satu pendidikan
           <div key={edu.id} className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all duration-300" style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}>
+            {/* Baris atas kartu: ikon, institusi, jenjang, dan tombol aksi. */}
             <div className="flex items-start justify-between gap-2">
+              {/* Kiri: ikon dan teks. */}
               <div className="flex items-center gap-3 min-w-0">
+                {/* Ikon topi wisuda. */}
                 <div className="h-10 w-10 rounded-lg bg-amber-100 text-amber-700 grid place-items-center shrink-0"><GraduationCap className="h-5 w-5" /></div>
+                {/* Teks institusi dan jenjang. */}
                 <div className="min-w-0">
+                  {/* Nama institusi. */}
                   <p className="text-sm font-semibold truncate">{edu.institution}</p>
+                  {/* Jenjang dan jurusan. */}
                   <p className="text-xs text-muted-foreground truncate">{edu.degree}{edu.field_of_study ? ` · ${edu.field_of_study}` : ""}</p>
                 </div>
               </div>
+              {/* Kanan: tombol aksi. */}
               <div className="flex items-center gap-1 shrink-0">
+                {/* Tombol pensil: open() mengisi form dengan data pendidikan ini. */}
                 <button type="button" onClick={() => open(edu.id, educationToForm(edu))} aria-label={`Ubah pendidikan ${edu.institution}`} title="Ubah" className="h-7 w-7 rounded-md grid place-items-center text-muted-foreground hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/10"><Pencil className="h-3.5 w-3.5" /></button>
+                {/* Tombol hapus dua langkah. */}
                 <DeleteButton onConfirm={() => remove(edu.id)} busy={busyId === edu.id} label={`Hapus pendidikan ${edu.institution}`} />
               </div>
             </div>
+            {/* Baris info tahun dan IPK. */}
             <div className="mt-2 flex gap-3 text-xs text-muted-foreground">
+              {/* Tahun masuk sampai lulus, atau "Sekarang" bila masih menempuh. */}
               <span>{edu.start_year ?? "-"} - {edu.is_current ? "Sekarang" : edu.end_year ?? "-"}</span>
+              {/* IPK dan skalanya (bawaan 4), hanya bila IPK terisi. */}
               {edu.gpa != null && <span className="font-mono">IPK: {edu.gpa}/{edu.max_gpa ?? 4}</span>}
             </div>
+            {/* Keterangan, hanya bila ada. */}
             {edu.description && <p className="mt-2 text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{edu.description}</p>}
           </div>
         );
       })}
 
+      {/* Bila editing tidak null tampil form, selain itu tombol Tambah. */}
       {editing !== null ? (
         <FormShell title={editing === "new" ? "Tambah pendidikan" : "Ubah pendidikan"} saving={saving} onCancel={() => setEditing(null)} onSubmit={submit} error={formError}>
+          {/* Grid dua kolom. */}
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* Kolom institusi melebar dua kolom. */}
             <div className="sm:col-span-2">
+              {/* Kolom Institusi. */}
               <Field label="Institusi" htmlFor={`${uid}-inst`} error={errors.institution}>
+                {/* Input institusi. */}
                 <input id={`${uid}-inst`} className={inputCls} aria-invalid={!!errors.institution} maxLength={LIMITS.name} value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder="Contoh: Universitas Kristen Duta Wacana" />
               </Field>
             </div>
+            {/* Kolom Jenjang. */}
             <Field label="Jenjang" htmlFor={`${uid}-degree`} error={errors.degree}>
+              {/* Input jenjang dengan saran dari datalist. */}
               <input id={`${uid}-degree`} list={`${uid}-degrees`} className={inputCls} aria-invalid={!!errors.degree} maxLength={LIMITS.shortText} value={form.degree} onChange={(e) => set("degree", e.target.value)} placeholder="S1" />
+              {/* Daftar saran jenjang (datalist) yang dipakai input di atas. */}
               <datalist id={`${uid}-degrees`}>{DEGREE_SUGGESTIONS.map((d) => <option key={d} value={d} />)}</datalist>
             </Field>
+            {/* Kolom Jurusan. */}
             <Field label="Jurusan" htmlFor={`${uid}-field`} error={errors.field_of_study}>
+              {/* Input jurusan. */}
               <input id={`${uid}-field`} className={inputCls} aria-invalid={!!errors.field_of_study} maxLength={LIMITS.shortText} value={form.field_of_study} onChange={(e) => set("field_of_study", e.target.value)} placeholder="Contoh: Sistem Informasi" />
             </Field>
+            {/* Kolom tahun masuk. */}
             <Field label="Tahun masuk" htmlFor={`${uid}-sy`} error={errors.start_year}>
+              {/* Input angka tahun masuk (4 digit). */}
               <input id={`${uid}-sy`} inputMode="numeric" className={inputCls} aria-invalid={!!errors.start_year} maxLength={4} value={form.start_year} onChange={(e) => set("start_year", e.target.value)} placeholder="2021" />
             </Field>
+            {/* Kolom tahun lulus. */}
             <Field label="Tahun lulus" htmlFor={`${uid}-ey`} error={errors.end_year}>
+              {/* Input tahun lulus; mati bila masih menempuh. */}
               <input id={`${uid}-ey`} inputMode="numeric" className={`${inputCls} disabled:opacity-50`} aria-invalid={!!errors.end_year} maxLength={4} disabled={form.is_current} value={form.is_current ? "" : form.end_year} onChange={(e) => set("end_year", e.target.value)} placeholder="2025" />
             </Field>
+            {/* Kolom IPK. */}
             <Field label="IPK (opsional)" htmlFor={`${uid}-gpa`} error={errors.gpa}>
+              {/* Input IPK desimal. */}
               <input id={`${uid}-gpa`} inputMode="decimal" className={inputCls} aria-invalid={!!errors.gpa} value={form.gpa} onChange={(e) => set("gpa", e.target.value)} placeholder="3,75" />
             </Field>
+            {/* Kolom skala IPK. */}
             <Field label="Skala IPK" htmlFor={`${uid}-mgpa`} error={errors.max_gpa}>
+              {/* Input skala IPK. */}
               <input id={`${uid}-mgpa`} inputMode="decimal" className={inputCls} aria-invalid={!!errors.max_gpa} value={form.max_gpa} onChange={(e) => set("max_gpa", e.target.value)} placeholder="4" />
             </Field>
           </div>
+          {/* Kotak centang "Masih menempuh". */}
           <label className="flex items-center gap-2 text-sm cursor-pointer">
+            {/* Checkbox is_current. */}
             <input type="checkbox" checked={form.is_current} onChange={(e) => set("is_current", e.target.checked)} className="h-4 w-4 accent-[#0A5BE0]" />
             Masih menempuh
           </label>
+          {/* Kolom keterangan. */}
           <Field label="Keterangan (opsional)" htmlFor={`${uid}-edesc`} error={errors.description}>
+            {/* Textarea keterangan. */}
             <textarea id={`${uid}-edesc`} rows={2} className={textareaCls} aria-invalid={!!errors.description} value={form.description} onChange={(e) => set("description", e.target.value)} />
           </Field>
         </FormShell>
@@ -727,52 +833,52 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
  * dan kecil) bisa tersimpan dua kali, dan batas jumlah skill tidak diperiksa.
  */
 export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
-  items: any[];
-  onSave: (row: SkillRow, id: string | null) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  onEditingChange?: (open: boolean) => void;
+  items: any[]; // daftar skill dari induk
+  onSave: (row: SkillRow, id: string | null) => Promise<void>; // callback simpan: id null = tambah baru
+  onDelete: (id: string) => Promise<void>; // callback hapus berdasarkan id
+  onEditingChange?: (open: boolean) => void; // callback ke induk: true saat form terbuka
 }) {
   // State yang sama dengan editor lain: uid, editing, form, errors, formError, saving, busyId (lihat ExperienceEditor).
   const uid = useId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState<SkillForm>(emptySkillForm());
-  const [errors, setErrors] = useState<FieldErrors<SkillForm>>({});
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // id yang sedang diedit
+  const [form, setForm] = useState<SkillForm>(emptySkillForm()); // isian formulir skill
+  const [errors, setErrors] = useState<FieldErrors<SkillForm>>({}); // galat per kolom
+  const [formError, setFormError] = useState(""); // galat umum form
+  const [saving, setSaving] = useState(false); // true saat simpan berjalan
+  const [busyId, setBusyId] = useState<string | null>(null); // id item yang sedang dihapus
 
   // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor).
   useEffect(() => {
-    onEditingChange?.(editing !== null);
-    return () => {
-      onEditingChange?.(false);
+    onEditingChange?.(editing !== null); // laporkan ke induk apakah form terbuka
+    return () => { // cleanup efek
+      onEditingChange?.(false); // laporkan false saat dilepas
     };
-  }, [editing, onEditingChange]);
+  }, [editing, onEditingChange]); // dependency: editing dan callback
 
   // open dan set: identik dengan ExperienceEditor, hanya bertipe SkillForm.
   const open = (id: string | null, f: SkillForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
-  const set = <K extends keyof SkillForm>(k: K, v: SkillForm[K]) => setForm((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof SkillForm>(k: K, v: SkillForm[K]) => setForm((p) => ({ ...p, [k]: v })); // mengubah satu kolom form tanpa menimpa kolom lain
 
   // submit: validateSkill(form, { existing: items, editingId }) memeriksa wajib isi, panjang, kategori dan tingkat valid, serta nama
   // ganda terhadap daftar yang ada. `editingId` = null saat tambah baru (maka batas jumlah skill diperiksa) atau id skill yang
   // sedang diubah (supaya tidak dianggap bentrok dengan dirinya sendiri). Selanjutnya sama dengan editor lain: bila gagal tampilkan
   // galat, bila lolos `await onSave(row, id atau null)` lalu tutup form; galat simpan memunculkan saveFailureMessage.
   const submit = async () => {
-    const res = validateSkill(form, { existing: items, editingId: editing === "new" ? null : editing });
-    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
-    setSaving(true); setFormError("");
-    try {
-      await onSave(res.row, editing === "new" ? null : editing);
-      setEditing(null);
-    } catch (e: any) {
-      setFormError(saveFailureMessage(e));
-    } finally { setSaving(false); }
+    const res = validateSkill(form, { existing: items, editingId: editing === "new" ? null : editing }); // validasi skill; existing dan editingId dipakai untuk menolak nama skill ganda
+    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; } // tidak valid: simpan galat per kolom dan berhenti
+    setSaving(true); setFormError(""); // tandai menyimpan dan bersihkan galat umum
+    try { // penyimpanan bisa gagal
+      await onSave(res.row, editing === "new" ? null : editing); // id null = tambah baru, selain itu ubah
+      setEditing(null); // sukses: tutup formulir
+    } catch (e: any) { // galat dari induk
+      setFormError(saveFailureMessage(e)); // tampilkan pesan ramah
+    } finally { setSaving(false); } // selalu jalan: lepas penanda menyimpan
   };
 
   // remove(id): tandai sibuk, panggil onDelete, bersihkan di finally.
   const remove = async (id: string) => {
-    setBusyId(id);
-    try { await onDelete(id); } finally { setBusyId(null); }
+    setBusyId(id); // tandai item yang sedang dihapus
+    try { await onDelete(id); } finally { setBusyId(null); } // hapus lewat induk; finally melepas penanda
   };
 
   // Urutan tampil: tingkat tertinggi dulu, lalu nama (sortSkills).
@@ -784,16 +890,22 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
   // memakai; atau tombol "Tambah Skill". Komentar JSX yang sudah ada di dalam markup menjelaskan konfirmasi di tempat.
   return (
     <div className="space-y-3">
+      {/* EmptyState bila belum ada skill dan form tertutup. */}
       {sorted.length === 0 && editing === null && (
         <EmptyState icon={Wrench} title="Belum ada skill" hint="Draf lamaran memakai daftar skill ini. Tambahkan skill yang benar-benar kamu kuasai, misalnya Excel, Bahasa Inggris, atau Python." />
       )}
 
+      {/* Daftar skill sebagai kapsul, hanya bila ada. */}
       {sorted.length > 0 && (
         <ul className="flex flex-wrap gap-2">
+          {/* Satu kapsul per skill. */}
           {sorted.map((skill) => (
             <li key={skill.id} className="inline-flex items-center gap-1 text-xs pl-3 pr-1 py-1 rounded-full bg-[#0A5BE0] text-white font-medium">
+              {/* Nama skill. */}
               <span>{skill.name}</span>
+              {/* Tingkat kemahiran (angka); title menampilkan labelnya. */}
               <span className="text-xs opacity-70" title={labelOf(PROFICIENCY_LEVELS, skill.proficiency_level)}>{skill.proficiency_level}/5</span>
+              {/* Tombol pensil kecil: open() mengisi form dengan skill ini. */}
               <button type="button" onClick={() => open(skill.id, skillToForm(skill))} aria-label={`Ubah skill ${skill.name}`} title="Ubah" className="h-6 w-6 rounded-full grid place-items-center hover:bg-white/20"><Pencil className="h-3 w-3" /></button>
               {/* Konfirmasi di tempat ("Hapus" / "Batal"), sama seperti pendidikan dan pengalaman. */}
               <DeleteButton variant="chip" onConfirm={() => remove(skill.id)} busy={busyId === skill.id} label={`Hapus skill ${skill.name}`} />
@@ -802,25 +914,38 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
         </ul>
       )}
 
+      {/* Bila editing tidak null tampil form, selain itu tombol Tambah. */}
       {editing !== null ? (
         <FormShell title={editing === "new" ? "Tambah skill" : "Ubah skill"} saving={saving} onCancel={() => setEditing(null)} onSubmit={submit} error={formError}>
+          {/* Grid dua kolom. */}
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* Kolom nama melebar dua kolom. */}
             <div className="sm:col-span-2">
+              {/* Kolom Nama skill. */}
               <Field label="Nama skill" htmlFor={`${uid}-name`} error={errors.name}>
+                {/* Input nama skill. */}
                 <input id={`${uid}-name`} className={inputCls} aria-invalid={!!errors.name} maxLength={LIMITS.skillName} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Contoh: Microsoft Excel" />
               </Field>
             </div>
+            {/* Kolom Kategori. */}
             <Field label="Kategori" htmlFor={`${uid}-cat`} error={errors.category}>
+              {/* Dropdown kategori. */}
               <select id={`${uid}-cat`} className={inputCls} value={form.category} onChange={(e) => set("category", e.target.value)}>
+                {/* Satu opsi per kategori. */}
                 {SKILL_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </Field>
+            {/* Kolom Tingkat. */}
             <Field label="Tingkat" htmlFor={`${uid}-lvl`} error={errors.proficiency_level}>
+              {/* Dropdown tingkat kemahiran. */}
               <select id={`${uid}-lvl`} className={inputCls} value={form.proficiency_level} onChange={(e) => set("proficiency_level", e.target.value)}>
+                {/* Satu opsi per tingkat. */}
                 {PROFICIENCY_LEVELS.map((l) => <option key={l.value} value={String(l.value)}>{l.value} - {l.label}</option>)}
               </select>
             </Field>
+            {/* Kolom lama memakai (tahun). */}
             <Field label="Lama memakai, tahun (opsional)" htmlFor={`${uid}-yrs`} error={errors.years_experience}>
+              {/* Input tahun pengalaman (desimal). */}
               <input id={`${uid}-yrs`} inputMode="decimal" className={inputCls} aria-invalid={!!errors.years_experience} value={form.years_experience} onChange={(e) => set("years_experience", e.target.value)} placeholder="2" />
             </Field>
           </div>
@@ -849,52 +974,52 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
  * Kalau diubah: menukar achievementDetails dengan teks buatan sendiri membuat daftar di profil berbeda dengan pratinjau CV.
  */
 export function AchievementEditor({ items, onSave, onDelete, now, onEditingChange }: {
-  items: any[];
-  onSave: (row: AchievementRow, id: string | null) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
-  now?: Date;
-  onEditingChange?: (open: boolean) => void;
+  items: any[]; // daftar penghargaan dari induk
+  onSave: (row: AchievementRow, id: string | null) => Promise<void>; // callback simpan: id null = tambah baru
+  onDelete: (id: string) => Promise<void>; // callback hapus berdasarkan id
+  now?: Date; // tanggal acuan opsional
+  onEditingChange?: (open: boolean) => void; // callback ke induk: true saat form terbuka
 }) {
   // State yang sama dengan editor lain: uid, editing, form, errors, formError, saving, busyId (lihat ExperienceEditor).
   const uid = useId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [form, setForm] = useState<AchievementForm>(emptyAchievementForm());
-  const [errors, setErrors] = useState<FieldErrors<AchievementForm>>({});
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // id yang sedang diedit
+  const [form, setForm] = useState<AchievementForm>(emptyAchievementForm()); // isian formulir penghargaan
+  const [errors, setErrors] = useState<FieldErrors<AchievementForm>>({}); // galat per kolom
+  const [formError, setFormError] = useState(""); // galat umum form
+  const [saving, setSaving] = useState(false); // true saat simpan berjalan
+  const [busyId, setBusyId] = useState<string | null>(null); // id item yang sedang dihapus
 
   // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor).
   useEffect(() => {
-    onEditingChange?.(editing !== null);
-    return () => {
-      onEditingChange?.(false);
+    onEditingChange?.(editing !== null); // laporkan ke induk apakah form terbuka
+    return () => { // cleanup efek
+      onEditingChange?.(false); // laporkan false saat dilepas
     };
-  }, [editing, onEditingChange]);
+  }, [editing, onEditingChange]); // dependency: editing dan callback
 
   // open dan set: identik dengan ExperienceEditor, hanya bertipe AchievementForm.
   const open = (id: string | null, f: AchievementForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
-  const set = <K extends keyof AchievementForm>(k: K, v: AchievementForm[K]) => setForm((p) => ({ ...p, [k]: v }));
+  const set = <K extends keyof AchievementForm>(k: K, v: AchievementForm[K]) => setForm((p) => ({ ...p, [k]: v })); // mengubah satu kolom form tanpa menimpa kolom lain
 
   // submit: validateAchievementForm(form, now) lalu pola yang sama (galat per kolom, atau await onSave dan tutup form; galat simpan
   // lewat saveFailureMessage). Catatan: pilihan jenis "Lainnya" pada baris lama tidak menimpa kategori aslinya (validator
   // mempertahankan nilai lama seperti "competition").
   const submit = async () => {
-    const res = validateAchievementForm(form, now);
-    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
-    setSaving(true); setFormError("");
-    try {
-      await onSave(res.row, editing === "new" ? null : editing);
-      setEditing(null);
-    } catch (e: any) {
-      setFormError(saveFailureMessage(e));
-    } finally { setSaving(false); }
+    const res = validateAchievementForm(form, now); // validasi formulir penghargaan
+    if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; } // tidak valid: simpan galat per kolom dan berhenti
+    setSaving(true); setFormError(""); // tandai menyimpan dan bersihkan galat umum
+    try { // penyimpanan bisa gagal
+      await onSave(res.row, editing === "new" ? null : editing); // id null = tambah baru, selain itu ubah
+      setEditing(null); // sukses: tutup formulir
+    } catch (e: any) { // galat dari induk
+      setFormError(saveFailureMessage(e)); // tampilkan pesan ramah
+    } finally { setSaving(false); } // selalu jalan: lepas penanda menyimpan
   };
 
   // remove(id): tandai sibuk, panggil onDelete, bersihkan di finally.
   const remove = async (id: string) => {
-    setBusyId(id);
-    try { await onDelete(id); } finally { setBusyId(null); }
+    setBusyId(id); // tandai item yang sedang dihapus
+    try { await onDelete(id); } finally { setBusyId(null); } // hapus lewat induk; finally melepas penanda
   };
 
   // Urutan tampil: yang diunggulkan (is_featured) dulu, lalu tanggal terbaru, lalu judul (sortAchievements).
@@ -906,56 +1031,82 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
   // karakter `n/ACHIEVEMENT_DESCRIPTION_MAX`; atau tombol "Tambah Penghargaan atau Publikasi".
   return (
     <div className="space-y-3">
+      {/* EmptyState bila belum ada penghargaan dan form tertutup. */}
       {sorted.length === 0 && editing === null && (
         <EmptyState icon={Trophy} title="Belum ada penghargaan atau publikasi" hint="Tambahkan penghargaan, juara lomba, atau publikasi yang benar-benar kamu raih. Draf lamaran boleh menyebutnya, tetapi hanya yang tercantum di sini." />
       )}
 
+      {/* Satu kartu per penghargaan; yang sedang diubah dilewati. */}
       {sorted.map((a, i) => {
         // Item yang sedang diubah tidak digambar sebagai kartu.
         if (editing === a.id) return null;
         // Destructuring: achievementDetails(a) mengembalikan objek { meta, description }; keduanya diambil menjadi dua variabel.
         const { meta, description } = achievementDetails(a);
-        return (
+        return ( // kembalikan kartu satu penghargaan
           <div key={a.id} className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all duration-300" style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}>
+            {/* Baris atas kartu: ikon, judul, meta, dan tombol aksi. */}
             <div className="flex items-start justify-between gap-2">
+              {/* Kiri: ikon dan teks. */}
               <div className="flex items-center gap-3 min-w-0">
+                {/* Ikon piala. */}
                 <div className="h-10 w-10 rounded-lg bg-purple-100 text-purple-700 grid place-items-center shrink-0"><Trophy className="h-5 w-5" /></div>
+                {/* Teks judul dan meta. */}
                 <div className="min-w-0">
+                  {/* Judul penghargaan. */}
                   <p className="text-sm font-semibold truncate">{a.title}</p>
+                  {/* Meta: jenis, penyelenggara, dan tanggal. */}
                   <p className="text-xs text-muted-foreground truncate">{meta}</p>
                 </div>
               </div>
+              {/* Kanan: tombol aksi. */}
               <div className="flex items-center gap-1 shrink-0">
+                {/* Tombol pensil: open() mengisi form. */}
                 <button type="button" onClick={() => open(a.id, achievementToForm(a))} aria-label={`Ubah penghargaan atau publikasi ${a.title}`} title="Ubah" className="h-7 w-7 rounded-md grid place-items-center text-muted-foreground hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/10"><Pencil className="h-3.5 w-3.5" /></button>
+                {/* Tombol hapus dua langkah. */}
                 <DeleteButton onConfirm={() => remove(a.id)} busy={busyId === a.id} label={`Hapus penghargaan atau publikasi ${a.title}`} />
               </div>
             </div>
+            {/* Deskripsi, hanya bila ada. */}
             {description && <p className="mt-2 text-xs text-muted-foreground leading-relaxed whitespace-pre-line">{description}</p>}
           </div>
         );
       })}
 
+      {/* Bila editing tidak null tampil form, selain itu tombol Tambah. */}
       {editing !== null ? (
         <FormShell title={editing === "new" ? "Tambah penghargaan atau publikasi" : "Ubah penghargaan atau publikasi"} saving={saving} onCancel={() => setEditing(null)} onSubmit={submit} error={formError}>
+          {/* Grid dua kolom. */}
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* Kolom judul melebar dua kolom. */}
             <div className="sm:col-span-2">
+              {/* Kolom Judul. */}
               <Field label="Judul" htmlFor={`${uid}-title`} error={errors.title}>
+                {/* Input judul. */}
                 <input id={`${uid}-title`} className={inputCls} aria-invalid={!!errors.title} maxLength={ACHIEVEMENT_TITLE_MAX} value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="Contoh: Juara 1 Lomba Karya Tulis Ilmiah" />
               </Field>
             </div>
+            {/* Kolom Jenis. */}
             <Field label="Jenis" htmlFor={`${uid}-cat`} error={errors.category}>
+              {/* Dropdown jenis. */}
               <select id={`${uid}-cat`} className={inputCls} aria-invalid={!!errors.category} value={form.category} onChange={(e) => set("category", e.target.value)}>
+                {/* Satu opsi per jenis. */}
                 {ACHIEVEMENT_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
             </Field>
+            {/* Kolom penyelenggara. */}
             <Field label="Penyelenggara atau penerbit (opsional)" htmlFor={`${uid}-issuer`} error={errors.issuer}>
+              {/* Input penyelenggara. */}
               <input id={`${uid}-issuer`} className={inputCls} aria-invalid={!!errors.issuer} maxLength={ACHIEVEMENT_ISSUER_MAX} value={form.issuer} onChange={(e) => set("issuer", e.target.value)} placeholder="Contoh: Kemendikbudristek" />
             </Field>
+            {/* Kolom bulan dan tahun. */}
             <Field label="Bulan dan tahun (opsional)" htmlFor={`${uid}-date`} error={errors.achievement_date}>
+              {/* Input bulan. */}
               <input id={`${uid}-date`} type="month" className={inputCls} aria-invalid={!!errors.achievement_date} value={form.achievement_date} onChange={(e) => set("achievement_date", e.target.value)} />
             </Field>
           </div>
+          {/* Kolom Deskripsi dengan penghitung. */}
           <Field label="Deskripsi (opsional)" htmlFor={`${uid}-adesc`} error={errors.description} hint={`${form.description.trim().length}/${ACHIEVEMENT_DESCRIPTION_MAX}. Tulis hanya yang benar-benar terjadi.`}>
+            {/* Textarea deskripsi. */}
             <textarea id={`${uid}-adesc`} rows={3} className={textareaCls} aria-invalid={!!errors.description} value={form.description} onChange={(e) => set("description", e.target.value)} />
           </Field>
         </FormShell>

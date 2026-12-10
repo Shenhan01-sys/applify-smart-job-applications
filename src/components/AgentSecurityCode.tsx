@@ -86,25 +86,25 @@ import { questionsToAnswer } from "@/lib/formQuestions";
 //  - normaliseCode(teks)                : membuang spasi dan tanda hubung dari kode yang ditempel.
 //  - validateCode(teks, panjang)        : memeriksa 4-12 huruf/angka (dan tepat `panjang` bila diketahui).
 import {
-  CODE_MAX_LENGTH,
-  CODE_RERUN_BUSY_LABEL,
-  CODE_RERUN_LABEL,
-  CODE_RERUN_STARTED_TEXT,
-  SECURITY_CODE_EXPIRED_TEXT,
-  SECURITY_CODE_FORWARDED_TEXT,
-  SECURITY_CODE_HEADING,
-  SECURITY_CODE_INTRO,
-  SECURITY_CODE_LABEL,
-  SECURITY_CODE_SEND_LABEL,
-  SECURITY_CODE_SENDING_LABEL,
-  awaitingCodeState,
-  codeAccepted,
-  codePlaceholder,
-  describeSecurityCodeError,
-  formatCountdown,
-  isCodeTimeout,
-  normaliseCode,
-  validateCode,
+  CODE_MAX_LENGTH, // panjang maksimum kode yang boleh diketik
+  CODE_RERUN_BUSY_LABEL, // label tombol saat agen sedang diantre ulang
+  CODE_RERUN_LABEL, // label tombol jalankan ulang agen
+  CODE_RERUN_STARTED_TEXT, // teks bahwa agen dijalankan lagi
+  SECURITY_CODE_EXPIRED_TEXT, // teks bila waktu menunggu kode habis
+  SECURITY_CODE_FORWARDED_TEXT, // teks bahwa kode sudah diteruskan ke agen
+  SECURITY_CODE_HEADING, // judul kartu kode keamanan
+  SECURITY_CODE_INTRO, // pengantar: kode dikirim portal ke email pengguna
+  SECURITY_CODE_LABEL, // label kolom kode
+  SECURITY_CODE_SEND_LABEL, // label tombol kirim kode
+  SECURITY_CODE_SENDING_LABEL, // label tombol saat mengirim
+  awaitingCodeState, // membaca log agen: apakah agen sedang menunggu kode dan berapa lama lagi
+  codeAccepted, // memeriksa jawaban backend: kode diterima atau tidak
+  codePlaceholder, // placeholder kolom kode sesuai panjang yang diharapkan
+  describeSecurityCodeError, // galat pengiriman kode menjadi pesan Indonesia
+  formatCountdown, // detik menjadi teks mm:dd hitung mundur
+  isCodeTimeout, // apakah log agen berakhir karena batas waktu kode
+  normaliseCode, // merapikan teks kode (spasi dibuang)
+  validateCode, // memeriksa kode sebelum dikirim
 } from "@/lib/securityCode";
 // Judul dan daftar langkah "Perlu dicek" (buka email, masukkan kode di halaman situs, kirim sendiri). Sumber teks: src/lib/needsCheck.ts.
 import { NEEDS_CHECK_HEADING, NEEDS_CHECK_STEPS } from "@/lib/needsCheck";
@@ -123,9 +123,9 @@ import { describeRerunError, rerunApproval } from "@/services/formAnswerService"
 // BUTTON_CLASS : gaya tombol biru utama; `min-h-11` (44 px) = ukuran sentuh minimum.
 // Dipisah jadi konstanta karena dipakai dua tombol (CodeForm dan RerunButton) dan satu input.
 const INPUT_CLASS =
-  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 font-mono text-base tracking-wider md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400";
+  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 font-mono text-base tracking-wider md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"; // kelas Tailwind kolom kode (font monospasi)
 const BUTTON_CLASS =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind tombol utama biru
 
 /**
  * Props = kontrak data dari induk (routes/approvals.tsx). `interface` = fitur TypeScript untuk mendeskripsikan bentuk objek,
@@ -136,8 +136,8 @@ const BUTTON_CLASS =
  *  - onRerun, onCodeSent : callback; lihat komentar masing-masing di bawah.
  */
 interface Props {
-  approvalId: string;
-  row: AgentApplyRow | null | undefined;
+  approvalId: string; // id persetujuan
+  row: AgentApplyRow | null | undefined; // status agen terbaru (log dan antrean), bisa null
   /** Dipanggil sesudah backend menerima tugas ulang (kode tidak dimasukkan tepat waktu), supaya halaman memulai polling. */
   onRerun: (approvalId: string) => void;
   /** Dipanggil sesudah backend menerima kode, supaya halaman segera membaca status agen yang baru. */
@@ -157,16 +157,17 @@ interface Props {
  * mengubah 1000 menjadi nilai lain mengubah ketelitian hitung mundur, bukan sisa waktu aslinya.
  */
 /** Penanda detik: membuat komponen digambar ulang tiap detik selama `enabled`, tanpa menyimpan apa pun. */
+// Hook kecil buatan sendiri (nama berawalan use). Saat enabled true, memaksa render ulang tiap detik supaya hitung mundur bergerak; saat false tidak ada timer. Cara lain yang hasilnya sama: menyimpan sisa detik di state dan mengurangi di setiap tik, atau library timer. Kalau diubah: tanpa clearInterval di cleanup timer menumpuk setiap kali komponen dirender ulang.
 function useSecondTick(enabled: boolean): void {
   // Destructuring array dengan elemen pertama dilewati (koma kosong): nilai state tidak dibaca, hanya setter-nya yang dipakai.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
+  useEffect(() => { // efek: pasang timer bila enabled
+    if (!enabled) return; // tidak aktif: tidak ada timer
     // `(n) => n + 1` = bentuk "updater function": React memberi nilai terbaru, sehingga aman walau beberapa update bertumpuk.
     // window.setInterval mengembalikan nomor pengenal timer; disimpan di `t` untuk dibatalkan pada cleanup.
     const t = window.setInterval(() => setTick((n) => n + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [enabled]);
+    return () => window.clearInterval(t); // cleanup: hentikan timer
+  }, [enabled]); // dependency: pasang ulang bila enabled berubah
 }
 
 /**
@@ -200,6 +201,9 @@ function useSecondTick(enabled: boolean): void {
  * Kode hanya hidup di kolom isian ini: tidak masuk localStorage, tidak dicatat, dan dikosongkan begitu
  * backend menerimanya.
  */
+// KONSEP: sebagian portal mengirim kode sekali pakai ke email pelamar sebelum formulir bisa dikirim. Worker menunggu (log berstatus awaiting_code). Komponen ini menampilkan kolom kode; pengguna mengetik kode, backend meneruskannya ke worker yang masih menunggu (POST /api/agent/security-code dengan id tugas antrean dan kode).
+// Contoh: portal mengirim "483920"; pengguna mengetik lalu menekan kirim. Hasil: jawaban { accepted: true }, kartu menampilkan "kode diteruskan ke agen". Bila waktu habis: kartu menampilkan teks kedaluwarsa dan tombol jalankan ulang. Bila kode salah format: pesan di bawah kolom; bila server menolak atau jaringan gagal: pesan galat dan kolom tetap bisa dicoba lagi.
+// Kalau diubah: bila validateCode dilewati, kode kosong atau dengan spasi dikirim dan worker kehabisan waktu; bila id tugas antrean (queueJobId) salah, kode terkirim ke tugas lain atau ditolak.
 export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent }: Props) {
   // `row?.log_status` = optional chaining: bila row null/undefined hasilnya undefined (tidak melempar galat).
   // awaitingLog : log percobaan terbaru bertanda "agen menunggu kode" (belum tentu masih berlaku; waktunya dicek di bawah).
@@ -221,12 +225,12 @@ export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent
   const wasActive = useRef(false);
   // (effect ke-2 di file ini; penjelasan di komentar tentang wasActive di atas)
   useEffect(() => {
-    if (active) wasActive.current = true;
-    else if (wasActive.current) {
-      wasActive.current = false;
-      setRerunStarted(false);
+    if (active) wasActive.current = true; // catat bahwa agen sempat aktif
+    else if (wasActive.current) { // agen baru selesai
+      wasActive.current = false; // reset penanda
+      setRerunStarted(false); // hilangkan catatan "dijalankan lagi" agar kartu bisa menampilkan keadaan baru
     }
-  }, [active]);
+  }, [active]); // dependency: jalankan ulang bila active berubah
 
   // `a ?? b` = nullish coalescing: pakai b hanya bila a null/undefined. Hasil "" berarti belum ada id tugas.
   const queueJobId = row?.queue_job_id ?? "";
@@ -269,7 +273,7 @@ export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent
       </>
     );
   }
-  return null;
+  return null; // tidak ada yang perlu ditampilkan
 }
 
 /**
@@ -282,8 +286,11 @@ export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent
 function NeedsCheckSteps() {
   return (
     <div data-testid="needs-check-steps" className="mt-3 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+      {/* Judul kotak. */}
       <p className="font-semibold">{NEEDS_CHECK_HEADING}</p>
+      {/* Daftar langkah bernomor. */}
       <ol className="mt-1.5 list-decimal space-y-0.5 pl-5 leading-relaxed">
+        {/* Satu butir per langkah. */}
         {NEEDS_CHECK_STEPS.map((step, i) => (
           <li key={i}>{step}</li>
         ))}
@@ -299,10 +306,12 @@ function NeedsCheckSteps() {
  * Nada dipetakan ke kelas Tailwind lewat variabel `cls`, ikonnya ikut berganti (centang atau jam).
  */
 function Note({ children, tone = "info" }: { children: React.ReactNode; tone?: "info" | "started" }) {
-  const cls = tone === "started" ? "border-green-300 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900";
+  const cls = tone === "started" ? "border-green-300 bg-green-50 text-green-900" : "border-amber-300 bg-amber-50 text-amber-900"; // kelas warna sesuai nada: hijau untuk "dijalankan", kuning untuk info
   return (
     <div role="status" className={`mt-3 flex items-center gap-1.5 rounded-xl border-2 px-3 py-2.5 text-xs font-semibold ${cls}`}>
+      {/* Ikon sesuai nada. */}
       {tone === "started" ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />}
+      {/* Teks catatan dari pemanggil. */}
       {children}
     </div>
   );
@@ -324,32 +333,37 @@ function Note({ children, tone = "info" }: { children: React.ReactNode; tone?: "
 function RerunButton({ approvalId, onStarted }: { approvalId: string; onStarted: () => void }) {
   // busy : permintaan rerun sedang berjalan (tombol mati, spinner tampil). error : pesan galat rerun ("" = tidak ada).
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // pesan galat tombol jalankan ulang
 
   // Deklarasi `async function` di dalam komponen: dibuat ulang tiap render, tidak masalah karena murah. `await` menunggu Promise
   // dari panggilan jaringan; `try/catch` menangkap galatnya.
   async function run() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await rerunApproval(approvalId);
-    } catch (err) {
-      setError(describeRerunError(err));
-      setBusy(false);
-      return;
+    if (busy) return; // cegah klik ganda
+    setBusy(true); // tandai sibuk
+    setError(""); // hapus galat lama
+    try { // antre ulang agen bisa gagal
+      await rerunApproval(approvalId); // POST /api/approvals/:id/rerun lewat rerunApproval (src/services/formAnswerService.ts)
+    } catch (err) { // galat dari backend atau jaringan
+      setError(describeRerunError(err)); // tampilkan pesan Indonesia
+      setBusy(false); // lepas penanda sibuk
+      return; // berhenti
     }
-    onStarted();
+    onStarted(); // beri tahu induk bahwa agen dijalankan lagi
   }
 
   return (
     <div className="mt-3">
+      {/* tombol jalankan ulang agen; onClick=run; mati saat sibuk */}
       <button type="button" onClick={run} disabled={busy} aria-busy={busy} className={BUTTON_CLASS}>
+        {/* spinner saat sibuk */}
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+        {/* teks tombol sesuai keadaan */}
         {busy ? CODE_RERUN_BUSY_LABEL : CODE_RERUN_LABEL}
       </button>
+      {/* galat, hanya bila ada */}
       {error && (
         <p role="alert" className="mt-2 rounded-lg border-2 border-red-100 bg-red-50 p-2 text-xs text-red-700">
+          {/* isi galat */}
           {error}
         </p>
       )}
@@ -373,22 +387,22 @@ function RerunButton({ approvalId, onStarted }: { approvalId: string; onStarted:
  * form diganti teks "diteruskan", tetapi bertentangan dengan janji "dihapus setelah dipakai" pada teks SECURITY_CODE_INTRO).
  */
 function CodeForm({
-  queueJobId,
-  secondsLeft,
-  codeLength,
-  onSent,
+  queueJobId, // id tugas antrean yang menunggu kode
+  secondsLeft, // sisa detik sebelum kode kedaluwarsa
+  codeLength, // panjang kode yang diharapkan (null bila tidak diketahui)
+  onSent, // callback sesudah kode terkirim
 }: {
-  queueJobId: string;
-  secondsLeft: number;
-  codeLength: number | null;
-  onSent: () => void;
+  queueJobId: string; // tipe id tugas antrean
+  secondsLeft: number; // tipe sisa detik
+  codeLength: number | null; // tipe panjang kode
+  onSent: () => void; // tipe callback
 }) {
   // Tiga id turunan dipakai menghubungkan elemen untuk pembaca layar: label<->input (htmlFor/id), input->pesan galat (aria-describedby),
   // section->judul (aria-labelledby).
   const uid = useId();
-  const inputId = `${uid}-code`;
-  const errId = `${uid}-err`;
-  const headingId = `${uid}-heading`;
+  const inputId = `${uid}-code`; // id kolom kode
+  const errId = `${uid}-err`; // id pesan galat
+  const headingId = `${uid}-heading`; // id judul
   // ---- State form ----
   // value     : isi kolom kode (komponen "terkendali": React yang memegang nilainya, bukan DOM).
   const [value, setValue] = useState("");
@@ -403,7 +417,7 @@ function CodeForm({
   const [forwarded, setForwarded] = useState(false);
   // check = { ok, code, message }. `code` = nilai yang sudah dirapikan (spasi dan tanda hubung dibuang). ok true bila 4-12 huruf/angka
   // (dan tepat codeLength karakter bila diketahui). Dihitung ulang tiap render, jadi tombol kirim langsung aktif/mati saat mengetik.
-  const check = validateCode(value, codeLength);
+  const check = validateCode(value, codeLength); // hasil validasi: { ok, code } atau { ok:false, message }
   // showCheck : tampilkan pesan validasi merah hanya bila sudah "touched", kolom tidak kosong, dan tidak valid.
   // Dipakai juga untuk atribut aria-invalid dan aria-describedby di input.
   const showCheck = touched && value.length > 0 && !check.ok;
@@ -426,29 +440,29 @@ function CodeForm({
    * mengubah check.code menjadi value mengirim spasi/tanda hubung apa adanya.
    */
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    if (!check.ok) {
-      setTouched(true);
-      return;
+    e.preventDefault(); // cegah reload halaman
+    if (busy) return; // cegah kirim ganda
+    if (!check.ok) { // kode tidak sah
+      setTouched(true); // tampilkan galat validasi
+      return; // berhenti
     }
-    setBusy(true);
-    setError("");
-    try {
+    setBusy(true); // tandai sedang mengirim
+    setError(""); // hapus galat lama
+    try { // pengiriman bisa gagal
       // Backend meneruskan kode ke worker. Respons sukses = { accepted: true }. Galat HTTP (400, 401, 404, 409, 429, 503) dilempar
       // sebagai ApiError oleh apiFetch dan ditangkap oleh catch di bawah.
       const res = await automationApi.submitSecurityCode(queueJobId, check.code);
-      if (!codeAccepted(res)) throw new Error("not_accepted");
+      if (!codeAccepted(res)) throw new Error("not_accepted"); // jawaban tidak menyatakan diterima: lempar galat
     } catch (err) {
-      setError(describeSecurityCodeError(err));
-      setBusy(false);
-      return;
+      setError(describeSecurityCodeError(err)); // tampilkan pesan Indonesia
+      setBusy(false); // lepas penanda sibuk
+      return; // berhenti, kolom tetap terisi
     }
     // Backend menerima kode: kosongkan kolomnya. Kode tidak disimpan di mana pun.
     setValue("");
-    setBusy(false);
-    setForwarded(true);
-    onSent();
+    setBusy(false); // lepas penanda sibuk
+    setForwarded(true); // tampilkan "kode diteruskan ke agen"
+    onSent(); // beri tahu induk agar menyegarkan status
   }
 
   /**
@@ -463,11 +477,11 @@ function CodeForm({
    */
   // Tempelan dari email sering berisi spasi atau tanda hubung ("AB12 CD34"): rapikan dulu supaya muat.
   function paste(e: ClipboardEvent<HTMLInputElement>) {
-    const text = e.clipboardData.getData("text");
-    if (!text) return;
-    e.preventDefault();
-    setValue(normaliseCode(text).slice(0, CODE_MAX_LENGTH));
-    setError("");
+    const text = e.clipboardData.getData("text"); // ambil teks dari papan klip
+    if (!text) return; // papan klip kosong: biarkan bawaan
+    e.preventDefault(); // cegah tempel bawaan agar teks bisa dirapikan dulu
+    setValue(normaliseCode(text).slice(0, CODE_MAX_LENGTH)); // rapikan kode (spasi dibuang) dan potong sesuai panjang maksimum
+    setError(""); // hapus galat lama
   }
 
   // ---- Struktur JSX CodeForm ----
@@ -481,28 +495,39 @@ function CodeForm({
   // onChange mengosongkan error lama begitu pengguna mengetik lagi; onBlur menandai touched.
   return (
     <section aria-labelledby={headingId} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
+      {/* Baris judul dan hitung mundur. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Judul dengan ikon kunci. */}
         <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
+          {/* Ikon kunci dan teks judul. */}
           <KeyRound className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {SECURITY_CODE_HEADING}
         </h4>
+        {/* Hitung mundur sisa waktu; role timer dibacakan pembaca layar. */}
         <span
           role="timer"
           aria-label={`Sisa waktu ${formatCountdown(secondsLeft)}`}
           className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-900"
         >
+          {/* Ikon jam dan sisa waktu. */}
           <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {formatCountdown(secondsLeft)}
         </span>
       </div>
+      {/* Pengantar kode keamanan. */}
       <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{SECURITY_CODE_INTRO}</p>
 
+      {/* Bila kode sudah diteruskan tampil status; selain itu form kode. */}
       {forwarded ? (
         <p role="status" className="mt-3 flex items-center gap-1.5 rounded-lg border-2 border-green-300 bg-green-50 px-3 py-2.5 text-xs font-semibold text-green-900">
+          {/* Spinner dan teks "kode diteruskan". */}
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> {SECURITY_CODE_FORWARDED_TEXT}
         </p>
       ) : (
         <form onSubmit={submit} noValidate className="mt-3 space-y-3">
+          {/* Satu kolom kode. */}
           <div>
+            {/* Label kolom kode. */}
             <label htmlFor={inputId} className="block text-xs font-semibold leading-snug">{SECURITY_CODE_LABEL}</label>
+            {/* Input kode: autoComplete one-time-code membantu pengisian dari SMS atau email; onPaste merapikan tempelan; onBlur menandai sudah disentuh agar galat baru tampil. */}
             <input
               id={inputId}
               type="text"
@@ -525,23 +550,31 @@ function CodeForm({
               aria-describedby={showCheck ? errId : undefined}
               className={`${INPUT_CLASS} min-h-11`}
             />
+            {/* Pesan validasi kode, hanya bila sudah disentuh dan tidak sah. */}
             {showCheck && (
               <p id={errId} className="mt-1 flex items-center gap-1 text-xs text-red-600">
+                {/* Ikon dan pesan. */}
                 <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" /> {check.message}
               </p>
             )}
           </div>
 
+          {/* Galat pengiriman, hanya bila ada. */}
           {error && (
             <p role="alert" className="rounded-lg border-2 border-red-100 bg-red-50 p-2 text-xs text-red-700">
+              {/* Isi galat. */}
               {error}
             </p>
           )}
 
+          {/* Tombol kirim kode: mati saat proses atau kode tidak sah. */}
           <button type="submit" disabled={busy || !check.ok} aria-busy={busy} className={BUTTON_CLASS}>
+            {/* Spinner saat proses. */}
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {/* Teks tombol sesuai keadaan. */}
             {busy ? SECURITY_CODE_SENDING_LABEL : SECURITY_CODE_SEND_LABEL}
           </button>
+          {/* Petunjuk bila kode belum sah tetapi belum ditandai sebagai galat. */}
           {!busy && !check.ok && !showCheck && value.length > 0 && (
             <p className="text-xs text-muted-foreground">{check.message}</p>
           )}

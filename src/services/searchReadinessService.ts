@@ -69,28 +69,28 @@ export interface SearchReadiness {
  * tidak muncul (inputMissing false, savedLocation kosong) dan pencarian tetap dicoba; backend yang memutuskan.
  */
 export async function loadSearchReadiness(): Promise<SearchReadiness> {
-  const unknown: SearchReadiness = { inputMissing: false, savedLocation: "", savedKeywords: false };
-  if (isMockMode()) return unknown;
-  try {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return unknown;
-    const [settings, profile] = await Promise.all([
+  const unknown: SearchReadiness = { inputMissing: false, savedLocation: "", savedKeywords: false }; // keadaan bawaan bila tidak bisa dicek: anggap siap
+  if (isMockMode()) return unknown; // mode demo: anggap siap
+  try { // galat tak terduga ditangkap di catch
+    const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login
+    if (!user) return unknown; // tanpa login: keadaan bawaan
+    const [settings, profile] = await Promise.all([ // dua pembacaan paralel: pengaturan pencarian dan profil
       automationApi.getSettings(),
       supabase.from("profiles").select("current_title").eq("id", user.id).maybeSingle(),
     ]);
-    const savedLocation = typeof settings?.search_location === "string" ? settings.search_location.trim() : "";
+    const savedLocation = typeof settings?.search_location === "string" ? settings.search_location.trim() : ""; // lokasi tersimpan, dipangkas; "" bila tidak ada
     // STATUS UAT-063: SELESAI | unit+integrasi LOLOS (tests/scanKeywordsUat063.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: kosong tampil "Kata kunci dari profilmu: Web 3 Developer LLM pipelines Playwright JavaScript", ketik QA tampil "Kata kunci: QA", bukti vault 51) | BEKU: jangan ubah
     const savedKeywords = hasSavedKeywords(settings?.search_keywords);
-    if (profile.error) return { inputMissing: false, savedLocation, savedKeywords };
-    return {
-      inputMissing: searchInputMissing({
+    if (profile.error) return { inputMissing: false, savedLocation, savedKeywords }; // bila profil gagal dibaca, jangan menuduh input kurang
+    return { // kembalikan hasil lengkap
+      inputMissing: searchInputMissing({ // true bila kata kunci pencarian dan jabatan saat ini sama-sama kosong
         searchKeywords: settings?.search_keywords,
         currentTitle: (profile.data as { current_title?: string | null } | null)?.current_title,
       }),
-      savedLocation,
-      savedKeywords,
+      savedLocation, // lokasi tersimpan
+      savedKeywords, // apakah ada kata kunci tersimpan
     };
   } catch {
-    return unknown;
+    return unknown; // keadaan bawaan
   }
 }

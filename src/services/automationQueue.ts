@@ -74,21 +74,21 @@ const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
  *   - payload       : JSON isi tugas. Hanya dua kunci yang dibaca di sini: job_id (lowongan) dan approval_request_id.
  */
 export interface QueueEntry {
-  id: string;
+  id: string; // id baris antrean
   /** pending | processing | completed | failed */
   status: string;
   /** apply | email_apply | search | company_insight */
   job_type?: string;
-  error_message: string | null;
-  created_at: string;
-  completed_at: string | null;
-  payload: { job_id?: string; approval_request_id?: string } | null;
+  error_message: string | null; // pesan galat bila tugas gagal (null bila tidak ada)
+  created_at: string; // waktu tugas dibuat
+  completed_at: string | null; // waktu tugas selesai (null bila belum)
+  payload: { job_id?: string; approval_request_id?: string } | null; // muatan tugas: id lowongan dan id persetujuan yang terkait
 }
 
 // QueueItem = QueueEntry ditambah dua pelengkap tampilan. `extends` = mewarisi semua properti QueueEntry.
 /** Entri antrean milik pengguna, dilengkapi judul lowongan bila payload menyebut job_id. */
 export interface QueueItem extends QueueEntry {
-  job: { title: string; company: string } | null;
+  job: { title: string; company: string } | null; // data lowongan yang ditempel (judul, perusahaan) agar kartu antrean bisa menampilkannya
   /** Tugas email yang selesai tetapi emailnya tidak dikirim karena mode uji (log skipped). Hanya terisi bila log terbaca. */
   email_test_mode?: boolean;
 }
@@ -120,15 +120,15 @@ export const automationQueue = {
    * instead of direct browser INSERT into `automation_queue` (audit 47.6 FE-04, 48.1 BS-U4-02).
    */
   async enqueueAutoApply(jobId: string): Promise<{ id: string }> {
-    if (isMockMode()) {
+    if (isMockMode()) { // mode demo: tidak ada backend
       // Jeda buatan 0,6 detik (setTimeout dibungkus Promise lalu di-await) agar tombol terlihat "bekerja" di mode demo.
       await new Promise((r) => setTimeout(r, 600));
-      return { id: `q-${Date.now()}` };
+      return { id: `q-${Date.now()}` }; // kembalikan id tugas tiruan
     }
     // getSession() membaca sesi yang tersimpan di browser (tanpa panggilan jaringan). Dari sesi itu diambil access_token
     // (JWT) untuk header Authorization. Tanda `?.` di bawah aman bila session null (belum login).
     const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
+    const token = sessionData.session?.access_token; // token akses sesi login; ?. aman bila sesi kosong
     // Tanpa token backend pasti menjawab 401; gagal lebih awal dengan pesan sendiri. Teks ini Inggris dan bukan untuk
     // ditampilkan mentah; pemanggil menerjemahkan lewat describeError.
     if (!token) throw new Error("Not authenticated");
@@ -139,12 +139,12 @@ export const automationQueue = {
     // formulir saja"). Backend (guardQueuePayload) juga selalu membuang field `approved` kiriman klien, jadi persetujuan tidak
     // bisa dipalsukan dari browser.
     const resp = await fetch(`${getApiBaseUrl()}/api/queue/apply`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
+      method: "POST", // POST karena membuat tugas baru di server
+      headers: { // header permintaan
+        "Content-Type": "application/json", // badan berupa JSON
+        Authorization: `Bearer ${token}`, // token login dikirim sebagai Bearer; backend memeriksanya di middleware auth
       },
-      body: JSON.stringify({ job_id: jobId }),
+      body: JSON.stringify({ job_id: jobId }), // badan: hanya id lowongan; selebihnya (profil, surat) dibaca backend dari database
     });
     // resp.ok = status 200..299. Di luar itu backend mengirim JSON {"error": "...", "code": "..."}.
     if (!resp.ok) {
@@ -152,14 +152,14 @@ export const automationQueue = {
       // `.catch(() => "")` = bila membaca badan gagal, pakai teks kosong dan jangan lempar galat kedua.
       // Backend menjawab {"error": "...", "code": "..."}; tampilkan pesannya saja, bukan JSON mentah, dan bawa status HTTP.
       const text = await resp.text().catch(() => "");
-      let message = "";
-      try {
+      let message = ""; // pesan galat yang akan dilempar; mulai kosong
+      try { // jawaban galat biasanya JSON { error: "..." }, jadi coba diurai
         // Coba urai sebagai JSON; bila bukan JSON, JSON.parse melempar dan blok catch di bawah mengabaikannya.
         // `as { error?: unknown }` = anggap objek ber-field error opsional (tipe dipaksa, isinya diperiksa di baris berikut).
         const parsed = JSON.parse(text) as { error?: unknown };
         // Hanya pesan string yang dipakai, supaya objek aneh tidak tampil sebagai "[object Object]".
         if (typeof parsed?.error === "string") message = parsed.error;
-      } catch {
+      } catch { // teks bukan JSON: pesan tetap kosong, nanti dipakai teks mentah
         // bukan JSON: pakai teks apa adanya
       }
       // Urutan pesan: pesan dari JSON server, lalu teks mentah, lalu "HTTP <kode>". Object.assign menempelkan properti `status`
@@ -171,8 +171,8 @@ export const automationQueue = {
     const body = (await resp.json()) as { jobId?: string; id?: string };
     // `a ?? b` = pakai a bila bukan null/undefined, kalau tidak b.
     const id = body.jobId ?? body.id;
-    if (!id) throw new Error("Server tidak mengembalikan id tugas antrean");
-    return { id };
+    if (!id) throw new Error("Server tidak mengembalikan id tugas antrean"); // backend harus mengembalikan id; tanpa id tugas tidak bisa dilacak
+    return { id }; // kembalikan id tugas antrean
   },
 
   // getQueue:
@@ -193,18 +193,21 @@ export const automationQueue = {
    * supaya halaman bisa menampilkan "Coba lagi" dan tidak berpura-pura antreannya kosong.
    */
   async getQueue(limit = 20): Promise<QueueItem[]> {
-    if (isMockMode()) return [];
+    if (isMockMode()) return []; // mode demo: antrean kosong
     // Destructuring bersarang: ambil data.user dari jawaban. user = null bila tidak ada sesi login.
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error("Not authenticated");
+    if (!user) throw new Error("Not authenticated"); // tanpa login tidak boleh membaca antrean
 
-    const { data, error } = await supabase
-      .from("automation_queue")
-      .select(QUEUE_COLUMNS)
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(limit);
-    if (error) throw error;
+    // KONSEP: query langsung dari browser ke tabel automation_queue lewat Supabase; keamanan baris dijaga RLS (pengguna hanya melihat tugas miliknya), dan .eq("user_id", ...) mempertegas maksud kode.
+    // Padanan SQL: SELECT id, job_type, status, error_message, created_at, completed_at, payload FROM automation_queue WHERE user_id = :userId ORDER BY created_at DESC LIMIT :limit. Padanan Eloquent: AutomationQueue::where('user_id', $user->id)->latest()->limit($limit)->get(['id', ...]).
+    // Cara lain yang hasilnya sama: memanggil endpoint backend GET /api/automation/queue (lewat automationApi.getQueue) yang menjalankan SQL yang sama di server; lebih lambat satu lompatan jaringan tetapi aturan akses bisa dipusatkan. Kalau diubah: tanpa .limit() seluruh riwayat tugas ikut diunduh; tanpa .order() urutannya tidak terjamin; mengganti ascending ke true menaruh tugas terlama di atas.
+    const { data, error } = await supabase // kirim query; destructuring { data, error } = pola standar Supabase (tidak melempar sendiri)
+      .from("automation_queue") // dari tabel antrean otomasi
+      .select(QUEUE_COLUMNS) // hanya kolom yang dipakai kartu (QUEUE_COLUMNS)
+      .eq("user_id", user.id) // hanya baris milik pengguna ini
+      .order("created_at", { ascending: false }) // terbaru dulu
+      .limit(limit); // batasi jumlah baris
+    if (error) throw error; // bila ada galat, lempar agar pemanggil (React Query) menampilkan keadaan galat
 
     // `as unknown as QueueEntry[]` = pernyataan tipe dua langkah: lepas tipe asli ke `unknown` dulu, lalu paksa ke QueueEntry[].
     // Dipakai karena tipe hasil select() bertipe longgar dan tidak otomatis cocok dengan QueueEntry.
@@ -214,12 +217,12 @@ export const automationQueue = {
     const jobIds = Array.from(new Set(rows.map((r) => r.payload?.job_id).filter((v): v is string => typeof v === "string")));
     // Kamus job_id -> { title, company } untuk menempelkan judul lowongan ke tiap entri antrean.
     const titles = new Map<string, { title: string; company: string }>();
-    if (jobIds.length > 0) {
+    if (jobIds.length > 0) { // hanya bila ada id lowongan di muatan tugas
       // SELECT id, title, company FROM jobs WHERE id IN (:jobIds). `error` sengaja tidak dibaca: bila gagal, `jobs`
       // undefined lalu `jobs ?? []` di baris berikut membuat daftar kosong dan entri tampil tanpa judul.
       // Judul hanya pelengkap tampilan: bila gagal, entri tetap tampil tanpa judul.
       const { data: jobs } = await supabase.from("jobs").select("id, title, company").in("id", jobIds);
-      for (const j of (jobs ?? []) as Array<{ id: string; title: string; company: string }>) titles.set(j.id, { title: j.title, company: j.company });
+      for (const j of (jobs ?? []) as Array<{ id: string; title: string; company: string }>) titles.set(j.id, { title: j.title, company: j.company }); // isi peta id -> { judul, perusahaan }; for...of dengan cast tipe karena data dari Supabase bertipe longgar
     }
     // Himpunan approval_request_id dari tugas email yang "selesai" tetapi sebenarnya tidak terkirim (mode uji).
     // Email yang selesai tanpa terkirim (mode uji) tercatat di log, bukan di status antrean. Hanya pelengkap tampilan:
@@ -228,9 +231,9 @@ export const automationQueue = {
     // Hanya tugas email_apply yang sudah completed dan punya approval_request_id yang perlu dicek. `r.payload!.` = tanda
     // seru adalah non-null assertion: filter di atasnya sudah memastikan payload ada, jadi TypeScript diminta percaya.
     const emailApprovalIds = Array.from(new Set(
-      rows
-        .filter((r) => r.job_type === "email_apply" && r.status === "completed" && typeof r.payload?.approval_request_id === "string")
-        .map((r) => r.payload!.approval_request_id as string),
+      rows // mulai dari seluruh baris antrean
+        .filter((r) => r.job_type === "email_apply" && r.status === "completed" && typeof r.payload?.approval_request_id === "string") // pilih tugas email_apply yang selesai dan punya id persetujuan (kandidat penanda mode uji)
+        .map((r) => r.payload!.approval_request_id as string), // ambil id persetujuannya (! = yakin tidak null karena sudah disaring di atas)
     ));
     // Tanpa tugas email yang selesai, lewati query log sama sekali.
     if (emailApprovalIds.length > 0) {
@@ -238,15 +241,15 @@ export const automationQueue = {
       // AND details->>'approval_request_id' IN (:ids). Operator `->>` = ambil field JSON sebagai teks (Postgres).
       // Rantai .eq/.in di bawah ini dijaga tes agar tidak disisipi baris lain.
       const { data: logs, error: logError } = await supabase
-        .from("application_logs")
-        .select("status, details")
+        .from("application_logs") // dari tabel log lamaran
+        .select("status, details") // hanya kolom status dan rincian; dua baris berikutnya menyaring aksi email_apply berstatus skipped
         .eq("action", "email_apply")
         .eq("status", "skipped")
-        .in("details->>approval_request_id", emailApprovalIds);
+        .in("details->>approval_request_id", emailApprovalIds); // operator ->> membaca field teks di dalam kolom JSON details; Padanan SQL: WHERE details->>'approval_request_id' IN (...)
       // Galat dicatat ke konsol browser saja; tidak dilempar karena penanda mode uji hanya pelengkap tampilan.
       if (logError) console.warn("[queue] email log lookup skipped:", logError.message);
-      for (const log of (logs ?? []) as Array<{ status?: string; details?: { approval_request_id?: unknown } }>) {
-        const id = log.details?.approval_request_id;
+      for (const log of (logs ?? []) as Array<{ status?: string; details?: { approval_request_id?: unknown } }>) { // telusuri log yang ketemu
+        const id = log.details?.approval_request_id; // id persetujuan di dalam rincian log
         // Log dihitung mode uji hanya bila isRealSubmitOffLog membenarkannya (alasan real_submit_off, bukan skipped karena sebab lain).
         if (typeof id === "string" && isRealSubmitOffLog(log)) testMode.add(id);
       }
@@ -256,9 +259,9 @@ export const automationQueue = {
     // menyebar objek berisi penanda atau objek kosong, jadi properti itu tidak ada sama sekali bila tidak berlaku.
     // String(...) di baris itu dipakai agar Set.has menerima undefined sebagai teks "undefined" yang tidak pernah cocok.
     return rows.map((r) => ({
-      ...r,
-      job: (r.payload?.job_id && titles.get(r.payload.job_id)) || null,
-      ...(testMode.has(String(r.payload?.approval_request_id)) ? { email_test_mode: true } : {}),
+      ...r, // salin semua kolom antrean
+      job: (r.payload?.job_id && titles.get(r.payload.job_id)) || null, // tempelkan judul dan perusahaan lowongan bila ada, selain itu null
+      ...(testMode.has(String(r.payload?.approval_request_id)) ? { email_test_mode: true } : {}), // tandai email_test_mode bila persetujuan ini dilewati karena kirim sungguhan sedang dimatikan; sebar objek kosong bila tidak
     }));
   },
 
@@ -273,15 +276,15 @@ export const automationQueue = {
   //           keberadaannya. Kemungkinan sisa fitur lama.
   /** Latest queue entry for a given job (for showing "queued / processing / done"). */
   async getStatusForJob(jobId: string): Promise<QueueEntry | null> {
-    if (isMockMode()) return null;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
+    if (isMockMode()) return null; // mode demo: tidak ada status
+    const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login
+    if (!user) return null; // tanpa login: tidak ada status (tidak melempar galat)
 
-    const { data } = await supabase
-      .from("automation_queue")
-      .select(QUEUE_COLUMNS)
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
+    const { data } = await supabase // query antrean pengguna (padanan SQL: SELECT ... FROM automation_queue WHERE user_id = :userId ORDER BY created_at DESC LIMIT 30)
+      .from("automation_queue") // dari tabel antrean otomasi
+      .select(QUEUE_COLUMNS) // kolom yang dipakai kartu
+      .eq("user_id", user.id) // hanya baris milik pengguna ini
+      .order("created_at", { ascending: false }) // terbaru dulu
       // Hanya 30 tugas terbaru yang dibaca; sisanya tidak dicari.
       .limit(30);
 

@@ -90,10 +90,10 @@ const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
  *   - signOut : fungsi asinkron untuk keluar akun.
  */
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
-  loading: boolean;
-  signOut: () => Promise<void>;
+  user: User | null; // pengguna login dari Supabase Auth; null bila belum login
+  session: Session | null; // sesi (token akses dan refresh) dari Supabase; null bila belum login
+  loading: boolean; // true selama sesi awal belum selesai dibaca; halaman terproteksi menunggu nilai ini
+  signOut: () => Promise<void>; // fungsi keluar akun; async karena memanggil Supabase
 }
 
 /**
@@ -123,16 +123,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // malas, hanya dijalankan sekali saat render pertama. `as unknown as User` = pemaksaan tipe: data mock bukan objek User
   // Supabase sungguhan, jadi TypeScript dipaksa menerimanya (aman karena hanya dipakai di mode demo).
   const [user, setUser] = useState<User | null>(() => isMockMode() ? (mockUser as unknown as User) : null);
-  const [session, setSession] = useState<Session | null>(() => isMockMode() ? (mockSession as unknown as Session) : null);
+  const [session, setSession] = useState<Session | null>(() => isMockMode() ? (mockSession as unknown as Session) : null); // sesi disimpan di state agar komponen ikut dirender ulang saat berubah; mode mock memakai sesi contoh
   // loading mulai true di mode normal (sesi belum dibaca) dan false di mode mock (pengguna demo sudah ada).
   const [loading, setLoading] = useState(!isMockMode());
 
   // Efek ini jalan sekali setelah AuthProvider pertama tampil (dependensi `[]` di akhir blok).
   useEffect(() => {
-    if (isMockMode()) {
-      setLoading(false);
-      console.log('[Auth] Mock mode active — auto-logged in as demo user');
-      return;
+    if (isMockMode()) { // mode contoh: tidak memanggil Supabase sama sekali
+      setLoading(false); // tidak perlu menunggu sesi; langsung dianggap selesai
+      console.log('[Auth] Mock mode active — auto-logged in as demo user'); // log informasi untuk pengembang
+      return; // hentikan efek: tidak ada langganan yang perlu dibersihkan
     }
 
     // `active` = penanda hidup efek ini. Diubah false oleh fungsi pembersih di bawah, agar proses async yang selesai terlambat
@@ -146,23 +146,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data: { session } } = await supabase.auth.getSession();
         // Efek sudah dilepas selagi menunggu: jangan ubah state.
         if (!active) return;
-        setSession(session);
+        setSession(session); // simpan sesi dari Supabase (atau null)
         // setUser dengan fungsi (updater): React memberi nilai state sebelumnya (prev). `session?.user ?? null` = ambil user bila
         // session ada (`?.` aman bila null), kalau tidak pakai null (`??`).
         setUser((prev) => keepUserIfUnchanged(prev, session?.user ?? null));
 
-        if (session?.user) {
-          console.log('[Auth] Session recovered for user:', session.user.email);
+        if (session?.user) { // bila ada sesi, catat bahwa sesi berhasil dipulihkan
+          console.log('[Auth] Session recovered for user:', session.user.email); // log hanya untuk pengembang; berisi email, bukan token
         }
-      } catch (err) {
+      } catch (err) { // galat membaca sesi (mis. jaringan putus)
         // Galat membaca sesi (misal jaringan putus): anggap belum login, jangan tampilkan galat ke pengguna.
         console.warn('[Auth] Session initialization failed:', err instanceof Error ? err.message : 'unknown');
-        if (active) {
-          setSession(null);
-          setUser(null);
+        if (active) { // bila efek masih berlaku
+          setSession(null); // anggap tidak ada sesi
+          setUser(null); // anggap belum login
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) setLoading(false); // selesai memuat pada sukses maupun galat, sehingga halaman tidak macet di layar memuat
       }
     };
 
@@ -172,25 +172,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Daftarkan pendengar perubahan status login (login, logout, token diperbarui, dst.). Mirip event listener Login/Logout di
     // Laravel. Mengembalikan `subscription` yang dipakai untuk berhenti mendengar di fungsi pembersih.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setSession(session);
+      setSession(session); // perbarui sesi pada setiap event: SIGNED_IN, SIGNED_OUT, TOKEN_REFRESHED, USER_UPDATED
       // Event berulang (TOKEN_REFRESHED, SIGNED_IN saat tab difokuskan) untuk akun yang sama tidak mengganti
       // objek user, supaya halaman tidak memuat ulang data dan menghapus isian form yang belum disimpan.
       setUser((prev) => keepUserIfUnchanged(prev, session?.user ?? null));
-      setLoading(false);
+      setLoading(false); // sesi sudah diketahui, jadi pemuatan selesai
 
       // Setelah login OAuth, token masuk lewat bagian hash URL (#access_token=...). Setelah ditangkap Supabase, hash dibuang dari
       // alamat (replaceState mengganti URL tanpa memuat ulang halaman) agar token tidak tertinggal di bilah alamat atau riwayat.
       if (event === 'SIGNED_IN' && window.location.hash.includes('access_token=')) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        window.history.replaceState(null, '', window.location.pathname + window.location.search); // buang token OAuth dari alamat tanpa memuat ulang halaman
       }
     });
 
     // Fungsi pembersih useEffect: dijalankan saat AuthProvider dilepas. Menandai efek tidak aktif dan berhenti mendengar event.
     return () => {
-      active = false;
-      subscription.unsubscribe();
+      active = false; // tandai efek tidak berlaku lagi
+      subscription.unsubscribe(); // berhenti mendengar event Supabase supaya tidak ada pendengar ganda
     };
-  }, []);
+  }, []); // dependensi kosong: langganan dibuat sekali saat AuthProvider tampil
 
   /**
    * Keluar akun.
@@ -201,13 +201,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * tests/authSignOutCleanup.test.ts menjaga pemanggilannya.
    */
   const signOut = async () => {
-    clearUserBrowserState();
-    if (isMockMode()) {
-      setUser(null);
-      setSession(null);
-      return;
+    clearUserBrowserState(); // hapus data per-pengguna di browser (draf, cache) lebih dulu supaya tidak bocor ke akun berikutnya
+    if (isMockMode()) { // mode contoh: tidak ada sesi di server
+      setUser(null); // kosongkan pengguna
+      setSession(null); // kosongkan sesi
+      return; // selesai tanpa memanggil Supabase
     }
-    await supabase.auth.signOut();
+    await supabase.auth.signOut(); // keluar akun di Supabase; setelah ini pendengar onAuthStateChange mengosongkan user dan session
   };
 
   // JSX di bawah: Provider membagikan objek `{ user, session, loading, signOut }` ke semua anak lewat prop `value`; `{children}`
@@ -215,6 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ikut dirender ulang tiap AuthProvider dirender ulang.
   return (
     <AuthContext.Provider value={{ user, session, loading, signOut }}>
+      {/* Anak-anak komponen (seluruh aplikasi) dirender di dalam Provider, sehingga semuanya bisa memanggil useAuth. */}
       {children}
     </AuthContext.Provider>
   );
@@ -228,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  * Kalau diubah: menghapus pemeriksaan `!ctx` membuat TypeScript memaksa kita menangani undefined di tiap pemakai.
  */
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
-  return ctx;
+  const ctx = useContext(AuthContext); // baca nilai Context dari Provider terdekat; undefined bila komponen berada di luar Provider
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider"); // pengaman: pemakaian di luar AuthProvider adalah kesalahan pemrograman, jadi dilempar galat yang jelas
+  return ctx; // kembalikan { user, session, loading, signOut }
 }

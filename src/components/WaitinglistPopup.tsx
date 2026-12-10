@@ -86,7 +86,7 @@ interface WaitinglistPopupProps {
 export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }: WaitinglistPopupProps) {
   // Fungsi pindah halaman; dipakai di onSignUp.
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false); // true = dialog tampil; false = tidak ada yang digambar (komponen mengembalikan null)
   // useRef<HTMLDivElement>(null): `<HTMLDivElement>` = generics TypeScript, menyatakan ref ini akan menunjuk sebuah elemen <div>. Dipasang ke dialog lewat atribut `ref` agar bisa difokuskan lewat kode.
   const dialogRef = useRef<HTMLDivElement>(null);
   // Menyimpan elemen yang fokus sebelum dialog terbuka agar fokus bisa dikembalikan saat ditutup.
@@ -95,13 +95,13 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
   // Efek jadwal tampil. `typeof window === "undefined"` melindungi bila kode jalan di server (SSR) yang tidak punya window. try/catch kosong `catch {}` menelan galat localStorage.
   // Pemeriksaan sengaja `=== "1"` persis; cap waktu dari dismiss (mode perSession) tidak sama dengan "1". Dependensi [delayMs]: dijadwalkan ulang bila jeda berubah.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      if (window.localStorage.getItem(JOINED_KEY) === "1") return;
-      if (window.localStorage.getItem(DISMISSED_KEY) === "1") return;
-    } catch {}
-    const t = window.setTimeout(() => setOpen(true), delayMs);
-    return () => window.clearTimeout(t);
+    if (typeof window === "undefined") return; // aman untuk render di server atau lingkungan tanpa window: keluar tanpa menjadwalkan apa pun
+    try { // try/catch karena localStorage bisa melempar galat (mode privat atau diblokir)
+      if (window.localStorage.getItem(JOINED_KEY) === "1") return; // pengguna sudah mendaftar: jangan tampilkan lagi
+      if (window.localStorage.getItem(DISMISSED_KEY) === "1") return; // pengguna sudah menutup sebelumnya: jangan tampilkan lagi
+    } catch {} // galat localStorage diabaikan: dialog tetap tampil, hanya tidak mengingat pilihan
+    const t = window.setTimeout(() => setOpen(true), delayMs); // tampilkan dialog setelah jeda delayMs (bawaan 1800 ms) supaya tidak mengagetkan saat halaman baru terbuka
+    return () => window.clearTimeout(t); // cleanup: batalkan timer bila komponen dilepas sebelum jeda habis
   }, [delayMs]);
 
   // Efek manajemen fokus dan keyboard, aktif hanya saat dialog terbuka (dependensi [open]).
@@ -109,34 +109,34 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
   // `dialogRef.current?.focus()` = fokus ke dialog (butuh tabIndex={-1} pada elemennya). `onKey` menutup dialog bila tombol Escape.
   // Fungsi yang di-return (cleanup) melepas pendengar, membuka kunci gulir, dan mengembalikan fokus; `focus?.()` = panggil hanya bila fungsinya ada.
   useEffect(() => {
-    if (!open) return;
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
+    if (!open) return; // saat tertutup tidak ada yang dipasang
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; // simpan elemen yang sedang fokus supaya fokus bisa dikembalikan saat dialog ditutup
+    dialogRef.current?.focus(); // pindahkan fokus ke dialog (tabIndex -1 membuatnya bisa difokuskan lewat kode), penting bagi pengguna keyboard dan pembaca layar
+    const onKey = (e: KeyboardEvent) => { // pendengar tombol keyboard
+      if (e.key === "Escape") dismiss(); // tombol Esc menutup dialog
     };
-    window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-      previousFocusRef.current?.focus?.();
-      previousFocusRef.current = null;
+    window.addEventListener("keydown", onKey); // pasang pendengar di window supaya Esc bekerja di mana pun fokusnya
+    document.body.style.overflow = "hidden"; // kunci gulir halaman di belakang dialog
+    return () => { // cleanup: dijalankan saat dialog menutup atau komponen dilepas
+      window.removeEventListener("keydown", onKey); // lepas pendengar supaya tidak menumpuk
+      document.body.style.overflow = ""; // kembalikan gulir halaman
+      previousFocusRef.current?.focus?.(); // kembalikan fokus ke elemen sebelumnya (?. dua kali: elemen mungkin sudah tidak ada atau tanpa metode focus)
+      previousFocusRef.current = null; // lepas rujukan
     };
   }, [open]);
 
   // Menutup dialog dan mengingat pilihan. Nilai yang disimpan: cap waktu (String(Date.now())) bila perSession true, atau "1" bila false. Hanya "1" yang menghentikan tampil di kunjungan berikutnya.
   const dismiss = () => {
-    setOpen(false);
-    try {
-      window.localStorage.setItem(DISMISSED_KEY, perSession ? String(Date.now()) : "1");
-    } catch {}
+    setOpen(false); // tutup dialog
+    try { // try/catch karena localStorage bisa melempar galat
+      window.localStorage.setItem(DISMISSED_KEY, perSession ? String(Date.now()) : "1"); // catat bahwa pengguna menutup: perSession benar menyimpan waktu (penanda per sesi), salah menyimpan "1" (tidak muncul lagi)
+    } catch {} // galat penyimpanan diabaikan; dialog tetap tertutup
   };
 
   // Menutup dialog lalu pindah ke halaman login dengan `?mode=daftar` (search param), sehingga form login langsung berada pada mode pendaftaran.
   const onSignUp = () => {
-    setOpen(false);
-    navigate({ to: "/login", search: { mode: "daftar" } });
+    setOpen(false); // tutup dialog
+    navigate({ to: "/login", search: { mode: "daftar" } }); // pindah ke halaman login dalam mode daftar (/login?mode=daftar); search memberi parameter query tanpa menulis URL manual
   };
 
   // Selama tertutup tidak ada yang digambar. Posisinya sesudah semua hook (aturan hook React: urutan pemanggilan hook tidak boleh berubah antar render).
@@ -150,12 +150,14 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
   // Catatan: tombol-tombol di file ini tidak memakai type="button"; aman karena tidak ada <form> pembungkus.
   return (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center px-4 py-6 animate-popIn">
+      {/* Latar gelap di belakang dialog; klik pada latar menutup dialog (seperti klik di luar jendela). aria-hidden menyembunyikannya dari pembaca layar. */}
       <div
         className="absolute inset-0 bg-[#16150F]/60 backdrop-blur-sm"
         onClick={dismiss}
         aria-hidden="true"
       />
 
+      {/* Kotak dialog: role dialog dan aria-modal memberi tahu pembaca layar bahwa ini jendela modal; aria-labelledby menunjuk judul; ref dipakai untuk fokus. */}
       <div
         ref={dialogRef}
         role="dialog"
@@ -173,12 +175,15 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
           aria-label="Tutup"
           className="absolute top-3 right-3 h-8 w-8 rounded-lg grid place-items-center text-muted-foreground hover:bg-black/[5%] hover:text-foreground transition z-10"
         >
+          {/* Ikon silang. */}
           <X className="h-4 w-4" />
         </button>
 
+        {/* Isi dialog dengan padding. */}
         <div className="p-6 md:p-7">
           {/* Badge */}
           <div className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[#D2F801] text-[#16150F] text-[10px] font-bold uppercase tracking-wider">
+            {/* Ikon dan teks lencana kecil di atas judul. */}
             <Sparkles className="h-3 w-3" /> Pendaftaran
           </div>
 
@@ -187,23 +192,30 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
             id="waitinglist-popup-title"
             className="mt-3 font-display text-2xl md:text-3xl font-extrabold tracking-tight leading-tight"
           >
+            {/* Judul dialog (id sama dengan aria-labelledby di atas). */}
             Pendaftaran Applify sudah dibuka.
           </h2>
+          {/* Paragraf penjelasan. */}
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+            {/* Teks: akun gratis bisa dibuat lewat tombol; formulir minat bersifat opsional. */}
             Kamu bisa membuat akun gratis lewat tombol di bawah. Formulir minat bersifat opsional.
           </p>
 
           {/* Benefits */}
           <ul className="mt-4 space-y-2 text-sm">
+            {/* Daftar tiga manfaat dari array teks; map membuat satu li per teks. */}
             {[
-              "Lengkapi profil dan CV",
-              "Cari lowongan dan siapkan draf lamaran",
-              "Tinjau dan setujui sebelum dikirim",
+              "Lengkapi profil dan CV", // manfaat 1
+              "Cari lowongan dan siapkan draf lamaran", // manfaat 2
+              "Tinjau dan setujui sebelum dikirim", // manfaat 3 (menegaskan persetujuan pengguna sebelum kirim)
             ].map((b) => (
               <li key={b} className="flex items-start gap-2">
+                {/* Lingkaran hijau kecil sebagai penanda daftar. */}
                 <div className="mt-0.5 h-4 w-4 rounded-full bg-[#1C9656]/15 grid place-items-center shrink-0">
+                  {/* Ikon perisai centang. */}
                   <ShieldCheck className="h-2.5 w-2.5 text-[#1C9656]" />
                 </div>
+                {/* Teks manfaat. */}
                 <span>{b}</span>
               </li>
             ))}
@@ -211,22 +223,28 @@ export function WaitinglistPopup({ delayMs = SHOW_DELAY_MS, perSession = true }:
 
           {/* CTAs */}
           <div className="mt-5 flex flex-col sm:flex-row gap-2">
+            {/* Tombol utama Daftar Gratis: menutup dialog lalu ke halaman daftar (onSignUp). */}
             <button
               onClick={onSignUp}
               className="flex-1 h-11 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center justify-center gap-1.5"
             >
+              {/* Ikon tambah pengguna dan label tombol. */}
               <UserPlus className="h-4 w-4" />
               Daftar Gratis
             </button>
+            {/* Tombol sekunder Nanti saja: menutup dialog dan mencatat penutupan (dismiss). */}
             <button
               onClick={dismiss}
               className="h-11 px-4 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition"
             >
+              {/* Label tombol. */}
               Nanti saja
             </button>
           </div>
 
+          {/* Keterangan kecil di bawah tombol. */}
           <p className="mt-3 text-[11px] text-muted-foreground text-center">
+            {/* Teks keterangan. */}
             Kamu juga bisa menutup pesan ini dan tetap memakai beranda.
           </p>
         </div>

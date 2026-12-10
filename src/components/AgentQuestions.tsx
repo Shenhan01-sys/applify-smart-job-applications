@@ -117,16 +117,16 @@ import {
   //   SELF_FILL_LABEL = "Isi sendiri di halaman lowongan"
   //   UNLABELED_QUESTION_NOTE = keterangan untuk kolom wajib tanpa label
   ANSWERS_TABLE_MISSING_TEXT,
-  ANSWER_NO,
-  ANSWER_SAVED_NOT_FILLED_TEXT,
-  ANSWER_YES,
-  EDIT_ANSWER_HINT,
-  EDIT_ANSWER_LABEL,
-  ERROR_NO_ANSWERS,
-  MAX_ANSWER_LENGTH,
-  RERUN_STARTED_TEXT,
-  SELF_FILL_LABEL,
-  UNLABELED_QUESTION_NOTE,
+  ANSWER_NO, // teks pilihan "Tidak" untuk pertanyaan ya atau tidak
+  ANSWER_SAVED_NOT_FILLED_TEXT, // keterangan: jawaban sudah tersimpan tetapi belum terisi di formulir
+  ANSWER_YES, // teks pilihan "Ya"
+  EDIT_ANSWER_HINT, // petunjuk cara mengubah jawaban tersimpan
+  EDIT_ANSWER_LABEL, // label tombol ubah jawaban
+  ERROR_NO_ANSWERS, // galat bila tidak ada jawaban yang bisa disimpan
+  MAX_ANSWER_LENGTH, // batas panjang satu jawaban
+  RERUN_STARTED_TEXT, // teks bahwa agen sudah dijalankan lagi
+  SELF_FILL_LABEL, // label untuk kolom yang harus diisi pengguna sendiri
+  UNLABELED_QUESTION_NOTE, // catatan untuk pertanyaan tanpa label yang jelas
   // Fungsi murni:
   //   answeredButStillAsked  : himpunan kunci pertanyaan yang jawabannya SUDAH tersimpan sebelum percobaan terbaru
   //                            tetapi tetap dilaporkan belum terisi (penjaga pengulangan)
@@ -139,17 +139,17 @@ import {
   //   questionsToAnswer / questionsToSelfFill / questionsToUpload : menyaring pertanyaan menurut jenisnya
   //   validateAnswers        : memeriksa jawaban sebelum disimpan
   answeredButStillAsked,
-  answersToRows,
-  fileUploadInstruction,
-  initialAnswers,
-  isUnlabeledQuestion,
-  mayRerunWithoutAnswers,
-  partitionAnswered,
-  questionsToAnswer,
-  questionsToSelfFill,
-  questionsToUpload,
-  validateAnswers,
-  type PendingQuestion,
+  answersToRows, // mengubah jawaban pengguna menjadi baris untuk disimpan
+  fileUploadInstruction, // kalimat petunjuk unggah berkas
+  initialAnswers, // nilai awal isian dari jawaban tersimpan
+  isUnlabeledQuestion, // mengenali pertanyaan tanpa label
+  mayRerunWithoutAnswers, // apakah agen boleh dijalankan lagi tanpa jawaban baru
+  partitionAnswered, // memisahkan pertanyaan yang sudah punya jawaban dari yang masih terbuka
+  questionsToAnswer, // pertanyaan yang harus dijawab pengguna
+  questionsToSelfFill, // pertanyaan berisi data rahasia yang diisi pengguna sendiri
+  questionsToUpload, // pertanyaan unggah berkas
+  validateAnswers, // memeriksa semua jawaban sebelum disimpan
+  type PendingQuestion, // tipe satu pertanyaan tertunda
 } from "@/lib/formQuestions";
 // src/services/formAnswerService.ts = lapisan "Service/Repository" untuk bank jawaban (mirip kelas Service yang
 // memanggil Eloquent). Isinya:
@@ -160,25 +160,25 @@ import {
 //   rerunApproval            : POST /api/approvals/:id/rerun ke backend Fastify
 //   saveAnswers              : upsert ke tabel user_form_answers lewat Supabase
 import {
-  AnswersTableMissingError,
-  answersByKey,
-  describeAnswerError,
-  describeRerunError,
-  rerunApproval,
-  saveAnswers,
+  AnswersTableMissingError, // galat khusus: tabel jawaban belum ada
+  answersByKey, // mengubah daftar jawaban menjadi peta kunci -> jawaban
+  describeAnswerError, // galat penyimpanan menjadi pesan Indonesia
+  describeRerunError, // galat rerun menjadi pesan Indonesia
+  rerunApproval, // POST /api/approvals/:id/rerun: antre ulang agen
+  saveAnswers, // menyimpan jawaban ke tabel user_form_answers
 } from "@/services/formAnswerService";
 
 // ---- Teks layar ----
 // Disimpan sebagai konstanta di atas komponen supaya kalimatnya mudah dicari dan diubah di satu tempat.
 /** Kalimat pembuka kartu untuk kanal worker (agen di server). Dipilih di QuestionForm bila `extension` false. */
 const INTRO =
-  "Agen berhenti sebelum kirim karena pertanyaan ini tidak bisa dijawab dari profilmu. Jawabanmu disimpan dan dipakai lagi untuk lowongan lain.";
+  "Agen berhenti sebelum kirim karena pertanyaan ini tidak bisa dijawab dari profilmu. Jawabanmu disimpan dan dipakai lagi untuk lowongan lain."; // kalimat pengantar saat yang berhenti adalah agen worker
 /** Kalimat pembuka kartu bila log berasal dari Ekstensi Browser (row.channel === "extension"). */
 const EXTENSION_INTRO =
-  "Ekstensi Browser berhenti sebelum kirim karena pertanyaan ini tidak bisa dijawab dari profilmu. Jawabanmu disimpan dan dipakai lagi untuk lowongan lain.";
+  "Ekstensi Browser berhenti sebelum kirim karena pertanyaan ini tidak bisa dijawab dari profilmu. Jawabanmu disimpan dan dipakai lagi untuk lowongan lain."; // kalimat pengantar saat yang berhenti adalah ekstensi browser
 /** Penjelasan di atas daftar kolom rahasia; dipakai SelfFillList. */
 const SELF_FILL_INTRO =
-  "Kolom ini berisi data rahasia, jadi tidak diisi otomatis dan tidak disimpan di Applify. Isi sendiri langsung di halaman lowongan.";
+  "Kolom ini berisi data rahasia, jadi tidak diisi otomatis dan tidak disimpan di Applify. Isi sendiri langsung di halaman lowongan."; // kalimat pengantar untuk kolom rahasia
 /** Label tombol kirim untuk kanal worker. */
 const SUBMIT_LABEL = "Simpan jawaban dan jalankan agen lagi";
 /** Label tombol kirim untuk kanal ekstensi. */
@@ -200,7 +200,7 @@ const SELECT_NO_OPTIONS_HINT = "Tulis persis seperti pilihan di formulir";
  * halaman saat kolom difokus (iOS memperbesar bila huruf kurang dari 16px). Itu dugaan, bukan fakta dari kode.
  */
 const INPUT_CLASS =
-  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 text-base md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400";
+  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 text-base md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"; // kelas Tailwind bersama untuk input dan select
 
 /**
  * Tipe props AgentQuestions. `interface` = kontrak bentuk objek di TypeScript (hanya ada saat kompilasi, tidak ada
@@ -213,8 +213,8 @@ const INPUT_CLASS =
  *                  setara dengan event atau closure yang diteruskan ke komponen.
  */
 interface Props {
-  approvalId: string;
-  row: AgentApplyRow | null | undefined;
+  approvalId: string; // id persetujuan yang pertanyaannya ditampilkan
+  row: AgentApplyRow | null | undefined; // status agen terbaru (log dan antrean), bisa null
   /** Dipanggil sesudah backend menerima tugas ulang, supaya halaman memperbarui status agen dan memulai polling. */
   onRerun: (approvalId: string) => void;
 }
@@ -264,14 +264,18 @@ interface Props {
  * Berkas yang tidak terpasang (`kind: "file"`, mis. "Unggah CV secara manual") juga tanpa isian: ditampilkan sebagai
  * petunjuk untuk mengunggahnya sendiri di tab lowongan.
  */
+// KONSEP: saat agen (worker atau ekstensi) berhenti karena sebuah pertanyaan formulir tidak bisa dijawab dari profil, komponen ini menampilkan pertanyaan itu. Pengguna mengisi jawaban, jawaban disimpan ke tabel user_form_answers (dipakai lagi untuk lowongan lain), lalu agen dijalankan lagi (POST /api/approvals/:id/rerun). Kolom berisi data rahasia tidak diisi agen dan tidak disimpan; pengguna mengisinya sendiri di halaman lowongan.
+// Contoh: agen berhenti karena pertanyaan "Berapa gaji yang Anda harapkan?"; pengguna mengisi "Rp 8.000.000" lalu menekan tombol simpan. Hasil: satu baris user_form_answers (question_key, answer) tersimpan, agen diantre ulang, kartu menampilkan catatan "agen dijalankan lagi".
+// Bila gagal: validasi gagal (ada jawaban kosong) = form menandai kolom dan tidak memanggil server; penyimpanan gagal = jawaban tidak tersimpan dan agen tidak dijalankan; rerun gagal = jawaban tetap tersimpan dan pengguna diberi tahu cara menjalankan ulang.
+// Kalau diubah: bila pengecekan active dihapus, form tampil saat agen masih bekerja dan pengguna bisa menjalankan agen dua kali.
 export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   // Tiga daftar pertanyaan dihitung ulang di setiap render dari `row` (murah: hanya menyaring array).
   //   questions = pertanyaan yang punya kolom isian (bukan secret_skip dan bukan file). Daftarnya KOSONG bila
   //               percobaan terbaru sudah success atau submit_unverified, supaya tidak menanyakan hal yang sudah selesai.
   //   selfFill  = kolom rahasia; uploads = berkas yang harus diunggah sendiri.
   const questions = questionsToAnswer(row);
-  const selfFill = questionsToSelfFill(row);
-  const uploads = questionsToUpload(row);
+  const selfFill = questionsToSelfFill(row); // pertanyaan yang diisi pengguna sendiri (data rahasia)
+  const uploads = questionsToUpload(row); // pertanyaan unggah berkas
   // `row?.channel` = optional chaining: bila `row` null/undefined hasilnya undefined (tanpa galat), bukan melempar
   // "cannot read property of undefined". Nilainya "extension" bila log berasal dari Ekstensi Browser.
   const extension = row?.channel === "extension";
@@ -298,7 +302,7 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   // `logged_at` (waktu log percobaan terbaru) berubah. Artinya: tiap ada percobaan agen baru, daftar "Ubah jawaban"
   // dikosongkan lagi.
   useEffect(() => {
-    setEditing(new Set());
+    setEditing(new Set()); // kosongkan penanda sunting saat ada percobaan agen baru (logged_at berubah)
   }, [row?.logged_at]);
   // Memuat jawaban tersimpan dari user_form_answers (padanan SQL: SELECT ... FROM user_form_answers).
   // Argumen 1 `enabled`: hanya memuat bila formulir mungkin tampil (!active) dan ada pertanyaan berkolom isian.
@@ -314,12 +318,12 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   // Efek ini mendeteksi peralihan active: true -> false (tugas ulang selesai). Saat itu `started` dikembalikan ke
   // false supaya catatan hijau hilang dan formulir (bila masih ada pertanyaan) tampil lagi. Jalan tiap `active` berubah.
   useEffect(() => {
-    if (active) wasActive.current = true;
-    else if (wasActive.current) {
-      wasActive.current = false;
-      setStarted(false);
+    if (active) wasActive.current = true; // catat bahwa agen sempat aktif
+    else if (wasActive.current) { // agen baru selesai (dari aktif ke tidak aktif)
+      wasActive.current = false; // reset penanda
+      setStarted(false); // sembunyikan catatan "sudah dijalankan" agar kartu bisa menampilkan pertanyaan baru
     }
-  }, [active]);
+  }, [active]); // dependency: jalankan ulang bila active berubah
 
   // Return dini (early return) ditaruh SETELAH semua hook di atas. Aturan hook: urutan pemanggilannya harus sama di tiap
   // render, jadi tidak boleh ada `return` di antara pemanggilan hook. `started ? <StartedNote /> : null` = ternary:
@@ -386,15 +390,15 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
  * Ubah jawaban.
  */
 function SelfFillCard({
-  questions,
-  uploads,
-  answered,
-  onEdit,
+  questions, // pertanyaan yang diisi pengguna sendiri
+  uploads, // pertanyaan unggah berkas
+  answered, // pertanyaan yang sudah punya jawaban tetapi belum terisi
+  onEdit, // callback membuka sunting jawaban
 }: {
-  questions: PendingQuestion[];
-  uploads: PendingQuestion[];
-  answered: PendingQuestion[];
-  onEdit?: (key: string) => void;
+  questions: PendingQuestion[]; // tipe daftar pertanyaan sendiri
+  uploads: PendingQuestion[]; // tipe daftar pertanyaan unggah
+  answered: PendingQuestion[]; // tipe daftar pertanyaan sudah terjawab
+  onEdit?: (key: string) => void; // tipe callback sunting
 }) {
   // useId() membuat id unik per instance komponen (mis. ":r3:"). Halaman /approvals menampilkan banyak kartu sekaligus,
   // jadi id yang ditulis tetap akan kembar. Id ini dipakai di aria-labelledby supaya pembaca layar tahu judul kartunya.
@@ -405,11 +409,16 @@ function SelfFillCard({
   // `aria-hidden="true"` pada ikon = disembunyikan dari pembaca layar karena sifatnya dekoratif.
   return (
     <section aria-labelledby={headingId} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
+      {/* Judul kartu dengan ikon bantuan. */}
       <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
+        {/* Ikon bantuan dan label kolom isi sendiri. */}
         <HelpCircle className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {SELF_FILL_LABEL}
       </h4>
+      {/* Daftar pertanyaan yang jawabannya sudah tersimpan tetapi belum terisi. */}
       <AnsweredList questions={answered} onEdit={onEdit} />
+      {/* Daftar kolom rahasia yang diisi pengguna sendiri. */}
       <SelfFillList questions={questions} />
+      {/* Daftar pertanyaan unggah berkas. */}
       <UploadList questions={uploads} />
     </section>
   );
@@ -442,23 +451,33 @@ function AnsweredList({ questions, onEdit }: { questions: PendingQuestion[]; onE
   //   - `type="button"` pada <button> mencegah tombol ini ikut mengirim form di sekitarnya.
   return (
     <div data-testid="agent-answered-not-filled" className="mt-3">
+      {/* Daftar pertanyaan. */}
       <ul className="space-y-2">
+        {/* Satu butir per pertanyaan yang sudah terjawab. */}
         {questions.map((q) => (
           <li key={q.key} className="rounded-lg border-2 border-black/[8%] px-3 py-2">
+            {/* Teks pertanyaan. */}
             <span className="block text-xs font-semibold leading-snug break-words">
+              {/* Label pertanyaan. */}
               {q.label}
+              {/* Penanda "(wajib)" bila pertanyaan wajib. */}
               {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
             </span>
+            {/* Keterangan jawaban sudah tersimpan tetapi belum terisi. */}
             <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{ANSWER_SAVED_NOT_FILLED_TEXT}</span>
+            {/* Tombol ubah hanya bila induk memberi callback onEdit. */}
             {onEdit && (
               <>
+                {/* Petunjuk cara mengubah jawaban. */}
                 <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{EDIT_ANSWER_HINT}</span>
+                {/* Tombol ubah jawaban; onClick membuka sunting untuk kunci pertanyaan ini. */}
                 <button
                   type="button"
                   data-testid="agent-answer-edit"
                   onClick={() => onEdit(q.key)}
                   className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border-2 border-[#999999] bg-white px-4 text-sm font-semibold transition hover:bg-black/[4%]"
                 >
+                  {/* Teks tombol. */}
                   {EDIT_ANSWER_LABEL}
                 </button>
               </>
@@ -479,18 +498,26 @@ function AnsweredList({ questions, onEdit }: { questions: PendingQuestion[]; onE
  */
 /** Kolom rahasia (`secret_skip`): hanya label dan keterangan, tanpa kolom isian. */
 function SelfFillList({ questions }: { questions: PendingQuestion[] }) {
-  if (questions.length === 0) return null;
-  return (
+  if (questions.length === 0) return null; // tidak ada pertanyaan: tidak menggambar apa pun
+  return ( // kembalikan daftar
     <div data-testid="agent-self-fill" className="mt-3">
+      {/* Penjelasan: kolom rahasia diisi sendiri di halaman lowongan. */}
       <p className="text-xs text-muted-foreground leading-relaxed">{SELF_FILL_INTRO}</p>
+      {/* Daftar kolom. */}
       <ul className="mt-2 space-y-2">
+        {/* Satu butir per kolom. */}
         {questions.map((q) => (
           <li key={q.key} className="rounded-lg border-2 border-black/[8%] px-3 py-2">
+            {/* Teks pertanyaan. */}
             <span className="block text-xs font-semibold leading-snug break-words">
+              {/* Label pertanyaan. */}
               {q.label}
+              {/* Penanda "(wajib)" bila wajib. */}
               {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
             </span>
+            {/* Lencana "isi sendiri". */}
             <span className="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+              {/* Teks lencana. */}
               {SELF_FILL_LABEL}
             </span>
           </li>
@@ -508,13 +535,17 @@ function SelfFillList({ questions }: { questions: PendingQuestion[] }) {
  */
 /** Berkas yang harus diunggah sendiri (`file`): hanya petunjuk, tanpa kolom isian. */
 function UploadList({ questions }: { questions: PendingQuestion[] }) {
-  if (questions.length === 0) return null;
-  return (
+  if (questions.length === 0) return null; // tidak ada pertanyaan: tidak menggambar apa pun
+  return ( // kembalikan daftar
     <div data-testid="agent-file-upload" className="mt-3">
+      {/* Daftar pertanyaan unggah. */}
       <ul className="space-y-2">
+        {/* Satu butir per pertanyaan unggah. */}
         {questions.map((q) => (
           <li key={q.key} className="rounded-lg border-2 border-black/[8%] px-3 py-2 text-xs font-semibold leading-snug break-words">
+            {/* Instruksi unggah berkas untuk pertanyaan ini. */}
             {fileUploadInstruction(q.label)}
+            {/* Penanda "(wajib)" bila wajib. */}
             {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
           </li>
         ))}
@@ -530,8 +561,9 @@ function UploadList({ questions }: { questions: PendingQuestion[] }) {
  * memindahkan fokus. Ikon CheckCircle2 dekoratif (aria-hidden), `shrink-0` mencegah ikon mengecil di ruang sempit.
  */
 function StartedNote() {
-  return (
+  return ( // kembalikan kotak status
     <div role="status" className="mt-3 flex items-center gap-1.5 rounded-xl border-2 border-green-300 bg-green-50 px-3 py-2.5 text-xs font-semibold text-green-900">
+      {/* Ikon centang dan teks bahwa agen dijalankan lagi. */}
       <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> {RERUN_STARTED_TEXT}
     </div>
   );
@@ -555,25 +587,25 @@ function StartedNote() {
  *   - Menukar urutan saveAnswers dan rerunApproval: agen bisa berjalan sebelum jawaban tersimpan dan menanyakan hal sama.
  */
 function QuestionForm({
-  approvalId,
-  questions,
-  answered,
-  saved,
-  selfFill,
-  uploads,
-  extension,
-  onEdit,
-  onStarted,
+  approvalId, // id persetujuan
+  questions, // pertanyaan yang masih terbuka
+  answered, // pertanyaan yang sudah punya jawaban tersimpan
+  saved, // status pemuatan jawaban tersimpan
+  selfFill, // kolom rahasia
+  uploads, // pertanyaan unggah
+  extension, // true bila yang berhenti adalah ekstensi browser
+  onEdit, // callback membuka sunting jawaban
+  onStarted, // callback sesudah agen dijalankan lagi
 }: {
-  approvalId: string;
-  questions: PendingQuestion[];
-  answered: PendingQuestion[];
-  saved: SavedAnswersState;
-  selfFill: PendingQuestion[];
-  uploads: PendingQuestion[];
-  extension: boolean;
-  onEdit: (key: string) => void;
-  onStarted: () => void;
+  approvalId: string; // tipe id persetujuan
+  questions: PendingQuestion[]; // tipe pertanyaan terbuka
+  answered: PendingQuestion[]; // tipe pertanyaan terjawab
+  saved: SavedAnswersState; // tipe jawaban tersimpan
+  selfFill: PendingQuestion[]; // tipe kolom rahasia
+  uploads: PendingQuestion[]; // tipe pertanyaan unggah
+  extension: boolean; // tipe saluran
+  onEdit: (key: string) => void; // tipe callback sunting
+  onStarted: () => void; // tipe callback mulai
 }) {
   // Awalan id unik untuk semua kolom di formulir ini (lihat catatan useId di SelfFillCard).
   const uid = useId();
@@ -599,15 +631,15 @@ function QuestionForm({
   // kolom yang masih kosong. Jadi jawaban yang sudah diketik pengguna tidak tertimpa.
   // Isi lebih dulu dari jawaban tersimpan (kunci pertanyaan sama), tanpa menimpa yang sudah diketik pengguna.
   useEffect(() => {
-    if (!saved.rows) return;
+    if (!saved.rows) return; // tanpa data jawaban tersimpan belum ada yang bisa diisikan
     const prefill = initialAnswers(questions, answersByKey(saved.rows));
     // Bentuk fungsi pada setter: `prev` = isi `answers` terbaru. `{ ...prev }` = spread, menyalin objek ke objek baru
     // (React butuh objek baru agar perubahan terdeteksi).
     setAnswers((prev) => {
-      const next = { ...prev };
+      const next = { ...prev }; // salin jawaban sekarang
       // Isi hanya bila kolom kosong (`!prev[q.key]`) DAN ada jawaban tersimpan yang sah (`prefill[q.key]`).
       for (const q of questions) if (!prev[q.key] && prefill[q.key]) next[q.key] = prefill[q.key];
-      return next;
+      return next; // kembalikan jawaban yang sudah diisi awal
     });
     // Array dependensi di bawah berisi dua hal: `saved.rows` dan string hasil `questions.map((q) => q.key).join(...)`.
     // Daftar kunci diubah menjadi SATU string karena array `questions` dibuat baru di setiap render (React menganggapnya
@@ -620,13 +652,13 @@ function QuestionForm({
   // (`[key]: value` = nama properti dihitung dari variabel); (2) hapus galat kolom itu bila ada (menyalin objek lalu
   // `delete next[key]`); (3) hapus galat formulir. Efeknya: pesan merah hilang begitu pengguna mulai memperbaiki.
   const setAnswer = (key: string, value: string) => {
-    setAnswers((a) => ({ ...a, [key]: value }));
-    if (errors[key]) setErrors((e) => {
-      const next = { ...e };
-      delete next[key];
-      return next;
+    setAnswers((a) => ({ ...a, [key]: value })); // simpan ketikan; spread menyalin jawaban lain
+    if (errors[key]) setErrors((e) => { // hapus galat kolom ini saat pengguna mulai mengetik
+      const next = { ...e }; // salin peta galat
+      delete next[key]; // buang galat kolom ini
+      return next; // kembalikan peta baru
     });
-    if (formError) setFormError("");
+    if (formError) setFormError(""); // hapus galat umum form
   };
 
   // Id kolom ke-i: `${uid}-q${i}` (template string). Dipakai untuk htmlFor pada label dan untuk memindahkan fokus ke
@@ -655,22 +687,24 @@ function QuestionForm({
    *     dan membatasi jumlah jalan per persetujuan).
    *   - Menghapus try/catch rerun: galat jaringan tidak ditangkap dan tombol tetap busy.
    */
+  // Alur kirim: (1) validasi lokal; (2) simpan jawaban ke user_form_answers lewat saveAnswers (UPSERT per user_id dan question_key); (3) antre ulang agen lewat rerunApproval; (4) onStarted memberi tahu induk agar kartu menampilkan "agen dijalankan lagi". Dua try terpisah supaya galat penyimpanan dan galat rerun mendapat pesan berbeda.
+  // Cara lain yang hasilnya sama: satu try/catch besar (pesan galat tidak bisa dibedakan), atau memanggil satu endpoint backend yang menyimpan jawaban sekaligus memicu rerun. Kalau diubah: bila saveAnswers dipanggil setelah rerunApproval, agen berjalan dengan jawaban lama.
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy || tableMissing) return;
-    setFormError("");
+    e.preventDefault(); // cegah reload halaman dan klik ganda
+    if (busy || tableMissing) return; // berhenti bila sedang proses atau tabel jawaban belum ada
+    setFormError(""); // hapus galat umum lama
     // validateAnswers(questions, answers) -> { ok, errors }: wajib terisi (kecuali required === false), maksimal
     // MAX_ANSWER_LENGTH, pilihan select/radio harus salah satu opsi, dan check harus "Yes" atau "No".
     const check = validateAnswers(questions, answers);
-    setErrors(check.errors);
-    if (!check.ok) {
-      setFormError("Lengkapi semua jawaban dulu. Pertanyaan yang belum dijawab ditandai di atas.");
+    setErrors(check.errors); // tampilkan galat per kolom
+    if (!check.ok) { // ada jawaban tidak sah
+      setFormError("Lengkapi semua jawaban dulu. Pertanyaan yang belum dijawab ditandai di atas."); // tampilkan pesan umum
       // findIndex mengembalikan indeks pertanyaan pertama yang punya galat (atau -1). Indeks yang sama dipakai fieldId(i)
       // saat menggambar, jadi id kolomnya dapat dicari. `?.focus()` = panggil focus hanya bila elemennya ketemu. Untuk
       // pertanyaan Yes/No, hanya radio pertama ("Ya") yang diberi id, jadi fokus jatuh ke sana.
       const first = questions.findIndex((q) => check.errors[q.key]);
-      if (first >= 0) document.getElementById(fieldId(first))?.focus();
-      return;
+      if (first >= 0) document.getElementById(fieldId(first))?.focus(); // pindahkan fokus ke kolom pertama yang salah
+      return; // berhenti tanpa memanggil server
     }
     // Baris yang akan ditulis ke user_form_answers: { question_key, question_label, answer }. Pertanyaan tanpa jawaban,
     // kolom rahasia, berkas, dan kolom tanpa label tidak ikut.
@@ -678,32 +712,32 @@ function QuestionForm({
     // STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
     // Kartu yang hanya berisi kolom tanpa label tidak punya jawaban untuk disimpan: langsung jalankan ulang, bukan "Isi minimal satu jawaban".
     if (rows.length === 0 && !mayRerunWithoutAnswers(questions)) {
-      setFormError(ERROR_NO_ANSWERS);
-      return;
+      setFormError(ERROR_NO_ANSWERS); // tidak ada yang bisa disimpan dan agen tidak boleh jalan tanpa jawaban
+      return; // berhenti
     }
     // Dua blok try/catch terpisah dipakai agar pesan galatnya berbeda: blok pertama = gagal MENYIMPAN (agen tidak
     // dijalankan), blok kedua = gagal MENJALANKAN ULANG (jawaban sudah aman di database). `return` di dalam catch
     // menghentikan fungsi dan menjalankan setBusy(false) lebih dulu agar tombol bisa ditekan lagi.
     setBusy(true);
-    try {
-      if (rows.length > 0) await saveAnswers(rows);
+    try { // penyimpanan bisa gagal
+      if (rows.length > 0) await saveAnswers(rows); // simpan hanya bila ada baris jawaban
     } catch (err) {
       // `instanceof` = cek apakah galat ini objek dari kelas tertentu. Bila ya, tabel belum ada: kartu menampilkan pesan
       // status dan menonaktifkan tombol (tableMissing).
       if (err instanceof AnswersTableMissingError) setTableMissingOnSave(true);
-      setFormError(describeAnswerError(err, "Jawabanmu belum bisa disimpan. Coba lagi."));
-      setBusy(false);
-      return;
+      setFormError(describeAnswerError(err, "Jawabanmu belum bisa disimpan. Coba lagi.")); // tampilkan pesan galat; jawaban belum tersimpan
+      setBusy(false); // lepas penanda sibuk
+      return; // berhenti, agen tidak dijalankan
     }
     try {
-      await rerunApproval(approvalId);
+      await rerunApproval(approvalId); // antre ulang agen untuk persetujuan ini
     } catch (err) {
       // Hanya pada kanal ekstensi, pesan ditambah petunjuk cadangan: isi ulang dari panel ekstensi di tab lowongan.
       // `.trim()` membuang spasi di ujung bila `extra` kosong.
       const extra = extension ? ` ${EXTENSION_RERUN_FALLBACK_TEXT}` : "";
-      setFormError(`Jawabanmu sudah tersimpan. ${describeRerunError(err)}${extra}`.trim());
-      setBusy(false);
-      return;
+      setFormError(`Jawabanmu sudah tersimpan. ${describeRerunError(err)}${extra}`.trim()); // jawaban sudah tersimpan; beri tahu bahwa agen belum jalan
+      setBusy(false); // lepas penanda sibuk
+      return; // berhenti
     }
     // Semua langkah berhasil. Induk akan menandai started=true dan memberi tahu halaman (onRerun) supaya status agen
     // diperbarui. `busy` sengaja tidak direset di sini.
@@ -730,19 +764,26 @@ function QuestionForm({
   // Ingat: `kondisi && <elemen/>` = tampil bila kondisi true; `.map` = perulangan.
   return (
     <section aria-labelledby={headingId} className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5">
+      {/* Baris judul kartu dan lencana jumlah pertanyaan. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Judul kartu. */}
         <h4 id={headingId} className="inline-flex items-center gap-2 text-xs font-semibold">
+          {/* Ikon bantuan dan teks judul. */}
           <HelpCircle className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Agen butuh jawabanmu
         </h4>
+        {/* Lencana jumlah pertanyaan berlabel, hanya bila ada. */}
         {questions.some((q) => !isUnlabeledQuestion(q)) && (
           <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
             {questions.filter((q) => !isUnlabeledQuestion(q)).length} pertanyaan
           </span>
         )}
       </div>
+      {/* Pengantar: berbeda untuk worker dan ekstensi. */}
       <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{extension ? EXTENSION_INTRO : INTRO}</p>
 
+      {/* Form pertanyaan; onSubmit memanggil submit; noValidate = validasi dikerjakan kode sendiri. */}
       <form onSubmit={submit} noValidate className="mt-3 space-y-3">
+        {/* Satu blok per pertanyaan terbuka. */}
         {questions.map((q, i) => {
           // Isi perulangan: untuk tiap pertanyaan `q` (indeks `i`) kita memilih satu dari lima keluaran: (1) kolom tanpa label =
           // keterangan saja; (2) check = dua radio Ya/Tidak; (3) select/radio dengan pilihan = <select>; (4) textarea;
@@ -751,9 +792,11 @@ function QuestionForm({
           // STATUS UAT-058: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-04 oleh Claude (SmartRecruiters Cermati.com Software Engineer In Test Automation Testing, persetujuan fe7a8dd2 terkirim, bukti vault 51) | BEKU: jangan ubah
           // Kolom wajib tanpa label: keterangan saja, tanpa kolom isian (pengguna tidak tahu kolom mana yang dimaksud).
           if (isUnlabeledQuestion(q)) {
-            return (
+            return ( // pertanyaan tanpa label: tampil sebagai catatan, tanpa kolom isian
               <div key={q.key} data-testid="agent-unlabeled-question" className="rounded-lg border-2 border-black/[8%] px-3 py-2">
+                {/* Teks pertanyaan. */}
                 <span className="block text-xs font-semibold leading-snug break-words">{q.label}</span>
+                {/* Catatan bahwa pertanyaan tidak berlabel. */}
                 <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{UNLABELED_QUESTION_NOTE}</span>
               </div>
             );
@@ -761,27 +804,30 @@ function QuestionForm({
           // Id-id yang saling terhubung: kolom (id), pesan galat (errId), dan petunjuk (hintId). `aria-describedby` pada kolom
           // menunjuk id ini supaya pembaca layar membacakan galat/petunjuk bersama kolomnya.
           const id = fieldId(i);
-          const errId = `${id}-err`;
-          const hintId = `${id}-hint`;
+          const errId = `${id}-err`; // id catatan galat kolom
+          const hintId = `${id}-hint`; // id petunjuk kolom
           // `err` = pesan galat kolom ini (undefined bila tidak ada). `value` = isi kolom saat ini. Bila kuncinya belum ada di
           // `answers` (mis. pertanyaan yang baru dibuka lewat Ubah jawaban) dipakai string kosong lewat `?? ""`, supaya kolom
           // tetap "controlled" (React memperingatkan bila nilai kolom berpindah dari undefined ke string).
           // `selectNoOptions` = pertanyaan jenis select tetapi formulir tidak mencatat pilihannya, jadi ditampilkan sebagai
           // kolom teks dengan petunjuk SELECT_NO_OPTIONS_HINT.
           const err = errors[q.key];
-          const value = answers[q.key] ?? "";
-          const selectNoOptions = q.kind === "select" && !q.options;
+          const value = answers[q.key] ?? ""; // nilai isian sekarang
+          const selectNoOptions = q.kind === "select" && !q.options; // true bila select tanpa daftar pilihan (isi bebas)
           // Gabungkan id yang berlaku jadi satu string dipisah spasi: `[a, b].filter(Boolean).join(" ")`. filter(Boolean)
           // membuang string kosong. `|| undefined` membuat atributnya tidak dirender sama sekali bila tidak ada yang berlaku.
           const describedBy = [err ? errId : "", selectNoOptions ? hintId : ""].filter(Boolean).join(" ") || undefined;
-          const labelClass = "block text-xs font-semibold leading-snug break-words";
+          const labelClass = "block text-xs font-semibold leading-snug break-words"; // kelas dasar label
           // `labelText` = potongan JSX (bukan string) yang dipakai ulang di label tiap jenis kolom. Penanda "(wajib)" tampil
           // bila q.required === true, "(opsional)" bila === false; bila undefined (log worker) tidak ada penanda.
           // Penanda dari log ekstensi (`required`); log worker tidak punya kunci ini dan semuanya wajib.
           const labelText = (
             <>
+              {/* Teks label pertanyaan. */}
               {q.label}
+              {/* Penanda wajib. */}
               {q.required === true && <span className="ml-1 font-normal text-muted-foreground">(wajib)</span>}
+              {/* Penanda opsional. */}
               {q.required === false && <span className="ml-1 font-normal text-muted-foreground">(opsional)</span>}
             </>
           );
@@ -790,20 +836,24 @@ function QuestionForm({
           // digambar React" (elemen, string, angka, null). Namespace `React` tersedia tanpa impor karena deklarasi tipe
           // @types/react membuatnya global untuk tipe.
           let control: React.ReactNode;
-          if (q.kind === "check") {
+          if (q.kind === "check") { // pertanyaan ya atau tidak: tampil sebagai dua radio
             // Jenis "check": dua radio Ya/Tidak. Teks layarnya "Ya"/"Tidak", tetapi nilai yang disimpan ANSWER_YES/ANSWER_NO
             // ("Yes"/"No"); alasan pastinya tidak tercatat di kode, kemungkinan agar cocok dengan opsi Yes/No di formulir
             // lowongan. Array kecil `[{...}, {...}].map` membuat dua radio; radio pertama (n === 0) memegang `id` agar bisa difokus saat validasi gagal.
             // <fieldset disabled={busy}> mematikan semua radio sekaligus saat menyimpan.
             control = (
               <fieldset aria-describedby={describedBy} disabled={busy}>
+                {/* Legenda grup radio. */}
                 <legend className={labelClass}>{labelText}</legend>
+                {/* Baris radio. */}
                 <div className="mt-1.5 flex gap-4">
+                  {/* Dua pilihan Ya dan Tidak. */}
                   {[
-                    { v: ANSWER_YES, text: "Ya" },
-                    { v: ANSWER_NO, text: "Tidak" },
+                    { v: ANSWER_YES, text: "Ya" }, // pilihan Ya
+                    { v: ANSWER_NO, text: "Tidak" }, // pilihan Tidak
                   ].map((opt, n) => (
                     <label key={opt.v} className="inline-flex min-h-11 items-center gap-2 text-sm">
+                      {/* Radio tunggal. */}
                       <input
                         id={n === 0 ? id : undefined}
                         type="radio"
@@ -814,19 +864,22 @@ function QuestionForm({
                         aria-invalid={!!err}
                         className="h-4 w-4 accent-[#0A5BE0]"
                       />
+                      {/* Teks pilihan. */}
                       {opt.text}
                     </label>
                   ))}
                 </div>
               </fieldset>
             );
-          } else if ((q.kind === "select" || q.kind === "radio") && q.options) {
+          } else if ((q.kind === "select" || q.kind === "radio") && q.options) { // pertanyaan pilihan dengan daftar opsi: tampil sebagai select
             // Jenis "select" atau "radio" yang punya daftar pilihan: dirender sebagai <select>. Opsi pertama "Pilih jawaban" bernilai
             // "" (belum memilih; validateAnswers menolak nilai kosong untuk pertanyaan wajib). Teks pilihan = nilai yang disimpan,
             // jadi jawabannya persis seperti di formulir lowongan.
             control = (
               <>
+                {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
+                {/* Dropdown pilihan jawaban. */}
                 <select
                   id={id}
                   value={value}
@@ -836,16 +889,20 @@ function QuestionForm({
                   aria-describedby={describedBy}
                   className={`${INPUT_CLASS} min-h-11`}
                 >
+                  {/* Opsi kosong "Pilih jawaban". */}
                   <option value="">Pilih jawaban</option>
+                  {/* Satu opsi per pilihan dari formulir. */}
                   {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
               </>
             );
-          } else if (q.kind === "textarea") {
+          } else if (q.kind === "textarea") { // pertanyaan teks panjang: tampil sebagai textarea
             // Jenis "textarea": kolom teks banyak baris, 4 baris, dibatasi MAX_ANSWER_LENGTH karakter lewat atribut maxLength.
             control = (
               <>
+                {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
+                {/* Kotak teks panjang. */}
                 <textarea
                   id={id}
                   value={value}
@@ -859,12 +916,14 @@ function QuestionForm({
                 />
               </>
             );
-          } else {
+          } else { // selain itu: input teks satu baris
             // Cabang terakhir (else): <input type="text"> untuk jenis text, dan juga untuk select tanpa daftar pilihan (dengan
             // petunjuk SELECT_NO_OPTIONS_HINT di bawahnya). `autoComplete="off"` mencegah browser menyodorkan isian otomatis.
             control = (
               <>
+                {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
+                {/* Input teks. */}
                 <input
                   id={id}
                   type="text"
@@ -877,6 +936,7 @@ function QuestionForm({
                   aria-describedby={describedBy}
                   className={`${INPUT_CLASS} min-h-11`}
                 />
+                {/* Petunjuk bila select tanpa daftar opsi. */}
                 {selectNoOptions && <p id={hintId} className="mt-1 text-xs text-muted-foreground">{SELECT_NO_OPTIONS_HINT}</p>}
               </>
             );
@@ -887,14 +947,19 @@ function QuestionForm({
           // `key` wajib ada di elemen terluar yang dikembalikan `.map`.
           return (
             <div key={q.key}>
+              {/* Konteks pertanyaan (mis. bagian formulir), hanya bila ada. */}
               {q.context && (
                 <p className="mb-1 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                  {/* Teks konteks. */}
                   {q.context}
                 </p>
               )}
+              {/* Kontrol yang sudah dipilih di atas. */}
               {control}
+              {/* Pesan galat kolom, hanya bila ada. */}
               {err && (
                 <p id={errId} className="mt-1 flex items-center gap-1 text-xs text-red-600">
+                  {/* Ikon galat dan pesan. */}
                   <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" /> {err}
                 </p>
               )}
@@ -902,33 +967,45 @@ function QuestionForm({
           );
         })}
 
+        {/* Catatan tabel jawaban belum ada, hanya bila itu terjadi. */}
         {tableMissing && (
           <p role="status" className="rounded-lg border-2 border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+            {/* Teks catatan. */}
             {ANSWERS_TABLE_MISSING_TEXT}
           </p>
         )}
+        {/* Pesan galat umum form, hanya bila ada. */}
         {formError && (
           <p role="alert" className="rounded-lg border-2 border-red-100 bg-red-50 p-2 text-xs text-red-700">
+            {/* Isi galat. */}
             {formError}
           </p>
         )}
 
+        {/* Baris tombol kirim. */}
         <div>
+          {/* Tombol simpan dan jalankan: type submit memicu onSubmit; mati saat proses atau tabel belum ada. */}
           <button
             type="submit"
             disabled={busy || tableMissing}
             aria-busy={busy}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60"
           >
+            {/* Spinner saat proses. */}
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {/* Teks tombol sesuai saluran dan keadaan. */}
             {busy ? (extension ? "Menyimpan dan mengantrekan ekstensi..." : "Menyimpan dan menjalankan agen...") : extension ? EXTENSION_SUBMIT_LABEL : SUBMIT_LABEL}
           </button>
+          {/* Pengingat: jangan menulis kata sandi di sini. */}
           <p className="mt-1.5 text-xs text-muted-foreground">Jangan menulis kata sandi di sini.</p>
         </div>
       </form>
 
+      {/* Pertanyaan yang sudah terjawab tetapi belum terisi. */}
       <AnsweredList questions={answered} onEdit={onEdit} />
+      {/* Kolom rahasia. */}
       <SelfFillList questions={selfFill} />
+      {/* Pertanyaan unggah. */}
       <UploadList questions={uploads} />
     </section>
   );

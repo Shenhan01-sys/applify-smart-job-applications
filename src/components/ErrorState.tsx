@@ -43,25 +43,30 @@ import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
  * menawarkan "Coba lagi", supaya pengguna tidak melihat layar kosong atau data palsu.
  */
 export function ErrorState({
-  title = "Data belum bisa dimuat",
-  message,
-  onRetry,
-  retrying = false,
-  className = "",
+  title = "Data belum bisa dimuat", // judul bawaan kotak galat
+  message, // pesan galat yang ditampilkan
+  onRetry, // callback tombol "Coba lagi" (bila tidak ada, tombol tidak tampil)
+  retrying = false, // true saat pemuatan ulang berjalan (tombol mati, spinner)
+  className = "", // kelas tambahan dari pemanggil
 }: {
-  title?: string;
-  message: string;
-  onRetry?: () => void;
-  retrying?: boolean;
-  className?: string;
+  title?: string; // tipe judul opsional
+  message: string; // tipe pesan wajib
+  onRetry?: () => void; // tipe callback coba lagi
+  retrying?: boolean; // tipe penanda memuat ulang
+  className?: string; // tipe kelas tambahan
 }) {
-  return (
+  return ( // kembalikan kotak galat
     <div role="alert" className={`rounded-2xl border border-red-200 bg-red-50/70 px-5 py-6 text-center sm:px-6 ${className}`}>
+      {/* Lingkaran ikon peringatan. */}
       <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-red-100">
+        {/* Ikon peringatan. */}
         <AlertCircle className="h-5 w-5 text-red-600" aria-hidden="true" />
       </div>
+      {/* Judul galat. */}
       <h2 className="text-base font-semibold text-red-800">{title}</h2>
+      {/* Pesan galat. */}
       <p className="mx-auto mt-1 max-w-md text-sm text-red-700">{message}</p>
+      {/* Tombol Coba lagi, hanya bila pemanggil memberi onRetry. */}
       {onRetry && (
         <button
           type="button"
@@ -69,6 +74,7 @@ export function ErrorState({
           disabled={retrying}
           className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-300 bg-white px-5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
         >
+          {/* Ikon: spinner saat memuat ulang, selain itu ikon segarkan. */}
           {retrying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
           Coba lagi
         </button>

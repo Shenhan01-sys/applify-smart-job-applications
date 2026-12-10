@@ -86,18 +86,18 @@ import {
   //   LLM_PROVIDER_SOON_LABEL / _TEXT = teks untuk penyedia yang belum diperiksa ("Segera hadir")
   //   MODEL_MAX_LENGTH = batas panjang nama model (100 karakter)
   LLM_KEYS_DISABLED_DELETE_TEXT,
-  LLM_KEYS_DISABLED_TEXT,
-  LLM_KEYS_LOAD_ERROR_TEXT,
-  LLM_KEYS_QUOTA_NOTE,
-  LLM_KEYS_STORAGE_NOTE,
-  LLM_KEYS_UNAVAILABLE_TEXT,
-  LLM_KEYS_UNAVAILABLE_TITLE,
-  LLM_KEY_STATUS_LABEL,
-  LLM_MODEL_HINT,
-  LLM_MODEL_REQUIRED_HINT,
-  LLM_PROVIDER_SOON_LABEL,
-  LLM_PROVIDER_SOON_TEXT,
-  MODEL_MAX_LENGTH,
+  LLM_KEYS_DISABLED_TEXT, // pesan bila fitur kunci sendiri dimatikan server
+  LLM_KEYS_LOAD_ERROR_TEXT, // pesan bila daftar kunci gagal dimuat
+  LLM_KEYS_QUOTA_NOTE, // catatan: kunci sendiri tidak memakai kuota draf bulanan
+  LLM_KEYS_STORAGE_NOTE, // catatan cara kunci disimpan
+  LLM_KEYS_UNAVAILABLE_TEXT, // isi keadaan "belum tersedia"
+  LLM_KEYS_UNAVAILABLE_TITLE, // judul keadaan "belum tersedia"
+  LLM_KEY_STATUS_LABEL, // kamus teks lencana status kunci
+  LLM_MODEL_HINT, // petunjuk di bawah isian model
+  LLM_MODEL_REQUIRED_HINT, // petunjuk bila penyedia mewajibkan model
+  LLM_PROVIDER_SOON_LABEL, // label "Segera hadir" untuk penyedia belum diperiksa
+  LLM_PROVIDER_SOON_TEXT, // teks penyedia yang belum diperiksa
+  MODEL_MAX_LENGTH, // batas panjang nama model
   // Fungsi:
   //   byokUnavailable dengan argumen data : true bila fitur mati DAN belum ada kunci tersimpan (kartu cukup berkata "Belum tersedia")
   //   canSaveLlmKey dengan argumen state : apakah tombol Simpan boleh aktif
@@ -113,20 +113,20 @@ import {
   //   removeKey / upsertKey      : mengembalikan daftar kunci baru sesudah hapus atau simpan (tanpa mengubah daftar lama)
   //   visibleProviders(providers): penyedia yang ditampilkan, urutan tetap dari registri
   byokUnavailable,
-  canSaveLlmKey,
-  describeLlmKeyApiError,
-  describeTestResult,
-  formatKeyDate,
-  isByokUnavailableError,
-  llmConsentText,
-  llmKeyView,
-  llmModelLabel,
-  maskLast4,
-  precheckLlmKey,
-  precheckLlmModel,
-  removeKey,
-  upsertKey,
-  visibleProviders,
+  canSaveLlmKey, // apakah tombol simpan boleh aktif
+  describeLlmKeyApiError, // galat API kunci menjadi pesan Indonesia
+  describeTestResult, // hasil uji kunci menjadi pemberitahuan
+  formatKeyDate, // tanggal pemeriksaan menjadi teks Indonesia
+  isByokUnavailableError, // mengenali galat "fitur tidak tersedia" dari server
+  llmConsentText, // kalimat persetujuan pemakaian kunci
+  llmKeyView, // status tampilan satu kunci (valid, invalid, none)
+  llmModelLabel, // label kolom model
+  maskLast4, // menutupi kunci hanya menyisakan 4 karakter terakhir
+  precheckLlmKey, // pemeriksaan awal kunci sebelum dikirim (format dan panjang)
+  precheckLlmModel, // pemeriksaan awal nama model
+  removeKey, // membuang satu kunci dari daftar di state
+  upsertKey, // menambah atau mengganti satu kunci di state
+  visibleProviders, // memilih penyedia yang ditampilkan
   // Tipe (hanya ada saat kompilasi):
   //   LlmKeyRow       = satu kunci tersimpan { provider, last4, status, lastValidatedAt, updatedAt, model }
   //   LlmKeyView      = "valid" | "invalid" | "none"
@@ -135,11 +135,11 @@ import {
   //   LlmProviderInfo = data satu penyedia di registri (label, verified, keyUrl, requiresModel, ...)
   //   Notice          = { tone: "ok" | "warn" | "error", text }
   type LlmKeyRow,
-  type LlmKeyView,
-  type LlmKeysResponse,
-  type LlmProvider,
-  type LlmProviderInfo,
-  type Notice,
+  type LlmKeyView, // tipe status tampilan kunci
+  type LlmKeysResponse, // tipe jawaban daftar kunci
+  type LlmProvider, // tipe nama penyedia
+  type LlmProviderInfo, // tipe keterangan satu penyedia
+  type Notice, // tipe pemberitahuan { tone, text }
 } from "@/lib/llmKeys";
 // automationApi (src/services/automationApi.ts) = klien HTTP ke backend Fastify (mirip kelas Service yang membungkus
 // pemanggilan API). Di file ini: getLlmKeys, saveLlmKey, testLlmKey, deleteLlmKey.
@@ -153,25 +153,25 @@ import { automationApi } from "@/services/automationApi";
  * kecil dan 14px mulai breakpoint md (alasan pastinya tidak tercatat; kemungkinan agar iOS tidak memperbesar halaman).
  */
 const INPUT_CLASS =
-  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 font-mono text-base tracking-wider md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400 disabled:cursor-not-allowed disabled:opacity-60";
+  "mt-1 w-full rounded-lg bg-white border-2 border-black/[10%] px-3 font-mono text-base tracking-wider md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400 disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind kolom isian kunci
 /** Gaya tombol utama (biru): Simpan dan uji. */
 const PRIMARY_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind tombol utama
 /** Gaya tombol sekunder (abu-abu): Coba lagi, Uji ulang, Hapus, Batal. */
 const SECONDARY_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-black/[8%] bg-black/[4%] px-3 text-sm transition hover:bg-black/[7%] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg border-2 border-black/[8%] bg-black/[4%] px-3 text-sm transition hover:bg-black/[7%] disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind tombol sekunder
 /** Gaya tombol berbahaya (merah): konfirmasi "Ya, hapus". */
 const DANGER_BUTTON =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"; // kelas Tailwind tombol hapus (merah)
 
 /**
  * Kelas warna lencana status per tampilan kunci. `Record<LlmKeyView, string>` = objek yang kuncinya HARUS persis ketiga nilai
  * LlmKeyView ("valid", "invalid", "none"); bila ada yang terlewat atau berlebih, TypeScript menolak saat kompilasi.
  */
 const STATUS_STYLE: Record<LlmKeyView, string> = {
-  valid: "border-green-300 bg-green-50 text-green-900",
-  invalid: "border-red-300 bg-red-50 text-red-800",
-  none: "border-black/[10%] bg-black/[4%] text-muted-foreground",
+  valid: "border-green-300 bg-green-50 text-green-900", // kunci valid: hijau
+  invalid: "border-red-300 bg-red-50 text-red-800", // kunci tidak valid: merah
+  none: "border-black/[10%] bg-black/[4%] text-muted-foreground", // belum ada kunci: abu
 };
 
 /**
@@ -179,9 +179,9 @@ const STATUS_STYLE: Record<LlmKeyView, string> = {
  * ("ok" | "warn" | "error"), jadi daftar kuncinya selalu sinkron dengan tipe itu.
  */
 const NOTICE_STYLE: Record<Notice["tone"], string> = {
-  ok: "border-green-300 bg-green-50 text-green-900",
-  warn: "border-amber-300 bg-amber-50 text-amber-900",
-  error: "border-red-100 bg-red-50 text-red-700",
+  ok: "border-green-300 bg-green-50 text-green-900", // pemberitahuan sukses: hijau
+  warn: "border-amber-300 bg-amber-50 text-amber-900", // peringatan: kuning
+  error: "border-red-100 bg-red-50 text-red-700", // galat: merah
 };
 
 /*
@@ -208,13 +208,16 @@ const NOTICE_STYLE: Record<Notice["tone"], string> = {
  * penyedia pilihan, tagihan ditanggung pengguna). Penyedia yang belum diperiksa tampil mati ("Segera hadir").
  * Penyedia tanpa model bawaan (requiresModel di registri) mewajibkan nama model sebelum Simpan aktif.
  */
+// KONSEP BYOK (bring your own key): pengguna boleh memakai kunci API LLM miliknya sendiri. Komponen ini memuat daftar kunci dari backend (GET /api/llm-keys), lalu per penyedia menyimpan (PUT), menguji ulang (POST .../test), dan menghapus (DELETE). Nilai kunci hanya dikirim sekali; browser menerima kembali hanya 4 karakter terakhir, model, dan status pemeriksaan.
+// Contoh: pengguna menempel kunci penyedia, mencentang persetujuan, menekan "Simpan dan uji". Backend memeriksa kunci ke penyedia lalu menjawab baris { provider, last4, model, status valid }. Bila gagal: format salah dicegah di browser (precheck); kunci ditolak penyedia = pesan galat merah dan kunci tidak tersimpan; fitur dimatikan server = kartu menampilkan keadaan "belum tersedia".
+// Kalau diubah: bila setValue("") dipindah ke setelah await, kunci tetap tertinggal di state React lebih lama; bila persetujuan (consent) tidak lagi diwajibkan, kunci dipakai tanpa izin pengguna.
 export default function LlmKeysCard() {
   // useState: `const [nilai, setNilai] = useState(awal)` (destructuring array). Memanggil setter memicu render ulang.
   //   data      = jawaban server (LlmKeysResponse), null selama belum termuat. `useState<LlmKeysResponse | null>` = tipe
   //               gabungan (union): bisa objek jawaban atau null.
   //   loadError = teks galat muat (string kosong = tidak ada galat)
   const [data, setData] = useState<LlmKeysResponse | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState(""); // pesan galat pemuatan ("" = tidak ada)
 
   // load: mengambil daftar kunci. Langkah: (1) kosongkan galat; (2) set data ke null (kembali ke tampilan "Memuat"); (3) panggil
   // API. `.then(setData)` meneruskan fungsi setData langsung sebagai callback (sama dengan `.then((res) => setData(res))`).
@@ -222,16 +225,17 @@ export default function LlmKeysCard() {
   // kosong" { enabled: false, providers: [], keys: [] } sehingga kartu menampilkan "Belum tersedia"; selain itu muncul
   // pesan galat dengan tombol Coba lagi.
   const load = () => {
-    setLoadError("");
-    setData(null);
+    setLoadError(""); // hapus galat lama
+    setData(null); // kosongkan data supaya tampil keadaan memuat
+    // Rantai Promise: getLlmKeys() lalu setData, atau catch bila gagal. Cara lain yang hasilnya sama: async/await dengan try/catch di dalam fungsi, atau useQuery dari TanStack Query (cache dan refetch otomatis). Kalau diubah: bila .catch dihapus, galat jaringan menjadi unhandled rejection dan kartu tertahan di "Memuat kunci...".
     automationApi
       .getLlmKeys()
       .then(setData)
       .catch((err) => {
         // Cabang galat. Nilai { enabled: false, providers: [], keys: [] } bertipe LlmKeysResponse dan memicu byokUnavailable di bawah.
         // Fitur tidak ada di server: keadaan "Belum tersedia", bukan galat merah. Gangguan sungguhan tetap bisa dicoba lagi.
-        if (isByokUnavailableError(err)) setData({ enabled: false, providers: [], keys: [] });
-        else setLoadError(LLM_KEYS_LOAD_ERROR_TEXT);
+        if (isByokUnavailableError(err)) setData({ enabled: false, providers: [], keys: [] }); // server menjawab "fitur tidak tersedia": tampilkan keadaan tidak tersedia, bukan galat
+        else setLoadError(LLM_KEYS_LOAD_ERROR_TEXT); // galat lain: tampilkan pesan galat dengan tombol coba lagi
       });
   };
   // useEffect(() => { load(); }, []): jalankan load sekali sesudah kartu tampil pertama kali (array dependensi kosong).
@@ -239,14 +243,16 @@ export default function LlmKeysCard() {
   // efek dianggap fungsi pembersih, dan Promise tidak boleh dikembalikan dari efek. `load` tidak dimasukkan ke array
   // dependensi karena didefinisikan ulang di setiap render; itulah alasan komentar pengecualian lint yang ada di bawah.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); // memuat sekali saat kartu muncul; [] = tanpa dependency
 
   // Return dini (early return). Semua hook di atas sudah dipanggil sebelum `return` mana pun, memenuhi aturan hook (urutan
   // pemanggilan hook harus sama di setiap render). `role="alert"` pada elemen = pembaca layar langsung membacakannya.
   if (loadError) {
-    return (
+    return ( // galat pemuatan: kembalikan pesan dan tombol coba lagi
       <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 text-sm text-red-700">
+        {/* Pesan galat dengan ikon. */}
         <span className="inline-flex items-center gap-1.5"><AlertCircle className="h-4 w-4" aria-hidden="true" /> {loadError}</span>
+        {/* Tombol Coba lagi memanggil load. */}
         <button type="button" onClick={load} className={SECONDARY_BUTTON}>Coba lagi</button>
       </div>
     );
@@ -254,8 +260,9 @@ export default function LlmKeysCard() {
   // Keadaan memuat. `role="status"` = pembaca layar mengumumkan teksnya tanpa memindahkan fokus; ikon Loader2 diberi
   // `animate-spin` agar berputar. Sesudah baris ini TypeScript tahu `data` bukan null (type narrowing).
   if (data === null) {
-    return (
+    return ( // data belum ada: kembalikan keadaan memuat
       <p role="status" className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground">
+        {/* Spinner dan teks memuat. */}
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat kunci...
       </p>
     );
@@ -264,9 +271,11 @@ export default function LlmKeysCard() {
   // Fitur mati dan belum ada kunci: tidak ada yang bisa dilakukan, jadi cukup "Belum tersedia". `data-testid` adalah penanda
   // untuk tes otomatis (tidak tampil).
   if (byokUnavailable(data)) {
-    return (
+    return ( // fitur tidak tersedia: kembalikan kotak informasi
       <div role="status" data-testid="llm-keys-unavailable" className="mt-4 rounded-xl border border-black/[8%] bg-[#F7F6F2] p-3.5">
+        {/* Judul keadaan tidak tersedia. */}
         <p className="text-xs font-semibold text-[#16150F]">{LLM_KEYS_UNAVAILABLE_TITLE}</p>
+        {/* Penjelasan. */}
         <p className="mt-1 text-xs text-muted-foreground">{LLM_KEYS_UNAVAILABLE_TEXT}</p>
       </div>
     );
@@ -278,8 +287,8 @@ export default function LlmKeysCard() {
   // TERBARU sebagai `d`. `{ ...d, keys: update(d.keys) }` = spread: salin semua properti d lalu timpa `keys`. Dipakai
   // oleh onSaved dan onRemoved di baris penyedia.
   // Pembaruan fungsional: permintaan penyedia lain bisa selesai belakangan, daftar tidak boleh ditimpa data lama.
-  const setKeys = (update: (current: LlmKeyRow[]) => LlmKeyRow[]) =>
-    setData((d) => (d ? { ...d, keys: update(d.keys) } : d));
+  const setKeys = (update: (current: LlmKeyRow[]) => LlmKeyRow[]) => // pengubah daftar kunci di state: menerima fungsi dari daftar lama ke daftar baru
+    setData((d) => (d ? { ...d, keys: update(d.keys) } : d)); // salin data dan ganti daftar kunci; bila data null tetap null
 
   // Struktur JSX (JSX = HTML di dalam JavaScript; `{ekspresi}` menyisipkan nilai JavaScript; `kondisi && <elemen/>` = tampil bila
   // kondisi true, padanan @if; `.map` = perulangan, padanan @foreach, dan butuh atribut `key` unik):
@@ -297,21 +306,31 @@ export default function LlmKeysCard() {
   //           onSaved / onRemoved = callback yang memperbarui daftar kunci di induk lewat setKeys, upsertKey, removeKey
   return (
     <div className="mt-4">
+      {/* Peringatan bila fitur dimatikan server, dengan catatan bahwa kunci tersimpan masih bisa dihapus. */}
       {!enabled && (
         <p role="status" className="mb-3 flex items-start gap-1.5 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-900">
+          {/* Ikon info. */}
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* Pesan fitur dimatikan dan catatan hapus. */}
           <span>{LLM_KEYS_DISABLED_TEXT}{keys.length > 0 && LLM_KEYS_DISABLED_DELETE_TEXT}</span>
         </p>
       )}
+      {/* Dua catatan tetap di atas daftar penyedia. */}
       <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+        {/* Catatan penyimpanan kunci. */}
         <p>{LLM_KEYS_STORAGE_NOTE}</p>
+        {/* Catatan kuota. */}
         <p>{LLM_KEYS_QUOTA_NOTE}</p>
       </div>
+      {/* Bagian yang bisa dilipat; terbuka otomatis bila sudah ada kunci tersimpan. */}
       <details open={keys.length > 0} className="mt-3 rounded-xl border border-black/[8%] bg-[#F7F6F2]/60 px-3 py-2">
+        {/* Judul lipatan dengan jumlah penyedia. */}
         <summary className="cursor-pointer min-h-11 flex items-center text-xs font-semibold text-[#16150F]">
           Kelola penyedia &amp; kunci API ({visibleProviders(data.providers).length} penyedia)
         </summary>
+        {/* Daftar penyedia. */}
         <ul className="mt-2 space-y-2">
+          {/* Satu ProviderRow per penyedia; row = kunci tersimpan untuk penyedia ini (atau null); onSaved dan onRemoved memperbarui daftar di state induk. */}
           {visibleProviders(data.providers).map((info) => (
             <ProviderRow
               key={info.id}
@@ -340,9 +359,10 @@ type Busy = null | "save" | "test" | "delete";
  * bersarang); karena disimpan di variabel berawalan huruf besar, bisa dipakai sebagai tag JSX `<Icon />`.
  */
 function StatusBadge({ view }: { view: LlmKeyView }) {
-  const Icon = view === "valid" ? CheckCircle2 : view === "invalid" ? AlertCircle : MinusCircle;
-  return (
+  const Icon = view === "valid" ? CheckCircle2 : view === "invalid" ? AlertCircle : MinusCircle; // ikon sesuai status: centang, peringatan, atau tanda kurang
+  return ( // kembalikan lencana status
     <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${STATUS_STYLE[view]}`}>
+      {/* Ikon dan label status. */}
       <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {LLM_KEY_STATUS_LABEL[view]}
     </span>
   );
@@ -352,7 +372,7 @@ function StatusBadge({ view }: { view: LlmKeyView }) {
  * Lencana "Segera hadir" untuk penyedia yang belum diperiksa (verified: false di registri) dan belum punya kunci tersimpan.
  */
 function SoonBadge() {
-  return (
+  return ( // kembalikan lencana "segera hadir"
     <span className="rounded-full bg-black/[8%] px-2.5 py-1 text-xs font-medium">{LLM_PROVIDER_SOON_LABEL}</span>
   );
 }
@@ -370,25 +390,25 @@ function SoonBadge() {
  *   - Menghapus setValue("") di submit: kunci tetap tampil di kolom setelah dikirim.
  */
 function ProviderRow({
-  info,
-  row,
-  enabled,
-  onSaved,
-  onRemoved,
+  info, // keterangan penyedia (nama, apakah sudah diperiksa, tautan kunci)
+  row, // kunci tersimpan untuk penyedia ini (null bila belum)
+  enabled, // true bila fitur kunci sendiri aktif di server
+  onSaved, // callback sesudah kunci tersimpan atau diuji
+  onRemoved, // callback sesudah kunci dihapus
 }: {
-  info: LlmProviderInfo;
-  row: LlmKeyRow | null;
-  enabled: boolean;
-  onSaved: (row: LlmKeyRow) => void;
-  onRemoved: () => void;
+  info: LlmProviderInfo; // tipe keterangan penyedia
+  row: LlmKeyRow | null; // tipe baris kunci
+  enabled: boolean; // tipe penanda fitur aktif
+  onSaved: (row: LlmKeyRow) => void; // tipe callback simpan
+  onRemoved: () => void; // tipe callback hapus
 }) {
   // useId() membuat awalan id unik untuk baris ini (daftar penyedia ada banyak, jadi id tetap akan kembar). Dipakai untuk
   // htmlFor/id label-kolom dan aria-describedby, supaya pembaca layar menyambungkan label, kolom, dan petunjuk.
   const uid = useId();
-  const inputId = `${uid}-key`;
-  const hintId = `${uid}-hint`;
-  const modelId = `${uid}-model`;
-  const modelHintId = `${uid}-model-hint`;
+  const inputId = `${uid}-key`; // id kolom kunci
+  const hintId = `${uid}-hint`; // id petunjuk kolom kunci
+  const modelId = `${uid}-model`; // id kolom model
+  const modelHintId = `${uid}-model-hint`; // id petunjuk model
   // State baris (semua useState; setter memicu render ulang):
   //   value      = isi kolom kunci API (string; selalu dikosongkan saat submit)
   //   model      = isi kolom model; awalnya model tersimpan (`row?.model ?? ""`: `?.` = bila row null hasilnya undefined,
@@ -398,11 +418,11 @@ function ProviderRow({
   //   notice     = catatan hasil di bawah baris, atau null
   //   confirming = true bila sedang menampilkan konfirmasi "Hapus kunci ...?"
   const [value, setValue] = useState("");
-  const [model, setModel] = useState(row?.model ?? "");
-  const [consent, setConsent] = useState(false);
-  const [busy, setBusy] = useState<Busy>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [model, setModel] = useState(row?.model ?? ""); // nama model yang diketik, diawali nilai tersimpan
+  const [consent, setConsent] = useState(false); // centang persetujuan pemakaian kunci
+  const [busy, setBusy] = useState<Busy>(null); // aksi yang sedang berjalan (save, test, delete) atau null
+  const [notice, setNotice] = useState<Notice | null>(null); // pemberitahuan hasil terakhir
+  const [confirming, setConfirming] = useState(false); // true bila kotak konfirmasi hapus tampil
   // Anotasi tipe: id penyedia dipersempit menjadi LlmProvider (gabungan literal id yang dikenal) supaya fungsi API menolak id
   // sembarang saat kompilasi.
   const provider: LlmProvider = info.id;
@@ -415,11 +435,11 @@ function ProviderRow({
   //   requiresModel= penyedia tanpa model bawaan, jadi pengguna wajib mengisi nama model
   // Kunci baru hanya bisa disimpan bila fitur aktif dan penyedianya sudah diperiksa (verified di registri).
   const usable = enabled && info.verified;
-  const view = llmKeyView(row);
-  const validatedOn = row ? formatKeyDate(row.lastValidatedAt) : "";
-  const working = busy !== null;
-  const showForm = info.verified || row !== null;
-  const requiresModel = info.requiresModel === true;
+  const view = llmKeyView(row); // status tampilan kunci
+  const validatedOn = row ? formatKeyDate(row.lastValidatedAt) : ""; // tanggal pemeriksaan terakhir
+  const working = busy !== null; // true bila ada aksi berjalan (semua tombol mati)
+  const showForm = info.verified || row !== null; // tampilkan form bila penyedia sudah diperiksa atau sudah ada kunci
+  const requiresModel = info.requiresModel === true; // true bila penyedia mewajibkan nama model
   // Gerbang tombol Simpan: penyedia aktif, persetujuan dicentang, kunci terisi, dan model sah bila wajib.
   const canSave = canSaveLlmKey({ usable, consent, key: value, requiresModel, model });
 
@@ -440,40 +460,40 @@ function ProviderRow({
    * state sepanjang permintaan).
    */
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (working || !canSave) return;
+    e.preventDefault(); // cegah reload halaman
+    if (working || !canSave) return; // cegah kirim ganda atau simpan tanpa syarat lengkap
     // Perhatikan: dua `return` dini sesudah pengosongan (precheck gagal) membuat pengguna harus menempel ulang kunci. Itu disengaja
     // menurut komentar di bawah (kunci hanya dipegang variabel lokal ini).
     // Kolom kunci dan centang dikosongkan sekarang juga, sebelum ada permintaan dan apa pun hasilnya. Kunci
     // hanya dipegang variabel lokal ini sampai permintaan selesai. Persetujuan berlaku untuk satu penyimpanan.
     const typed = value;
-    setValue("");
-    setConsent(false);
-    setNotice(null);
-    setConfirming(false);
-    const check = precheckLlmKey(provider, typed);
-    if (!check.ok) {
-      setNotice({ tone: "error", text: check.message });
-      return;
+    setValue(""); // kosongkan kolom kunci di layar segera (kunci tidak disimpan di state setelah dikirim)
+    setConsent(false); // reset centang persetujuan supaya tiap penyimpanan butuh persetujuan baru
+    setNotice(null); // hapus pemberitahuan lama
+    setConfirming(false); // tutup konfirmasi hapus
+    const check = precheckLlmKey(provider, typed); // pemeriksaan awal kunci (format dan panjang) sebelum menghubungi server
+    if (!check.ok) { // kunci tidak lolos
+      setNotice({ tone: "error", text: check.message }); // tampilkan alasan
+      return; // berhenti tanpa memanggil server
     }
-    const modelCheck = precheckLlmModel(model, { required: requiresModel });
-    if (!modelCheck.ok) {
-      setNotice({ tone: "error", text: modelCheck.message });
-      return;
+    const modelCheck = precheckLlmModel(model, { required: requiresModel }); // pemeriksaan nama model (wajib bila penyedia mewajibkan)
+    if (!modelCheck.ok) { // model tidak lolos
+      setNotice({ tone: "error", text: modelCheck.message }); // tampilkan alasan
+      return; // berhenti
     }
-    setBusy("save");
-    try {
+    setBusy("save"); // tandai sedang menyimpan
+    try { // penyimpanan bisa gagal
       // `await` menunggu hasil permintaan jaringan tanpa memblokir layar. `check.key` sudah dirapikan (trim) oleh precheckLlmKey;
       // `check` dan `modelCheck` sudah dipastikan `ok` oleh `if` di atas, sehingga TypeScript mengizinkan membaca `.key` dan `.model`
       // (type narrowing pada tipe gabungan { ok: true; ... } | { ok: false; ... }).
       const saved = await automationApi.saveLlmKey(provider, check.key, { consent: true, model: modelCheck.model });
-      onSaved(saved);
-      setModel(saved.model ?? "");
-      setNotice({ tone: "ok", text: "Kunci tersimpan dan valid." });
+      onSaved(saved); // perbarui daftar di induk
+      setModel(saved.model ?? ""); // isi kolom model dengan nilai tersimpan
+      setNotice({ tone: "ok", text: "Kunci tersimpan dan valid." }); // beri tahu pengguna
     } catch (err) {
-      setNotice({ tone: "error", text: describeLlmKeyApiError(err) });
+      setNotice({ tone: "error", text: describeLlmKeyApiError(err) }); // tampilkan pesan Indonesia dari galat API
     } finally {
-      setBusy(null);
+      setBusy(null); // selalu jalan: lepas penanda sibuk
     }
   }
 
@@ -484,18 +504,18 @@ function ProviderRow({
    * terjangkau). Kasus galat: catatan merah. Efek samping: satu permintaan jaringan; backend menghubungi penyedia.
    */
   async function retest() {
-    if (working || !usable) return;
-    setBusy("test");
-    setNotice(null);
-    setConfirming(false);
-    try {
+    if (working || !usable) return; // cegah klik ganda atau uji tanpa fitur aktif
+    setBusy("test"); // tandai sedang menguji
+    setNotice(null); // hapus pemberitahuan lama
+    setConfirming(false); // tutup konfirmasi hapus
+    try { // uji bisa gagal
       const res = await automationApi.testLlmKey(provider);
-      if (res.key) onSaved(res.key);
-      setNotice(describeTestResult(res.result));
+      if (res.key) onSaved(res.key); // perbarui baris kunci bila server mengembalikannya
+      setNotice(describeTestResult(res.result)); // tampilkan hasil uji
     } catch (err) {
-      setNotice({ tone: "error", text: describeLlmKeyApiError(err) });
+      setNotice({ tone: "error", text: describeLlmKeyApiError(err) }); // tampilkan pesan galat
     } finally {
-      setBusy(null);
+      setBusy(null); // selalu jalan: lepas penanda sibuk
     }
   }
 
@@ -506,19 +526,19 @@ function ProviderRow({
    * (setConfirming(false) hanya di jalur sukses). Penghapusan tetap jalan walau fiturnya dimatikan di server.
    */
   async function remove() {
-    if (working) return;
-    setBusy("delete");
-    setNotice(null);
-    try {
+    if (working) return; // cegah klik ganda
+    setBusy("delete"); // tandai sedang menghapus
+    setNotice(null); // hapus pemberitahuan lama
+    try { // hapus bisa gagal
       await automationApi.deleteLlmKey(provider);
-      onRemoved();
-      setModel("");
-      setConfirming(false);
-      setNotice({ tone: "ok", text: "Kunci dihapus." });
+      onRemoved(); // beri tahu induk agar kunci dibuang dari daftar
+      setModel(""); // kosongkan kolom model
+      setConfirming(false); // tutup konfirmasi
+      setNotice({ tone: "ok", text: "Kunci dihapus." }); // beri tahu pengguna
     } catch (err) {
-      setNotice({ tone: "error", text: describeLlmKeyApiError(err) });
+      setNotice({ tone: "error", text: describeLlmKeyApiError(err) }); // tampilkan pesan galat
     } finally {
-      setBusy(null);
+      setBusy(null); // selalu jalan: lepas penanda sibuk
     }
   }
 
@@ -541,12 +561,17 @@ function ProviderRow({
   // `aria-label` pada tombol Hapus memberi nama yang lebih spesifik untuk pembaca layar daripada tulisan "Hapus".
   return (
     <li className={`rounded-xl border-2 border-black/[8%] bg-white px-3 py-3 ${info.verified ? "" : "opacity-70"}`}>
+      {/* Baris judul penyedia dan lencana status. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Nama penyedia dengan ikon kunci. */}
         <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
+          {/* Ikon kunci dan nama penyedia. */}
           <KeyRound className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {info.label}
         </h3>
+        {/* Lencana status atau "segera hadir". */}
         {info.verified || row ? <StatusBadge view={view} /> : <SoonBadge />}
       </div>
+      {/* Ringkasan kunci tersimpan, hanya bila ada. */}
       {row && (
         <p className="mt-1 text-xs text-muted-foreground">
           Kunci <span className="font-mono">{maskLast4(row.last4)}</span>
@@ -554,15 +579,20 @@ function ProviderRow({
           {row.model && <>, model <span className="font-mono">{row.model}</span></>}
         </p>
       )}
+      {/* Keterangan penyedia belum aktif, hanya bila form tidak tampil. */}
       {!showForm && <p className="mt-1 text-xs text-muted-foreground">{LLM_PROVIDER_SOON_TEXT}</p>}
 
+      {/* Form kunci, hanya untuk penyedia yang sudah diperiksa atau yang sudah punya kunci. */}
       {showForm && (
         <form onSubmit={submit} noValidate className="mt-2">
+          {/* Kolom kunci API, hanya untuk penyedia yang sudah diperiksa. */}
           {info.verified && (
             <>
+              {/* Label kolom kunci. */}
               <label htmlFor={inputId} className="block text-xs font-semibold leading-snug">
                 {row ? "Ganti kunci API" : "Kunci API"} {info.label}
               </label>
+              {/* Input kunci: type password agar tidak terbaca di layar; autoComplete new-password dan atribut pengelola kata sandi mencegah kunci tersimpan oleh browser; controlled input (value dari state value). */}
               <input
                 id={inputId}
                 type="password"
@@ -582,8 +612,10 @@ function ProviderRow({
                 }}
                 className={`${INPUT_CLASS} min-h-11`}
               />
+              {/* Tautan untuk mendapatkan kunci, hanya bila penyedia punya alamat. */}
               {info.keyUrl && (
                 <p id={hintId} className="mt-1 text-xs text-muted-foreground">
+                  {/* Tautan ke halaman kunci penyedia (target _blank, rel noopener noreferrer). */}
                   <a
                     href={info.keyUrl}
                     target="_blank"
@@ -596,7 +628,9 @@ function ProviderRow({
                 </p>
               )}
 
+              {/* Label kolom model. */}
               <label htmlFor={modelId} className="mt-3 block text-xs font-semibold leading-snug">{llmModelLabel(requiresModel)}</label>
+              {/* Input nama model; maxLength sama dengan batas validasi. */}
               <input
                 id={modelId}
                 type="text"
@@ -616,11 +650,15 @@ function ProviderRow({
                 }}
                 className={`${INPUT_CLASS} min-h-11`}
               />
+              {/* Petunjuk model. */}
               <p id={modelHintId} className="mt-1 text-xs text-muted-foreground">
+                {/* Teks petunjuk sesuai apakah model wajib. */}
                 {requiresModel ? LLM_MODEL_REQUIRED_HINT : LLM_MODEL_HINT}
               </p>
 
+              {/* Label centang persetujuan; seluruh baris bisa diklik. */}
               <label htmlFor={`${uid}-consent`} className="mt-3 flex min-h-11 cursor-pointer items-start gap-2 text-xs leading-relaxed">
+                {/* Checkbox persetujuan; tanpa centang tombol simpan tetap mati (canSave). */}
                 <input
                   id={`${uid}-consent`}
                   type="checkbox"
@@ -629,22 +667,29 @@ function ProviderRow({
                   onChange={(e) => setConsent(e.target.checked)}
                   className="mt-0.5 h-5 w-5 shrink-0 accent-[#0A5BE0] disabled:cursor-not-allowed"
                 />
+                {/* Teks persetujuan. */}
                 <span>{llmConsentText(info.label)}</span>
               </label>
             </>
           )}
 
+          {/* Baris tombol aksi. */}
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {/* Bila confirming tampil konfirmasi hapus; selain itu tombol Simpan, Uji ulang, Hapus. */}
             {confirming ? (
               <>
+                {/* Pertanyaan konfirmasi hapus. */}
                 <span className="text-xs">Hapus kunci {info.label}?</span>
+                {/* Tombol Ya, hapus: remove menghapus kunci di server. */}
                 <button type="button" onClick={remove} disabled={working} aria-busy={busy === "delete"} className={DANGER_BUTTON}>
                   {busy === "delete" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Ya, hapus
                 </button>
+                {/* Tombol Batal: menutup konfirmasi. */}
                 <button type="button" onClick={() => setConfirming(false)} disabled={working} className={SECONDARY_BUTTON}>Batal</button>
               </>
             ) : (
               <>
+                {/* Tombol Simpan dan uji, hanya untuk penyedia yang sudah diperiksa. */}
                 {info.verified && (
                   <button
                     type="submit"
@@ -652,18 +697,25 @@ function ProviderRow({
                     aria-busy={busy === "save"}
                     className={PRIMARY_BUTTON}
                   >
+                    {/* Spinner saat menyimpan. */}
                     {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    {/* Teks tombol sesuai keadaan. */}
                     {busy === "save" ? "Menyimpan..." : "Simpan dan uji"}
                   </button>
                 )}
+                {/* Tombol Uji ulang dan Hapus, hanya bila sudah ada kunci. */}
                 {row && (
                   <>
+                    {/* Tombol Uji ulang, hanya untuk penyedia yang sudah diperiksa. */}
                     {info.verified && (
                       <button type="button" onClick={retest} disabled={working || !usable} aria-busy={busy === "test"} className={SECONDARY_BUTTON}>
+                        {/* Ikon: spinner saat menguji, selain itu ikon segarkan. */}
                         {busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
+                        {/* Teks tombol sesuai keadaan. */}
                         {busy === "test" ? "Menguji..." : "Uji ulang"}
                       </button>
                     )}
+                    {/* Tombol Hapus: membuka konfirmasi (belum menghapus). */}
                     <button
                       type="button"
                       onClick={() => { setConfirming(true); setNotice(null); }}
@@ -671,6 +723,7 @@ function ProviderRow({
                       aria-label={`Hapus kunci ${info.label}`}
                       className={SECONDARY_BUTTON}
                     >
+                      {/* Ikon sampah dan teks. */}
                       <Trash2 className="h-4 w-4" aria-hidden="true" /> Hapus
                     </button>
                   </>
@@ -681,12 +734,15 @@ function ProviderRow({
         </form>
       )}
 
+      {/* Pemberitahuan hasil terakhir, hanya bila ada (role alert untuk galat). */}
       {notice && (
         <p
           role={notice.tone === "error" ? "alert" : "status"}
           className={`mt-2 flex items-start gap-1.5 rounded-lg border-2 px-3 py-2 text-xs font-semibold ${NOTICE_STYLE[notice.tone]}`}
         >
+          {/* Ikon sesuai nada pemberitahuan. */}
           {notice.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+          {/* Teks pemberitahuan. */}
           <span>{notice.text}</span>
         </p>
       )}

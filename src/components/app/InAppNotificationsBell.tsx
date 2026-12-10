@@ -69,12 +69,12 @@ import { isMockMode } from "@/lib/appConfig";
 // - applyReadLocally     : menghitung state baru setelah sebagian/semua notifikasi ditandai terbaca (tanpa menunggu server).
 // - `type InAppNotification`, `type InAppNotificationsResponse` : impor khusus tipe TypeScript, hilang saat dikompilasi.
 import {
-  applyReadLocally,
-  formatUnreadBadge,
-  safeNotificationHref,
-  shareInflight,
-  type InAppNotification,
-  type InAppNotificationsResponse,
+  applyReadLocally, // fungsi: tandai notifikasi sudah dibaca di salinan lokal (tanpa menunggu server)
+  formatUnreadBadge, // fungsi: ubah jumlah belum dibaca menjadi teks lencana (angka, atau 99+ bila lebih dari 99; null bila nol)
+  safeNotificationHref, // fungsi: terima alamat tujuan notifikasi hanya bila aman (alamat dalam aplikasi), tolak alamat luar
+  shareInflight, // pembungkus: beberapa pemanggil bersamaan memakai satu permintaan yang sedang berjalan
+  type InAppNotification, // tipe satu notifikasi
+  type InAppNotificationsResponse, // tipe jawaban daftar notifikasi: { items, unreadCount }
 } from "@/lib/inAppNotifications";
 // Sheet = laci yang bergeser dari tepi layar (shadcn/ui di atas Radix Dialog): Esc menutup, fokus terkunci, terbaca sebagai dialog oleh pembaca layar.
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -123,9 +123,9 @@ const fetchNotificationsShared = shareInflight(() => automationApi.getInAppNotif
 export function InAppNotificationsBell() {
   // Hanya `user` yang dipakai (destructuring): dipakai untuk memutuskan boleh memuat notifikasi atau tidak.
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate(); // fungsi pindah halaman TanStack Router
+  const [open, setOpen] = useState(false); // true bila laci notifikasi terbuka
+  const [loading, setLoading] = useState(false); // true selama menandai semua dibaca
   // useState<InAppNotificationsResponse>(...): tanda `<...>` = generics TypeScript, menetapkan tipe isi state supaya setState hanya menerima bentuk
   // {items, unreadCount}. Nilai awal: daftar kosong dan 0 belum dibaca.
   const [state, setState] = useState<InAppNotificationsResponse>({ items: [], unreadCount: 0 });
@@ -139,35 +139,35 @@ export function InAppNotificationsBell() {
    * Kalau diubah: menghapus `[user?.id]` dari dependensi membuat refresh memakai id user lama setelah ganti akun.
    */
   const refresh = useCallback(async () => {
-    if (!user?.id && !isMockMode()) return;
-    try {
-      const res = await fetchNotificationsShared();
-      setState(res);
-    } catch {
+    if (!user?.id && !isMockMode()) return; // tanpa pengguna login (dan bukan mode contoh): tidak memanggil backend
+    try { // try/catch karena memanggil jaringan
+      const res = await fetchNotificationsShared(); // GET daftar 20 notifikasi terbaru lewat backend; backend yang membaca database, browser tidak menulis ke tabel notifikasi
+      setState(res); // simpan jawaban { items, unreadCount } ke state
+    } catch { // galat jaringan diabaikan: lonceng tetap menampilkan data terakhir, tanpa pesan galat
       // Best-effort: lonceng tidak boleh mengganggu navigasi bila server sedang tidak terjangkau.
     }
-  }, [user?.id]);
+  }, [user?.id]); // dibuat ulang hanya bila akun berganti
 
   // Efek polling. Dependensi [user?.id, refresh] = jalan ulang bila user berganti. Urutan: (a) tanpa user -> kosongkan state; (b) muat sekali sekarang
   // (`void refresh()`: `void` menandai Promise sengaja tidak ditunggu); (c) pasang setInterval; (d) return fungsi pembersih yang menghentikan interval.
   useEffect(() => {
-    if (!user?.id && !isMockMode()) {
-      setState({ items: [], unreadCount: 0 });
-      return;
+    if (!user?.id && !isMockMode()) { // pengguna keluar: kosongkan daftar dan hentikan
+      setState({ items: [], unreadCount: 0 }); // kosongkan notifikasi supaya akun lama tidak terlihat
+      return; // berhenti: tidak memasang polling
     }
-    void refresh();
-    const timer = setInterval(() => {
+    void refresh(); // muat sekali saat lonceng tampil
+    const timer = setInterval(() => { // polling tiap POLL_INTERVAL_MS (45 detik) supaya lencana ikut terbaru tanpa muat ulang halaman
       // Tab di latar belakang tidak perlu polling; refresh berjalan lagi saat tab terlihat dan lonceng dibuka.
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      void refresh();
-    }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [user?.id, refresh]);
+      void refresh(); // tab sedang terlihat: muat ulang
+    }, POLL_INTERVAL_MS); // interval antar muat ulang
+    return () => clearInterval(timer); // cleanup: hentikan timer saat komponen dilepas atau akun berganti
+  }, [user?.id, refresh]); // efek jalan ulang bila akun berganti
 
   // Dipanggil Sheet lewat onOpenChange (true saat dibuka, false saat ditutup via Esc/klik luar) dan oleh tombol lonceng. Memuat ulang hanya saat membuka.
   const handleOpen = (next: boolean) => {
-    setOpen(next);
-    if (next) void refresh();
+    setOpen(next); // buka atau tutup laci
+    if (next) void refresh(); // saat laci dibuka, muat ulang agar isinya terbaru
   };
 
   /**
@@ -178,14 +178,14 @@ export function InAppNotificationsBell() {
    * Kalau diubah: memindahkan setState ke sebelum await membuat lencana langsung nol walau server gagal (tampil terbaca padahal belum).
    */
   const handleMarkAllRead = async () => {
-    setLoading(true);
-    try {
-      await automationApi.markInAppNotificationsRead({ all: true });
-      setState((prev) => applyReadLocally(prev, { all: true }));
-    } catch {
+    setLoading(true); // kunci tombol selama proses
+    try { // try/catch/finally karena memanggil jaringan
+      await automationApi.markInAppNotificationsRead({ all: true }); // POST tandai semua notifikasi pengguna sebagai dibaca (all: true); backend memperbarui kolom read_at
+      setState((prev) => applyReadLocally(prev, { all: true })); // setelah server berhasil, perbarui salinan lokal: semua notifikasi dianggap dibaca dan lencana hilang
+    } catch { // galat diabaikan diam-diam: daftar tetap terlihat dan status di layar belum berubah
       // Abaikan diam-diam; user tetap dapat melihat daftar.
     } finally {
-      setLoading(false);
+      setLoading(false); // buka kunci tombol
     }
   };
 
@@ -200,14 +200,14 @@ export function InAppNotificationsBell() {
    * yang dikenal kompilator; keamanannya dijaga safeNotificationHref (hanya jalur internal).
    */
   const handleItemClick = async (item: InAppNotification) => {
-    if (!item.read_at) {
-      setState((prev) => applyReadLocally(prev, { ids: [item.id] }));
-      void automationApi.markInAppNotificationsRead({ ids: [item.id] }).catch(() => {});
+    if (!item.read_at) { // hanya notifikasi belum dibaca yang perlu ditandai
+      setState((prev) => applyReadLocally(prev, { ids: [item.id] })); // optimistic update: tandai satu notifikasi sebagai dibaca di layar
+      void automationApi.markInAppNotificationsRead({ ids: [item.id] }).catch(() => {}); // kirim tandai-dibaca ke backend tanpa menunggu; galat diabaikan (void membuang janji, catch kosong menelan galat)
     }
-    const target = safeNotificationHref(item.href);
-    setOpen(false);
-    if (target) {
-      navigate({ to: target as any });
+    const target = safeNotificationHref(item.href); // alamat tujuan hanya dipakai bila lolos pemeriksaan keamanan (cegah pengalihan ke situs luar)
+    setOpen(false); // tutup laci
+    if (target) { // bila ada tujuan yang aman
+      navigate({ to: target as any }); // pindah ke halaman tujuan; as any karena nama rute berupa teks dinamis yang tidak dikenal TypeScript
     }
   };
 
@@ -224,6 +224,7 @@ export function InAppNotificationsBell() {
   // Ekspresi `kondisi ? A : B` memilih satu dari dua tampilan (seperti `@if/@else`). `data-testid` hanya penanda untuk tes otomatis.
   return (
     <>
+      {/* Tombol lonceng: membuka laci notifikasi. aria-label memuat jumlah belum dibaca untuk pembaca layar. */}
       <button
         type="button"
         onClick={() => handleOpen(true)}
@@ -233,28 +234,40 @@ export function InAppNotificationsBell() {
         aria-expanded={open}
         className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[8%] bg-white/80 text-foreground hover:bg-black/[4%] transition"
       >
+        {/* Ikon lonceng. */}
         <Bell className="h-4 w-4" aria-hidden="true" />
+        {/* Lencana angka hanya tampil bila ada notifikasi belum dibaca. */}
         {badge && (
           <span
             data-testid="in-app-notifications-badge"
             className="absolute -right-1 -top-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold leading-none text-white"
           >
+            {/* Teks lencana (mis. 3 atau 9+). */}
             {badge}
           </span>
         )}
       </button>
 
+      {/* Laci notifikasi dari kanan (Sheet shadcn/ui, berbasis Radix Dialog: fokus terkunci, Esc menutup). */}
       <Sheet open={open} onOpenChange={handleOpen}>
+        {/* Isi laci dengan kolom yang bisa digulir. */}
         <SheetContent side="right" className="w-80 sm:w-96 max-w-[92%] overflow-y-auto bg-[#F4F1E8] p-5">
+          {/* Kepala laci: judul dan keterangan. */}
           <SheetHeader className="pr-8 text-left">
+            {/* Judul laci. */}
             <SheetTitle className="font-display font-extrabold">Notifikasi</SheetTitle>
+            {/* Keterangan laci untuk pembaca layar. */}
             <SheetDescription>Pembaruan status lamaran dan pengingat tindak lanjut.</SheetDescription>
           </SheetHeader>
 
+          {/* Baris ringkasan jumlah belum dibaca dan tombol Tandai semua. */}
           <div className="mt-4 flex items-center justify-between">
+            {/* Teks ringkasan. */}
             <span className="text-xs text-muted-foreground">
+              {/* Teks sesuai jumlah belum dibaca: ada atau semua sudah dibaca. */}
               {state.unreadCount > 0 ? `${state.unreadCount} belum dibaca` : "Semua sudah dibaca"}
             </span>
+            {/* Tombol tandai semua hanya tampil bila ada yang belum dibaca. */}
             {state.unreadCount > 0 && (
               <Button
                 type="button"
@@ -265,18 +278,24 @@ export function InAppNotificationsBell() {
                 data-testid="in-app-notifications-mark-all"
                 className="min-h-11 gap-1.5 text-xs"
               >
+                {/* Ikon centang ganda. */}
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                {/* Teks tombol. */}
                 Tandai semua dibaca
               </Button>
             )}
           </div>
 
+          {/* Daftar notifikasi. */}
           <div className="mt-3 space-y-2" data-testid="in-app-notifications-list">
+            {/* Cabang if/else: kosong atau berisi. */}
             {state.items.length === 0 ? (
               <div className="rounded-xl border border-black/[8%] bg-white/70 p-4 text-sm text-muted-foreground">
+                {/* Pesan saat belum ada notifikasi. */}
                 Belum ada notifikasi baru. Pembaruan status lamaran akan muncul di sini.
               </div>
             ) : (
+              // Satu tombol per notifikasi (map = perulangan); klik menandai dibaca dan membuka tujuan bila ada.
               state.items.map((item) => (
                 <button
                   key={item.id}
@@ -288,12 +307,16 @@ export function InAppNotificationsBell() {
                       : "border-primary/30 bg-white text-foreground shadow-xs hover:bg-primary/5"
                   }`}
                 >
+                  {/* Baris judul notifikasi dan titik penanda belum dibaca. */}
                   <div className="flex items-start justify-between gap-2">
+                    {/* Judul notifikasi. */}
                     <p className="text-sm font-semibold leading-snug">{item.title}</p>
+                    {/* Titik biru kecil hanya untuk notifikasi belum dibaca. */}
                     {!item.read_at && (
                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Belum dibaca" />
                     )}
                   </div>
+                  {/* Isi notifikasi; whitespace-pre-line menjaga baris baru dari isi pesan. */}
                   <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-muted-foreground">{item.body}</p>
                 </button>
               ))

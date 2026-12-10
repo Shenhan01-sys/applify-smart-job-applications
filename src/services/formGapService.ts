@@ -49,9 +49,9 @@ import { groupLogRowsByJob } from "@/lib/applicationAttempts";
 
 // Tipe gabungan hasil. `Record<string, X>` = kamus: kunci teks (id lowongan) ke nilai bertipe X.
 export type ApplyState = {
-  gaps: Record<string, FormGaps>;
-  attempts: Record<string, ApplyAttempt>;
-  agentFacts: Record<string, AgentLogFacts>;
+  gaps: Record<string, FormGaps>; // kekurangan isian formulir per lowongan
+  attempts: Record<string, ApplyAttempt>; // percobaan melamar terakhir per lowongan
+  agentFacts: Record<string, AgentLogFacts>; // fakta dari log agen per lowongan
   /** Baris log mentah per lowongan, untuk memisahkan percobaan per lamaran (lib/applicationAttempts.ts). */
   rowsByJob: Record<string, unknown[]>;
 };
@@ -69,12 +69,13 @@ export type ApplyState = {
  * pemanggil memutuskan apakah galat itu mengganggu layar.
  */
 export async function getApplyState(jobIds: string[]): Promise<ApplyState> {
-  const ids = [...new Set((jobIds ?? []).filter((id) => typeof id === "string" && id.length > 0))];
-  if (isMockMode() || ids.length === 0) return { gaps: {}, attempts: {}, agentFacts: {}, rowsByJob: {} };
+  const ids = [...new Set((jobIds ?? []).filter((id) => typeof id === "string" && id.length > 0))]; // daftar id unik dan sah: Set membuang duplikat, filter membuang nilai bukan teks atau kosong
+  if (isMockMode() || ids.length === 0) return { gaps: {}, attempts: {}, agentFacts: {}, rowsByJob: {} }; // mode demo atau tanpa id: kembalikan keadaan kosong
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login
+  if (!user) throw new Error("Not authenticated"); // tanpa login tidak boleh membaca
 
+  // Padanan SQL: SELECT job_id, status, created_at, details FROM application_logs WHERE user_id = :userId AND action = 'apply' AND job_id IN (:ids) ORDER BY created_at DESC LIMIT 500. Log percobaan melamar diolah di browser menjadi kekurangan isian, percobaan, dan fakta agen per lowongan.
   const { data, error } = await supabase
     .from("application_logs")
     .select("job_id,status,created_at,details")
@@ -83,13 +84,13 @@ export async function getApplyState(jobIds: string[]): Promise<ApplyState> {
     .in("job_id", ids)
     .order("created_at", { ascending: false })
     .limit(500);
-  if (error) throw error;
+  if (error) throw error; // bila ada galat, lempar
 
-  return { gaps: gapsByJob(data, ids), attempts: attemptsByJob(data, ids), agentFacts: agentFactsByJob(data, ids), rowsByJob: groupLogRowsByJob(data, ids) };
+  return { gaps: gapsByJob(data, ids), attempts: attemptsByJob(data, ids), agentFacts: agentFactsByJob(data, ids), rowsByJob: groupLogRowsByJob(data, ids) }; // olah baris log menjadi empat peta per lowongan
 }
 
 /** Hanya kekurangan isian per lowongan (kunci: jobs.id); lihat getApplyState. */
 // Pintasan: panggil getApplyState lalu ambil bagian `gaps` (kekurangan isian) saja.
 export async function getFormGaps(jobIds: string[]): Promise<Record<string, FormGaps>> {
-  return (await getApplyState(jobIds)).gaps;
+  return (await getApplyState(jobIds)).gaps; // ambil hanya bagian kekurangan isian
 }

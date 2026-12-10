@@ -61,22 +61,22 @@ import { Link } from "@tanstack/react-router";
 // - AGENT_EXPIRED_ACTION_LABEL, OPEN_JOB_PAGE_HINT, OPEN_JOB_PAGE_LABEL : teks tombol/petunjuk bersama.
 // - `type ...` : impor khusus tipe TypeScript (AgentApplyRow = bentuk satu baris data, AgentApplyTone = nada status, SentVia = jalur terkirim).
 import {
-  AGENT_EXPIRED_ACTION_LABEL,
-  loginTabInstruction,
-  OPEN_JOB_PAGE_HINT,
-  OPEN_JOB_PAGE_LABEL,
-  awaitingLoginState,
-  describeAgentApply,
-  describeExpiredApproval,
-  describeHandoffReason,
-  describeLoadingAgent,
-  describeSentApproval,
-  describeUnreadAgent,
-  isAgentApplyActive,
-  resolveLoginTabUrl,
-  type AgentApplyRow,
-  type AgentApplyTone,
-  type SentVia,
+  AGENT_EXPIRED_ACTION_LABEL, // label tombol "ajukan lagi" untuk persetujuan kedaluwarsa
+  loginTabInstruction, // kalimat petunjuk masuk (login) di tab lowongan
+  OPEN_JOB_PAGE_HINT, // petunjuk membuka halaman lowongan
+  OPEN_JOB_PAGE_LABEL, // label tautan membuka halaman lowongan
+  awaitingLoginState, // menilai apakah agen menunggu pengguna masuk (login)
+  describeAgentApply, // mengubah baris agen menjadi tampilan { label, tone, hint, waitReason }
+  describeExpiredApproval, // tampilan untuk persetujuan kedaluwarsa
+  describeHandoffReason, // alasan agen mengalihkan pekerjaan ke ekstensi
+  describeLoadingAgent, // tampilan saat status agen sedang dimuat
+  describeSentApproval, // tampilan bila lamaran sudah terkirim lewat jalur tertentu
+  describeUnreadAgent, // tampilan bila status agen tidak terbaca
+  isAgentApplyActive, // apakah tugas agen masih berjalan
+  resolveLoginTabUrl, // menentukan alamat tab untuk masuk
+  type AgentApplyRow, // tipe baris status agen
+  type AgentApplyTone, // tipe nada tampilan (waiting, working, ready, sent, unverified, manual, failed, none)
+  type SentVia, // tipe jalur kirim
 } from "@/lib/agentApplyStatus";
 // src/lib/agentEvidence.ts: pembersih/pemformat bukti dari log agen. describeAutoConsents = ringkasan persetujuan data pribadi yang dicentang
 // otomatis; describeDocumentsAttached = kalimat jenis berkas yang terlampir; hasAgentEvidence = apakah ada tangkapan layar atau isian untuk ditampilkan.
@@ -110,14 +110,14 @@ import type { NotQueuedRoute } from "@/lib/approveOutcome";
  * Kalau diubah: hanya mengubah warna lencana; tidak mengubah teks atau logika status.
  */
 const TONE: Record<AgentApplyTone, string> = {
-  waiting: "bg-amber-100 text-amber-900 border-amber-300",
-  working: "bg-blue-100 text-blue-900 border-blue-300",
-  ready: "bg-green-100 text-green-900 border-green-300",
-  sent: "bg-green-100 text-green-900 border-green-300",
-  unverified: "bg-amber-100 text-amber-900 border-amber-300",
-  manual: "bg-amber-100 text-amber-900 border-amber-300",
-  failed: "bg-red-100 text-red-900 border-red-300",
-  none: "bg-gray-100 text-gray-800 border-gray-300",
+  waiting: "bg-amber-100 text-amber-900 border-amber-300", // nada menunggu: kuning
+  working: "bg-blue-100 text-blue-900 border-blue-300", // nada bekerja: biru
+  ready: "bg-green-100 text-green-900 border-green-300", // nada siap: hijau
+  sent: "bg-green-100 text-green-900 border-green-300", // nada terkirim: hijau
+  unverified: "bg-amber-100 text-amber-900 border-amber-300", // nada belum terverifikasi: kuning
+  manual: "bg-amber-100 text-amber-900 border-amber-300", // nada manual: kuning
+  failed: "bg-red-100 text-red-900 border-red-300", // nada gagal: merah
+  none: "bg-gray-100 text-gray-800 border-gray-300", // nada tanpa status: abu
 };
 
 /**
@@ -129,11 +129,11 @@ const TONE: Record<AgentApplyTone, string> = {
  * `aria-hidden="true"` menyembunyikan ikon dari pembaca layar karena teks label di sebelahnya sudah menjelaskan.
  */
 function ToneIcon({ tone }: { tone: AgentApplyTone }) {
-  if (tone === "working") return <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />;
-  if (tone === "ready" || tone === "sent") return <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />;
-  if (tone === "failed") return <XCircle className="h-3.5 w-3.5" aria-hidden="true" />;
-  if (tone === "manual" || tone === "unverified") return <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />;
-  return <Clock className="h-3.5 w-3.5" aria-hidden="true" />;
+  if (tone === "working") return <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />; // bekerja: ikon spinner berputar
+  if (tone === "ready" || tone === "sent") return <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />; // siap atau terkirim: ikon centang
+  if (tone === "failed") return <XCircle className="h-3.5 w-3.5" aria-hidden="true" />; // gagal: ikon silang
+  if (tone === "manual" || tone === "unverified") return <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />; // manual atau belum terverifikasi: ikon peringatan
+  return <Clock className="h-3.5 w-3.5" aria-hidden="true" />; // sisanya: ikon jam
 }
 
 /**
@@ -167,21 +167,21 @@ function ToneIcon({ tone }: { tone: AgentApplyTone }) {
  * percobaan punya bukti (tangkapan layar atau daftar isian), blok "Bukti dari agen" ikut tampil.
  */
 export default function AgentApplyStatus({
-  row,
-  jobUrl,
-  notQueued = null,
-  expired = false,
-  sentVia = null,
-  agentKnown = true,
-  agentLoading = false,
-  onExtensionReconnected,
+  row, // baris status agen terbaru (null = belum ada)
+  jobUrl, // alamat lowongan
+  notQueued = null, // rute bila lowongan tidak diantre ke agen
+  expired = false, // true bila persetujuan sudah kedaluwarsa
+  sentVia = null, // jalur yang dipakai bila lamaran sudah terkirim
+  agentKnown = true, // true bila status agen berhasil dibaca
+  agentLoading = false, // true bila status agen sedang dimuat
+  onExtensionReconnected, // callback sesudah ekstensi tersambung ulang
 }: {
   row: AgentApplyRow | null | undefined;
   /** false = status agen belum terbaca (kueri antrean gagal): tanpa baris, kartu tidak boleh berkata "Agen belum dijalankan". */
   agentKnown?: boolean;
   /** true = bacaan status agen pertama masih berjalan (UAT-055): "Memuat status agen...", bukan "belum terbaca". */
   agentLoading?: boolean;
-  jobUrl?: string | null;
+  jobUrl?: string | null; // alamat lowongan opsional
   /** Masa berlaku persetujuan habis dan agen tidak bekerja lagi: tanpa langkah lanjutan, hanya penjelasan dan tautan ajukan lagi. */
   expired?: boolean;
   /** Persetujuan ini sengaja tidak diantre (LinkedIn, email langsung). Tanpa percobaan agen, kartu ini diganti penjelasan jalurnya. */
@@ -246,17 +246,25 @@ export default function AgentApplyStatus({
   // `data-testid` = penanda untuk tes otomatis (Playwright), tidak berpengaruh ke tampilan.
   return (
     <div className="mt-3 rounded-xl border-2 border-black/[8%] bg-white px-3 py-2.5" aria-live="polite">
+      {/* Baris judul dan lencana status. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Judul "Agen pengisi formulir". */}
         <span className="inline-flex items-center gap-2 text-xs font-semibold">
+          {/* Ikon robot dan teks judul. */}
           <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Agen pengisi formulir
         </span>
+        {/* Lencana status: warna dari TONE menurut nada. */}
         <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${TONE[view.tone]}`}>
+          {/* Ikon sesuai nada dan label status. */}
           <ToneIcon tone={view.tone} /> {view.label}
         </span>
       </div>
+      {/* Petunjuk khusus saat menunggu ekstensi, hanya bila ada alasan tunggu. */}
       {showHint && view.waitReason && (
         <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+          {/* Teks petunjuk; data-wait-reason dipakai tes. */}
           <p data-testid="extension-wait-hint" data-wait-reason={view.waitReason}>
+            {/* Isi petunjuk. */}
             {view.hint}
           </p>
           {/* STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM */}
@@ -270,21 +278,28 @@ export default function AgentApplyStatus({
           )}
         </div>
       )}
+      {/* Catatan sukses setelah ekstensi tersambung ulang dan agen belum mulai. */}
       {reconnected && row?.status === "pending" && !view.waitReason && (
         <p role="status" data-testid="extension-reconnect-done" className="mt-2 rounded-lg border-2 border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-900">
+          {/* Teks catatan. */}
           {EXTENSION_RECONNECTED_TEXT}
         </p>
       )}
+      {/* Petunjuk biasa bila tidak ada alasan tunggu khusus. */}
       {showHint && !view.waitReason && <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed">{view.hint}</p>}
       {handoff && (
         <div data-testid="handoff-questions" data-handoff-reason={handoff.handoff_reason ?? ""} className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+          {/* Judul kotak pengalihan ke ekstensi. */}
           <p className="font-semibold">Agen berhenti sebelum kirim dan mengalihkannya ke Ekstensi Browser</p>
+          {/* Alasan pengalihan dan daftar pertanyaan. */}
           <p className="mt-0.5">
             Alasannya: {describeHandoffReason(handoff.handoff_reason)}.
             {handoff.labels.length > 0 ? " Pertanyaan yang belum terjawab:" : " Ekstensi akan menunjukkan isian yang perlu kamu lengkapi."}
           </p>
+          {/* Daftar pertanyaan belum terjawab, hanya bila ada. */}
           {handoff.labels.length > 0 && (
             <ol className="mt-1 list-decimal space-y-0.5 break-words pl-5">
+              {/* Satu butir per pertanyaan; key memakai indeks. */}
               {handoff.labels.map((label, i) => (
                 <li key={i}>{label}</li>
               ))}
@@ -292,24 +307,33 @@ export default function AgentApplyStatus({
           )}
         </div>
       )}
+      {/* Tautan "ajukan lagi" untuk persetujuan kedaluwarsa. */}
       {expired && (
         <p className="mt-2">
+          {/* Tautan ke halaman Lowongan. */}
           <Link
             to="/jobs"
             data-testid="expired-reapply"
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A5BE0] transition-colors hover:bg-[#0A5BE0]/5"
           >
+            {/* Teks tautan. */}
             {AGENT_EXPIRED_ACTION_LABEL}
           </Link>
         </p>
       )}
+      {/* Panduan langkah berikutnya, hanya bila ada. */}
       {nextSteps && <AgentNextSteps items={nextSteps} jobUrl={jobUrl} />}
+      {/* Panduan masuk di tab lowongan, hanya bila agen menunggu login. */}
       {loginWaiting && (
         <div className="mt-2 rounded-lg border-2 border-amber-200 bg-amber-50 px-3 py-2" data-testid="login-tab-guide">
+          {/* Instruksi masuk sesuai jenis pengalihan. */}
           <p className="text-xs leading-relaxed text-amber-900">{loginTabInstruction(row?.handoff_kind)}</p>
+          {/* Tautan buka lowongan, hanya bila alamatnya sah. */}
           {openLoginUrl && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-900">
+              {/* Petunjuk membuka halaman lowongan. */}
               <span>{OPEN_JOB_PAGE_HINT}</span>
+              {/* Tautan ke tab lowongan: target _blank membuka tab baru; rel noopener noreferrer mencegah tab itu mengakses halaman ini. */}
               <a
                 href={openLoginUrl}
                 target="_blank"
@@ -317,29 +341,38 @@ export default function AgentApplyStatus({
                 data-testid="open-login-tab"
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100 transition-colors"
               >
+                {/* Teks tautan dan ikon. */}
                 {OPEN_JOB_PAGE_LABEL} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </p>
           )}
         </div>
       )}
+      {/* Daftar dokumen yang dilampirkan ekstensi, hanya bila ada. */}
       {documents && (
         <p data-testid="agent-documents" className="mt-1.5 text-xs text-muted-foreground leading-relaxed">
+          {/* Teks dokumen. */}
           {documents}
         </p>
       )}
+      {/* Persetujuan otomatis yang dicentang ekstensi, hanya bila ada. */}
       {autoConsent && (
         <div data-testid="agent-auto-consent" className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+          {/* Judul ringkasan. */}
           <p className="font-medium">{autoConsent.headline}</p>
+          {/* Daftar persetujuan. */}
           <ul className="mt-0.5 space-y-0.5">
+            {/* Satu butir per persetujuan. */}
             {autoConsent.labels.map((label, i) => (
               <li key={i} className="break-words">
+                {/* Teks persetujuan. */}
                 {label}
               </li>
             ))}
           </ul>
         </div>
       )}
+      {/* Bukti kerja agen (tangkapan layar dan isian), hanya bila ada. */}
       {row && !sentOverride && hasAgentEvidence(row) && (
         <AgentEvidence screenshots={row.screenshots} filledFields={row.filled_fields} loggedAt={row.logged_at} />
       )}

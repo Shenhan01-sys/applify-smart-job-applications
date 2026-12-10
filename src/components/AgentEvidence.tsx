@@ -59,11 +59,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 // - formatAttemptTime           : mengubah ISO time menjadi teks waktu yang terbaca.
 // - `type AgentFilledField`, `type AgentScreenshots` : tipe TypeScript (hilang saat dikompilasi).
 import {
-  SCREENSHOT_LOAD_FAILED_TEXT,
-  fieldValueText,
-  formatAttemptTime,
-  type AgentFilledField,
-  type AgentScreenshots,
+  SCREENSHOT_LOAD_FAILED_TEXT, // pesan bila tangkapan layar gagal dimuat
+  fieldValueText, // mengubah satu isian agen menjadi teks tampil
+  formatAttemptTime, // memformat waktu percobaan agen
+  type AgentFilledField, // tipe satu isian yang diisi agen
+  type AgentScreenshots, // tipe rujukan tangkapan layar (filled dan after)
 } from "@/lib/agentEvidence";
 // Membuat tautan bertanda tangan (signed URL, sementara) ke gambar di bucket privat. Mengembalikan {url, fallback} atau {error}; tidak pernah melempar galat.
 import { signAgentScreenshot } from "@/services/agentScreenshotService";
@@ -77,16 +77,16 @@ type ShotKind = "filled" | "after";
 // Tiga kamus Record<ShotKind, string> berikut memetakan jenis gambar ke teks: label tombol (SHOT_BUTTON), judul dialog (SHOT_TITLE), dan teks alternatif gambar
 // untuk pembaca layar (SHOT_ALT). `Record<ShotKind, string>` mewajibkan kedua kunci ada; menambah jenis ketiga di ShotKind memaksa ketiganya diperbarui.
 const SHOT_BUTTON: Record<ShotKind, string> = {
-  filled: "Lihat formulir yang diisi agen",
-  after: "Lihat halaman setelah kirim",
+  filled: "Lihat formulir yang diisi agen", // teks tombol untuk tangkapan layar formulir terisi
+  after: "Lihat halaman setelah kirim", // teks tombol untuk tangkapan layar setelah kirim
 };
 const SHOT_TITLE: Record<ShotKind, string> = {
-  filled: "Formulir yang diisi agen",
-  after: "Halaman setelah kirim",
+  filled: "Formulir yang diisi agen", // judul dialog formulir terisi
+  after: "Halaman setelah kirim", // judul dialog setelah kirim
 };
 const SHOT_ALT: Record<ShotKind, string> = {
-  filled: "Tangkapan layar formulir lowongan yang diisi agen",
-  after: "Tangkapan layar halaman lowongan setelah agen menekan kirim",
+  filled: "Tangkapan layar formulir lowongan yang diisi agen", // teks alternatif gambar formulir terisi (untuk pembaca layar)
+  after: "Tangkapan layar halaman lowongan setelah agen menekan kirim", // teks alternatif gambar setelah kirim
 };
 
 /**
@@ -144,19 +144,19 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
   const time = formatAttemptTime(loggedAt);
   // Tiap `useState<T>(awal)` mengembalikan [nilai, setter]; `<T>` = tipe nilai (generics). busy: jenis gambar yang sedang diproses atau null.
   const [busy, setBusy] = useState<ShotKind | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""); // pesan galat saat membuka tangkapan layar
   // Gambar yang sedang dibuka di dialog: objek {kind, url} atau null. Dialog terbuka bila bukan null.
   const [viewer, setViewer] = useState<{ kind: ShotKind; url: string } | null>(null);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false); // true bila gambar gagal dimuat di browser
   // useRef(true) = kotak {current: true} yang bertahan antar render. Diubah ke false oleh pembersih efek di bawah saat komponen dicopot (unmount).
   const alive = useRef(true);
   // Dependensi `[]` = jalan sekali saat komponen terpasang: tandai hidup; fungsi yang di-return jalan saat komponen dicopot dan menandai tidak hidup lagi.
   useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
+    alive.current = true; // tandai komponen masih terpasang
+    return () => { // cleanup: dijalankan saat komponen dilepas
+      alive.current = false; // tandai sudah dilepas supaya hasil async tidak mengubah state
     };
-  }, []);
+  }, []); // dependency [] = pasang sekali saja
 
   // Tanpa bukti sama sekali: tidak menggambar apa-apa. Posisinya sesudah semua hook (aturan hook), sehingga jumlah hook tiap render tetap sama.
   if (shots.length === 0 && fields.length === 0) return null;
@@ -170,20 +170,21 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
    * (5) bila hasilnya mengandung "error" -> simpan pesan; (6) selain itu reset imageFailed dan simpan {kind, url} di `viewer` sehingga dialog terbuka.
    * `"error" in res` = pengecekan `in` yang juga menyempitkan tipe (type narrowing): hasil bertipe {url,fallback} | {error}, sesudah cek berarti kita tahu bentuknya.
    */
+  // KONSEP: tangkapan layar disimpan di bucket privat; browser tidak bisa membukanya langsung. Fungsi ini meminta URL bertanda tangan sementara (signAgentScreenshot, src/services/agentScreenshotService.ts) lalu menampilkannya di dialog. Flag alive mencegah setState bila komponen sudah dilepas saat permintaan masih berjalan. Kalau diubah: tanpa pengecekan alive muncul peringatan React atau galat saat komponen sudah hilang.
   const open = async (kind: ShotKind) => {
-    const ref = screenshots?.[kind];
-    if (!ref || busy) return;
-    setBusy(kind);
-    setError("");
-    const res = await signAgentScreenshot(ref);
-    if (!alive.current) return;
-    setBusy(null);
-    if ("error" in res) {
-      setError(res.error);
-      return;
+    const ref = screenshots?.[kind]; // rujukan tangkapan layar jenis ini (filled atau after)
+    if (!ref || busy) return; // tidak ada rujukan atau sedang membuka yang lain: berhenti
+    setBusy(kind); // tandai tombol ini sibuk
+    setError(""); // hapus galat lama
+    const res = await signAgentScreenshot(ref); // minta URL bertanda tangan; await menunggu storage
+    if (!alive.current) return; // komponen sudah dilepas: abaikan hasil
+    setBusy(null); // lepas penanda sibuk
+    if ("error" in res) { // hasil berupa galat
+      setError(res.error); // tampilkan pesan galat
+      return; // berhenti
     }
-    setImageFailed(false);
-    setViewer({ kind, url: res.url });
+    setImageFailed(false); // reset penanda gambar gagal
+    setViewer({ kind, url: res.url }); // buka dialog dengan URL sementara
   };
 
   // Peta JSX, di dalam <div data-testid="agent-evidence">:
@@ -198,14 +199,18 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
   // `&quot;` pada teks = entitas HTML untuk tanda petik ganda; alasan pastinya tidak tercatat di kode, kemungkinan untuk menuruti aturan lint yang melarang tanda petik mentah di teks JSX.
   return (
     <div className="mt-3 space-y-2.5" data-testid="agent-evidence">
+      {/* Judul bagian bukti; berbeda untuk percobaan lama (stale). */}
       <p className="text-xs font-semibold">{stale ? "Catatan percobaan lama" : "Bukti dari agen"}</p>
+      {/* Waktu percobaan agen, hanya bila ada. */}
       {time && <p className="text-xs text-muted-foreground">Percobaan agen: {time}</p>}
+      {/* Tulisan di halaman konfirmasi portal, hanya bila ada. */}
       {confirmationPhrase && (
         <p className="text-xs text-muted-foreground">Tulisan di halaman konfirmasi: &quot;{confirmationPhrase}&quot;</p>
       )}
 
       {shots.length > 0 && (
         <div className="flex flex-wrap gap-2">
+          {/* Satu tombol per tangkapan layar yang tersedia. */}
           {shots.map((kind) => (
             <button
               key={kind}
@@ -214,27 +219,38 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
               disabled={busy !== null}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-[#16150F]/15 bg-white px-3 text-xs font-semibold hover:border-[#0A5BE0] hover:text-[#0A5BE0] transition disabled:opacity-60"
             >
+              {/* Ikon spinner saat membuka, selain itu ikon gambar. */}
               {busy === kind ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImageIcon className="h-4 w-4" aria-hidden="true" />}
+              {/* Teks tombol sesuai jenis tangkapan layar. */}
               {SHOT_BUTTON[kind]}
             </button>
           ))}
         </div>
       )}
+      {/* Pesan galat membuka tangkapan layar, hanya bila ada. */}
       {error && (
         <p role="alert" className="rounded-lg border-2 border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          {/* Isi galat. */}
           {error}
         </p>
       )}
 
+      {/* Daftar isian yang diisi agen, bisa dilipat (details), hanya bila ada. */}
       {fields.length > 0 && (
         <details className="group rounded-lg border-2 border-[#16150F]/10 bg-white">
+          {/* Judul lipatan (summary) dengan jumlah isian. */}
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-xs font-semibold">
+            {/* Teks judul sesuai percobaan baru atau lama. */}
             {stale ? "Isian percobaan lama" : "Isian yang diisi agen"} ({fields.length})
+            {/* Panah yang berputar saat terbuka. */}
             <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden="true" />
           </summary>
+          {/* Daftar isian. */}
           <ul className="divide-y divide-[#16150F]/10 border-t-2 border-[#16150F]/10">
+            {/* Satu butir per isian; key memakai indeks. */}
             {fields.map((f, i) => (
               <li key={i} className="px-3 py-2 text-xs">
+                {/* Nama kolom formulir. */}
                 <span className="block break-words font-medium">{f.label}</span>
                 {/* STATUS BL-026: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/agentEvidence.test.ts) | E2E BELUM */}
                 <span className="block whitespace-pre-line break-words text-muted-foreground">{fieldValueText(f)}</span>
@@ -244,18 +260,27 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
         </details>
       )}
 
+      {/* Dialog penampil gambar; terbuka bila viewer terisi. */}
       <Dialog open={!!viewer} onOpenChange={(o) => { if (!o) setViewer(null); }}>
+        {/* Isi dialog. */}
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          {/* Isi hanya bila ada gambar yang dipilih. */}
           {viewer && (
             <>
+              {/* Kepala dialog. */}
               <DialogHeader>
+                {/* Judul sesuai jenis tangkapan layar. */}
                 <DialogTitle>{SHOT_TITLE[viewer.kind]}</DialogTitle>
+                {/* Penjelasan: tautan berlaku satu jam. */}
                 <DialogDescription>
+                  {/* Waktu percobaan dan keterangan masa berlaku. */}
                   {time ? `Percobaan agen: ${time}. ` : ""}Tautan gambar berlaku satu jam; buka lagi bila perlu.
                 </DialogDescription>
               </DialogHeader>
+              {/* Bila gambar gagal dimuat tampil pesan; selain itu gambar tangkapan layar (img dengan alamat URL sementara; onError menandai gagal dimuat). */}
               {imageFailed ? (
                 <p role="alert" className="rounded-lg border-2 border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {/* Isi pesan gagal. */}
                   {SCREENSHOT_LOAD_FAILED_TEXT}
                 </p>
               ) : (
@@ -266,12 +291,14 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
                   className="w-full rounded-lg border-2 border-[#16150F]/10 object-contain"
                 />
               )}
+              {/* Tautan buka gambar di tab baru. */}
               <a
                 href={viewer.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#0A5BE0] underline underline-offset-4"
               >
+                {/* Ikon dan teks tautan. */}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" /> Buka di tab baru
               </a>
             </>

@@ -66,15 +66,23 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
   // butir mana yang sama saat daftar berubah.
   return (
     <div data-testid="agent-next-steps" className="mt-2 rounded-lg border-2 border-blue-100 bg-blue-50/60 px-3 py-2.5">
+      {/* Judul panduan dengan ikon daftar. */}
       <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-950">
+        {/* Ikon dan judul. */}
         <ListChecks className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {NEXT_STEPS_TITLE}
       </p>
+      {/* Daftar langkah bernomor. */}
       <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-blue-950 marker:font-semibold">
+        {/* Satu butir per langkah. */}
         {items.map((item) => (
           <li key={item.key}>
+            {/* Kalimat pembuka langkah. */}
             {item.lead}
+            {/* Kata tebal di tengah kalimat, bila ada. */}
             {item.label && <> <strong className="font-semibold">{item.label}</strong></>}
+            {/* Ekor kalimat, bila ada. */}
             {item.tail && <> {item.tail}</>}
+            {/* Tautan buka tab lowongan, hanya bila langkah memintanya dan alamatnya sah. */}
             {item.openTab && openUrl && (
               <a
                 href={openUrl}
@@ -83,6 +91,7 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
                 data-testid="open-job-tab"
                 className="mt-1.5 flex min-h-9 w-fit items-center gap-1.5 rounded-lg border-2 border-blue-200 bg-white px-3 py-1.5 font-semibold text-blue-950 transition-colors hover:bg-blue-100"
               >
+                {/* Teks tautan dan ikon tautan luar. */}
                 {OPEN_JOB_PAGE_LABEL} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}

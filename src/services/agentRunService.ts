@@ -41,14 +41,15 @@ import type { AgentRunRow } from "@/lib/agentRunCard";
 // `data[0] as AgentRunRow` = pemaksaan tipe: bentuk kolom dipercaya sesuai tipe. Kalau diubah: menghapus .order membuat baris yang diambil tak tentu.
 /** Jalan agen terbaru untuk persetujuan ini (RLS: hanya baris milik pengguna). null bila belum ada atau tabel belum ada. */
 export async function loadLatestAgentRun(approvalId: string): Promise<AgentRunRow | null> {
+  // Padanan SQL: SELECT id, status, outcome, reason, summary, ask_kind, ask_message, user_replied_at, input_tokens, output_tokens, token_budget, updated_at FROM extension_agent_runs WHERE approval_id = :approvalId ORDER BY created_at DESC LIMIT 1. Memakai .limit(1) lalu data[0] supaya nol baris menghasilkan null. Kalau diubah: tanpa .order() baris yang terambil bisa bukan run terbaru.
   const { data, error } = await supabase
     .from("extension_agent_runs")
     .select("id, status, outcome, reason, summary, ask_kind, ask_message, user_replied_at, input_tokens, output_tokens, token_budget, updated_at")
     .eq("approval_id", approvalId)
     .order("created_at", { ascending: false })
     .limit(1);
-  if (error || !Array.isArray(data) || data.length === 0) return null;
-  return data[0] as AgentRunRow;
+  if (error || !Array.isArray(data) || data.length === 0) return null; // galat, bukan array, atau kosong: tidak ada run
+  return data[0] as AgentRunRow; // kembalikan run terbaru
 }
 
 /**
@@ -56,5 +57,5 @@ export async function loadLatestAgentRun(approvalId: string): Promise<AgentRunRo
  * Nilai kembali: Promise dari automationApi.replyAgentRun (galat HTTP dilempar ke pemanggil, ditangani AgentRunCard.submit).
  */
 export function replyAgentRun(runId: string, reply?: string) {
-  return automationApi.replyAgentRun(runId, reply);
+  return automationApi.replyAgentRun(runId, reply); // teruskan balasan pengguna ke backend (automationApi.replyAgentRun)
 }

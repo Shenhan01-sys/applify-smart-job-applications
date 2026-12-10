@@ -62,20 +62,20 @@ import { describeApiError } from "@/lib/apiErrors";
 // tempel token), EXTENSION_TOKEN_TTL_SECONDS (8 jam dalam detik), copyToClipboard (menyalin teks dengan aman) dan describeTokenExpiry
 // (kalimat "berlaku sampai ..." dari waktu habis).
 import {
-  EXTENSION_COPY_FAILED_TEXT,
-  EXTENSION_DOWNLOAD_FILENAME,
-  EXTENSION_DOWNLOAD_HREF,
-  EXTENSION_DOWNLOAD_LABEL,
-  EXTENSION_DOWNLOAD_VERSION,
-  EXTENSION_GUIDE_HREF,
-  EXTENSION_GUIDE_LINK_LABEL,
-  EXTENSION_INSTALL_STEPS,
-  EXTENSION_ZIP_STEPS,
-  EXTENSION_ZIP_TROUBLE,
-  EXTENSION_TOKEN_PASTE_WARNING,
-  EXTENSION_TOKEN_TTL_SECONDS,
-  copyToClipboard,
-  describeTokenExpiry,
+  EXTENSION_COPY_FAILED_TEXT, // teks kalimat yang ditampilkan bila menyalin otomatis gagal (clipboard ditolak)
+  EXTENSION_DOWNLOAD_FILENAME, // nama berkas untuk atribut download pada tautan zip (string biasa, bukan berkas sungguhan)
+  EXTENSION_DOWNLOAD_HREF, // alamat berkas zip ekstensi di folder public/downloads (disajikan statis oleh hosting, bukan oleh backend)
+  EXTENSION_DOWNLOAD_LABEL, // label tombol unduh: "Unduh ekstensi (zip)"
+  EXTENSION_DOWNLOAD_VERSION, // nomor versi uji yang ditampilkan di samping tombol unduh ("Versi uji 0.x.y")
+  EXTENSION_GUIDE_HREF, // tujuan tautan panduan: halaman /bantuan bagian ekstensi
+  EXTENSION_GUIDE_LINK_LABEL, // tulisan tautan panduan pasang ekstensi
+  EXTENSION_INSTALL_STEPS, // tiga langkah pasang (array string); dipetakan jadi <li> di daftar bernomor
+  EXTENSION_ZIP_STEPS, // langkah pasang dari berkas zip (Load unpacked di halaman ekstensi browser)
+  EXTENSION_ZIP_TROUBLE, // teks bantuan bila browser menolak memuat folder ekstensi
+  EXTENSION_TOKEN_PASTE_WARNING, // peringatan agar token tidak ditempel di sembarang tempat
+  EXTENSION_TOKEN_TTL_SECONDS, // umur token dalam detik (8 jam = 28800); dipakai saat meminta token ke backend
+  copyToClipboard, // fungsi penyalin teks ke clipboard; mengembalikan true/false, tidak melempar galat
+  describeTokenExpiry, // fungsi pengubah waktu habis token (ISO 8601) menjadi kalimat biasa
 } from "@/lib/extensionConnect";
 // Penyimpan metadata waktu habis token di localStorage (kunci milik aplikasi): hanya WAKTU, bukan token. read... mengembalikan ms atau null.
 import { readStoredExtensionTokenExpiry, rememberExtensionTokenExpiry } from "@/lib/extensionWaitReason";
@@ -85,13 +85,13 @@ import { readStoredExtensionTokenExpiry, rememberExtensionTokenExpiry } from "@/
 //  - browserLinkDeps(...)   : menyusun dependensi nyata (window, localStorage, pembuat token) untuk connectExtension.
 //  - EXTENSION_*_TEXT       : teks status (terhubung, tidak terjangkau, ditolak, catatan pembaruan otomatis).
 import {
-  EXTENSION_AUTO_RENEW_NOTE,
-  EXTENSION_CONNECTED_TEXT,
-  EXTENSION_NOT_REACHED_TEXT,
-  EXTENSION_REJECTED_TEXT,
-  browserLinkDeps,
-  connectExtension,
-  pingExtension,
+  EXTENSION_AUTO_RENEW_NOTE, // catatan: sambungan diperbarui otomatis selama Applify terbuka
+  EXTENSION_CONNECTED_TEXT, // kalimat status "Ekstensi tersambung."
+  EXTENSION_NOT_REACHED_TEXT, // kalimat bila ekstensi tidak menjawab (bukan Chrome/Edge laptop, belum terpasang, atau tab belum dimuat ulang)
+  EXTENSION_REJECTED_TEXT, // kalimat bila ekstensi menolak token yang dititipkan
+  browserLinkDeps, // penyusun dependensi nyata (window, penyimpanan, pembuat token) untuk connectExtension
+  connectExtension, // fungsi utama: buat token, titipkan ke ekstensi lewat jembatan, kembalikan status
+  pingExtension, // fungsi tanya-ada-tidaknya ekstensi tanpa mengirim token
 } from "@/lib/extensionLink";
 // lucide-react = pustaka ikon SVG; tiap ikon adalah komponen (Check/Copy = salin, Download = unduh zip, KeyRound = kunci,
 // Loader2 = spinner, ShieldAlert = galat).
@@ -102,9 +102,9 @@ import { Check, Copy, Download, KeyRound, Loader2, ShieldAlert } from "lucide-re
  * dicek saat build. token = string token; expiresAt = waktu habis (ISO 8601); scope = cakupan izin ("extension:apply").
  */
 interface ExtensionTokenState {
-  token: string;
-  expiresAt: string;
-  scope: string;
+  token: string; // string token lengkap; hanya hidup di state, tidak pernah ditulis ke localStorage
+  expiresAt: string; // waktu habis token, format ISO 8601, dipakai describeTokenExpiry
+  scope: string; // cakupan izin; di sini hanya label tampilan (cakupan sebenarnya ditentukan server)
 }
 
 /**
@@ -114,7 +114,7 @@ interface ExtensionTokenState {
  * Kalau diubah: mengganti angka 24 mengubah kapan penyamaran berlaku; fungsi ini tidak memengaruhi keamanan token yang tersimpan.
  */
 const maskToken = (token: string) =>
-  token.length > 24 ? `${token.slice(0, 16)}...${token.slice(-8)}` : token;
+  token.length > 24 ? `${token.slice(0, 16)}...${token.slice(-8)}` : token; // ternary: token panjang disamarkan, token pendek apa adanya; hanya untuk tampilan, bukan keamanan
 
 /**
  * Komponen kartu (named export; di settings.tsx diimpor dengan kurung kurawal `{ ExtensionConnectCard }`, berbeda dengan
@@ -167,18 +167,18 @@ export function ExtensionConnectCard() {
    */
   // Ekstensi yang sudah tersambung ditandai begitu halaman dibuka (ping tanpa token), supaya pengguna tidak menekan tombol percuma.
   useEffect(() => {
-    if (import.meta.env.VITE_MOCK_MODE === "true") return;
+    if (import.meta.env.VITE_MOCK_MODE === "true") return; // mode contoh (mock): tidak ada ekstensi sungguhan, jadi keluar tanpa ping
     // Penanda "komponen masih terpasang". Cleanup di bawah mengubahnya jadi false agar jawaban ping yang terlambat tidak memanggil setLinked pada komponen mati.
     let alive = true;
-    void pingExtension().then((p) => {
+    void pingExtension().then((p) => { // kirim ping lewat window.postMessage; hasilnya { present, connected, version }
       // expiresAt = waktu habis token (ms) dari localStorage, atau null. Null diterima (artinya tidak diketahui, bukan "sudah habis").
       // Token yang tersimpan di ekstensi dan sudah habis menurut waktu habis di browser ini tidak ditandai tersambung.
       const expiresAt = readStoredExtensionTokenExpiry();
       // Kondisi gabungan dengan &&: komponen hidup, ekstensi ada (present), ekstensi punya token (connected), dan token belum habis menurut waktu di browser ini.
       if (alive && p.present && p.connected && (expiresAt === null || expiresAt > Date.now())) setLinked(true);
     });
-    return () => {
-      alive = false;
+    return () => { // fungsi pembersih: React memanggilnya saat komponen dilepas dari layar
+      alive = false; // penanda mati, supaya jawaban ping yang terlambat tidak memanggil setLinked pada komponen yang sudah dilepas
     };
   }, []);
 
@@ -200,35 +200,35 @@ export function ExtensionConnectCard() {
   // STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM
   // Tombol Hubungkan: buat token lalu titipkan ke ekstensi lewat jembatan. Salin tempel hanya bila ekstensi tidak menjawab.
   const handleGenerate = async () => {
-    setLoading(true);
-    setError("");
-    setNotice("");
-    setCopiedToken(false);
-    setCopyFailed(false);
-    setManualReason(null);
-    setIssued(null);
-    setLinked(false);
+    setLoading(true); // tombol dinonaktifkan dan spinner tampil selama proses berjalan
+    setError(""); // hapus pesan galat sisa percobaan sebelumnya
+    setNotice(""); // hapus pesan sukses sisa percobaan sebelumnya
+    setCopiedToken(false); // label tombol Salin kembali ke "Salin Token"
+    setCopyFailed(false); // sembunyikan kotak input cadangan salin manual
+    setManualReason(null); // hapus alasan jalur manual dari percobaan sebelumnya
+    setIssued(null); // buang token lama dari layar sebelum token baru dibuat (token baru tidak pernah ikut tampil bila sambungan otomatis berhasil)
+    setLinked(false); // status tersambung ditentukan ulang dari hasil percobaan ini
     // `mint` = fungsi yang meminta token ke backend; dibungkus supaya connectExtension bisa memanggilnya sendiri. Token berlaku EXTENSION_TOKEN_TTL_SECONDS (8 jam).
     const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
     // outcome = { status: "connected" | "manual" | "mint_failed", ... } (tipe gabungan terdiskriminasi: cek `status` dulu, baru properti lain aman dibaca).
     const outcome = await connectExtension(browserLinkDeps(user?.id ?? "", mint));
-    if (outcome.status === "connected") {
-      setLinked(true);
+    if (outcome.status === "connected") { // jalur utama: token sudah dititipkan ke ekstensi lewat jembatan dan ekstensi mengonfirmasi (ack)
+      setLinked(true); // tampilkan kotak hijau "Ekstensi tersambung"; token sendiri tidak pernah muncul di layar
     // Ekstensi tidak menjawab/menolak: token dititip ke state untuk jalur salin-tempel (bukan localStorage).
     } else if (outcome.status === "manual") {
       // Token hanya hidup di state komponen ini (tidak di localStorage), untuk jalur salin tempel.
       setIssued({ token: outcome.token, expiresAt: outcome.expiresAt, scope: "extension:apply" });
-      setManualReason(outcome.reason);
+      setManualReason(outcome.reason); // simpan alasan: ekstensi tidak menjawab (no_extension) atau menolak (rejected)
     // status "mint_failed": pembuatan token gagal (jaringan, 401, 5xx); outcome.error berisi galat aslinya.
     } else {
-      setError(
-        describeApiError(
-          outcome.error,
-          "Token ekstensi belum bisa dibuat. Periksa koneksi internetmu lalu tekan tombol hubungkan lagi. Pengaturan dan token lamamu tidak hilang.",
+      setError( // galat pembuatan token: tampilkan pesan Indonesia yang aman, bukan teks mentah server
+        describeApiError( // describeApiError mengubah objek galat (jaringan, 401, 5xx) menjadi kalimat; argumen kedua dipakai bila galatnya tidak dikenali
+          outcome.error, // objek galat asli dari backend (apiFetch)
+          "Token ekstensi belum bisa dibuat. Periksa koneksi internetmu lalu tekan tombol hubungkan lagi. Pengaturan dan token lamamu tidak hilang.", // kalimat cadangan: menyebut apa yang terjadi, apa yang bisa dilakukan, dan bahwa data lama aman
         ),
       );
     }
-    setLoading(false);
+    setLoading(false); // proses selesai pada ketiga jalur (tersambung, manual, galat): tombol aktif lagi
   };
 
   /**
@@ -240,28 +240,28 @@ export function ExtensionConnectCard() {
    * Kalau diubah: bila baris rememberExtensionTokenExpiry dihapus, kartu lain di browser ini masih menyangka token lama berlaku.
    */
   const handleRevokeAll = async () => {
-    setRevoking(true);
-    setError("");
-    setNotice("");
-    try {
+    setRevoking(true); // tombol dinonaktifkan selama pencabutan berjalan
+    setError(""); // hapus galat lama
+    setNotice(""); // hapus pesan sukses lama
+    try { // try/catch/finally dipakai karena revokeAll memanggil jaringan dan bisa melempar galat
       // Server mencabut semua token lama (jawabannya { revoked, minTokenVersion }: versi minimum token dinaikkan sehingga token versi lama ditolak).
       await automationApi.revokeAllExtensionTokens();
-      setIssued(null);
-      setLinked(false);
-      setManualReason(null);
+      setIssued(null); // buang token yang tampil di layar (sudah dicabut di server)
+      setLinked(false); // tandai tidak tersambung lagi
+      setManualReason(null); // hapus pesan alasan manual
       // Token lama tidak berlaku lagi sejak sekarang.
       rememberExtensionTokenExpiry(new Date().toISOString());
-      setNotice("Semua token ekstensi lama telah dicabut. Perangkat lama harus terhubung ulang dengan token baru.");
-    } catch (err) {
-      setError(
-        describeApiError(
-          err,
-          "Token ekstensi lama belum bisa dicabut. Periksa koneksi internetmu lalu coba lagi. Pengaturan perangkatmu belum berubah.",
+      setNotice("Semua token ekstensi lama telah dicabut. Perangkat lama harus terhubung ulang dengan token baru."); // pesan hijau: perangkat lama harus terhubung ulang dengan token baru
+    } catch (err) { // jalur galat: backend tidak terjangkau atau menolak
+      setError( // tampilkan pesan galat yang aman
+        describeApiError( // describeApiError(galat, kalimat cadangan)
+          err, // objek galat yang ditangkap
+          "Token ekstensi lama belum bisa dicabut. Periksa koneksi internetmu lalu coba lagi. Pengaturan perangkatmu belum berubah.", // kalimat cadangan: menyebut bahwa pengaturan perangkat belum berubah
         ),
       );
     // `finally` jalan di kedua jalur (sukses dan galat) sehingga tombol tidak tersangkut dalam keadaan memproses.
     } finally {
-      setRevoking(false);
+      setRevoking(false); // tombol aktif lagi, di sukses maupun galat
     }
   };
 
@@ -273,11 +273,11 @@ export function ExtensionConnectCard() {
    */
   // Alamat server sudah tertanam di ekstensi, jadi pengguna hanya menyalin token.
   const copyToken = async (text: string) => {
-    if (!text) return;
-    const ok = await copyToClipboard(text, typeof navigator === "undefined" ? null : navigator);
-    setCopyFailed(!ok);
-    setCopiedToken(ok);
-    if (ok) setTimeout(() => setCopiedToken(false), 2000);
+    if (!text) return; // teks kosong ditolak diam-diam (tidak ada yang disalin)
+    const ok = await copyToClipboard(text, typeof navigator === "undefined" ? null : navigator); // true bila berhasil disalin, false bila clipboard tidak tersedia atau izin ditolak
+    setCopyFailed(!ok); // bila gagal, tampilkan kotak input cadangan agar pengguna bisa memilih dan menyalin sendiri
+    setCopiedToken(ok); // label tombol berubah jadi "Tersalin" saat berhasil
+    if (ok) setTimeout(() => setCopiedToken(false), 2000); // kembalikan label ke "Salin Token" setelah 2000 ms (2 detik); tidak dibersihkan saat komponen dilepas, tetapi setState sesudahnya aman
   };
 
   // ---- Struktur JSX di bawah ----
@@ -292,33 +292,45 @@ export function ExtensionConnectCard() {
   // utilitas Tailwind CSS (gaya langsung di atribut class).
   return (
     <div className="mt-4 space-y-3">
+      {/* Kotak panduan pasang (abu-abu): paragraf pengantar, daftar langkah dengan tombol unduh, lalu cara pasang dari zip. */}
       <div className="rounded-xl border border-black/[8%] bg-[#F7F6F2] p-3 text-xs text-muted-foreground space-y-1.5">
+        {/* Judul kecil: portal mana yang butuh ekstensi (yang mengharuskan masuk akun pelamar). */}
         <p className="font-medium text-[#16150F]">
           Untuk portal yang butuh masuk akun pelamar (JobStreet, Glints, Kalibrr, Dealls, Workday):
         </p>
+        {/* Penjelasan: ekstensi hanya untuk laptop, mengisi formulir di tab pengguna, berhenti bila ada CAPTCHA atau kolom wajib kosong, dan sandi/cookie portal tidak keluar dari browser. */}
         <p>
           Ekstensi berjalan khusus laptop (Chrome atau Edge) dan tidak bisa dipasang di HP. Sesudah kamu menyetujui, ekstensi mengisi formulir di tabmu lalu mengirimnya. Bila situs menampilkan CAPTCHA atau ada kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi. Kata sandi dan cookie portal tetap tinggal di browser-mu, dan setiap lamaran tetap meminta persetujuan di Applify. Lowongan LinkedIn tetap harus dilamar manual.
         </p>
+        {/* Daftar bernomor tiga langkah pasang. data-testid dipakai tes untuk menemukan elemen ini. */}
         <ol data-testid="extension-install-steps" className="list-decimal space-y-0.5 pl-4 pt-0.5">
+          {/* map = perulangan (setara @foreach di Blade): satu li per langkah; key={step} dipakai React untuk melacak item, harus unik. */}
           {EXTENSION_INSTALL_STEPS.map((step, index) => (
             <li key={step}>
+              {/* Teks langkah dari konstanta EXTENSION_INSTALL_STEPS. */}
               {step}
+              {/* Hanya langkah pertama (index 0) yang memuat tombol unduh dan tautan panduan. */}
               {index === 0 && (
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  {/* Tautan unduh zip: atribut download membuat browser menyimpan berkas, bukan membukanya. */}
                   <a
                     href={EXTENSION_DOWNLOAD_HREF}
                     download={EXTENSION_DOWNLOAD_FILENAME}
                     data-testid="extension-download-link"
                     className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
                   >
+                    {/* Ikon unduh dan label tombol. */}
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     {EXTENSION_DOWNLOAD_LABEL}
                   </a>
+                  {/* Versi berkas uji yang diunduh. */}
                   <span className="text-xs text-muted-foreground">Versi uji {EXTENSION_DOWNLOAD_VERSION}</span>
+                  {/* Tautan ke panduan pasang di halaman bantuan. */}
                   <a
                     href={EXTENSION_GUIDE_HREF}
                     className="font-semibold text-[#0A5BE0] underline underline-offset-2"
                   >
+                    {/* Teks tautan panduan. */}
                     {EXTENSION_GUIDE_LINK_LABEL}
                   </a>
                 </span>
@@ -326,65 +338,93 @@ export function ExtensionConnectCard() {
             </li>
           ))}
         </ol>
+        {/* Kotak cara pasang dari zip (langkah Load unpacked di browser). */}
         <div data-testid="extension-zip-steps" className="space-y-1 pt-1">
+          {/* Judul kecil kotak zip. */}
           <p className="font-medium text-[#16150F]">Cara pasang dari zip:</p>
+          {/* Daftar bernomor langkah dari zip. */}
           <ol className="list-decimal space-y-0.5 pl-4">
+            {/* Perulangan atas EXTENSION_ZIP_STEPS. */}
             {EXTENSION_ZIP_STEPS.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
+          {/* Teks bantuan bila browser menolak memuat folder ekstensi. */}
           <p data-testid="extension-zip-trouble">{EXTENSION_ZIP_TROUBLE}</p>
         </div>
       </div>
 
+      {/* Pesan sukses (hijau) hanya tampil bila notice terisi, yaitu setelah token dicabut. */}
       {notice && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+          {/* Isi pesan sukses. */}
           {notice}
         </div>
       )}
 
+      {/* Pesan galat (merah) hanya tampil bila error terisi. */}
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
+          {/* Ikon peringatan; aria-hidden menyembunyikannya dari pembaca layar karena hanya hiasan. */}
           <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          {/* Teks galat. */}
           <span>{error}</span>
         </div>
       )}
 
+      {/* Status tersambung (hijau): tampil bila linked benar dan tidak ada token di layar (jalur otomatis, token tidak ditampilkan). */}
       {linked && !issued && (
         <div role="status" data-testid="extension-connected" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-0.5">
+          {/* Kalimat status tersambung. */}
           <p className="font-semibold">{EXTENSION_CONNECTED_TEXT}</p>
+          {/* Catatan: sambungan diperbarui otomatis selama Applify terbuka di browser ini. */}
           <p>{EXTENSION_AUTO_RENEW_NOTE}</p>
         </div>
       )}
 
+      {/* Pesan kuning jalur manual: ekstensi tidak menjawab atau menolak, jadi pengguna diminta menyalin token sendiri. */}
       {manualReason && (
         <div role="alert" data-testid="extension-not-reached" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {/* Teks pesan dipilih menurut alasan: ditolak atau tidak terjangkau. */}
           {manualReason === "rejected" ? EXTENSION_REJECTED_TEXT : EXTENSION_NOT_REACHED_TEXT}
         </div>
       )}
 
+      {/* Cabang if/else: kotak token hanya tampil bila issued terisi (jalur manual); selain itu tidak menampilkan apa-apa. */}
       {issued ? (
         <div className="rounded-xl border-2 border-[#0A5BE0]/30 bg-white p-3.5 space-y-2.5">
+          {/* Judul kotak dan keterangan masa berlaku. */}
           <div className="space-y-0.5 text-xs">
+            {/* Judul kotak token. */}
             <p className="font-semibold text-[#16150F]">Token koneksi aktif</p>
+            {/* Kalimat masa berlaku dalam kata biasa, dibuat describeTokenExpiry dari expiresAt. */}
             <p data-testid="extension-token-expiry" className="text-muted-foreground">{describeTokenExpiry(issued.expiresAt)}</p>
           </div>
+          {/* Baris berisi token tersamar dan tombol Salin. */}
           <div className="flex items-center gap-2">
+            {/* Elemen code menampilkan token tersamar (16 karakter awal, 8 akhir); tombol Salin tetap menyalin token lengkap. */}
             <code className="flex-1 rounded-lg bg-[#F5F5F5] px-2.5 py-2 text-xs font-mono truncate" title="Token koneksi ekstensi">
+              {/* Token tersamar (hasil maskToken). */}
               {maskToken(issued.token)}
             </code>
+            {/* Tombol Salin Token: memanggil copyToken dengan token lengkap dari state. */}
             <button
               type="button"
               onClick={() => copyToken(issued.token)}
               className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
             >
+              {/* Ikon centang saat sudah tersalin, ikon salin sebelumnya. */}
               {copiedToken ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              {/* Label berubah dari "Salin Token" menjadi "Tersalin" selama 2 detik. */}
               {copiedToken ? "Tersalin" : "Salin Token"}
             </button>
           </div>
+          {/* Kotak cadangan hanya tampil bila menyalin gagal. */}
           {copyFailed && (
             <div role="status" data-testid="extension-token-fallback" className="space-y-1.5">
+              {/* Penjelasan: salin otomatis gagal, silakan salin manual. */}
               <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">{EXTENSION_COPY_FAILED_TEXT}</p>
+              {/* Input hanya-baca berisi token lengkap; dipilih seluruhnya saat difokus atau diklik agar mudah disalin dengan Ctrl+C. */}
               <input
                 type="text"
                 readOnly
@@ -396,27 +436,35 @@ export function ExtensionConnectCard() {
               />
             </div>
           )}
+          {/* Peringatan: token tidak boleh ditempel di sembarang tempat. */}
           <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">{EXTENSION_TOKEN_PASTE_WARNING}</p>
         </div>
       ) : null}
 
+      {/* Baris dua tombol aksi. */}
       <div className="flex flex-wrap gap-2">
+        {/* Tombol Hubungkan: menjalankan handleGenerate; nonaktif selama membuat atau mencabut token. */}
         <button
           type="button"
           onClick={handleGenerate}
           disabled={loading || revoking}
           className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
+          {/* Spinner saat proses, ikon kunci saat diam. */}
           {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <KeyRound className="h-4 w-4" aria-hidden="true" />}
+          {/* Label menurut keadaan: ada token di layar (Buat Ulang), sudah tersambung (Hubungkan Ulang), atau pertama kali (Hubungkan). */}
           {issued ? "Buat Ulang Token Ekstensi Chrome/Edge" : linked ? "Hubungkan Ulang Ekstensi Chrome/Edge" : "Hubungkan Ekstensi Chrome/Edge"}
         </button>
+        {/* Tombol Putuskan semua perangkat: menjalankan handleRevokeAll (mencabut semua token ekstensi milik akun). */}
         <button
           type="button"
           onClick={handleRevokeAll}
           disabled={loading || revoking}
           className="min-h-11 px-4 rounded-lg border-2 border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
+          {/* Spinner hanya saat pencabutan berjalan. */}
           {revoking ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+          {/* Label tombol pencabutan. */}
           Putuskan semua perangkat
         </button>
       </div>

@@ -66,14 +66,14 @@ const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
  * daftar bendera ESG; `| null` berarti kolomnya bisa kosong.
  */
 export interface GreenJob {
-  id: string;
-  title: string;
-  company: string;
-  location?: string;
-  description?: string;
-  requirements?: any;
-  company_insight?: { green_score?: number; summary?: string; esg_flags?: string[] } | null;
-  external_url?: string | null;
+  id: string; // id lowongan
+  title: string; // judul lowongan
+  company: string; // nama perusahaan
+  location?: string; // lokasi
+  description?: string; // deskripsi lowongan
+  requirements?: any; // persyaratan (bentuk bebas, any)
+  company_insight?: { green_score?: number; summary?: string; esg_flags?: string[] } | null; // wawasan perusahaan: skor hijau, ringkasan, dan penanda ESG
+  external_url?: string | null; // tautan lowongan asli
   /** Kolom global untuk semua pengguna; tidak ditampilkan sebagai kecocokan (lihat lib/greenMatch.ts). */
   match_score?: number | null;
 }
@@ -82,10 +82,10 @@ export interface GreenJob {
  * atau "text" (esai). `"mcq" | "text"` = union literal: TypeScript menolak nilai lain.
  */
 export interface AssessmentQuestion {
-  id: string;
-  type: "mcq" | "text";
-  question: string;
-  options?: string[];
+  id: string; // id pertanyaan
+  type: "mcq" | "text"; // jenis: pilihan ganda (mcq) atau esai singkat (text)
+  question: string; // teks pertanyaan
+  options?: string[]; // pilihan jawaban (hanya untuk mcq)
 }
 /**
  * AssessmentResult : hasil penilaian satu asesmen.
@@ -95,9 +95,9 @@ export interface AssessmentQuestion {
  *   - feedback      : kekuatan (strengths), celah (gaps), dan saran langkah pengembangan (developmentPath).
  */
 export interface AssessmentResult {
-  readinessScore: number;
-  status: "ready" | "needs_development";
-  feedback: { strengths: string[]; gaps: string[]; developmentPath: string[] };
+  readinessScore: number; // skor kesiapan 0 sampai 100
+  status: "ready" | "needs_development"; // status: ready atau needs_development
+  feedback: { strengths: string[]; gaps: string[]; developmentPath: string[] }; // umpan balik: kekuatan, celah, dan jalur pengembangan
 }
 
 /**
@@ -117,26 +117,28 @@ export interface AssessmentResult {
  * Kalau diubah: bila blok yang membaca `error.context` dihapus, pengguna hanya melihat pesan generik dan tidak tahu
  * penyebab sebenarnya (mis. "sudah dinilai" atau "terlalu sering mencoba").
  */
+// KONSEP: panggilan ke Edge Function green-career-assessment (fungsi server Supabase) dengan dua mode: "generate" (AI menyusun soal asesmen dari lowongan) dan "score" (AI menilai jawaban). Browser tidak memegang kunci AI. Contoh input mode generate: invoke("generate", { jobId: "g1" }); contoh output: { assessmentId, job, questions: [{ id, type, question, options? }] }. Contoh mode score: invoke("score", { assessmentId, answers }) dengan hasil { readinessScore, status, feedback }.
+// Bila gagal: supabase-js membungkus galat server sebagai FunctionsHttpError dengan pesan generik; kode di bawah mencoba membaca isi JSON galat (ctx.error) agar pesan yang tampil ke pengguna lebih jelas. Kalau diubah: tanpa blok try/catch itu pengguna hanya melihat "Edge Function returned a non-2xx status code".
 async function invoke(mode: string, payload: Record<string, any>): Promise<any> {
-  const { data, error } = await supabase.functions.invoke("green-career-assessment", { body: { mode, ...payload } });
-  if (error) {
-    let msg = error.message;
-    try {
+  const { data, error } = await supabase.functions.invoke("green-career-assessment", { body: { mode, ...payload } }); // panggil Edge Function; body = mode digabung payload (spread)
+  if (error) { // ada galat dari fungsi
+    let msg = error.message; // pesan galat bawaan supabase-js
+    try { // membaca isi galat bisa gagal sendiri
       // `as any` mematikan pemeriksaan tipe karena `context` tidak dideklarasikan di tipe galat. `?.` (optional chaining)
       // membuat baris ini aman bila context atau json() tidak ada: hasilnya undefined, bukan crash.
       const ctx = await (error as any).context?.json?.();
-      if (ctx?.error) msg = ctx.error;
-    } catch { /* ignore */ }
-    throw new Error(msg);
+      if (ctx?.error) msg = ctx.error; // pakai pesan galat dari server bila ada
+    } catch { /* ignore */ } // gagal membaca isi: tetap pakai pesan bawaan
+    throw new Error(msg); // lempar Error agar pemanggil menampilkan pesan
   }
-  return data;
+  return data; // kembalikan data jawaban fungsi
 }
 
 // Tiga soal contoh (dua pilihan ganda, satu esai) yang dikembalikan startAssessment di mode demo. Tidak dipakai di mode nyata.
 const MOCK_QUESTIONS: AssessmentQuestion[] = [
-  { id: "q1", type: "mcq", question: "Apa prinsip utama pelaporan ESG?", options: ["Transparansi & materialitas", "Maksimasi profit", "Rahasia dagang", "Tidak relevan"] },
-  { id: "q2", type: "text", question: "Ceritakan pengalaman/ketertarikanmu pada keberlanjutan & bagaimana kamu menerapkannya." },
-  { id: "q3", type: "mcq", question: "PLTS singkatan dari?", options: ["Pembangkit Listrik Tenaga Surya", "Pusat Logistik Terpadu", "Program Lingkungan", "Tidak tahu"] },
+  { id: "q1", type: "mcq", question: "Apa prinsip utama pelaporan ESG?", options: ["Transparansi & materialitas", "Maksimasi profit", "Rahasia dagang", "Tidak relevan"] }, // soal pilihan ganda contoh (mode demo)
+  { id: "q2", type: "text", question: "Ceritakan pengalaman/ketertarikanmu pada keberlanjutan & bagaimana kamu menerapkannya." }, // soal esai contoh (mode demo)
+  { id: "q3", type: "mcq", question: "PLTS singkatan dari?", options: ["Pembangkit Listrik Tenaga Surya", "Pusat Logistik Terpadu", "Program Lingkungan", "Tidak tahu"] }, // soal pilihan ganda contoh (mode demo)
 ];
 
 /**
@@ -159,13 +161,14 @@ export const greenCareerService = {
      * besar) ke daftar hijau; menghapus `.eq("status", "active")` menampilkan lowongan yang sudah ditutup.
      */
   async listGreenJobs(): Promise<GreenJob[]> {
-    if (isMockMode()) {
-      return [
-        { id: "g1", title: "Sustainability Analyst", company: "Xurya Daya Indonesia", location: "Jakarta", company_insight: { green_score: 92, summary: "Energi terbarukan (solar)." }, match_score: 82 },
-        { id: "g2", title: "Renewable Energy Engineer", company: "PLN Icon Plus", location: "Bandung", company_insight: { green_score: 88, summary: "Transisi energi (EBT)." }, match_score: 79 },
+    if (isMockMode()) { // mode demo
+      return [ // kembalikan dua lowongan hijau contoh
+        { id: "g1", title: "Sustainability Analyst", company: "Xurya Daya Indonesia", location: "Jakarta", company_insight: { green_score: 92, summary: "Energi terbarukan (solar)." }, match_score: 82 }, // lowongan contoh 1
+        { id: "g2", title: "Renewable Energy Engineer", company: "PLN Icon Plus", location: "Bandung", company_insight: { green_score: 88, summary: "Transisi energi (EBT)." }, match_score: 79 }, // lowongan contoh 2
       ];
     }
     // STATUS BL-006: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/bl006GlobalJobScore.test.ts, tests/edgeClaimGuard.test.ts) | E2E BELUM
+    // Padanan SQL: SELECT * FROM jobs WHERE is_green = true AND status = 'active' ORDER BY created_at DESC. Padanan Eloquent: Job::where('is_green', true)->where('status', 'active')->latest()->get(). Hasil masih disaring di JavaScript (hasGreenEvidence) agar lowongan yang hanya ditandai hijau tanpa bukti di judul atau deskripsi tidak tampil. Kalau diubah: menghapus filter terakhir menampilkan lowongan berlabel hijau tanpa bukti.
     const { data, error } = await supabase
       .from("jobs")
       .select("*")
@@ -173,7 +176,7 @@ export const greenCareerService = {
       .eq("is_green", true)
       .eq("status", "active")
       .order("created_at", { ascending: false });
-    if (error) throw error;
+    if (error) throw error; // bila ada galat, lempar
     // `as GreenJob[]` = pernyataan tipe: anggap baris dari database berbentuk GreenJob (select("*") bertipe longgar).
     // `.filter(...)` membuang baris yang lolos is_green tetapi judul dan deskripsinya tidak memuat istilah lingkungan.
     // Penandaan is_green lama berasal dari tebakan model atas nama perusahaan (temuan 26, 21 November 2026): peran
@@ -194,12 +197,12 @@ export const greenCareerService = {
      * hanya meniru lamanya AI berpikir.
      */
   async startAssessment(jobId: string): Promise<{ assessmentId: string; job: any; questions: AssessmentQuestion[] }> {
-    if (isMockMode()) {
+    if (isMockMode()) { // mode demo
       // Pola "tidur" asinkron: bungkus setTimeout dalam Promise lalu `await`. Meniru waktu tunggu AI agar animasi pemuatan terlihat.
       await new Promise((r) => setTimeout(r, 1200));
-      return { assessmentId: `asmt-${Date.now()}`, job: { id: jobId }, questions: MOCK_QUESTIONS };
+      return { assessmentId: `asmt-${Date.now()}`, job: { id: jobId }, questions: MOCK_QUESTIONS }; // kembalikan asesmen tiruan: id, lowongan, dan tiga soal contoh
     }
-    return invoke("generate", { jobId });
+    return invoke("generate", { jobId }); // mode nyata: minta Edge Function menyusun soal untuk lowongan ini
   },
 
   /**
@@ -215,22 +218,22 @@ export const greenCareerService = {
      * Kalau diubah: mengirim answers tanpa id yang cocok dengan soal akan ditolak Edge Function sebagai jawaban tidak sah.
      */
   async submitAssessment(
-    assessmentId: string,
-    answers: { id: string; question: string; answer: string }[]
-  ): Promise<AssessmentResult> {
-    if (isMockMode()) {
-      await new Promise((r) => setTimeout(r, 1500));
-      return {
-        readinessScore: 78,
-        status: "ready",
-        feedback: {
-          strengths: ["Pemahaman ESG dasar baik", "Motivasi keberlanjutan jelas"],
-          gaps: ["Pengalaman proyek EBT langsung masih terbatas"],
-          developmentPath: ["Ikuti kursus dasar energi terbarukan", "Bangun 1 proyek portofolio terkait"],
+    assessmentId: string, // id asesmen yang dijawab
+    answers: { id: string; question: string; answer: string }[] // daftar jawaban: id soal, teks soal, dan jawaban pengguna
+  ): Promise<AssessmentResult> { // hasil penilaian
+    if (isMockMode()) { // mode demo
+      await new Promise((r) => setTimeout(r, 1500)); // jeda tiruan 1500 ms
+      return { // kembalikan hasil penilaian tiruan
+        readinessScore: 78, // skor contoh 78
+        status: "ready", // status contoh ready
+        feedback: { // umpan balik contoh
+          strengths: ["Pemahaman ESG dasar baik", "Motivasi keberlanjutan jelas"], // kekuatan contoh
+          gaps: ["Pengalaman proyek EBT langsung masih terbatas"], // celah contoh
+          developmentPath: ["Ikuti kursus dasar energi terbarukan", "Bangun 1 proyek portofolio terkait"], // jalur pengembangan contoh
         },
       };
     }
-    return invoke("score", { assessmentId, answers });
+    return invoke("score", { assessmentId, answers }); // mode nyata: kirim jawaban ke Edge Function untuk dinilai AI
   },
 
   /**
@@ -256,11 +259,12 @@ export const greenCareerService = {
   async listCompletedAssessments(): Promise<Map<string, AssessmentResult>> {
     // Map = kamus JavaScript yang kuncinya boleh tipe apa saja dan urutan masuknya terjaga. Di sini kunci = job_id.
     const map = new Map<string, AssessmentResult>();
-    if (isMockMode()) return map;
-    try {
+    if (isMockMode()) return map; // mode demo: tidak ada riwayat
+    try { // baca riwayat bisa gagal; galat ditangkap di catch
       // Destructuring bersarang: ambil data.user dari jawaban. user = null bila tidak ada sesi login.
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return map;
+      if (!user) return map; // tanpa login: kembalikan peta kosong
+      // Padanan SQL: SELECT job_id, status, readiness_score, feedback, updated_at FROM green_career_assessments WHERE user_id = :userId AND status IN ('ready', 'needs_development') ORDER BY updated_at DESC LIMIT 100. Baris terbaru per lowongan dipakai (baris berikutnya untuk lowongan yang sama dilewati lewat map.has).
       const { data, error } = await supabase
         .from("green_career_assessments")
         // `feedback` adalah kolom hasil penilaian yang ditulis Edge Function (bukan `assessment`, yang hanya memuat soal).
@@ -284,22 +288,22 @@ export const greenCareerService = {
         if (!Number.isFinite(score)) continue;
         // `?? {}` : bila kolom feedback kosong pakai objek kosong, sehingga akses fb.strengths di bawah tidak crash.
         const fb = row?.feedback ?? {};
-        map.set(jobId, {
+        map.set(jobId, { // simpan hasil per lowongan
           // Bulatkan lalu jepit ke rentang 0..100 (min dengan 100, max dengan 0) supaya angka liar tidak merusak lencana.
           readinessScore: Math.max(0, Math.min(100, Math.round(score))),
           // Hanya dua status yang dikenal; nilai selain "ready" dianggap perlu pengembangan.
           status: row.status === "ready" ? "ready" : "needs_development",
-          feedback: {
+          feedback: { // umpan balik dari kolom JSON feedback
             // Tiga daftar umpan balik: bila bukan array (data rusak) diganti array kosong agar komponen tidak error saat .map().
             strengths: Array.isArray(fb.strengths) ? fb.strengths : [],
-            gaps: Array.isArray(fb.gaps) ? fb.gaps : [],
-            developmentPath: Array.isArray(fb.developmentPath) ? fb.developmentPath : [],
+            gaps: Array.isArray(fb.gaps) ? fb.gaps : [], // celah; array kosong bila bukan array
+            developmentPath: Array.isArray(fb.developmentPath) ? fb.developmentPath : [], // jalur pengembangan; array kosong bila bukan array
           },
         });
       }
-    } catch {
+    } catch { // galat: kembalikan peta kosong, halaman tetap jalan
       // degradasi tenang bila skema belum lengkap
     }
-    return map;
+    return map; // kembalikan peta lowongan -> hasil asesmen
   },
 };

@@ -149,11 +149,11 @@ interface OffPortalImportModalProps {
  * alurnya, tetapi ukuran teks tetap sekitar 1,33 kali ukuran berkas.
  */
 async function fileToBase64DataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Berkas gambar belum bisa dibaca."));
-    reader.readAsDataURL(file);
+  return new Promise((resolve, reject) => { // bungkus FileReader (berbasis callback) menjadi Promise agar bisa dipakai dengan await
+    const reader = new FileReader(); // FileReader = API browser untuk membaca isi berkas di sisi klien
+    reader.onload = () => resolve(String(reader.result ?? "")); // sukses: hasilnya string data URL base64; ?? "" mencegah null
+    reader.onerror = () => reject(new Error("Berkas gambar belum bisa dibaca.")); // gagal: tolak Promise dengan pesan Indonesia yang aman
+    reader.readAsDataURL(file); // mulai membaca sebagai data URL; hasil datang lewat onload di atas
   });
 }
 
@@ -180,28 +180,28 @@ async function fileToBase64DataUrl(file: File): Promise<string> {
  */
 /** Bantu baca kode QR di browser bila BarcodeDetector tersedia (best-effort; server tetap memvalidasi semua URL). */
 async function detectBrowserQrUrls(file: File): Promise<string[]> {
-  try {
+  try { // try terluar: semua galat pendeteksian QR ditelan karena fitur ini hanya bantuan
     // Bentuk tipe di dalam `as { ... }`: `new (opts?) => { detect: (src) => Promise<Array<{ rawValue?: string }>> }`
     // artinya "sesuatu yang bisa dipanggil dengan `new` dan menghasilkan objek yang punya metode detect". `?` = opsional.
     const Detector = (globalThis as { BarcodeDetector?: new (opts?: { formats?: string[] }) => { detect: (src: unknown) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector;
-    if (!Detector || typeof createImageBitmap !== "function") return [];
-    const bitmap = await createImageBitmap(file);
+    if (!Detector || typeof createImageBitmap !== "function") return []; // tanpa BarcodeDetector atau createImageBitmap (mis. browser tertentu): kembalikan kosong; server mendekode QR sendiri
+    const bitmap = await createImageBitmap(file); // dekode gambar menjadi bitmap di memori
     // try/finally bersarang di dalam try/catch: `finally` menjamin bitmap ditutup, sedangkan `catch` di bawah menangkap
     // semua galat (termasuk dari createImageBitmap) agar fungsi ini tidak pernah melempar.
     try {
-      const detector = new Detector({ formats: ["qr_code"] });
-      const codes = await detector.detect(bitmap);
+      const detector = new Detector({ formats: ["qr_code"] }); // detektor khusus format QR
+      const codes = await detector.detect(bitmap); // daftar kode yang terdeteksi di gambar
       // Rantai metode: `.map` mengubah tiap kode menjadi teks (atau "" bila rawValue bukan teks), lalu `.filter` menyaring.
       return codes
-        .map((c) => (typeof c.rawValue === "string" ? c.rawValue.trim() : ""))
+        .map((c) => (typeof c.rawValue === "string" ? c.rawValue.trim() : "")) // ambil isi tiap kode hanya bila berupa teks, lalu buang spasi
         // Regex `/^https?:\/\//i`: `^` awal teks, `http`, `s?` (s opsional), `:`, lalu `\/\/` (dua garis miring yang di-escape);
         // flag `i` = abaikan huruf besar-kecil. Yang tidak berawalan http:// atau https:// (termasuk teks kosong) dibuang.
         .filter((v) => /^https?:\/\//i.test(v));
-    } finally {
-      bitmap.close?.();
+    } finally { // finally selalu jalan, sukses atau galat
+      bitmap.close?.(); // lepas memori bitmap (?. karena metode close belum ada di semua browser)
     }
-  } catch {
-    return [];
+  } catch { // galat apa pun (termasuk dari createImageBitmap) ditelan
+    return []; // kembalikan daftar kosong; alur analisis tetap jalan
   }
 }
 
@@ -261,18 +261,18 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   //   saveError        : pesan galat simpan.
   //   saveResult       : jawaban simpan (SaveOffPortalResponse) atau null.
   const [sourceUrl, setSourceUrl] = useState("");
-  const [rawText, setRawText] = useState("");
-  const [posterName, setPosterName] = useState("");
-  const [posterBase64, setPosterBase64] = useState("");
-  const [clientQrUrls, setClientQrUrls] = useState<string[]>([]);
-  const [fileError, setFileError] = useState("");
-  const [parsing, setParsing] = useState(false);
-  const [parseError, setParseError] = useState("");
-  const [preview, setPreview] = useState<OffPortalParseResponse | null>(null);
-  const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(new Set());
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState("");
-  const [saveResult, setSaveResult] = useState<SaveOffPortalResponse | null>(null);
+  const [rawText, setRawText] = useState(""); // caption yang ditempel pengguna
+  const [posterName, setPosterName] = useState(""); // nama berkas poster yang dipilih (untuk ditampilkan)
+  const [posterBase64, setPosterBase64] = useState(""); // isi poster sebagai data URL base64 yang dikirim ke server; kosong bila tanpa poster
+  const [clientQrUrls, setClientQrUrls] = useState<string[]>([]); // tautan dari kode QR yang dibaca browser (bantuan; server tetap memvalidasi)
+  const [fileError, setFileError] = useState(""); // pesan galat pemilihan berkas
+  const [parsing, setParsing] = useState(false); // true selama menunggu jawaban analisis
+  const [parseError, setParseError] = useState(""); // pesan galat analisis
+  const [preview, setPreview] = useState<OffPortalParseResponse | null>(null); // hasil pratinjau dari server (kandidat lowongan); null = belum dianalisis
+  const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(new Set()); // himpunan indeks kandidat yang dicentang; Set dipilih agar centang ganda tidak terjadi
+  const [saving, setSaving] = useState(false); // true selama menyimpan
+  const [saveError, setSaveError] = useState(""); // pesan galat penyimpanan
+  const [saveResult, setSaveResult] = useState<SaveOffPortalResponse | null>(null); // hasil simpan dari server (berhasil, daftar lowongan tersimpan, tanda migrasi belum jalan)
 
   /**
    * resetPreview: mengosongkan hasil pratinjau dan semua pesan galat atau hasil simpan, TANPA menyentuh isian pengguna.
@@ -281,11 +281,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
    * Kalau diubah: bila `setSelectedIndexes(new Set())` dihapus, centangan lama bisa terbawa ke pratinjau berikutnya.
    */
   const resetPreview = () => {
-    setPreview(null);
-    setSelectedIndexes(new Set());
-    setSaveResult(null);
-    setSaveError("");
-    setParseError("");
+    setPreview(null); // kosongkan pratinjau
+    setSelectedIndexes(new Set()); // kosongkan centang
+    setSaveResult(null); // kosongkan hasil simpan
+    setSaveError(""); // kosongkan galat simpan
+    setParseError(""); // kosongkan galat analisis
   };
 
   /**
@@ -313,35 +313,35 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
    * browser (pengguna menunggu lebih lama).
    */
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFileError("");
-    resetPreview();
-    const file = e.target.files?.[0];
-    if (!file) {
-      setPosterName("");
-      setPosterBase64("");
-      setClientQrUrls([]);
-      return;
+    setFileError(""); // hapus galat berkas lama
+    resetPreview(); // hasil analisis lama tidak berlaku lagi untuk berkas baru
+    const file = e.target.files?.[0]; // berkas pertama yang dipilih; ?. karena files bisa null
+    if (!file) { // pengguna membatalkan pilihan berkas
+      setPosterName(""); // kosongkan nama
+      setPosterBase64(""); // kosongkan isi poster
+      setClientQrUrls([]); // kosongkan tautan QR
+      return; // selesai tanpa membaca apa pun
     }
-    try {
-      const headBuf = await file.slice(0, 12).arrayBuffer();
-      const check = validatePosterUpload({ size: file.size, headBytes: new Uint8Array(headBuf) });
-      if (!check.ok) {
-        setFileError(check.error);
-        setPosterName("");
-        setPosterBase64("");
-        setClientQrUrls([]);
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        return;
+    try { // try/catch karena membaca berkas bisa gagal
+      const headBuf = await file.slice(0, 12).arrayBuffer(); // baca 12 byte pertama saja (magic bytes) untuk mengenali jenis gambar tanpa memuat seluruh berkas
+      const check = validatePosterUpload({ size: file.size, headBytes: new Uint8Array(headBuf) }); // validasi di browser: ukuran maksimal dan jenis PNG/JPEG/WebP; server tetap memvalidasi lagi
+      if (!check.ok) { // berkas ditolak
+        setFileError(check.error); // tampilkan alasan penolakan
+        setPosterName(""); // kosongkan nama
+        setPosterBase64(""); // kosongkan isi poster
+        setClientQrUrls([]); // kosongkan tautan QR
+        if (fileInputRef.current) fileInputRef.current.value = ""; // kosongkan elemen input berkas agar berkas yang sama bisa dipilih ulang
+        return; // berhenti: tidak ada yang dikirim ke server
       }
-      const [dataUrl, qrUrls] = await Promise.all([fileToBase64DataUrl(file), detectBrowserQrUrls(file)]);
-      setPosterName(file.name);
-      setPosterBase64(dataUrl);
-      setClientQrUrls(qrUrls);
-    } catch {
-      setFileError("Berkas gambar belum bisa dibaca. Coba pilih ulang gambar poster.");
-      setPosterName("");
-      setPosterBase64("");
-      setClientQrUrls([]);
+      const [dataUrl, qrUrls] = await Promise.all([fileToBase64DataUrl(file), detectBrowserQrUrls(file)]); // dua pekerjaan berjalan bersamaan: baca isi berkas dan baca QR; keduanya tidak melempar galat QR
+      setPosterName(file.name); // simpan nama berkas
+      setPosterBase64(dataUrl); // simpan isi poster (data URL)
+      setClientQrUrls(qrUrls); // simpan tautan QR yang ditemukan
+    } catch { // galat membaca berkas
+      setFileError("Berkas gambar belum bisa dibaca. Coba pilih ulang gambar poster."); // pesan galat netral
+      setPosterName(""); // kosongkan nama
+      setPosterBase64(""); // kosongkan isi poster
+      setClientQrUrls([]); // kosongkan tautan QR
     }
   };
 
@@ -350,12 +350,12 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
    * mengosongkan input berkas, dan menghapus pratinjau. Isian tautan dan caption dibiarkan.
    */
   const clearPoster = () => {
-    setPosterName("");
-    setPosterBase64("");
-    setClientQrUrls([]);
-    setFileError("");
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    resetPreview();
+    setPosterName(""); // kosongkan nama poster
+    setPosterBase64(""); // kosongkan isi poster
+    setClientQrUrls([]); // kosongkan tautan QR
+    setFileError(""); // hapus galat berkas
+    if (fileInputRef.current) fileInputRef.current.value = ""; // kosongkan elemen input berkas
+    resetPreview(); // hasil analisis lama tidak berlaku lagi tanpa poster
   };
 
   /**
@@ -375,20 +375,20 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   // Ditutup lewat tombol X, Escape, tombol Tutup, atau klik di luar: semua jalur lewat sini, dan isian lama dibuang
   // supaya modal yang dibuka lagi tidak menampilkan hasil simpan sebelumnya.
   const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      runId.current += 1;
-      setSourceUrl("");
-      setRawText("");
-      setPosterName("");
-      setPosterBase64("");
-      setClientQrUrls([]);
-      setFileError("");
-      setParsing(false);
-      setSaving(false);
-      resetPreview();
-      if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!next) { // hanya saat modal ditutup (next false): bersihkan seluruh isian
+      runId.current += 1; // naikkan nomor putaran supaya jawaban server yang terlambat dibuang (lihat runId)
+      setSourceUrl(""); // kosongkan tautan
+      setRawText(""); // kosongkan caption
+      setPosterName(""); // kosongkan nama poster
+      setPosterBase64(""); // kosongkan isi poster
+      setClientQrUrls([]); // kosongkan tautan QR
+      setFileError(""); // kosongkan galat berkas
+      setParsing(false); // hentikan tampilan memproses
+      setSaving(false); // hentikan tampilan menyimpan
+      resetPreview(); // kosongkan pratinjau, centang, dan hasil
+      if (fileInputRef.current) fileInputRef.current.value = ""; // kosongkan elemen input berkas
     }
-    onOpenChange(next);
+    onOpenChange(next); // teruskan ke induk (jobs.tsx) yang menyimpan status buka/tutup
   };
 
   // Bukan state: dihitung ulang tiap render dari sourceUrl. Berisi `{ label }` bila tautan adalah postingan media sosial
@@ -420,29 +420,29 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   const handleAnalyze = async () => {
     // Penjaga yang sama dipakai di atribut `disabled` tombol Analisis (di JSX); keduanya harus tetap sejalan.
     if (!rawText.trim() && !sourceUrl.trim() && !posterBase64) {
-      setParseError("Tempel caption, isi tautan lowongan, atau unggah gambar poster terlebih dahulu.");
-      return;
+      setParseError("Tempel caption, isi tautan lowongan, atau unggah gambar poster terlebih dahulu."); // validasi dasar sebelum memanggil server: wajib ada caption, tautan, atau poster
+      return; // keluar tanpa memanggil jaringan
     }
-    const myRun = runId.current;
-    setParsing(true);
-    setParseError("");
-    setSaveError("");
-    setSaveResult(null);
-    try {
+    const myRun = runId.current; // catat nomor putaran saat ini untuk mendeteksi jawaban basi
+    setParsing(true); // tampilkan memproses
+    setParseError(""); // hapus galat analisis lama
+    setSaveError(""); // hapus galat simpan lama
+    setSaveResult(null); // hapus hasil simpan lama
+    try { // try/catch/finally karena memanggil backend
       // `await` menunggu Promise selesai tanpa membekukan halaman. Bila server membalas status non-2xx, apiFetch melempar
       // galat dan eksekusi loncat ke `catch`. Isi payload dijelaskan per baris di bawah.
       const res = await automationApi.parseOffPortal({
         // `x.trim() || undefined`: bila hasil trim "" (kosong, dianggap false), pakai undefined. `JSON.stringify` membuang
         // kunci yang bernilai undefined, jadi server tidak menerima kunci itu sama sekali.
         rawText: rawText.trim() || undefined,
-        sourceUrl: sourceUrl.trim() || undefined,
-        imageBase64: posterBase64 || undefined,
+        sourceUrl: sourceUrl.trim() || undefined, // kirim tautan hanya bila ada
+        imageBase64: posterBase64 || undefined, // kirim poster hanya bila ada
         // Tautan QR hanya dikirim bila ada (array tidak kosong).
         qrUrls: clientQrUrls.length > 0 ? clientQrUrls : undefined,
-        sourceType: posterBase64 ? "off_portal_poster" : rawText.trim() ? "off_portal_caption" : "off_portal_link",
+        sourceType: posterBase64 ? "off_portal_poster" : rawText.trim() ? "off_portal_caption" : "off_portal_link", // jenis sumber: poster, caption, atau link menurut isian yang ada
       });
-      if (myRun !== runId.current) return;
-      setPreview(res);
+      if (myRun !== runId.current) return; // jawaban datang saat modal sudah ditutup atau dibuka ulang: buang
+      setPreview(res); // simpan hasil pratinjau; endpoint ini tidak menyimpan apa pun ke database
       // `new Set(res.jobs.map((_, idx) => idx))`: `map` di sini hanya mengambil indeks; hasilnya himpunan {0, 1, ..., n-1}
       // sehingga semua kandidat tercentang. Pengguna menghilangkan centang yang tidak diinginkan.
       setSelectedIndexes(new Set(res.jobs.map((_, idx) => idx)));
@@ -450,11 +450,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
       // kemungkinan agar fokus dipindahkan sesudah React selesai memperbarui tampilan. `?.focus()` aman bila ref masih null.
       // Hanya link postingan sosial: arahkan pengguna langsung ke kolom caption.
       if (res.needsCaption) setTimeout(() => captionRef.current?.focus(), 0);
-    } catch (err) {
+    } catch (err) { // galat dari server (401 belum login, 429 terlalu sering, 5xx, jaringan)
       // Cek basi yang sama: galat dari putaran lama tidak boleh memunculkan pesan di modal yang sudah ditutup atau dibuka ulang.
       if (myRun !== runId.current) return;
-      setParseError(describeApiError(err, "Lowongan belum bisa dibaca saat ini. Periksa isi masukan lalu coba lagi."));
-    } finally {
+      setParseError(describeApiError(err, "Lowongan belum bisa dibaca saat ini. Periksa isi masukan lalu coba lagi.")); // pesan Indonesia dari describeApiError; kalimat cadangan menyebut apa yang bisa dilakukan
+    } finally { // finally selalu jalan
       // `finally` selalu jalan, baik berhasil maupun galat. Jawaban basi tidak menyentuh state (state sudah direset saat ditutup).
       if (myRun === runId.current) setParsing(false);
     }
@@ -471,11 +471,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
    * Kalau diubah: mengubah `prev` langsung (`prev.add(idx)`) membuat centangan tidak ikut berubah di layar.
    */
   const toggleIndex = (idx: number) => {
-    setSelectedIndexes((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
+    setSelectedIndexes((prev) => { // updater function: React memberi himpunan terkini sebagai prev
+      const next = new Set(prev); // salin dulu (state tidak boleh diubah langsung agar React melihat objek baru)
+      if (next.has(idx)) next.delete(idx); // bila sudah tercentang, hapus centangnya
+      else next.add(idx); // bila belum, tambahkan
+      return next; // kembalikan himpunan baru sebagai state berikutnya
     });
   };
 
@@ -498,27 +498,27 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
    * saat penyimpanan berjalan.
    */
   const handleSavePrivate = async () => {
-    if (!preview) return;
-    const chosen = preview.jobs.filter((_, idx) => selectedIndexes.has(idx));
-    if (chosen.length === 0) {
-      setSaveError("Pilih minimal satu kandidat lowongan untuk disimpan.");
-      return;
+    if (!preview) return; // tanpa pratinjau tidak ada yang bisa disimpan
+    const chosen = preview.jobs.filter((_, idx) => selectedIndexes.has(idx)); // kandidat yang indeksnya ada di himpunan centang
+    if (chosen.length === 0) { // tidak ada yang dipilih
+      setSaveError("Pilih minimal satu kandidat lowongan untuk disimpan."); // pesan agar memilih minimal satu kandidat
+      return; // keluar tanpa memanggil server
     }
-    const myRun = runId.current;
-    setSaving(true);
-    setSaveError("");
-    setSaveResult(null);
-    try {
-      const res = await automationApi.saveOffPortalJobs(chosen);
+    const myRun = runId.current; // catat nomor putaran untuk mendeteksi jawaban basi
+    setSaving(true); // tampilkan menyimpan dan kunci tombol
+    setSaveError(""); // hapus galat simpan lama
+    setSaveResult(null); // hapus hasil simpan lama
+    try { // try/catch/finally karena memanggil backend
+      const res = await automationApi.saveOffPortalJobs(chosen); // POST ke backend menyimpan kandidat sebagai lowongan pribadi milik pengguna (tabel jobs); input: array kandidat terpilih, output: { saved, jobs, migrationRequired, message }
       // Lowongan sudah tersimpan di server walau modal sempat ditutup, jadi daftar tetap dimuat ulang.
       if (res.saved) onSaved();
-      if (myRun !== runId.current) return;
-      setSaveResult(res);
-    } catch (err) {
-      if (myRun !== runId.current) return;
-      setSaveError(describeApiError(err, "Lowongan pribadi belum bisa disimpan saat ini. Coba lagi nanti."));
-    } finally {
-      if (myRun === runId.current) setSaving(false);
+      if (myRun !== runId.current) return; // jawaban basi: modal sudah ditutup; jangan sentuh state
+      setSaveResult(res); // simpan hasil agar panel tersimpan atau pemberitahuan migrasi tampil
+    } catch (err) { // galat server atau jaringan
+      if (myRun !== runId.current) return; // jawaban basi: buang
+      setSaveError(describeApiError(err, "Lowongan pribadi belum bisa disimpan saat ini. Coba lagi nanti.")); // pesan Indonesia dari describeApiError dengan kalimat cadangan
+    } finally { // finally selalu jalan
+      if (myRun === runId.current) setSaving(false); // buka kunci tombol hanya bila putaran masih berlaku
     }
   };
 
@@ -526,13 +526,13 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   // selain itu kuning). Isinya setara dengan `channelPillClass` di JobCard.tsx, hanya urutan cabangnya berbeda: kode
   // serupa ada di dua file.
   const pillClass = (tone: "ats" | "email" | "extension" | "manual") =>
-    tone === "ats"
-      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-      : tone === "email"
-        ? "bg-blue-50 text-blue-800 border-blue-200"
-        : tone === "extension"
-          ? "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20"
-          : "bg-amber-50 text-amber-900 border-amber-200";
+    tone === "ats" // kanal ats: hijau
+      ? "bg-emerald-50 text-emerald-800 border-emerald-200" // kelas warna hijau
+      : tone === "email" // kanal email: biru
+        ? "bg-blue-50 text-blue-800 border-blue-200" // kelas warna biru
+        : tone === "extension" // kanal ekstensi: biru muda
+          ? "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20" // kelas warna biru muda
+          : "bg-amber-50 text-amber-900 border-amber-200"; // selain itu (manual): kuning
 
   // ---- JSX (TAMPILAN) -------------------------------------------------------------------------------------------
   // Cara membaca JSX (padanan Blade): `{ekspresi}` seperti `{{ $x }}`; `{kondisi && (<X/>)}` seperti `@if`;
@@ -560,73 +560,99 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   // Tanda `&amp;` di teks JSX adalah karakter "&" (entitas HTML).
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {/* Kotak modal: lebar maksimal 2xl, tinggi maksimal 90 persen layar, kolom flex dengan isi yang bisa digulir. */}
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden p-0">
+        {/* Kepala modal: judul dan keterangan untuk pembaca layar. */}
         <DialogHeader className="px-6 pt-6 pb-3 border-b border-[#E0E0E0] shrink-0">
+          {/* Judul modal dengan ikon. */}
           <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+            {/* Ikon penanda dekoratif. */}
             <BookmarkPlus className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" />
+            {/* Teks judul. */}
             Impor Lowongan dari Poster, Caption, atau Link
           </DialogTitle>
+          {/* Keterangan modal. */}
           <DialogDescription className="text-sm text-muted-foreground">
+            {/* Teks keterangan: apa yang bisa ditempel atau diunggah. */}
             Tempel caption media sosial, tautan lowongan, atau unggah poster/tangkapan layar (termasuk kode QR). Applify memeriksa kanal lamaran dan indikasi risiko sebelum kamu menyimpannya sebagai lowongan pribadi.
           </DialogDescription>
         </DialogHeader>
 
+        {/* Area isi yang bisa digulir (overflow-y-auto), berisi isian lalu pratinjau. */}
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
           {/* Masukan tautan, caption, dan unggah poster */}
           <div className="space-y-4">
+            {/* Kolom tautan lowongan. */}
             <div>
+              {/* Label terhubung ke input lewat htmlFor. */}
               <label htmlFor="offportal-url" className="block text-sm font-medium mb-1.5">
+                {/* Teks label. */}
                 Tautan lowongan (opsional)
               </label>
+              {/* Pembungkus untuk ikon di dalam input. */}
               <div className="relative">
+                {/* Ikon tautan di kiri input. */}
                 <Link2 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                {/* Input tautan terkontrol (value dari sourceUrl, onChange menulis balik lalu mengosongkan pratinjau). */}
                 <input
                   id="offportal-url"
                   type="url"
                   value={sourceUrl}
                   onChange={(e) => {
-                    setSourceUrl(e.target.value);
-                    resetPreview();
+                    setSourceUrl(e.target.value); // simpan ketikan ke state
+                    resetPreview(); // hasil analisis lama tidak berlaku lagi
                   }}
                   placeholder="https://forms.gle/... atau tautan situs karier / WhatsApp"
                   className="w-full rounded-xl border-2 border-[#999999] pl-10 pr-4 h-11 text-base md:text-sm focus:outline-none focus:border-[#0A5BE0] bg-white"
                 />
               </div>
+              {/* Petunjuk khusus bila tautan berasal dari postingan media sosial: pengguna diminta menempel caption. */}
               {socialHint && (
                 <p
                   role="status"
                   data-testid="offportal-social-hint"
                   className="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"
                 >
+                  {/* Ikon info. */}
                   <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  {/* Kalimat ajakan menempel caption sesuai media sosialnya. */}
                   <span>{OFF_PORTAL_SOCIAL_CAPTION_HINT(socialHint.label)}</span>
                 </p>
               )}
             </div>
 
+            {/* Kolom caption. */}
             <div>
+              {/* Label caption. */}
               <label htmlFor="offportal-caption" className="block text-sm font-medium mb-1.5">
+                {/* Teks label. */}
                 Teks caption atau deskripsi lowongan (opsional)
               </label>
+              {/* Textarea caption terkontrol (value dari rawText); captionRef dipakai untuk memindahkan fokus. */}
               <textarea
                 id="offportal-caption"
                 ref={captionRef}
                 rows={4}
                 value={rawText}
                 onChange={(e) => {
-                  setRawText(e.target.value);
-                  resetPreview();
+                  setRawText(e.target.value); // simpan ketikan caption ke state
+                  resetPreview(); // hasil analisis lama tidak berlaku lagi
                 }}
                 placeholder="Tempel caption Instagram, X, LinkedIn, grup WhatsApp, atau teks lowongan (boleh beberapa posisi sekaligus)..."
                 className="w-full rounded-xl border-2 border-[#999999] p-3 text-base md:text-sm focus:outline-none focus:border-[#0A5BE0] bg-white"
               />
             </div>
 
+            {/* Kolom unggah poster. */}
             <div>
+              {/* Label unggah poster. */}
               <label htmlFor="offportal-image" className="block text-sm font-medium mb-1.5">
+                {/* Teks label termasuk batas jenis dan ukuran. */}
                 Unggah gambar poster atau tangkapan layar (PNG, JPG, WebP, maks 5 MB)
               </label>
+              {/* Baris input berkas dan tombol Hapus gambar. */}
               <div className="flex flex-wrap items-center gap-3">
+                {/* Input berkas (hanya PNG, JPEG, WebP); fileInputRef dipakai untuk mengosongkannya lewat kode. */}
                 <input
                   ref={fileInputRef}
                   id="offportal-image"
@@ -635,48 +661,65 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                   onChange={handleFileChange}
                   className="block text-sm text-muted-foreground file:mr-3 file:min-h-11 file:rounded-xl file:border-2 file:border-[#0A5BE0] file:bg-[#0A5BE0]/5 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#0A5BE0] hover:file:bg-[#0A5BE0]/10"
                 />
+                {/* Tombol Hapus gambar hanya bila ada poster terpilih. */}
                 {posterName && (
                   <button
                     type="button"
                     onClick={clearPoster}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#CCCCCC] px-3 text-xs font-medium text-muted-foreground hover:text-red-700 hover:border-red-300"
                   >
+                    {/* Ikon sampah. */}
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {/* Teks tombol. */}
                     Hapus gambar
                   </button>
                 )}
               </div>
+              {/* Keterangan Siap dibaca hanya bila ada poster. */}
               {posterName && (
                 <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#0A5BE0]">
+                  {/* Ikon gambar. */}
                   <FileImage className="h-3.5 w-3.5" aria-hidden="true" />
+                  {/* Teks nama berkas. */}
                   Siap dibaca: {posterName}
+                  {/* Jumlah tautan QR yang terbaca browser, bila ada. */}
                   {clientQrUrls.length > 0 && ` (${clientQrUrls.length} tautan QR terdeteksi di browser)`}
                 </p>
               )}
+              {/* Pesan galat berkas hanya bila fileError terisi. */}
               {fileError && (
                 <p role="alert" className="mt-1.5 text-xs text-red-700">
+                  {/* Isi pesan galat berkas. */}
                   {fileError}
                 </p>
               )}
             </div>
 
+            {/* Baris tombol Analisis dan keterangannya. */}
             <div className="flex flex-wrap items-center gap-3">
+              {/* Tombol Analisis dan Pratinjau: memanggil handleAnalyze; nonaktif saat memproses atau semua isian kosong. */}
               <button
                 type="button"
                 onClick={handleAnalyze}
                 disabled={parsing || (!rawText.trim() && !sourceUrl.trim() && !posterBase64)}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-50"
               >
+                {/* Spinner saat memproses, ikon bintang saat diam. */}
                 {parsing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                {/* Label berubah saat memproses. */}
                 {parsing ? "Membaca teks dan kode QR..." : "Analisis & Pratinjau"}
               </button>
+              {/* Keterangan: hanya membuat pratinjau, belum menyimpan ke database. */}
               <span className="text-xs text-muted-foreground">
+                {/* Teks keterangan. */}
                 Hanya membuat pratinjau dulu, belum menyimpan ke database.
               </span>
             </div>
 
+            {/* Pesan galat analisis hanya bila parseError terisi. */}
             {parseError && (
               <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                {/* Isi pesan galat analisis. */}
                 {parseError}
               </div>
             )}
@@ -685,38 +728,53 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
           {/* Hasil pratinjau */}
           {preview && (
             <div className="space-y-4 border-t border-[#E0E0E0] pt-4" data-testid="offportal-preview">
+              {/* Baris judul pratinjau dan lencana ringkasan. */}
               <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Judul pratinjau dengan jumlah kandidat. */}
                 <h3 className="text-sm font-bold">
+                  {/* Teks judul. */}
                   Pratinjau Kandidat Lowongan ({preview.jobs.length})
                 </h3>
+                {/* Lencana OCR dan QR. */}
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {/* Lencana OCR hanya bila OCR dijalankan server. */}
                   {preview.ocr?.ran && (
                     <span className="rounded-full bg-[#F5F5F5] px-2.5 py-1">
+                      {/* Teks OCR: jumlah karakter terbaca atau status. */}
                       OCR: {preview.ocr.status === "ok" ? `${preview.ocr.textLength} karakter` : preview.ocr.status}
                     </span>
                   )}
+                  {/* Lencana QR hanya bila server membaca URL dari kode QR. */}
                   {Array.isArray(preview.qr?.decodedUrls) && preview.qr.decodedUrls.length > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 font-medium">
+                      {/* Ikon QR. */}
                       <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                      {/* Jumlah URL QR terbaca. */}
                       {preview.qr.decodedUrls.length} URL QR terbaca
                     </span>
                   )}
                 </div>
               </div>
 
+              {/* Peringatan dari server hanya bila ada. */}
               {preview.warnings && preview.warnings.length > 0 && (
                 <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                  {/* Satu baris per peringatan. */}
                   {preview.warnings.map((w, i) => (
                     <p key={i} className="flex items-start gap-2">
+                      {/* Ikon info. */}
                       <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      {/* Teks peringatan. */}
                       <span>{w}</span>
                     </p>
                   ))}
                 </div>
               )}
 
+              {/* Jumlah tautan yang ditolak server hanya bila ada. */}
               {Array.isArray(preview.rejectedUrls) && preview.rejectedUrls.length > 0 && (
                 <p className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+                  {/* Kalimat: tautan tidak aman atau bukan alamat publik ditolak otomatis. */}
                   {preview.rejectedUrls.length} tautan tidak aman atau bukan alamat publik ditolak otomatis.
                 </p>
               )}
@@ -727,20 +785,27 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                   data-testid="offportal-needs-caption"
                   className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 space-y-1.5"
                 >
+                  {/* Judul ajakan menempel caption. */}
                   <p className="font-semibold flex items-center gap-2">
+                    {/* Ikon info. */}
                     <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {/* Teks judul ajakan. */}
                     Tempel caption postingannya
                   </p>
+                  {/* Penjelasan: isi postingan tidak bisa dibaca dari tautan, jadi caption perlu ditempel. */}
                   <p className="text-xs leading-relaxed">
+                    {/* Teks penjelasan. */}
                     Applify belum membuat kandidat lowongan karena isi postingan tidak bisa dibaca dari tautan. Tempel caption di kolom caption di atas, lalu tekan Analisis &amp; Pratinjau lagi.
                   </p>
                 </div>
               ) : preview.jobs.length === 0 ? (
                 <p className="rounded-xl border border-[#E0E0E0] bg-[#FAFAFA] p-4 text-sm text-muted-foreground">
+                  {/* Pesan tidak ada kandidat yang bisa diekstrak. */}
                   Belum ada kandidat lowongan yang bisa diekstrak. Tempel teks caption atau tautan lowongan secara manual lalu coba lagi.
                 </p>
               ) : (
                 <ul className="space-y-3">
+                  {/* Satu kartu per kandidat lowongan (map = perulangan). */}
                   {preview.jobs.map((job, idx) => {
                     // Isi fungsi panah di `.map` ini adalah JavaScript biasa, jadi nilai turunan per kandidat dihitung dulu sebelum `return`.
                     // ch: { label, tone, detail } kanal lamaran kandidat (mis. LinkedIn -> manual) dari lib/offPortal.ts.
@@ -759,7 +824,7 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                     // Laporan anti-scam dari server (`job.safety.flags`) dipisah menurut tingkat: high (merah) dan caution (kuning).
                     // Flag bertingkat "info" tidak ditampilkan di sini.
                     const highFlags = job.safety.flags.filter((f) => f.severity === "high");
-                    const cautionFlags = job.safety.flags.filter((f) => f.severity === "caution");
+                    const cautionFlags = job.safety.flags.filter((f) => f.severity === "caution"); // penanda kehati-hatian dari pemeriksaan keamanan (severity caution)
                     // checked: apakah indeks kandidat ini ada di himpunan selectedIndexes (kotak centang tercentang).
                     const checked = selectedIndexes.has(idx);
 
@@ -771,7 +836,9 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                     // operator spread menggabungkan dua array, high lebih dulu).
                     return (
                       <li key={`${job.publicationFingerprint}-${idx}`} className="rounded-xl border-2 border-[#E0E0E0] p-4 space-y-2.5 bg-white">
+                        {/* Baris atas kartu: kotak centang dan isi. */}
                         <div className="flex items-start gap-3">
+                          {/* Kotak centang kandidat; checked dari selectedIndexes, onChange memanggil toggleIndex. */}
                           <input
                             id={`offportal-pick-${idx}`}
                             type="checkbox"
@@ -779,30 +846,45 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                             onChange={() => toggleIndex(idx)}
                             className="mt-1 h-4 w-4 accent-[#0A5BE0]"
                           />
+                          {/* Kolom isi kartu. */}
                           <div className="min-w-0 flex-1 space-y-1">
+                            {/* Label judul yang juga menjadi label kotak centang (klik judul ikut mencentang). */}
                             <label htmlFor={`offportal-pick-${idx}`} className="block font-bold text-sm cursor-pointer">
+                              {/* Judul lowongan. */}
                               {job.title}
                             </label>
+                            {/* Baris perusahaan dan lokasi. */}
                             <p className="text-xs text-muted-foreground">
+                              {/* Teks perusahaan dan lokasi. */}
                               {job.company} · {job.location}
                             </p>
+                            {/* Baris lencana kanal dan risiko. */}
                             <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              {/* Lencana kanal lamaran (ATS, email, ekstensi, atau manual) dengan warna dari pillClass. */}
                               <span className={`text-xs font-medium border px-2.5 py-0.5 rounded-full ${pillClass(ch.tone)}`} title={ch.detail}>
+                                {/* Label kanal. */}
                                 {ch.label}
                               </span>
+                              {/* Tiga keadaan risiko penipuan: tinggi, perlu cek, atau tidak ada indikasi. */}
                               {job.safety.riskLevel === "high" ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-medium border border-red-200 bg-red-50 text-red-800 px-2.5 py-0.5 rounded-full">
+                                  {/* Ikon risiko tinggi. */}
                                   <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {/* Teks risiko tinggi dengan jumlah penanda. */}
                                   Risiko tinggi ({highFlags.length})
                                 </span>
                               ) : job.safety.riskLevel === "caution" ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-medium border border-amber-200 bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-full">
+                                  {/* Ikon perlu cek. */}
                                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {/* Teks perlu cek dengan jumlah penanda. */}
                                   Perlu cek ({cautionFlags.length})
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 text-xs font-medium border border-emerald-200 bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                                  {/* Ikon aman. */}
                                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {/* Teks tidak ada indikasi penipuan; ini hasil pemeriksaan otomatis, bukan jaminan. */}
                                   Tidak ada indikasi scam
                                 </span>
                               )}
@@ -812,6 +894,7 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
 
                         {/* Tautan / Email / WhatsApp terdeteksi */}
                         <div className="flex flex-wrap items-center gap-3 pl-7 text-xs">
+                          {/* Tautan lamaran hanya bila lolos safeExternalHref (http atau https). */}
                           {safeUrl && (
                             <a
                               href={safeUrl}
@@ -819,16 +902,22 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                               rel="noopener noreferrer"
                               className="inline-flex min-h-11 items-center gap-1 text-[#0A5BE0] font-medium underline underline-offset-2"
                             >
+                              {/* Ikon tautan luar. */}
                               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              {/* Teks tautan. */}
                               Buka tautan lamaran
                             </a>
                           )}
+                          {/* Email lamaran bila ada. */}
                           {job.applyEmail && (
                             <span className="inline-flex items-center gap-1 text-blue-800 font-medium">
+                              {/* Ikon amplop. */}
                               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                              {/* Alamat email lamaran. */}
                               {job.applyEmail}
                             </span>
                           )}
+                          {/* Tautan WhatsApp hanya bila aman. */}
                           {safeWa && (
                             <a
                               href={safeWa}
@@ -836,22 +925,30 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                               rel="noopener noreferrer"
                               className="inline-flex min-h-11 items-center gap-1 text-emerald-800 font-medium underline underline-offset-2"
                             >
+                              {/* Ikon pesan. */}
                               <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              {/* Teks tautan WhatsApp. */}
                               Buka WhatsApp
                             </a>
                           )}
                         </div>
 
+                        {/* Catatan bidang yang tidak terbaca hanya bila ada. */}
                         {unreadNote && (
                           <p data-testid="offportal-unread-note" className="pl-7 text-xs text-amber-900">
+                            {/* Isi catatan. */}
                             {unreadNote}
                           </p>
                         )}
+                        {/* Peringatan per kandidat hanya bila ada. */}
                         {jobWarnings.length > 0 && (
                           <ul className="pl-7 space-y-1 text-xs text-amber-900" data-testid="offportal-job-warnings">
+                            {/* Satu baris per peringatan. */}
                             {jobWarnings.map((w, wi) => (
                               <li key={wi} className="flex items-start gap-1.5">
+                                {/* Ikon peringatan. */}
                                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                {/* Teks peringatan. */}
                                 <span>{w}</span>
                               </li>
                             ))}
@@ -861,11 +958,13 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                         {/* Rincian laporan anti-scam */}
                         {(highFlags.length > 0 || cautionFlags.length > 0) && (
                           <ul className="pl-7 space-y-1 text-xs">
+                            {/* Satu baris per penanda risiko (tinggi dahulu, lalu perlu cek). */}
                             {[...highFlags, ...cautionFlags].map((flag, fi) => (
                               <li
                                 key={fi}
                                 className={flag.severity === "high" ? "text-red-800" : "text-amber-900"}
                               >
+                                {/* Label dan rincian penanda risiko. */}
                                 <strong>{flag.label}:</strong> {flag.detail}
                               </li>
                             ))}
@@ -880,20 +979,25 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
               {/* Tombol simpan privat */}
               {preview.jobs.length > 0 && !saveResult?.saved && (
                 <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {/* Tombol Simpan N Lowongan Pribadi: memanggil handleSavePrivate; nonaktif saat menyimpan atau tanpa centang. */}
                   <button
                     type="button"
                     onClick={handleSavePrivate}
                     disabled={saving || selectedIndexes.size === 0}
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-50"
                   >
+                    {/* Spinner saat menyimpan, ikon penanda saat diam. */}
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BookmarkPlus className="h-4 w-4" aria-hidden="true" />}
+                    {/* Label dengan jumlah kandidat tercentang. */}
                     {saving ? "Menyimpan..." : `Simpan ${selectedIndexes.size} Lowongan Pribadi`}
                   </button>
                 </div>
               )}
 
+              {/* Pesan galat simpan hanya bila saveError terisi. */}
               {saveError && (
                 <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                  {/* Isi pesan galat simpan. */}
                   {saveError}
                 </div>
               )}
@@ -901,10 +1005,14 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
               {/* Migrasi belum ada: tampilkan pesan tenang & jelas tanpa error */}
               {saveResult && saveResult.migrationRequired && (
                 <div role="status" data-testid="offportal-migration-notice" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 space-y-1.5">
+                  {/* Judul pemberitahuan bahwa penyimpanan lowongan pribadi belum aktif di database. */}
                   <p className="font-semibold flex items-center gap-2">
+                    {/* Ikon info. */}
                     <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {/* Teks judul. */}
                     Penyimpanan Lowongan Pribadi Belum Aktif di Database
                   </p>
+                  {/* Pesan dari server. */}
                   <p className="text-xs leading-relaxed">{saveResult.message}</p>
                 </div>
               )}
@@ -912,29 +1020,42 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
               {/* Tersimpan sukses: langsung tawarkan buat draf & persetujuan */}
               {saveResult && saveResult.saved && (
                 <div role="status" data-testid="offportal-saved-panel" className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4 space-y-3">
+                  {/* Judul panel berhasil disimpan. */}
                   <p className="text-sm font-semibold text-emerald-900 flex items-center gap-2">
+                    {/* Ikon centang. */}
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {/* Pesan hasil simpan dari server. */}
                     {saveResult.message}
                   </p>
+                  {/* Daftar lowongan yang tersimpan. */}
                   <ul className="space-y-2">
+                    {/* Satu baris per lowongan tersimpan. */}
                     {saveResult.jobs.map((saved) => (
                       <li key={saved.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white border border-emerald-200 px-3 py-2">
+                        {/* Kolom judul lowongan. */}
                         <div className="min-w-0">
+                          {/* Judul. */}
                           <p className="text-sm font-semibold truncate">{saved.title}</p>
+                          {/* Perusahaan dan lokasi. */}
                           <p className="text-xs text-muted-foreground truncate">
+                            {/* Teks perusahaan dan lokasi. */}
                             {saved.company} · {saved.location}
+                            {/* Penanda bila lowongan sudah pernah tersimpan. */}
                             {saved.alreadySaved ? " (sudah tersimpan)" : ""}
                           </p>
                         </div>
+                        {/* Tombol Buat Draf dan Persetujuan: menutup modal lalu membuka jendela Lamar dengan AI untuk lowongan ini; modal tidak membuat draf sendiri. */}
                         <button
                           type="button"
                           onClick={() => {
-                            handleOpenChange(false);
-                            onApplySavedJob(savedRowToJobData(saved));
+                            handleOpenChange(false); // tutup modal dan bersihkan isian
+                            onApplySavedJob(savedRowToJobData(saved)); // serahkan lowongan tersimpan ke halaman induk yang membuka AIApplyModal
                           }}
                           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0A5BE0] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition"
                         >
+                          {/* Ikon bintang. */}
                           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          {/* Teks tombol (entitas amp menjadi tanda dan). */}
                           Buat Draf &amp; Persetujuan
                         </button>
                       </li>
@@ -946,13 +1067,16 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
           )}
         </div>
 
+        {/* Kaki modal: tombol Tutup. */}
         <div className="shrink-0 flex justify-end border-t border-[#E0E0E0] px-6 py-3">
+          {/* Tombol Tutup: memanggil handleOpenChange(false) sehingga isian dibersihkan. */}
           <button
             type="button"
             data-testid="offportal-close"
             onClick={() => handleOpenChange(false)}
             className="inline-flex min-h-11 items-center rounded-xl border-2 border-[#16150F] bg-white px-5 text-sm font-semibold text-[#16150F] transition hover:bg-[#16150F]/5"
           >
+            {/* Teks tombol. */}
             Tutup
           </button>
         </div>

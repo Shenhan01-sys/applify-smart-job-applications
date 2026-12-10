@@ -49,7 +49,7 @@ import { browserLinkDeps, renewExtensionIfNeeded } from "@/lib/extensionLink";
 
 // CHECK_EVERY_MS = 5 menit dalam milidetik (5 x 60 x 1000). FIRST_CHECK_DELAY_MS = 2,5 detik: pengecekan pertama menunggu halaman tenang.
 const CHECK_EVERY_MS = 5 * 60 * 1000;
-const FIRST_CHECK_DELAY_MS = 2500;
+const FIRST_CHECK_DELAY_MS = 2500; // jeda sebelum pengecekan pertama: 2,5 detik agar tidak berebut dengan pemuatan halaman
 
 // Props: tidak ada. Nilai kembali: selalu null (tanpa tampilan). Efek samping: memanggil backend untuk membuat token dan mengirim pesan ke ekstensi
 // ketika perlu. Kalau diubah: menghapus `[userId]` dari dependensi membuat efek tidak dibuat ulang saat akun berganti.
@@ -63,13 +63,13 @@ const FIRST_CHECK_DELAY_MS = 2500;
 export function ExtensionKeeper() {
   // user bisa null (belum login). `user?.id ?? ""` = ambil id bila ada (`?.`), kalau tidak pakai teks kosong (`??`).
   const { user } = useAuth();
-  const userId = user?.id ?? "";
+  const userId = user?.id ?? ""; // id pengguna, atau teks kosong bila belum login; dipakai sebagai dependensi efek
   // Efek jalan saat pertama tampil dan tiap userId berubah. Bila tidak ada pengguna atau mode demo aktif, tidak melakukan apa-apa.
   useEffect(() => {
-    if (!userId || import.meta.env.VITE_MOCK_MODE === "true") return;
+    if (!userId || import.meta.env.VITE_MOCK_MODE === "true") return; // tanpa pengguna atau di mode contoh, tidak ada yang dijadwalkan; cara lain: pasang komponen ini hanya bila user ada, hasilnya sama
     // run = satu pengecekan pembaruan. `mint` = fungsi pembuat token (dipanggil renewExtensionIfNeeded hanya bila token perlu diganti).
     const run = () => {
-      const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS);
+      const mint = () => automationApi.createExtensionToken(EXTENSION_TOKEN_TTL_SECONDS); // pembuat token dibungkus fungsi; dipanggil renewExtensionIfNeeded hanya bila token benar-benar perlu diganti (tersisa 60 menit atau kurang)
       // Galat apa pun (jaringan, sesi habis) diabaikan: percobaan berikutnya 5 menit lagi, dan kartu persetujuan tetap
       // menyediakan tombol Hubungkan ulang ekstensi.
       void renewExtensionIfNeeded(browserLinkDeps(userId, mint)).catch(() => undefined);
@@ -77,18 +77,18 @@ export function ExtensionKeeper() {
     // Tiga pemicu pengecekan: (1) sekali setelah 2,5 detik; (2) berulang tiap 5 menit; (3) saat tab kembali terlihat
     // (document.visibilityState === "visible"), karena timer di tab latar bisa tertunda oleh browser.
     const first = window.setTimeout(run, FIRST_CHECK_DELAY_MS);
-    const timer = window.setInterval(run, CHECK_EVERY_MS);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") run();
+    const timer = window.setInterval(run, CHECK_EVERY_MS); // pengecekan berulang tiap 5 menit selama aplikasi terbuka
+    const onVisible = () => { // pengecekan saat tab kembali terlihat
+      if (document.visibilityState === "visible") run(); // timer di tab latar bisa tertunda browser, jadi cek ulang begitu tab terlihat
     };
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onVisible); // pasang pendengar visibilitychange di dokumen
     // Pembersih efek: batalkan timeout, interval, dan pendengar visibilitychange agar tidak bocor atau jalan untuk akun lama.
     return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      window.clearTimeout(first); // batalkan timeout pertama
+      window.clearInterval(timer); // batalkan timer berulang
+      document.removeEventListener("visibilitychange", onVisible); // lepas pendengar supaya tidak jalan untuk akun lama
     };
-  }, [userId]);
+  }, [userId]); // dependensi userId: efek dibuat ulang bila pengguna berganti akun
   // Komponen tak terlihat: tidak ada elemen yang digambar.
   return null;
 }

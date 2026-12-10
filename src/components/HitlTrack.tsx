@@ -54,11 +54,11 @@ import { STATUS_TERM } from "@/lib/statusVocabulary";
  * `as const` = baca-saja dan bertipe literal (bukan sekadar string).
  */
 const STEPS = [
-  { key: "draft", label: "Draf AI", icon: Sparkles },
-  { key: "gate", label: "Persetujuanmu", icon: ShieldCheck },
-  { key: "queue", label: STATUS_TERM.waitingTurn, icon: Layers },
-  { key: "agent", label: "Agen isi form", icon: Bot },
-  { key: "sent", label: "Terkirim", icon: Building2 },
+  { key: "draft", label: "Draf AI", icon: Sparkles }, // tahap 1: draf dibuat AI
+  { key: "gate", label: "Persetujuanmu", icon: ShieldCheck }, // tahap 2: pengguna menyetujui (gerbang human-in-the-loop)
+  { key: "queue", label: STATUS_TERM.waitingTurn, icon: Layers }, // tahap 3: menunggu giliran di antrean
+  { key: "agent", label: "Agen isi form", icon: Bot }, // tahap 4: agen mengisi formulir
+  { key: "sent", label: "Terkirim", icon: Building2 }, // tahap 5: lamaran terkirim
 ] as const;
 
 // Tipe turunan dari STEPS: gabungan semua nilai `key`. Dipakai sebagai tipe prop `stage`.
@@ -69,10 +69,10 @@ export type HitlStage = (typeof STEPS)[number]["key"];
  * className = kelas CSS tambahan dari pemanggil.
  */
 interface HitlTrackProps {
-  stage: HitlStage;
+  stage: HitlStage; // tahap yang sedang aktif
   /** Short caption under the track, e.g. where the letter is waiting. */
   caption?: string;
-  className?: string;
+  className?: string; // kelas tambahan dari pemanggil
 }
 
 /**
@@ -102,6 +102,7 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
   // `aria-current="step"` memberi tahu pembaca layar langkah mana yang aktif; `aria-hidden` menyembunyikan elemen dekoratif.
   return (
     <div className={`rounded-2xl border-2 border-[#16150F]/10 bg-[#F4F1E8] px-5 pt-9 pb-4 ${className}`}>
+      {/* Wadah posisi relatif untuk surat bergerak dan lintasan. */}
       <div className="relative">
         {/* the letter: slides to the current step */}
         <div
@@ -109,29 +110,38 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
           style={{ left: letterLeft }}
           aria-hidden
         >
+          {/* Kotak "Surat" bergerak mengikuti tahap aktif. */}
           <div className="animate-dbBotIdle flex items-center gap-1 rounded-md border-2 border-[#16150F] bg-white px-1.5 py-0.5 shadow-[2px_2px_0_#16150F]">
+            {/* Ikon berkas. */}
             <FileText className="h-3 w-3 text-[#16150F]" />
+            {/* Tulisan Surat. */}
             <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#16150F]">Surat</span>
           </div>
         </div>
 
+        {/* Daftar tahap (ol) dengan label aksesibilitas. */}
         <ol aria-label="Alur persetujuan lamaran" className="relative flex items-start justify-between">
           {/* flowing connector behind the nodes */}
           <svg className="pointer-events-none absolute left-4 right-4 top-4 h-1 w-[calc(100%-2rem)]" preserveAspectRatio="none" aria-hidden>
+            {/* Garis lintasan putus-putus antar tahap. */}
             <line x1="0" y1="2" x2="100%" y2="2" stroke="#16150F" strokeOpacity="0.25" strokeWidth="2" className="path-flow animate-dbDataFlow" />
           </svg>
 
+          {/* Satu butir per tahap. */}
           {STEPS.map((step, i) => {
-            const Icon = step.icon;
-            const done = i < current;
-            const active = i === current;
-            const isGate = step.key === "gate";
-            return (
+            const Icon = step.icon; // komponen ikon tahap ini
+            const done = i < current; // true bila tahap ini sudah lewat
+            const active = i === current; // true bila tahap ini yang aktif
+            const isGate = step.key === "gate"; // true bila tahap ini gerbang persetujuan (warna khusus)
+            return ( // kembalikan satu tahap
               <li key={step.key} aria-current={active ? "step" : undefined} className="relative z-10 flex w-12 flex-col items-center gap-1.5 text-center sm:w-16">
+                {/* Lingkaran tahap dan ikonnya. */}
                 <span className="relative grid h-8 w-8 place-items-center">
+                  {/* Denyut penanda hanya pada tahap aktif. */}
                   {active && (
                     <span className="animate-dbPingSubtle absolute inset-0 rounded-full bg-[#D2F801]" aria-hidden />
                   )}
+                  {/* Lingkaran bernomor; warna menurut aktif, selesai, atau belum. */}
                   <span
                     className={`relative grid h-8 w-8 place-items-center rounded-full border-2 transition-colors duration-500 ${
                       active
@@ -143,16 +153,19 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
                           : "border-[#16150F]/20 bg-white text-[#16150F]/35"
                     }`}
                   >
+                    {/* Ikon tahap. */}
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
                 </span>
                 {/* on narrow screens only the active step keeps its label (the others stay readable via sr-only) */}
                 {!active && <span className="sr-only sm:hidden">{step.label}</span>}
+                {/* Label tahap; disembunyikan di layar kecil kecuali tahap aktif. */}
                 <span
                   className={`whitespace-nowrap text-xs leading-tight font-semibold ${
                     active ? "text-[#16150F]" : done ? "text-[#0A5BE0]" : "text-[#16150F]/40"
                   } ${active ? "" : "hidden sm:block"}`}
                 >
+                  {/* Teks label. */}
                   {step.label}
                 </span>
               </li>
@@ -166,6 +179,7 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
           Langkah {current + 1} dari {STEPS.length}: {STEPS[current].label}
         </p>
       )}
+      {/* Keterangan opsional dari pemanggil. */}
       {caption && <p className="mt-3 text-center text-xs text-[#16150F]/70">{caption}</p>}
     </div>
   );

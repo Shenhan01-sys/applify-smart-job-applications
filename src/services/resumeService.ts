@@ -60,13 +60,13 @@ import { describeError } from "@/lib/authErrors";
 //   validateResumeFile       = cek ukuran (maks 5 MB) dan tipe (PDF, DOC, DOCX);
 //   ResumeRef                = tipe { path, fileName }. `type` di depannya berarti impor tipe saja (hilang saat build).
 import {
-  RESUME_HEAD_BYTES,
-  RESUME_REASON_UNREADABLE,
-  parseResumePath,
-  resumeObjectPath,
-  validateResumeContent,
-  validateResumeFile,
-  type ResumeRef,
+  RESUME_HEAD_BYTES, // jumlah byte awal berkas yang dibaca untuk memeriksa isi
+  RESUME_REASON_UNREADABLE, // pesan bila berkas tidak bisa dibaca
+  parseResumePath, // mengubah path tersimpan menjadi rujukan sah milik pengguna ini
+  resumeObjectPath, // menyusun path objek di bucket dari user, ekstensi, dan waktu
+  validateResumeContent, // memeriksa byte awal (magic bytes) cocok dengan ekstensi
+  validateResumeFile, // memeriksa nama, ukuran, dan jenis berkas
+  type ResumeRef, // tipe rujukan CV { path, fileName }
 } from "@/lib/resumeUpload";
 
 // Nama bucket Storage. Bucket = "folder tingkat atas" di Supabase Storage. Bucket ini privat: tidak ada URL publik,
@@ -83,9 +83,9 @@ const BUCKET = "resumes";
  */
 /** Galat dengan pesan berbahasa Indonesia yang siap dibaca pengguna. */
 export class ResumeError extends Error {
-  constructor(message: string, cause?: unknown) {
-    super(message, { cause });
-    this.name = "ResumeError";
+  constructor(message: string, cause?: unknown) { // constructor menerima pesan dan penyebab asli (opsional)
+    super(message, { cause }); // teruskan ke Error bawaan; { cause } menyimpan galat asli
+    this.name = "ResumeError"; // nama kelas agar mudah dikenali
   }
 }
 
@@ -108,9 +108,9 @@ let demoResume: ResumeRef | null = null;
  */
 /** Menghapus objek di Storage tanpa melempar: dipakai untuk bersih-bersih yang tidak boleh menggagalkan proses utama. */
 async function removeObjectQuietly(path: string): Promise<void> {
-  try {
-    await supabase.storage.from(BUCKET).remove([path]);
-  } catch {
+  try { // pembersihan sampingan tidak boleh melempar galat
+    await supabase.storage.from(BUCKET).remove([path]); // hapus objek dari bucket "resumes"
+  } catch { // sengaja diabaikan: objek yatim bukan galat bagi pengguna
     // dibiarkan: objek yatim paling buruk menyisakan satu berkas di folder pengguna sendiri
   }
 }
@@ -124,10 +124,10 @@ async function removeObjectQuietly(path: string): Promise<void> {
  */
 /** Byte awal berkas untuk pemeriksaan isi. Gagal membaca berkas dianggap galat, bukan lolos. */
 async function readHead(file: File): Promise<Uint8Array> {
-  try {
-    return new Uint8Array(await file.slice(0, RESUME_HEAD_BYTES).arrayBuffer());
-  } catch (err) {
-    throw new ResumeError(RESUME_REASON_UNREADABLE, err);
+  try { // membaca berkas bisa gagal
+    return new Uint8Array(await file.slice(0, RESUME_HEAD_BYTES).arrayBuffer()); // baca byte awal berkas (sebanyak RESUME_HEAD_BYTES) sebagai Uint8Array
+  } catch (err) { // berkas tidak terbaca
+    throw new ResumeError(RESUME_REASON_UNREADABLE, err); // lempar galat dengan alasan Indonesia
   }
 }
 
@@ -144,12 +144,12 @@ async function readHead(file: File): Promise<Uint8Array> {
  */
 /** CV yang tersimpan di profil, atau null bila belum ada (atau nilainya bukan path CV yang sah). */
 export async function getResume(userId: string): Promise<ResumeRef | null> {
-  if (isMockMode()) return demoResume;
+  if (isMockMode()) return demoResume; // mode demo: kembalikan CV di memori
   // `(data as { resume_url?: unknown } | null)?.resume_url` di bawah: anggap data berbentuk objek ber-resume_url atau null,
   // lalu `?.` mengambil nilainya hanya bila ada. Hasilnya diperiksa parseResumePath, jadi tipenya `unknown` tidak berbahaya.
   const { data, error } = await supabase.from("profiles").select("resume_url").eq("id", userId).maybeSingle();
-  if (error) throw fail("CV belum bisa dimuat.", error);
-  return parseResumePath((data as { resume_url?: unknown } | null)?.resume_url, userId);
+  if (error) throw fail("CV belum bisa dimuat.", error); // galat membaca profil: lempar
+  return parseResumePath((data as { resume_url?: unknown } | null)?.resume_url, userId); // ubah teks path menjadi rujukan sah, atau null
 }
 
 /**
@@ -178,6 +178,7 @@ export async function getResume(userId: string): Promise<ResumeRef | null> {
  * Berkas yang isinya tidak sah ditolak sebelum apa pun berubah, jadi CV lama tidak pernah hilang karenanya. Bila penyimpanan di profil gagal,
  * berkas yang baru diunggah dihapus lagi supaya tidak ada berkas yatim.
  */
+// Langkah: (1) validasi nama, ukuran, dan jenis berkas; (2) baca byte awal dan cocokkan dengan ekstensi (magic bytes); (3) susun path objek unik; (4) mode demo berhenti di memori; (5) unggah ke Storage; (6) simpan path ke profil; (7) hapus CV lama. Galat di tiap langkah dilempar sebagai ResumeError berpesan Indonesia.
 export async function uploadResume(userId: string, file: File): Promise<ResumeRef> {
   const check = validateResumeFile(file);
   if (!check.ok) throw new ResumeError(check.reason);
@@ -186,29 +187,31 @@ export async function uploadResume(userId: string, file: File): Promise<ResumeRe
   if (!content.ok) throw new ResumeError(content.reason);
   const path = resumeObjectPath(userId, check.ext, Date.now());
 
-  if (isMockMode()) {
-    demoResume = parseResumePath(path, userId);
-    return demoResume as ResumeRef;
+  if (isMockMode()) { // mode demo: tidak ada storage
+    demoResume = parseResumePath(path, userId); // simpan rujukan di memori
+    return demoResume as ResumeRef; // kembalikan rujukan demo
   }
 
+  // KONSEP: unggah CV dua langkah, yaitu (1) taruh berkas di Storage bucket "resumes", (2) simpan path-nya di profiles.resume_url. Bila langkah 2 gagal, objek yang baru diunggah dihapus lagi supaya tidak ada sisa; CV lama baru dihapus SESUDAH langkah 2 berhasil, jadi pengguna tidak pernah kehilangan CV lama bila unggah baru gagal.
   // `.catch(() => null)` pada Promise = bila getResume gagal, hasilnya null alih-alih melempar galat.
   // CV lama dibaca lebih dulu supaya bisa dihapus setelah yang baru tersimpan. Gagal membaca tidak menahan unggahan.
   const previous = await getResume(userId).catch(() => null);
 
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: check.contentType, upsert: false });
-  if (uploadError) throw fail("CV belum terunggah.", uploadError);
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: check.contentType, upsert: false }); // unggah ke bucket; upsert:false = tolak bila path sudah ada
+  if (uploadError) throw fail("CV belum terunggah.", uploadError); // unggah gagal: lempar; belum ada yang berubah di database
 
   // `.select("id")` setelah update membuat Supabase mengembalikan baris yang terkena. `error: saveError` = ganti nama variabel
   // (destructuring dengan alias) supaya tidak bentrok dengan uploadError di atas.
+  // Padanan SQL: UPDATE profiles SET resume_url = :path WHERE id = :userId RETURNING id. .select("id") membuat Supabase mengembalikan baris yang berubah; nol baris berarti profil belum ada (UPDATE tidak membuat baris, beda dengan upsert).
   const { data, error: saveError } = await supabase.from("profiles").update({ resume_url: path }).eq("id", userId).select("id");
   // Dua kemungkinan gagal: galat database, atau nol baris terkena (profil pengguna belum ada). Keduanya membatalkan unggahan.
   if (saveError || !data || data.length === 0) {
-    await removeObjectQuietly(path);
-    if (saveError) throw fail("CV terunggah tetapi belum tersimpan di profil.", saveError);
-    throw new ResumeError("CV belum tersimpan karena profilmu belum ditemukan. Simpan profil dulu, lalu unggah CV lagi.");
+    await removeObjectQuietly(path); // batalkan: hapus objek yang baru diunggah
+    if (saveError) throw fail("CV terunggah tetapi belum tersimpan di profil.", saveError); // galat database: lempar dengan pesan "terunggah tetapi belum tersimpan"
+    throw new ResumeError("CV belum tersimpan karena profilmu belum ditemukan. Simpan profil dulu, lalu unggah CV lagi."); // tidak ada baris profil: minta pengguna menyimpan profil dulu
   }
 
-  if (previous && previous.path !== path) await removeObjectQuietly(previous.path);
+  if (previous && previous.path !== path) await removeObjectQuietly(previous.path); // hapus CV lama bila ada dan path-nya berbeda
   // fileName = bagian setelah garis miring terakhir, mis. "cv-1765000000000.pdf". lastIndexOf("/") + 1 = posisi karakter
   // pertama sesudah "/".
   return { path, fileName: path.slice(path.lastIndexOf("/") + 1) };
@@ -228,14 +231,14 @@ export async function uploadResume(userId: string, file: File): Promise<ResumeRe
  */
 /** Mengosongkan `profiles.resume_url` lebih dulu, baru menghapus objeknya. Gagal menghapus objek tidak dianggap galat. */
 export async function removeResume(userId: string): Promise<void> {
-  if (isMockMode()) {
-    demoResume = null;
-    return;
+  if (isMockMode()) { // mode demo
+    demoResume = null; // kosongkan CV di memori
+    return; // selesai
   }
-  const current = await getResume(userId);
-  const { error } = await supabase.from("profiles").update({ resume_url: null }).eq("id", userId);
-  if (error) throw fail("CV belum terhapus.", error);
-  if (current) await removeObjectQuietly(current.path);
+  const current = await getResume(userId); // baca CV sekarang agar tahu objek storage yang harus dihapus
+  const { error } = await supabase.from("profiles").update({ resume_url: null }).eq("id", userId); // Padanan SQL: UPDATE profiles SET resume_url = NULL WHERE id = :userId (CV dilepas dulu dari profil)
+  if (error) throw fail("CV belum terhapus.", error); // gagal: lempar; objek storage tidak disentuh
+  if (current) await removeObjectQuietly(current.path); // sesudah database bersih, hapus objek di storage
 }
 
 /**
@@ -250,8 +253,8 @@ export async function removeResume(userId: string): Promise<void> {
  */
 /** URL bertanda tangan yang berlaku 60 detik. Pemanggil membukanya di tab baru dengan `window.open(url, "_blank", "noopener")`. */
 export async function openResume(path: string): Promise<string> {
-  if (isMockMode()) throw new ResumeError("Melihat CV tidak tersedia di mode demo.");
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60);
-  if (error || !data?.signedUrl) throw fail("CV belum bisa dibuka.", error);
-  return data.signedUrl;
+  if (isMockMode()) throw new ResumeError("Melihat CV tidak tersedia di mode demo."); // mode demo tidak bisa membuka berkas sungguhan
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60); // minta URL bertanda tangan yang berlaku 60 detik untuk objek privat
+  if (error || !data?.signedUrl) throw fail("CV belum bisa dibuka.", error); // gagal atau tidak ada URL: lempar galat
+  return data.signedUrl; // kembalikan URL sementara
 }

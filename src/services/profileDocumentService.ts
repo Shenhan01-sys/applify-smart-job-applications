@@ -61,18 +61,18 @@ import { describeError } from "@/lib/authErrors";
 //   validateDocumentFile = periksa ukuran (maks 5 MB) dan tipe (PDF, DOC, DOCX);
 //   DocumentKind, DocumentRef = tipe (`type` di depannya: impor tipe saja, hilang saat build).
 import {
-  DOCUMENT_COLUMN,
-  DOCUMENT_KINDS,
-  DOCUMENT_LABEL,
-  DOCUMENTS_UNAVAILABLE,
-  documentObjectPath,
-  documentReasonCorrupt,
-  hasDocumentMagicBytes,
-  isMissingDocumentColumn,
-  parseDocumentPath,
-  validateDocumentFile,
-  type DocumentKind,
-  type DocumentRef,
+  DOCUMENT_COLUMN, // peta jenis dokumen -> nama kolom di tabel profiles (transcript_url, portfolio_file_url)
+  DOCUMENT_KINDS, // daftar jenis dokumen yang didukung
+  DOCUMENT_LABEL, // peta jenis dokumen -> label tampil untuk pesan
+  DOCUMENTS_UNAVAILABLE, // pesan bila kolom dokumen belum ada di database
+  documentObjectPath, // menyusun path objek di bucket dari jenis, user, ekstensi, dan waktu
+  documentReasonCorrupt, // pesan bila isi berkas tidak cocok dengan ekstensinya
+  hasDocumentMagicBytes, // cek byte awal berkas (magic bytes) cocok dengan ekstensi
+  isMissingDocumentColumn, // mengenali galat "kolom belum ada" dari Postgres
+  parseDocumentPath, // mengubah teks path tersimpan menjadi DocumentRef, atau null bila tidak sah
+  validateDocumentFile, // validasi nama, ukuran, dan jenis berkas sebelum diunggah
+  type DocumentKind, // tipe: salah satu jenis dokumen
+  type DocumentRef, // tipe: rujukan dokumen { path, fileName }
 } from "@/lib/profileDocuments";
 
 // Bucket Storage yang sama dengan CV (kebijakan per folder pengguna sudah ada di sana). Tidak dibuat bucket baru.
@@ -87,9 +87,9 @@ const BUCKET = "resumes";
  */
 /** Galat dengan pesan berbahasa Indonesia yang siap dibaca pengguna. */
 export class ProfileDocumentError extends Error {
-  constructor(message: string, cause?: unknown) {
-    super(message, { cause });
-    this.name = "ProfileDocumentError";
+  constructor(message: string, cause?: unknown) { // constructor menerima pesan dan penyebab asli (opsional)
+    super(message, { cause }); // teruskan ke Error bawaan; opsi { cause } menyimpan galat asli untuk rantai penyebab
+    this.name = "ProfileDocumentError"; // beri nama kelas agar mudah dikenali di log dan saat dicek instanceof
   }
 }
 
@@ -101,9 +101,9 @@ export class ProfileDocumentError extends Error {
  */
 /** Kolom `transcript_url` / `portfolio_file_url` belum ada: migrasinya belum dijalankan. Halaman profil tetap jalan. */
 export class DocumentsUnavailableError extends ProfileDocumentError {
-  constructor(cause?: unknown) {
-    super(DOCUMENTS_UNAVAILABLE, cause);
-    this.name = "DocumentsUnavailableError";
+  constructor(cause?: unknown) { // constructor hanya butuh penyebab; pesannya selalu DOCUMENTS_UNAVAILABLE
+    super(DOCUMENTS_UNAVAILABLE, cause); // pesan tetap untuk kasus "fitur belum tersedia"
+    this.name = "DocumentsUnavailableError"; // nama kelas untuk dikenali di kartu
   }
 }
 
@@ -117,7 +117,7 @@ const emptyDocuments = (): ProfileDocuments => ({ transcript: null, portfolio: n
 // ProfileDocumentError berpesan "<prefix> <penjelasan Indonesia>". Dipakai sebagai `throw fail(...)`.
 /** Galat dasar: kolom yang belum ada menjadi DocumentsUnavailableError, yang lain berpesan Indonesia dengan awalan. */
 const fail = (prefix: string, err: unknown): ProfileDocumentError =>
-  isMissingDocumentColumn(err) ? new DocumentsUnavailableError(err) : new ProfileDocumentError(`${prefix} ${describeError(err, "Coba lagi.")}`, err);
+  isMissingDocumentColumn(err) ? new DocumentsUnavailableError(err) : new ProfileDocumentError(`${prefix} ${describeError(err, "Coba lagi.")}`, err); // galat kolom belum ada -> DocumentsUnavailableError; galat lain -> ProfileDocumentError dengan awalan pesan
 
 // Penyimpanan memori mode demo; hilang saat halaman dimuat ulang.
 // Mode demo tidak punya Storage: dokumen disimpan di memori saja selama halaman terbuka.
@@ -131,8 +131,8 @@ let demoDocuments: ProfileDocuments = emptyDocuments();
  */
 /** Menghapus objek di Storage tanpa melempar: dipakai untuk bersih-bersih yang tidak boleh menggagalkan proses utama. */
 async function removeObjectQuietly(path: string): Promise<void> {
-  try {
-    await supabase.storage.from(BUCKET).remove([path]);
+  try { // galat storage tidak boleh menggagalkan alur utama
+    await supabase.storage.from(BUCKET).remove([path]); // hapus objek dari bucket "resumes"; remove menerima daftar path
   } catch {
     // dibiarkan: objek yatim paling buruk menyisakan satu berkas di folder pengguna sendiri
   }
@@ -154,16 +154,20 @@ async function removeObjectQuietly(path: string): Promise<void> {
  * Kedua dokumen yang tersimpan di profil (null untuk yang belum ada atau yang nilainya bukan path sah).
  * Melempar DocumentsUnavailableError bila kolomnya belum ada di database.
  */
+// KONSEP: path dokumen disimpan di kolom tabel profiles (bukan tabel terpisah); berkasnya sendiri ada di Supabase Storage (bucket "resumes"). Jadi "dokumen" = satu teks path di database + satu objek di storage.
+// Padanan SQL: SELECT transcript_url, portfolio_file_url FROM profiles WHERE id = :userId LIMIT 1. Padanan Eloquent: Profile::select('transcript_url','portfolio_file_url')->where('id', $userId)->first().
+// maybeSingle() mengembalikan data null bila baris tidak ada (single() akan melempar galat). Cara lain yang hasilnya sama: .select(...).eq(...) tanpa maybeSingle lalu ambil data?.[0], atau select('*') (lebih boros kolom).
+// Kalau diubah: menghapus .eq("id", userId) mengandalkan RLS sepenuhnya untuk membatasi baris; mengganti select dengan kolom yang tidak ada membuat galat 42703, yang dikenali isMissingDocumentColumn sebagai "fitur belum tersedia".
 export async function getProfileDocuments(userId: string): Promise<ProfileDocuments> {
-  if (isMockMode()) return { ...demoDocuments };
-  const { data, error } = await supabase.from("profiles").select("transcript_url, portfolio_file_url").eq("id", userId).maybeSingle();
-  if (error) throw fail("Dokumen tambahan belum bisa dimuat.", error);
+  if (isMockMode()) return { ...demoDocuments }; // mode demo: kembalikan salinan data di memori, tanpa database
+  const { data, error } = await supabase.from("profiles").select("transcript_url, portfolio_file_url").eq("id", userId).maybeSingle(); // kueri ke tabel profiles untuk satu pengguna (lihat padanan SQL di atas)
+  if (error) throw fail("Dokumen tambahan belum bisa dimuat.", error); // ada galat: ubah menjadi ProfileDocumentError lalu lempar
   // `data ?? {}` = bila tidak ada baris, pakai objek kosong; `as Record<string, unknown>` = anggap kamus nilai tak dikenal.
   const row = (data ?? {}) as Record<string, unknown>;
-  const out = emptyDocuments();
+  const out = emptyDocuments(); // mulai dari objek kosong { transcript: null, portfolio: null }
   // Untuk tiap jenis: ambil nama kolomnya dari DOCUMENT_COLUMN[kind], baca nilainya dari baris, periksa bentuk path.
-  for (const kind of DOCUMENT_KINDS) out[kind] = parseDocumentPath(kind, row[DOCUMENT_COLUMN[kind]], userId);
-  return out;
+  for (const kind of DOCUMENT_KINDS) out[kind] = parseDocumentPath(kind, row[DOCUMENT_COLUMN[kind]], userId); // isi tiap jenis dari kolomnya; parseDocumentPath memeriksa path milik userId yang sah, selain itu null
+  return out; // kembalikan peta dokumen
 }
 
 /**
@@ -191,52 +195,54 @@ export async function getProfileDocuments(userId: string): Promise<ProfileDocume
  * di profil gagal, berkas yang baru diunggah dihapus lagi supaya tidak ada berkas yatim. Kolom yang belum ada
  * diperiksa lebih dulu, jadi tidak ada berkas yang diunggah selama fitur belum aktif.
  */
+// KONSEP: unggah dua langkah, yaitu (1) taruh berkas di Storage, (2) simpan path-nya di profiles. Bila langkah 2 gagal, objek yang baru diunggah dihapus lagi (removeObjectQuietly) agar tidak ada sisa yatim. Berkas lama baru dihapus SESUDAH langkah 2 berhasil, jadi pengguna tidak pernah kehilangan dokumen lama bila unggah baru gagal.
 export async function uploadProfileDocument(userId: string, kind: DocumentKind, file: File): Promise<DocumentRef> {
-  const label = DOCUMENT_LABEL[kind];
-  const check = validateDocumentFile(kind, file);
-  if (!check.ok) throw new ProfileDocumentError(check.reason);
+  const label = DOCUMENT_LABEL[kind]; // label jenis dokumen untuk pesan
+  const check = validateDocumentFile(kind, file); // validasi nama, ukuran, dan jenis berkas
+  if (!check.ok) throw new ProfileDocumentError(check.reason); // berkas tidak sah: lempar galat dengan alasan Indonesia (dari validateDocumentFile)
   // Penjaga: hanya periksa isi bila objek berkas punya method slice (File asli di browser). `file?.slice` aman bila file null.
   // Pada objek tiruan di tes atau mode demo tanpa slice, pemeriksaan isi dilewati.
   if (typeof file?.slice === "function") {
     // slice(0, 1024) memotong 1024 byte pertama tanpa membaca seluruh berkas; arrayBuffer() membacanya; Uint8Array = larik byte.
     const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
-    if (!hasDocumentMagicBytes(head, check.ext)) {
-      throw new ProfileDocumentError(documentReasonCorrupt(kind, check.ext));
+    if (!hasDocumentMagicBytes(head, check.ext)) { // isi berkas tidak cocok dengan ekstensinya: tolak
+      throw new ProfileDocumentError(documentReasonCorrupt(kind, check.ext)); // pesan alasan "berkas rusak atau bukan jenis yang benar"
     }
   }
   // Date.now() = milidetik sejak 1970. Dipakai sebagai bagian nama berkas supaya unggahan baru tidak menimpa yang lama.
   const path = documentObjectPath(kind, userId, check.ext, Date.now());
 
-  if (isMockMode()) {
-    const ref = parseDocumentPath(kind, path, userId) as DocumentRef;
-    demoDocuments = { ...demoDocuments, [kind]: ref };
-    return ref;
+  if (isMockMode()) { // mode demo: tidak ada storage, cukup simpan rujukan di memori
+    const ref = parseDocumentPath(kind, path, userId) as DocumentRef; // bentuk rujukan dari path
+    demoDocuments = { ...demoDocuments, [kind]: ref }; // simpan di memori dengan menyalin objek lama dan menimpa satu kunci
+    return ref; // kembalikan rujukan
   }
 
   // Dibaca dalam try/catch: galat DocumentsUnavailableError dilempar ulang (fitur belum aktif, berhenti), sedangkan galat lain
   // (mis. jaringan) diabaikan karena dokumen lama hanya diperlukan untuk pembersihan, bukan syarat unggah.
   // Dokumen lama dibaca lebih dulu supaya bisa dihapus setelah yang baru tersimpan. Kolom belum ada: berhenti di sini.
   let previous: DocumentRef | null = null;
-  try {
-    previous = (await getProfileDocuments(userId))[kind];
-  } catch (err) {
-    if (err instanceof DocumentsUnavailableError) throw err;
+  try { // membaca dokumen lama bisa gagal
+    previous = (await getProfileDocuments(userId))[kind]; // catat dokumen lama untuk dihapus setelah unggahan baru berhasil
+  } catch (err) { // galat saat membaca dokumen lama
+    if (err instanceof DocumentsUnavailableError) throw err; // kalau fitur belum tersedia, hentikan seluruh unggah; galat lain diabaikan
   }
 
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: check.contentType, upsert: false });
-  if (uploadError) throw fail(`${label} belum terunggah.`, uploadError);
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: check.contentType, upsert: false }); // unggah ke bucket "resumes". upsert:false = tolak bila path sudah ada (path berisi waktu sehingga unik)
+  if (uploadError) throw fail(`${label} belum terunggah.`, uploadError); // unggah gagal: lempar galat; belum ada yang berubah di database
 
   // `{ [DOCUMENT_COLUMN[kind]]: path }` = computed property name: nama kolomnya ditentukan saat jalan dari jenis dokumen.
   // `.select("id")` membuat Supabase mengembalikan baris yang terkena sehingga nol baris (profil belum ada) bisa terdeteksi.
+  // Padanan SQL: UPDATE profiles SET <kolom dokumen> = :path WHERE id = :userId RETURNING id. .select("id") di akhir membuat Supabase mengembalikan baris yang terubah; kalau 0 baris, profil pengguna belum ada (UPDATE tidak membuat baris, bedanya dengan upsert).
   const { data, error: saveError } = await supabase.from("profiles").update({ [DOCUMENT_COLUMN[kind]]: path }).eq("id", userId).select("id");
-  if (saveError || !data || data.length === 0) {
-    await removeObjectQuietly(path);
-    if (saveError) throw fail(`${label} terunggah tetapi belum tersimpan di profil.`, saveError);
-    throw new ProfileDocumentError(`${label} belum tersimpan karena profilmu belum ditemukan. Simpan profil dulu, lalu unggah lagi.`);
+  if (saveError || !data || data.length === 0) { // gagal simpan, atau tidak ada baris yang berubah
+    await removeObjectQuietly(path); // batalkan: hapus objek yang baru diunggah
+    if (saveError) throw fail(`${label} terunggah tetapi belum tersimpan di profil.`, saveError); // galat database: lempar dengan pesan "terunggah tetapi belum tersimpan"
+    throw new ProfileDocumentError(`${label} belum tersimpan karena profilmu belum ditemukan. Simpan profil dulu, lalu unggah lagi.`); // tidak ada baris profil: minta pengguna menyimpan profil dulu
   }
 
-  if (previous && previous.path !== path) await removeObjectQuietly(previous.path);
-  return { path, fileName: path.slice(path.lastIndexOf("/") + 1) };
+  if (previous && previous.path !== path) await removeObjectQuietly(previous.path); // hapus berkas lama bila ada dan path-nya berbeda
+  return { path, fileName: path.slice(path.lastIndexOf("/") + 1) }; // kembalikan rujukan baru: path dan nama berkas (bagian sesudah garis miring terakhir)
 }
 
 /**
@@ -252,14 +258,14 @@ export async function uploadProfileDocument(userId: string, kind: DocumentKind, 
  */
 /** Mengosongkan kolom dokumen lebih dulu, baru menghapus objeknya. Gagal menghapus objek tidak dianggap galat. */
 export async function removeProfileDocument(userId: string, kind: DocumentKind): Promise<void> {
-  if (isMockMode()) {
-    demoDocuments = { ...demoDocuments, [kind]: null };
-    return;
+  if (isMockMode()) { // mode demo: kosongkan di memori
+    demoDocuments = { ...demoDocuments, [kind]: null }; // kosongkan rujukan di memori
+    return; // selesai
   }
-  const current = (await getProfileDocuments(userId))[kind];
-  const { error } = await supabase.from("profiles").update({ [DOCUMENT_COLUMN[kind]]: null }).eq("id", userId);
-  if (error) throw fail(`${DOCUMENT_LABEL[kind]} belum terhapus.`, error);
-  if (current) await removeObjectQuietly(current.path);
+  const current = (await getProfileDocuments(userId))[kind]; // baca dokumen sekarang agar tahu objek storage yang harus dihapus
+  const { error } = await supabase.from("profiles").update({ [DOCUMENT_COLUMN[kind]]: null }).eq("id", userId); // Padanan SQL: UPDATE profiles SET <kolom dokumen> = NULL WHERE id = :userId (dokumennya dilepas dulu dari profil)
+  if (error) throw fail(`${DOCUMENT_LABEL[kind]} belum terhapus.`, error); // gagal: lempar; objek storage tidak disentuh
+  if (current) await removeObjectQuietly(current.path); // sesudah database bersih, hapus objek di storage (urutan ini menjamin profil tidak menunjuk berkas yang sudah hilang)
 }
 
 /**
@@ -273,8 +279,8 @@ export async function removeProfileDocument(userId: string, kind: DocumentKind):
  */
 /** URL bertanda tangan yang berlaku 60 detik. Pemanggil membukanya di tab baru dengan `window.open(url, "_blank", "noopener")`. */
 export async function openProfileDocument(kind: DocumentKind, path: string): Promise<string> {
-  if (isMockMode()) throw new ProfileDocumentError(`Melihat ${DOCUMENT_LABEL[kind].toLowerCase()} tidak tersedia di mode demo.`);
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60);
-  if (error || !data?.signedUrl) throw fail(`${DOCUMENT_LABEL[kind]} belum bisa dibuka.`, error);
-  return data.signedUrl;
+  if (isMockMode()) throw new ProfileDocumentError(`Melihat ${DOCUMENT_LABEL[kind].toLowerCase()} tidak tersedia di mode demo.`); // mode demo tidak bisa membuka berkas sungguhan
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60); // minta URL bertanda tangan yang berlaku 60 detik untuk objek privat di bucket
+  if (error || !data?.signedUrl) throw fail(`${DOCUMENT_LABEL[kind]} belum bisa dibuka.`, error); // gagal atau tidak ada URL: lempar galat
+  return data.signedUrl; // kembalikan URL sementara
 }

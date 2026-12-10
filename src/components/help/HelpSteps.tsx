@@ -29,10 +29,13 @@ import { HELP_STEPS } from "./helpContent";
 // Tidak ada props. Nilai kembali: JSX daftar bernomor. Struktur JSX di bawah: <ol> > untuk tiap langkah `HELP_STEPS.map(...)`: <li key> berisi
 // judul tebal (span) lalu uraian. Kalau diubah: mengganti ol menjadi ul menghilangkan penomoran.
 export function HelpSteps() {
+  // Komponen tanpa props dan tanpa keadaan: hanya menggambar daftar bernomor dari konstanta HELP_STEPS di helpContent.
   return (
     <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-foreground/90">
+      {/* map = perulangan (setara @foreach): satu langkah per butir; key memakai judul langkah, yang harus unik. */}
       {HELP_STEPS.map((step) => (
         <li key={step.title}>
+          {/* Judul langkah ditebalkan, lalu uraian langkah di sampingnya. */}
           <span className="font-semibold">{step.title}.</span> {step.detail}
         </li>
       ))}

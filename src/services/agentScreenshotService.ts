@@ -33,10 +33,10 @@ import { supabase } from "@/lib/supabase";
 // AGENT_SCREENSHOT_BUCKET = nama bucket; SIGNED_URL_TTL_SECONDS = masa berlaku tautan; signedUrlOutcome = merangkai hasil (tautan, cadangan, atau galat);
 // `type AgentScreenshotRef` = tipe rujukan tangkapan layar ({ path, url, ... }).
 import {
-  AGENT_SCREENSHOT_BUCKET,
-  SIGNED_URL_TTL_SECONDS,
-  signedUrlOutcome,
-  type AgentScreenshotRef,
+  AGENT_SCREENSHOT_BUCKET, // nama bucket penyimpanan tangkapan layar agen
+  SIGNED_URL_TTL_SECONDS, // masa berlaku URL bertanda tangan (detik)
+  signedUrlOutcome, // menilai hasil permintaan URL: pakai URL bertanda tangan, cadangan, atau galat
+  type AgentScreenshotRef, // tipe rujukan tangkapan layar
 } from "@/lib/agentEvidence";
 
 // Langkah: (1) createSignedUrl(path, TTL) meminta tautan; (2) signedUrlOutcome(res, ref.url) menyusun hasil dari jawaban Supabase dan tautan cadangan;
@@ -51,11 +51,11 @@ import {
  * Tidak melempar galat; hasilnya tautan atau pesan galat singkat.
  */
 export async function signAgentScreenshot(ref: AgentScreenshotRef): Promise<{ url: string; fallback: boolean } | { error: string }> {
-  try {
-    const res = await supabase.storage.from(AGENT_SCREENSHOT_BUCKET).createSignedUrl(ref.path, SIGNED_URL_TTL_SECONDS);
-    return signedUrlOutcome(res, ref.url);
-  } catch (err) {
-    console.warn("[agentEvidence] signed URL failed:", err);
-    return signedUrlOutcome({ data: null, error: { message: err instanceof Error ? err.message : "" } }, ref.url);
+  try { // permintaan URL bisa gagal
+    const res = await supabase.storage.from(AGENT_SCREENSHOT_BUCKET).createSignedUrl(ref.path, SIGNED_URL_TTL_SECONDS); // minta URL bertanda tangan sementara untuk berkas privat di bucket
+    return signedUrlOutcome(res, ref.url); // nilai hasilnya; ref.url dipakai sebagai cadangan
+  } catch (err) { // galat tak terduga
+    console.warn("[agentEvidence] signed URL failed:", err); // catat peringatan di konsol
+    return signedUrlOutcome({ data: null, error: { message: err instanceof Error ? err.message : "" } }, ref.url); // perlakukan sebagai hasil galat, dengan URL cadangan
   }
 }

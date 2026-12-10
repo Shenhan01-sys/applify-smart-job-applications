@@ -69,7 +69,7 @@ const HIDDEN_KEY = "applify-next-step-hidden";
 // Setiap halaman memasang AppShell sendiri, jadi bilah dipasang ulang tiap pindah halaman: jalur terakhir dan tujuan
 // langkah yang tampil disimpan di tingkat modul, bukan di ref komponen.
 let lastPath: string | null = null;
-let lastStepTo: string | null = null;
+let lastStepTo: string | null = null; // tujuan langkah yang terakhir ditampilkan; dipakai shouldRefreshChecklist untuk tahu pengguna baru meninggalkan halaman tujuan itu
 
 /**
  * Membaca id langkah yang disembunyikan dari sessionStorage.
@@ -77,8 +77,8 @@ let lastStepTo: string | null = null;
  * atau penyimpanan diblokir); saat itu fungsi menganggap tidak ada yang disembunyikan.
  */
 function readHidden(): string | null {
-  try {
-    return window.sessionStorage.getItem(HIDDEN_KEY);
+  try { // try/catch karena sessionStorage bisa melempar galat (mode privat atau diblokir)
+    return window.sessionStorage.getItem(HIDDEN_KEY); // id langkah yang disembunyikan di tab ini, atau null bila belum ada
   } catch {
     return null;
   }
@@ -112,21 +112,21 @@ export function NextStepBar({ path }: { path: string }) {
     if (skip || !user?.id) return;
     // force = true bila pengguna baru keluar dari halaman tujuan langkah yang tampil; dipakai melewati cache dua menit.
     const force = shouldRefreshChecklist(lastPath, path, lastStepTo);
-    lastPath = path;
+    lastPath = path; // ingat halaman ini untuk pemasangan berikutnya; variabel tingkat modul, bukan state, karena bilah dipasang ulang tiap pindah halaman
     // `alive` = penanda efek masih berlaku; diubah false oleh fungsi pembersih agar hasil terlambat tidak mengubah state.
     let alive = true;
     // Rantai Promise: .then = bila berhasil susun checklist, ingat tujuan langkah berikutnya (`next?.to ?? null`), simpan ke state (bila alive);
     // .catch = bila gagal, kosongkan checklist sehingga bilah tidak tampil (galat sengaja tidak ditampilkan ke pengguna).
     loadChecklistFacts(user.id, { force })
-      .then((facts) => {
-        const next = buildChecklist(facts);
-        lastStepTo = next.next?.to ?? null;
-        if (alive) setChecklist(next);
+      .then((facts) => { // berhasil memuat fakta (profil, CV, lamaran): susun checklist
+        const next = buildChecklist(facts); // buildChecklist mengubah fakta menjadi daftar langkah dan menentukan langkah berikutnya
+        lastStepTo = next.next?.to ?? null; // ingat tujuan langkah berikutnya untuk pemeriksaan di perpindahan halaman berikutnya
+        if (alive) setChecklist(next); // simpan checklist ke state hanya bila efek masih berlaku
       })
-      .catch(() => { if (alive) setChecklist(null); });
+      .catch(() => { if (alive) setChecklist(null); }); // gagal memuat: kosongkan checklist sehingga bilah tidak tampil; halaman tetap jalan
     // Pembersih efek: dijalankan sebelum efek berikutnya atau saat komponen dilepas.
     return () => { alive = false; };
-  }, [user?.id, path, skip]);
+  }, [user?.id, path, skip]); // efek jalan ulang bila akun, halaman, atau status skip berubah
 
   // state = data bilah siap tampil ({ step, number, total, showButton }) atau null bila bilah tidak perlu tampil
   // (checklist belum ada, langkah ini disembunyikan, sudah selesai semua, atau halaman tujuannya sedang dibuka).
@@ -137,12 +137,12 @@ export function NextStepBar({ path }: { path: string }) {
   // Handler tombol X: simpan id langkah ke sessionStorage (dalam try/catch; bila diblokir, cukup disembunyikan sampai muat ulang) lalu
   // perbarui state `hidden` supaya bilah langsung hilang.
   const hide = () => {
-    try {
-      window.sessionStorage.setItem(HIDDEN_KEY, state.step.id);
+    try { // try/catch karena sessionStorage bisa diblokir
+      window.sessionStorage.setItem(HIDDEN_KEY, state.step.id); // simpan id langkah yang disembunyikan; hilang saat tab ditutup (bukan localStorage)
     } catch {
       /* tanpa sessionStorage: cukup disembunyikan sampai muat ulang */
     }
-    setHidden(state.step.id);
+    setHidden(state.step.id); // perbarui state agar bilah langsung hilang tanpa menunggu muat ulang
   };
 
   // Struktur JSX di bawah: <div role="region"> > <p> "Langkah N dari M: judul" > tautan <Link to={state.step.to}> bertombol bila showButton >
@@ -154,24 +154,31 @@ export function NextStepBar({ path }: { path: string }) {
       data-testid="next-step-bar"
       className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/[4%] px-3 py-2 text-sm"
     >
+      {/* Teks bilah: nomor langkah dan judulnya. */}
       <p className="min-w-0 flex-1 basis-56">
+        {/* Penanda urutan, misalnya Langkah 2 dari 5. */}
         <span className="text-muted-foreground tabular-nums">Langkah {state.number} dari {state.total}: </span>
+        {/* Judul langkah yang belum selesai. */}
         <span className="font-semibold">{state.step.title}</span>
       </p>
+      {/* Tombol menuju halaman langkah hanya tampil bila showButton benar (tidak tampil di halaman tujuan itu sendiri). */}
       {state.showButton && (
         <Link
           to={state.step.to}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-3 text-sm font-semibold text-white hover:bg-[#0256d3]"
         >
+          {/* Teks ajakan (CTA) dan ikon panah. */}
           {state.step.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       )}
+      {/* Tombol X menyembunyikan bilah untuk langkah ini selama tab terbuka; area sentuh 44 px. */}
       <button
         type="button"
         onClick={hide}
         aria-label="Sembunyikan langkah berikutnya"
         className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-black/[5%]"
       >
+        {/* Ikon X dekoratif. */}
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>

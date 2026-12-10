@@ -55,10 +55,10 @@ import { describeApiError } from "@/lib/apiErrors";
 //   syncReturnedPendingCover = bila surat di persetujuan berbeda dari surat terbaru, panggil fungsi PATCH lalu laporkan hasilnya;
 //   PendingApproval          = tipe satu baris persetujuan (`type` di depannya: impor tipe saja, hilang saat build).
 import {
-  buildApprovalPayload,
-  findPendingApproval,
-  syncReturnedPendingCover,
-  type PendingApproval,
+  buildApprovalPayload, // menyusun muatan permintaan persetujuan dari draf; hasil { ok, payload } atau { ok: false, reason }
+  findPendingApproval, // mencari persetujuan berstatus pending untuk satu lamaran di daftar
+  syncReturnedPendingCover, // menyelaraskan surat pada persetujuan pending yang sudah ada dengan surat draf terbaru
+  type PendingApproval, // tipe satu persetujuan pending
 } from "@/lib/draftApproval";
 
 /**
@@ -69,12 +69,12 @@ import {
  *     buildApprovalPayload yang memeriksanya satu per satu.
  */
 export interface DraftApprovalInput {
-  applicationId: string;
-  jobId?: string | null;
-  jobTitle?: unknown;
-  company?: unknown;
-  platform?: unknown;
-  coverLetter?: unknown;
+  applicationId: string; // id lamaran AI (ai_applications) yang diajukan
+  jobId?: string | null; // id lowongan; bertipe opsional tetapi buildApprovalPayload menolak draf tanpa id lowongan
+  jobTitle?: unknown; // judul lowongan (unknown karena datang dari baris database yang bentuknya longgar)
+  company?: unknown; // nama perusahaan
+  platform?: unknown; // platform asal lowongan
+  coverLetter?: unknown; // surat lamaran dari draf
 }
 
 /**
@@ -85,9 +85,9 @@ export interface DraftApprovalInput {
  */
 /** The draft itself cannot be sent (job gone, empty letter). The message is written for the user. */
 export class DraftNotSendableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "DraftNotSendableError";
+  constructor(message: string) { // constructor menerima alasan penolakan
+    super(message); // teruskan pesan ke Error bawaan
+    this.name = "DraftNotSendableError"; // nama kelas supaya bisa dikenali lewat instanceof
   }
 }
 
@@ -123,14 +123,14 @@ export async function syncPendingApprovalCoverLetter(approvalId: string | null |
   if (!approvalId || approvalId === "pending") return "skipped";
   // trim() membuang spasi dan baris kosong di tepi supaya surat yang hanya berisi spasi dianggap kosong.
   const trimmed = coverLetter.trim();
-  if (!trimmed) return "skipped";
-  try {
-    await automationApi.updateApprovalCoverLetter(approvalId, trimmed);
-    return "synced";
+  if (!trimmed) return "skipped"; // surat kosong tidak perlu disinkronkan
+  try { // pemanggilan API bisa gagal; galat ditangkap di catch
+    await automationApi.updateApprovalCoverLetter(approvalId, trimmed); // PATCH surat ke persetujuan lewat automationApi.updateApprovalCoverLetter (src/services/automationApi.ts)
+    return "synced"; // berhasil
   } catch (err) {
     // Galat dicatat di konsol browser saja (untuk debugging); pengguna diberi tahu lewat hasil "failed" yang diterjemahkan pemanggil.
     console.warn("[approval] surat belum tersinkron ke antrean Persetujuan:", err);
-    return "failed";
+    return "failed"; // gagal: dilaporkan sebagai "failed"; pemanggil menampilkan APPROVAL_COVER_SYNC_FAILED
   }
 }
 
@@ -148,7 +148,7 @@ export const APPROVAL_COVER_SYNC_FAILED = "Surat tersimpan di draf, tetapi antre
  */
 /** Message for a failed approval request: the draft's own reason, else what the server answered. */
 export function describeApprovalError(err: unknown, fallback = "Draf belum bisa diajukan."): string {
-  return err instanceof DraftNotSendableError ? err.message : describeApiError(err, fallback);
+  return err instanceof DraftNotSendableError ? err.message : describeApiError(err, fallback); // galat milik file ini dipakai pesannya langsung; galat lain diterjemahkan describeApiError
 }
 
 /**
@@ -162,7 +162,7 @@ export function describeApprovalError(err: unknown, fallback = "Draf belum bisa 
  */
 /** The approval this draft is already waiting on, or null. Throws when the pending list cannot be read. */
 export async function getPendingApprovalFor(applicationId: string): Promise<PendingApproval | null> {
-  return findPendingApproval(await automationApi.getPendingApprovals(), applicationId);
+  return findPendingApproval(await automationApi.getPendingApprovals(), applicationId); // ambil semua persetujuan pending dari backend lalu cari yang cocok dengan lamaran ini
 }
 
 /**
@@ -192,6 +192,10 @@ export async function getPendingApprovalFor(applicationId: string): Promise<Pend
  * it is aligned once through PATCH /api/approvals/:id/cover-letter before returning.
  * Throws DraftNotSendableError when the draft cannot be sent, and the API error when a call fails.
  */
+// KONSEP: inilah pintu masuk human-in-the-loop dari sisi draf. Draf AI belum boleh dikirim; fungsi ini mengubahnya menjadi permintaan persetujuan berstatus pending yang tampil di halaman /approvals. Pengguna lalu menyetujui (approveApplication), baru setelah itu worker atau ekstensi bekerja.
+// Contoh input: { applicationId: "a1", jobId: "j1", jobTitle: "Frontend Engineer", company: "PT Contoh", platform: "linkedin", coverLetter: "Yth. ..." }. Contoh output: { approval: { id: "ap9", status: "pending", cover_letter: "..." }, created: true }. Bila sudah ada persetujuan pending untuk lamaran yang sama: created false (tidak membuat kembar).
+// Bila gagal: draf tidak layak kirim (mis. surat atau lowongan kosong) -> DraftNotSendableError dengan alasan; API gagal -> ApiError (401, 409, 429, dst.) yang diterjemahkan describeApprovalError. Tidak ada lamaran terkirim pada semua kasus galat.
+// Kalau diubah: bila pengecekan existing dihapus, tiap klik "Lamar dengan AI" membuat persetujuan kembar; bila buildApprovalPayload dilewati, draf kosong bisa masuk antrean persetujuan.
 export async function requestApprovalForDraft(input: DraftApprovalInput): Promise<{ approval: PendingApproval; created: boolean }> {
   // `built` = { ok: true, payload } atau { ok: false, reason } (union terdiskriminasi: cek `ok` dulu sebelum memakai isinya).
   const built = buildApprovalPayload(input);
@@ -199,13 +203,13 @@ export async function requestApprovalForDraft(input: DraftApprovalInput): Promis
   if (!built.ok) throw new DraftNotSendableError(built.reason);
   // Sudah ada persetujuan pending untuk draf ini? Bila ya, jangan buat lagi.
   const existing = await getPendingApprovalFor(input.applicationId);
-  if (existing) {
+  if (existing) { // sudah ada persetujuan pending untuk lamaran ini: jangan buat baru
     // Argumen ke-3 = fungsi PATCH yang disuntikkan (dependency injection) agar fungsi murni itu mudah dites. Argumen ke-4 true
     // = persetujuan ini sudah ada sebelum klik sekarang, jadi created tetap false.
     const synced = await syncReturnedPendingCover(existing, built.payload.cover_letter, syncPendingApprovalCoverLetter, true);
     // Salin surat hasil penyelarasan ke objek `existing` agar layar menampilkan surat terbaru (objek itu dimutasi langsung).
     existing.cover_letter = synced.approval.cover_letter;
-    return { approval: existing, created: false };
+    return { approval: existing, created: false }; // kembalikan yang sudah ada dengan penanda created false
   }
   // `as PendingApproval` = pernyataan tipe: jawaban backend dianggap berbentuk PendingApproval (apiFetch bertipe longgar).
   const approval = (await automationApi.createApproval(built.payload)) as PendingApproval;
