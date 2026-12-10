@@ -225,9 +225,11 @@ function AuthCallbackPage() {
           // Sesi tidak ditemukan sampai batas waktu: pindah ke tampilan galat.
           setStatus('error');
           // Pesan Indonesia yang menjelaskan kemungkinan penyebab (tautan sudah dipakai, kedaluwarsa, atau koneksi lambat).
+          // Waktu habis atau sesi tidak terbentuk: tampilkan pesan.
           setErrorMsg('Proses masuk belum selesai: sesimu tidak ditemukan. Tautan mungkin sudah dipakai atau kedaluwarsa, atau koneksimu lambat. Kembali ke halaman masuk lalu coba lagi.');
         }
       } catch (err: any) {
+        // Galat tak terduga selama pertukaran kode.
         // Galat tak terduga (misalnya jaringan terputus saat query profil). `err: any` = tipe bebas.
         if (controller.signal.aborted) return;
         // Pindah ke tampilan galat.
@@ -242,12 +244,14 @@ function AuthCallbackPage() {
      * Kalau diubah: bila pembersih ini dihapus, penantian sesi terus berjalan di latar belakang dan bisa memicu `setState` atau navigasi pada komponen yang sudah dibongkar.
      */
     return () => controller.abort();
+  // Dependensi [navigate]: efek jalan sekali saat halaman kembali dari Google atau LinkedIn. controller.abort() membatalkan proses bila halaman ditinggalkan. Setara method callback pada Laravel Socialite.
   }, [navigate]);
 
   // Tampilan galat: ikon merah, judul, pesan, dan tautan "Kembali ke halaman masuk" yang membawa `backSearch`
   // (kosong atau `?mode=daftar`). `role="alert"` membuat pembaca layar langsung membacakan pesan. Pola JSX
   // `{errorMsg}` menampilkan teks state; JSX tidak boleh dikomentari di dalam markup.
   if (status === 'error') {
+    // Gagal: kembalikan tampilan galat lebih awal.
     return (
       // Pembungkus penuh layar, isi disusun vertikal dan di tengah.
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4">
@@ -265,10 +269,14 @@ function AuthCallbackPage() {
         </div>
         {/* Tautan kembali ke /login; `search` membawa mode tab (masuk atau daftar) yang tadi dipakai. */}
         <Link
+          // Kembali ke halaman login.
           to="/login"
+          // Bawa lagi mode dan tujuan semula.
           search={backSearch}
+          // Kelas tampilan.
           className="inline-flex min-h-11 items-center px-6 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition"
         >
+          {/* Teks tautan. */}
           Kembali ke halaman masuk
         </Link>
       </div>

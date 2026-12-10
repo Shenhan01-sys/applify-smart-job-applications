@@ -85,7 +85,9 @@ function ForgotPasswordPage() {
   // `loading` = sedang menunggu Supabase (tombol dimatikan, pemutar tampil). `error` = pesan galat merah.
   // `sent` = true setelah Supabase menerima permintaan (tampilan berganti ke pesan sukses).
   const [loading, setLoading] = useState(false);
+  // error = pesan galat yang ditampilkan; teks kosong berarti tidak ada galat.
   const [error, setError] = useState("");
+  // sent = true sesudah email terkirim, sehingga formulir diganti pesan konfirmasi. Di Laravel setara session('status') pada halaman forgot-password bawaan.
   const [sent, setSent] = useState(false);
 
   /**
@@ -141,12 +143,14 @@ function ForgotPasswordPage() {
        * Beri tahu bahwa permintaan diterima; tampilan berganti dari formulir ke kotak sukses.
        */
       setSent(true);
+    // catch menangkap galat dari Supabase (misalnya terlalu sering meminta).
     } catch (err: any) {
       // `err: any` = tipe bebas, karena yang dilempar bisa objek Supabase atau Error biasa.
       /**
        * Ubah galat teknis menjadi pesan Indonesia; argumen kedua dipakai bila jenis galatnya tidak dikenali.
        */
       setError(describeAuthError(err, "Tautan pemulihan belum bisa dikirim. Periksa emailnya, lalu coba lagi."));
+    // finally selalu jalan: tombol diaktifkan lagi. Kalau dipindah ke dalam try, tombol tetap berputar saat gagal.
     } finally {
       // Selalu jalan, sukses ataupun gagal.
       /**
@@ -177,6 +181,7 @@ function ForgotPasswordPage() {
           <h1 className="text-2xl font-bold">Lupa Kata Sandi</h1>
           {/* Kalimat pengantar. */}
           <p className="mt-2 text-sm text-muted-foreground">
+            {/* Penjelasan singkat apa yang akan terjadi. */}
             Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.
           </p>
         </div>
@@ -193,11 +198,13 @@ function ForgotPasswordPage() {
             <div role="status" className="space-y-4 text-sm">
               {/* Pesan sukses hijau yang sengaja berbunyi "bila email terdaftar" agar tidak membocorkan apakah email punya akun. */}
               <p className="rounded-xl bg-teal/10 border-2 border-teal/20 p-3 text-primary">
+                {/* Pesan sengaja memakai "bila terdaftar" supaya orang lain tidak bisa menebak email mana yang punya akun. */}
                 Bila email <b className="break-all">{email.trim()}</b> terdaftar, tautan pemulihan sudah dikirim. Buka emailmu
                 (cek juga folder spam), lalu klik tautannya. Tautan hanya berlaku sebentar.
               </p>
               {/* Tombol kembali ke formulir: `setSent(false)` memunculkan lagi formulir untuk mengetik email lain. */}
               <button type="button" onClick={() => setSent(false)} className="min-h-11 text-primary hover:underline">
+                {/* Tombol kembali ke formulir untuk mengganti alamat. */}
                 Email salah? Kirim ke alamat lain
               </button>
             </div>
@@ -214,15 +221,25 @@ function ForgotPasswordPage() {
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   {/* Kolom email terkontrol: nilai dari state `email`, tiap ketikan memperbarui state; `required` dan `type="email"` membuat peramban memeriksa bentuk email sebelum formulir terkirim. */}
                   <input
+                    // id dipasangkan dengan label.
                     id="forgot-email"
+                    // Nama field.
                     name="email"
+                    // Browser memeriksa bentuk alamat email.
                     type="email"
+                    // Boleh diisi otomatis.
                     autoComplete="email"
+                    // Papan ketik email di ponsel.
                     inputMode="email"
+                    // Isi kotak mengikuti state email.
                     value={email}
+                    // Tiap ketikan disimpan ke state. Setara $request->input('email'), tetapi nilainya sudah ada sebelum form dikirim. Kalau baris ini dihapus, kotak tidak bisa diketik.
                     onChange={(e) => setEmail(e.target.value)}
+                    // Teks contoh.
                     placeholder="nama@email.com"
+                    // Wajib diisi.
                     required
+                    // Kelas tampilan.
                     className="w-full h-12 pl-10 pr-4 rounded-xl border-2 border-border bg-background text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                   />
                 </div>
@@ -232,18 +249,23 @@ function ForgotPasswordPage() {
               {error && (
                 // Kotak galat dengan `role="alert"` agar pembaca layar langsung membacakannya.
                 <div role="alert" className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-sm text-destructive">
+                  {/* Isi pesan galat. */}
                   {error}
                 </div>
               )}
 
               {/* Tombol kirim (`type="submit"` memicu `onSubmit` di <form>); dinonaktifkan selama `loading`. */}
               <button
+                // type submit memicu onSubmit pada form.
                 type="submit"
+                // Mati selagi mengirim agar tidak terkirim dua kali.
                 disabled={loading}
+                // Kelas tampilan.
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {/* Pemutar kecil hanya saat `loading` benar. */}
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {/* Teks tombol. */}
                 Kirim tautan pemulihan
               </button>
             </form>
@@ -253,6 +275,7 @@ function ForgotPasswordPage() {
           <div className="mt-6 text-center">
             {/* Tautan kembali ke halaman masuk (/login). */}
             <Link to="/login" className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm text-primary hover:underline">
+              {/* Ikon panah dan teks tautan. */}
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke halaman masuk
             </Link>
           </div>
