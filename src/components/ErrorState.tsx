@@ -1,5 +1,43 @@
+/*
+ * =====================================================================================================
+ * ErrorState.tsx : tampilan galat standar ("Data belum bisa dimuat") dengan tombol Coba lagi
+ * =====================================================================================================
+ *
+ * PERAN FILE
+ * Satu komponen kotak merah untuk halaman yang gagal memuat data. Komponen ini selalu menyebut apa yang terjadi dan menawarkan
+ * tombol "Coba lagi" bila pemanggil memberi fungsi `onRetry`, supaya pengguna tidak melihat layar kosong atau data palsu.
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - Dipanggil oleh halaman: src/routes/jobs.tsx, approvals.tsx, settings.tsx, automation-settings.tsx, skill-radar.tsx
+ *     (cari `import { ErrorState }`). Tiap halaman mengisi `message` dan `onRetry` dari hasil useQuery atau fetch miliknya.
+ *   - Beda dengan src/components/RouterFallbacks.tsx: itu untuk galat tak terduga seluruh halaman; ini untuk galat memuat
+ *     data yang ditangani halaman sendiri.
+ *
+ * ANALOGI LARAVEL
+ * Mirip Blade component `<x-error-state message="..." />` yang di-@include di banyak view, dengan slot tombol aksi.
+ * Props = atribut komponen; nilai bawaan (`title = "..."`) = default argument seperti `$title = 'Data belum...'`.
+ *
+ * DAFTAR ISI
+ *   - ErrorState : komponen (export bernama).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kapan tombol Coba lagi tampil?
+ *   J: Hanya bila `onRetry` diberikan (`{onRetry && (...)}`). Tanpa onRetry, komponen hanya menampilkan pesan.
+ *   T: Untuk apa `retrying`?
+ *   J: Menandai pengambilan ulang sedang berjalan: tombol dimatikan (disabled) dan ikon berputar, supaya tidak diklik berulang.
+ *   T: Kenapa ada role="alert"?
+ *   J: Atribut aksesibilitas: pembaca layar langsung membacakan isi kotak saat muncul.
+ */
+
+// lucide-react = pustaka ikon SVG berbentuk komponen React: AlertCircle (ikon galat), Loader2 (spinner), RefreshCw (muat ulang).
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 
+// Props (destructuring dengan nilai bawaan): `title` (bawaan "Data belum bisa dimuat"), `message` (wajib, penjelasan),
+// `onRetry` (fungsi opsional untuk tombol Coba lagi), `retrying` (bawaan false), `className` (kelas CSS tambahan dari pemanggil).
+// Nilai kembali: JSX kotak merah. Tidak ada state sendiri: `retrying` dikelola induk lewat props.
+// Struktur JSX di bawah: <div role="alert"> > lingkaran ikon > <h2>{title}</h2> > <p>{message}</p> > tombol (bila onRetry).
+// Template string `...${className}` menambahkan kelas dari pemanggil di ujung daftar kelas bawaan.
+// Kalau diubah: mengganti `disabled={retrying}` dengan false membuat tombol bisa diklik berkali-kali selagi memuat.
 /**
  * Keadaan galat standar untuk halaman yang gagal memuat data. Selalu menyebut apa yang terjadi dan
  * menawarkan "Coba lagi", supaya pengguna tidak melihat layar kosong atau data palsu.

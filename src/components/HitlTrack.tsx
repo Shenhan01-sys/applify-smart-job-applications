@@ -1,10 +1,58 @@
+/*
+ * =====================================================================================================
+ * HitlTrack.tsx : jalur visual "human-in-the-loop" lima langkah (draf AI sampai terkirim)
+ * =====================================================================================================
+ *
+ * PERAN FILE
+ * Menggambar lintasan horizontal berisi lima langkah: Draf AI, Persetujuanmu, Menunggu giliran, Agen isi form, Terkirim.
+ * Sebuah "surat" kecil bergeser ke langkah yang sedang aktif. Langkah kedua (Persetujuanmu) adalah satu-satunya gerbang
+ * yang menunggu manusia, jadi diberi gaya khusus. Inilah wujud visual prinsip Applify: lamaran tidak terkirim tanpa
+ * persetujuan pengguna di halaman /approvals.
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - Dipanggil oleh: src/components/AIApplyModal.tsx (jendela "Lamar dengan AI") dan src/components/ApprovalReviewModal.tsx
+ *     (jendela tinjau persetujuan). Mereka menentukan `stage`; komponen ini hanya menggambar.
+ *   - Memakai kamus label status di src/lib/statusVocabulary.ts (STATUS_TERM.waitingTurn) supaya kata "Menunggu giliran"
+ *     sama di semua halaman.
+ *   - Tes: tests/approveOutcome.test.ts (memeriksa teks "Langkah N dari 5" dan label langkah).
+ *
+ * ANALOGI LARAVEL
+ * Mirip Blade component `<x-progress-steps :stage="$stage" caption="..." />` (komponen stepper). Props = atribut komponen;
+ * tidak ada state, jadi posisi surat ditentukan murni dari prop `stage`.
+ *
+ * DAFTAR ISI
+ *   - STEPS      : daftar lima langkah (kunci, label, ikon), dibuat `as const` agar tipenya persis literal.
+ *   - HitlStage  : tipe gabungan kunci langkah ("draft" | "gate" | "queue" | "agent" | "sent").
+ *   - HitlTrackProps : bentuk props.
+ *   - HitlTrack  : komponen (export bernama).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Apa arti `as const` pada STEPS dan bagaimana HitlStage dibuat?
+ *   J: `as const` membuat array menjadi baca-saja dengan nilai literal. `(typeof STEPS)[number]["key"]` = "ambil tipe properti key
+ *      dari setiap elemen array", hasilnya gabungan lima teks. Jadi memberi stage="salah" langsung ditandai galat TypeScript.
+ *   T: Bagaimana posisi surat dihitung?
+ *   J: letterLeft = (indeks langkah aktif / (jumlah langkah - 1)) x 100 persen. Langkah ke-0 di 0 persen, langkah terakhir di 100 persen;
+ *      CSS `transition` pada properti left membuat geseran halus.
+ *   T: Kenapa layar sempit menampilkan kalimat "Langkah N dari 5"?
+ *   J: Di layar sempit hanya label langkah aktif yang terlihat; kalimat itu memberi konteks urutan (ditambahkan sebagai perbaikan aksesibilitas).
+ */
+
+// lucide-react = pustaka ikon SVG berbentuk komponen React (Sparkles = draf AI, ShieldCheck = persetujuan, Layers = antrean,
+// Bot = agen, Building2 = perusahaan penerima, FileText = surat).
 import { Sparkles, ShieldCheck, Layers, Bot, Building2, FileText } from "lucide-react";
+// Kamus teks status tunggal (src/lib/statusVocabulary.ts). Dipakai agar label langkah ketiga sama dengan label di halaman lain.
 import { STATUS_TERM } from "@/lib/statusVocabulary";
 
+// (Komentar lama di bawah menyebut dokumen kontrak visual; isinya menjelaskan bahwa surat berjalan di jalur dan gerbang pengguna berdenyut.)
 // Visual contract: docs/design/hitl-approval-flow.md
 // A draft letter travels along the human-in-the-loop track. The gate (index 1) is the only
 // step that waits for the user, so it pulses while the letter sits there.
 
+/*
+ * STEPS: daftar lima langkah berurutan. Urutan array = urutan di layar = indeks yang dipakai untuk posisi surat.
+ * Tiap elemen: key (pengenal), label (teks), icon (KOMPONEN ikon, bukan elemen; nanti dirender dengan `<Icon />`).
+ * `as const` = baca-saja dan bertipe literal (bukan sekadar string).
+ */
 const STEPS = [
   { key: "draft", label: "Draf AI", icon: Sparkles },
   { key: "gate", label: "Persetujuanmu", icon: ShieldCheck },
@@ -13,8 +61,13 @@ const STEPS = [
   { key: "sent", label: "Terkirim", icon: Building2 },
 ] as const;
 
+// Tipe turunan dari STEPS: gabungan semua nilai `key`. Dipakai sebagai tipe prop `stage`.
 export type HitlStage = (typeof STEPS)[number]["key"];
 
+/**
+ * Props komponen: stage = langkah yang sedang aktif (wajib); caption = kalimat singkat di bawah jalur (opsional, `?`);
+ * className = kelas CSS tambahan dari pemanggil.
+ */
 interface HitlTrackProps {
   stage: HitlStage;
   /** Short caption under the track, e.g. where the letter is waiting. */
@@ -22,10 +75,31 @@ interface HitlTrackProps {
   className?: string;
 }
 
+/**
+ * Komponen jalur persetujuan.
+ * Props (destructuring dari HitlTrackProps): stage, caption, className (bawaan teks kosong).
+ * Nilai kembali: JSX kotak berisi surat bergeser, daftar bernomor lima langkah, kalimat "Langkah N dari 5" (hanya layar
+ * sempit) dan caption.
+ * Langkah kerja: (1) cari indeks langkah aktif; (2) hitung posisi surat dalam persen; (3) tiap langkah diberi status done
+ * (indeks lebih kecil dari aktif), active (sama), atau menunggu (lebih besar); gaya warna mengikuti status itu.
+ * Kasus tepi: stage yang tidak ada di STEPS menghasilkan indeks -1 (tipe TypeScript mencegah ini, tetapi bila terjadi,
+ * kalimat "Langkah N dari 5" disembunyikan oleh `current >= 0`).
+ * Efek samping: tidak ada.
+ * Kalau diubah: mengganti pembagi `STEPS.length - 1` menjadi `STEPS.length` membuat surat tidak pernah mencapai ujung kanan.
+ */
 export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
+  // findIndex mengembalikan indeks elemen pertama yang cocok (0 sampai 4), atau -1 bila tidak ada. Padanan SQL kasar: posisi baris
+  // dalam urutan hasil. Tanda `(s) => s.key === stage` adalah fungsi panah (arrow function) kecil pembanding.
   const current = STEPS.findIndex((s) => s.key === stage);
+  // Template string (tanda backtick) dengan ekspresi `${...}`: menghasilkan teks seperti "50%". Dipakai sebagai nilai CSS `left`.
   const letterLeft = `${(current / (STEPS.length - 1)) * 100}%`;
 
+  // Struktur JSX di bawah (komentar tidak boleh ditaruh di dalam JSX selain yang sudah ada): kotak luar > <div relative>
+  // berisi (a) surat bergeser (absolute, `left` = letterLeft), (b) <ol> lima langkah dengan garis penghubung SVG, > kalimat
+  // "Langkah N dari 5" untuk layar sempit > caption bila ada.
+  // `STEPS.map((step, i) => {...})` ~ @foreach($steps as $i => $step). Di dalamnya: `const Icon = step.icon` mengambil komponen ikon
+  // (huruf kapital wajib agar React menganggapnya komponen); done/active/isGate menentukan kelas warna lewat ternary berlapis.
+  // `aria-current="step"` memberi tahu pembaca layar langkah mana yang aktif; `aria-hidden` menyembunyikan elemen dekoratif.
   return (
     <div className={`rounded-2xl border-2 border-[#16150F]/10 bg-[#F4F1E8] px-5 pt-9 pb-4 ${className}`}>
       <div className="relative">

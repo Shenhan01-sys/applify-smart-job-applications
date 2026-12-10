@@ -1,29 +1,92 @@
+/*
+ * =====================================================================================================
+ * LockedClaimBanner.tsx : banner pemulihan aman untuk "klaim kirim" yang macet
+ * =====================================================================================================
+ *
+ * PERAN FILE
+ * Sebelum mengirim lamaran, worker atau ekstensi "mengklaim" persetujuan di tabel `approval_submit_claims` agar lamaran tidak
+ * terkirim dua kali. Bila pengirim berhenti di tengah jalan tanpa melapor, klaim bisa tertinggal terkunci. Banner kuning ini
+ * menjelaskan keadaannya dan menawarkan SATU pemulihan: membuat persetujuan baru. Tidak ada tombol "sudah kukirim", dan klaim
+ * lama tidak pernah dilepas sepihak, karena itu berisiko mengirim lamaran ganda.
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - Dipanggil oleh: src/routes/approvals.tsx (di kartu persetujuan), dengan props approvalId, row (status lamaran), onResolved.
+ *   - Memanggil: automationApi.resolveLockedClaim (src/services/automationApi.ts, ke backend POST /api/approvals/:id/resolve-claim);
+ *     classifyClaimResolveError dan shouldShowLockedClaimBanner (src/lib/claimResolution.ts); toast dari pustaka sonner.
+ *   - Tes: tests/notificationHardening.test.ts dan tests/onboardingJobsExtension.test.ts (memeriksa bahwa tidak ada pesan galat
+ *     cadangan polos berawalan "Gagal").
+ *
+ * ANALOGI LARAVEL
+ * Mirip Blade component `<x-locked-claim-banner :approval="$a" />` yang memanggil endpoint pemulihan lewat form. Bagian server-nya
+ * seperti controller yang memakai DB::transaction dan kunci baris (lockForUpdate) untuk mencegah proses ganda.
+ *
+ * KONSEP REACT DI FILE INI
+ *   - Komponen = fungsi yang mengembalikan JSX; props = argumen dari induk; useState = variabel yang bila diubah lewat setter
+ *     membuat komponen dirender ulang otomatis; render ulang = fungsi dipanggil lagi dan layar menyesuaikan.
+ *   - Return awal `return null` = komponen tidak menggambar apa pun (setara @if yang gagal).
+ *
+ * DAFTAR ISI
+ *   - Props           : bentuk props.
+ *   - LockedClaimBanner (export default) : komponen, berisi handler `resolve`.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa tidak ada tombol "sudah kukirim sendiri"?
+ *   J: Sesi agen berjalan di browser worker yang tidak bisa dibuka pengguna, sehingga pengguna tidak bisa memverifikasi sendiri.
+ *      Satu-satunya pemulihan aman adalah persetujuan baru, dengan peringatan agar memeriksa email konfirmasi dulu supaya tidak terkirim dua kali.
+ *   T: Untuk apa state `done`?
+ *   J: Setelah pemulihan berhasil (atau klaim ternyata sudah selesai), banner langsung disembunyikan tanpa menunggu muat ulang data,
+ *      supaya klik kedua tidak membuat persetujuan baru lagi.
+ *   T: Apa arti dua cabang 409 (already_done dan in_progress)?
+ *   J: already_done = klaim sudah diselesaikan (klik ganda atau tab lain): banner disembunyikan, status dimuat ulang.
+ *      in_progress = pengiriman ternyata masih berjalan: jangan tawarkan pemulihan, cukup muat ulang status.
+ */
+
+// useState = hook React untuk menyimpan state komponen (variabel yang memicu render ulang bila diubah).
 import { useState } from "react";
+// lucide-react = pustaka ikon SVG berbentuk komponen React: peringatan, spinner, muat ulang.
 import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+// sonner = pustaka toast (notifikasi kecil di pojok layar, seperti flash message Laravel). toast.success/info/warning menampilkannya.
 import { toast } from "sonner";
+// Tipe satu baris status lamaran dari agen (hanya untuk TypeScript, hilang saat build).
 import type { AgentApplyRow } from "@/lib/agentApplyStatus";
+// Klien HTTP ke backend Fastify (src/services/automationApi.ts).
 import { automationApi } from "@/services/automationApi";
+// Dua fungsi murni: classifyClaimResolveError (memilah galat pemulihan: already_done, in_progress, atau galat biasa) dan
+// shouldShowLockedClaimBanner (aturan kapan banner tampil, dari claim_state dan log_status).
 import { classifyClaimResolveError, shouldShowLockedClaimBanner } from "@/lib/claimResolution";
 
+// Bentuk props: approvalId = id persetujuan; row = status lamaran (boleh null/undefined bila belum dimuat);
+// onResolved = fungsi yang dipanggil setelah pemulihan agar induk memuat ulang data (boleh asinkron).
 interface Props {
   approvalId: string;
   row: AgentApplyRow | null | undefined;
   onResolved: () => void | Promise<void>;
 }
 
+// Props (destructuring): approvalId, row, onResolved. Nilai kembali: null (banner disembunyikan) atau JSX kotak kuning.
+// Efek samping: memanggil backend untuk membuat persetujuan baru, menampilkan toast, memanggil onResolved.
+// Kalau diubah: menghapus penjaga `if (busy !== null) return` di `resolve` membuat klik ganda bisa membuat dua persetujuan baru.
 /**
  * Panel pemulihan aman untuk persetujuan yang terkunci di `approval_submit_claims` karena worker/ekstensi
  * terhenti sebelum melapor. Tidak pernah melepas klaim lama yang berisiko ganda.
  */
 export default function LockedClaimBanner({ approvalId, row, onResolved }: Props) {
+  // busy = null (tidak sibuk) atau "create_fresh_approval" (sedang membuat persetujuan baru). Dipakai mematikan tombol dan memutar ikon.
   const [busy, setBusy] = useState<"create_fresh_approval" | null>(null);
+  // error = pesan galat untuk ditampilkan di kotak merah; teks kosong = tidak ada galat.
   const [error, setError] = useState("");
+  // done = true setelah pemulihan selesai atau klaim sudah selesai. Aturan hooks: semua useState dipanggil dulu, baru boleh ada return awal di bawah.
   // Sesudah pemulihan berhasil (atau klaim ternyata sudah selesai), banner langsung hilang tanpa menunggu muat ulang,
   // supaya klik kedua tidak membuat persetujuan baru lagi.
   const [done, setDone] = useState(false);
 
+  // Banner hanya tampil bila belum selesai DAN klaim memang terkunci/macet (aturan di src/lib/claimResolution.ts). `row?.x` = optional
+  // chaining: aman bila row null.
   if (done || !shouldShowLockedClaimBanner(row?.claim_state, row?.log_status)) return null;
 
+  // resolve(resolution): langkah kerja: (1) abaikan bila sedang sibuk; (2) tandai sibuk dan kosongkan galat; (3) panggil backend;
+  // (4) sukses: toast, sembunyikan banner (done), minta induk memuat ulang; (5) galat: classifyClaimResolveError memilah jenisnya;
+  // (6) finally: sibuk dimatikan, berhasil atau gagal. `finally` selalu jalan walau ada return/galat di atas.
   // Tidak ada tombol "sudah kukirim": sesi agen berjalan di peramban worker yang tidak bisa dibuka pengguna
   // (Hans, 25 November 2026). Satu-satunya pemulihan dari sini adalah persetujuan baru.
   const resolve = async (resolution: "create_fresh_approval") => {
@@ -31,11 +94,14 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
     setBusy(resolution);
     setError("");
     try {
+      // await = tunggu jawaban backend (async/await, seperti memanggil API dengan Http::post lalu menunggu hasil). Bila backend melempar galat,
+      // eksekusi loncat ke blok catch.
       const res = await automationApi.resolveLockedClaim(approvalId, resolution);
       toast.success(res.newApprovalId ? "Permintaan persetujuan baru dibuat di tab Menunggu." : "Permintaan persetujuan baru siap ditinjau.");
       setDone(true);
       await onResolved();
     } catch (err) {
+      // failure.kind salah satu dari already_done, in_progress, atau jenis lain (galat jaringan/server); argumen kedua = pesan cadangan berbahasa Indonesia.
       const failure = classifyClaimResolveError(
         err,
         "Status klaim terkunci belum bisa dipulihkan. Periksa koneksi internetmu lalu coba tekan tombol di bawah lagi. Data lamaran dan persetujuanmu tidak hilang.",
@@ -57,6 +123,9 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
     }
   };
 
+  // Struktur JSX di bawah: kotak kuning > baris peringatan (ikon + penjelasan) > kotak galat merah bila `error` terisi > tombol
+  // "Belum ada konfirmasi, buat persetujuan baru" (onClick memanggil resolve; mati selagi busy; ikon spinner saat busy).
+  // `{error && (<p>...)}` = render bersyarat (seperti @if). Fungsi panah `() => resolve("...")` membungkus panggilan agar tidak langsung jalan saat render.
   return (
     <div className="mt-2.5 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-2.5">
       <div className="flex items-start gap-2 text-xs text-amber-950">

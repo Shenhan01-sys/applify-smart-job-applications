@@ -1,22 +1,91 @@
+/*
+ * =====================================================================================================
+ * emailApplyService.ts : membaca semua data untuk kartu Persetujuan (email, agen, ekstensi) dan mengantre lamaran email
+ * =====================================================================================================
+ *
+ * PERAN FILE
+ * Dua fungsi publik. loadEmailApplyData(approvals) membaca, dengan sesi pengguna sendiri, semua bahan yang dibutuhkan halaman /approvals untuk setiap persetujuan
+ * yang sudah disetujui: status Gmail, persetujuan yang sudah "terpakai" (terkirim), tugas antrean email terakhir, hasil percobaan agen pengisi formulir atau ekstensi,
+ * status klaim kirim, alamat email rekruter yang tertulis di lowongan, alamat halaman lowongan, jalur "tidak diantre" (LinkedIn atau email langsung), mode uji
+ * (email sengaja tidak dikirim), dan pratinjau lampiran. enqueueEmailApply(...) memasukkan tugas kirim email ke antrean lewat backend.
+ * Hampir semuanya HANYA membaca; satu-satunya penulisan lewat backend (addToQueue). Pembaca hanya mengubah isi tombol di layar; worker tetap pihak yang berwenang.
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - Dipanggil oleh: src/routes/approvals.tsx (loadEmailApplyData, memuat dan memuat ulang berkala), src/components/EmailApplyPanel.tsx (enqueueEmailApply),
+ *     dan banner Beranda (placementOnly) yang hanya menempatkan kartu ke tab.
+ *   - Memanggil: klien Supabase (tabel application_logs, automation_queue, jobs, profiles; semua dibatasi RLS milik pengguna), automationApi (src/services/automationApi.ts:
+ *     status Gmail, status klaim, antrean) dan banyak fungsi murni di src/lib: emailApply, agentApplyRows, agentApplyStatus, manualSubmit, approveOutcome,
+ *     emailTestMode, emailAttachments, profileDocuments, resumeUpload.
+ *   - Tes: banyak tes membaca file ini sebagai teks (emailApply, emailAttachments, emailTestMode, agentApplyStatus, manualSubmit, extensionBridge, dan lainnya).
+ *     Karena itu bentuk tulisan kuerinya dijaga. Jangan menyisipkan komentar di tengah rantai pemanggilan select, eq, in.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * Seperti sebuah Service yang di satu method menjalankan sekitar delapan kueri Eloquent paralel (Promise.all ~ concurrency, bukan satu per satu), lalu merakit satu objek
+ * "view model" (EmailApplyData) untuk Blade. Operator `details->>approval_request_id` = operator JSON PostgreSQL `->>` (ambil nilai kunci JSON sebagai teks), setara
+ * `where('details->approval_request_id', ...)` di Eloquent untuk kolom JSON. RLS = global scope otomatis per pengguna.
+ *
+ * DAFTAR ISI
+ *   - isMockMode                  : penanda mode demo.
+ *   - EmailApplyData              : bentuk objek hasil (gmail, used, jobs, suggestions, agent, manual, sentAction, jobUrls, testMode, attachmentPlans, ...).
+ *   - emptyEmailApplyData         : nilai awal (agentLoading true).
+ *   - QUEUE_COLUMNS, QUEUE_TIMING_COLUMNS : kolom yang dibaca dari automation_queue.
+ *   - loadAgentApplyRows          : percobaan agen (antrean + log pekerja + log ekstensi) per persetujuan.
+ *   - AttachmentProfile, loadAttachmentProfile : profil untuk pratinjau lampiran.
+ *   - loadEmailApplyData          : pintu masuk utama pembaca.
+ *   - enqueueEmailApply           : memasukkan tugas kirim email ke antrean.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa frontend boleh membaca tabel antrean dan log langsung dari browser?
+ *   J: Karena kebijakan RLS (Row Level Security) Postgres hanya mengizinkan pengguna membaca baris miliknya, dan fungsi di file ini tidak menulis. Penulisan antrean
+ *      dilakukan backend setelah memeriksa persetujuan; frontend tidak mengirim penanda "sudah disetujui" sendiri.
+ *   T: Apa arti `agentKnown` dan `agentLoading`?
+ *   J: agentKnown false = status agen belum terbaca (gagal atau belum dimuat), jadi "tidak ada tugas" tidak boleh dianggap benar. agentLoading true = bacaan pertama belum
+ *      kembali (layar menulis "Memuat status"), false = sudah kembali atau gagal (layar menulis "Status belum terbaca").
+ *   T: Mengapa ada kueri cadangan tanpa kolom heartbeat_at?
+ *   J: Kolom heartbeat_at baru ada setelah migrasi. Bila kueri pertama gagal karena kolom itu belum ada (isMissingQueueTimingColumn), kueri diulang tanpa kolom itu
+ *      agar status agen tetap terbaca.
+ *   T: Apa fungsi placementOnly?
+ *   J: Pembaca yang hanya menempatkan kartu ke tab (banner Beranda) tidak butuh status Gmail dan profil, jadi dua bacaan itu dilewati (diganti Promise.resolve(null)).
+ */
+
+// Klien Supabase untuk browser: `supabase.from("tabel")` memulai kueri ke Postgres lewat REST; `supabase.auth` = autentikasi.
 import { supabase } from "@/lib/supabase";
+// Klien HTTP ke backend Fastify: status Gmail, status klaim persetujuan, dan memasukkan tugas ke antrean.
 import { automationApi } from "@/services/automationApi";
+// Dari src/lib/emailApply.ts: buildEmailApplyRequest (membuat permintaan antrean dari persetujuan dan alamat email), extractRecruiterEmails (mengambil alamat email dari teks lowongan),
+// tipe ApprovalLike (bentuk minimal persetujuan) dan EmailQueueRow (bentuk baris antrean email). `type` = hanya tipe, hilang saat build.
 import {
   buildEmailApplyRequest,
   extractRecruiterEmails,
   type ApprovalLike,
   type EmailQueueRow,
 } from "@/lib/emailApply";
+// Tipe satu baris status "agen mengisi formulir" untuk satu persetujuan.
 import type { AgentApplyRow } from "@/lib/agentApplyStatus";
+// buildAgentApplyRows = menggabungkan tugas antrean, log pekerja, dan log ekstensi menjadi satu baris per persetujuan; isMissingQueueTimingColumn = mengenali galat kolom heartbeat_at belum ada;
+// latestQueueJobIds = id tugas antrean terbaru.
 import { buildAgentApplyRows, isMissingQueueTimingColumn, latestQueueJobIds } from "@/lib/agentApplyRows";
+// manualSentRow = baris status untuk lamaran yang ditandai terkirim oleh pengguna; safeJobUrl = hanya tautan http(s) yang aman, selain itu null.
 import { manualSentRow, safeJobUrl } from "@/lib/manualSubmit";
+// notQueuedRouteForJob = memutuskan apakah lowongan tidak diantre ke agen ("manual" untuk LinkedIn, "email" untuk lowongan email langsung); `type NotQueuedRoute` = tipenya.
 import { notQueuedRouteForJob, type NotQueuedRoute } from "@/lib/approveOutcome";
+// Mengenali log email yang dilewati karena pengiriman nyata dimatikan (mode uji).
 import { isRealSubmitOffLog } from "@/lib/emailTestMode";
+// jobPostingText = menggabungkan teks lowongan; parseSentAttachments = membaca daftar lampiran dari log email terkirim; planEmailAttachments = merencanakan lampiran yang akan dikirim; tipe AttachmentPlan, SentAttachments.
 import { jobPostingText, parseSentAttachments, planEmailAttachments, type AttachmentPlan, type SentAttachments } from "@/lib/emailAttachments";
+// Pembantu dokumen opsional profil (transkrip, portofolio): nama kolom, daftar jenis, pengenal galat kolom belum ada, dan pembaca path dokumen.
 import { DOCUMENT_COLUMN, DOCUMENT_KINDS, isMissingDocumentColumn, parseDocumentPath, type DocumentKind } from "@/lib/profileDocuments";
+// Membaca path CV di penyimpanan dari kolom resume_url.
 import { parseResumePath } from "@/lib/resumeUpload";
 
+// true bila env VITE_MOCK_MODE persis "true" (env Vite berupa teks).
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Bentuk objek hasil loadEmailApplyData. Semua kunci bertipe `Record<string, X>` = kamus: kunci = id persetujuan (approval id), nilai = X. `Set<string>` = himpunan id unik.
+ * Catatan arti: gmail null = status tidak bisa dicek; used = persetujuan yang sudah dikonsumsi pengiriman sukses; jobs = tugas email terbaru per persetujuan; suggestions =
+ * saran alamat rekruter (hanya saran); agent = hasil agen terbaru; manual = ditandai terkirim oleh pengguna; testMode = email selesai tanpa kirim karena pengiriman nyata mati.
+ */
 export interface EmailApplyData {
   /** null = status could not be checked */
   gmail: boolean | null;
@@ -53,6 +122,11 @@ export interface EmailApplyData {
   agentLoading?: boolean;
 }
 
+/*
+ * emptyEmailApplyData(): nilai awal berisi semua kunci kosong dan agentLoading true (halaman menampilkan "memuat" sampai bacaan pertama kembali).
+ * Bentuk `() => ({...})` = fungsi panah yang langsung mengembalikan objek (kurung kurawal di dalam kurung biasa = objek, bukan blok kode).
+ * Kalau diubah: mengganti agentLoading menjadi false membuat layar sempat menulis "Status belum terbaca" sebelum data tiba.
+ */
 export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEmail: null, used: new Set(), jobs: {}, suggestions: {}, agent: {}, manual: new Set(), sentAction: {}, jobUrls: {}, testMode: new Set(), attachmentPlans: {}, sentAttachments: {}, notQueued: {}, agentKnown: false, agentLoading: true });
 
 /**
@@ -63,9 +137,24 @@ export const emptyEmailApplyData = (): EmailApplyData => ({ gmail: null, gmailEm
  * (buildAgentApplyRows). Read with the user's own session (RLS owner policies). Best effort: an unreadable
  * log only leaves the outcome unknown. Read only: nothing here writes to automation_queue or application_logs.
  */
+// QUEUE_COLUMNS = kolom dasar automation_queue yang dibaca; QUEUE_TIMING_COLUMNS (di bawahnya) = kolom penanda tugas macet (heartbeat_at). Dokumentasi di atas menjelaskan fungsi loadAgentApplyRows.
 const QUEUE_COLUMNS = "id, job_type, status, error_message, scheduled_at, created_at, payload";
 const QUEUE_TIMING_COLUMNS = "heartbeat_at"; // automation_queue production tidak punya updated_at (dicek 2 Des 2026)
 
+/*
+ * loadAgentApplyRows(ids): hasil percobaan agen untuk daftar id persetujuan.
+ * Nilai kembali: { rows (kamus id -> AgentApplyRow), complete (false bila antrean tidak terbaca) }.
+ * Langkah kerja:
+ *   1. Dua bacaan paralel: (a) tugas antrean job_type apply atau extension_apply untuk persetujuan itu, terbaru dulu (kolom heartbeat_at ikut dibaca);
+ *      (b) log percobaan ekstensi: SELECT status, details, created_at FROM application_logs WHERE action = 'apply' AND details->>'channel' = 'extension'
+ *      AND details->>'approval_request_id' IN (ids) ORDER BY created_at DESC LIMIT 500.
+ *   2. Bila bacaan (a) gagal karena kolom heartbeat_at belum ada, ulangi tanpa kolom itu.
+ *   3. Galat bacaan hanya dicatat (console.warn); data dianggap kosong, tidak dilempar (best effort).
+ *   4. Ambil id tugas terbaru lalu baca log pekerja untuk tugas-tugas itu (details->>'queue_job_id' IN (...)).
+ *   5. buildAgentApplyRows menggabungkan ketiganya; log yang lebih baru menang bila ada log pekerja dan log ekstensi untuk persetujuan yang sama.
+ * `queueQuery(columns)` = fungsi kecil yang membangun kueri dengan kolom berbeda supaya bisa diulang. `payload->>approval_request_id` = nilai kunci JSON di kolom payload.
+ * Kalau diubah: mengubah `complete` menjadi selalu true membuat "tidak ada tugas" dianggap benar padahal antrean gagal dibaca (blok izin ekstensi bisa menebak salah).
+ */
 async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string, AgentApplyRow>; complete: boolean }> {
   const queueQuery = (columns: string) =>
     supabase
@@ -86,8 +175,10 @@ async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string,
       .order("created_at", { ascending: false })
       .limit(500),
   ]);
+  // Fallback: `queueFirst.error && isMissingQueueTimingColumn(...)` = hanya bila ada galat DAN galat itu karena kolom belum ada. Operator `a ? b : c` memilih hasil ulang atau hasil pertama.
   // Kolom heartbeat_at baru ada setelah migrasi lease: bila belum ada, baca ulang tanpa kolom penanda supaya status agen tetap terbaca.
   const queue = queueFirst.error && isMissingQueueTimingColumn(queueFirst.error) ? await queueQuery(QUEUE_COLUMNS) : queueFirst;
+  // Kuerinya gagal bukan berarti halaman gagal: galat hanya dicatat, lalu `queue.error ? [] : (queue.data ?? [])` memakai larik kosong. `??` = nilai cadangan bila null.
   if (queue.error) console.warn("[agentApply] queue lookup skipped:", queue.error.message);
   if (extension.error) console.warn("[agentApply] extension log lookup skipped:", extension.error.message);
   const queueRows = queue.error ? [] : (queue.data ?? []);
@@ -105,10 +196,12 @@ async function loadAgentApplyRows(ids: string[]): Promise<{ rows: Record<string,
     if (logs.error) console.warn("[agentApply] attempt log lookup skipped:", logs.error.message);
     else workerLogs = logs.data ?? [];
   }
+  // Nilai `complete` = !queue.error: hanya jujur bila antrean berhasil dibaca.
   // Tugas antrean tidak terbaca: "tidak ada tugas" tidak boleh dianggap benar (blok izin ekstensi tidak boleh ikut menebak).
   return { rows: buildAgentApplyRows(queueRows, workerLogs, extensionLogs), complete: !queue.error };
 }
 
+// Bentuk profil ringkas untuk pratinjau lampiran: nama, apakah ada CV, dan ekstensi dokumen opsional (pdf/doc/docx) per jenis (transkrip, portofolio).
 interface AttachmentProfile {
   name: string | null;
   hasCv: boolean;
@@ -116,6 +209,14 @@ interface AttachmentProfile {
   documents: Record<DocumentKind, string | null>;
 }
 
+/*
+ * loadAttachmentProfile(): membaca nama, CV, dan dokumen opsional profil pengguna yang masuk.
+ * Langkah: (1) ambil pengguna login (bila tidak ada, null); (2) SELECT full_name, resume_url, transcript_url, portfolio_file_url FROM profiles WHERE id = :uid LIMIT 1
+ * (maybeSingle: satu baris atau null); (3) bila kolom dokumen belum ada di database (migrasi belum jalan), ulangi hanya dengan nama dan CV; (4) bila tetap galat, null;
+ * (5) untuk tiap jenis dokumen, parseDocumentPath memeriksa path milik pengguna dan regex mengambil ekstensi.
+ * Regex `/\.(pdf|docx?)$/` : titik literal, lalu pdf atau doc atau docx (`x?` = x boleh ada), di akhir nama file. `exec(...)?.[1] ?? null` = grup tangkapan pertama atau null.
+ * Nilai kembali: objek AttachmentProfile atau null (pratinjau lampiran dilewati). Tidak melempar galat: ada try/catch dan hasil null.
+ */
 /**
  * Nama, CV, dan dokumen opsional profil pengguna yang masuk, untuk pratinjau lampiran. Kolom dokumen yang belum ada di
  * database (migrasi belum jalan) berarti tidak ada dokumen. Null bila profil tidak terbaca: pratinjau lampiran dilewati.
@@ -151,6 +252,24 @@ async function loadAttachmentProfile(): Promise<AttachmentProfile | null> {
   }
 }
 
+/*
+ * loadEmailApplyData(approvals, options): pintu masuk utama.
+ * Parameter: approvals = daftar persetujuan (bentuk minimal ApprovalLike); options.placementOnly = true untuk melewati status Gmail dan profil.
+ * Nilai kembali: Promise<EmailApplyData>; kegagalan satu sumber dicatat dan dilewati, tidak dilempar.
+ * Langkah kerja:
+ *   1. Saring hanya persetujuan berstatus approved; bila kosong atau mode demo, kembalikan data awal (mode demo: Gmail dianggap tersambung).
+ *   2. Kumpulkan id persetujuan dan id lowongan unik (`[...new Set(...)]` membuang duplikat; `filter((x): x is string => !!x)` = type guard yang membuang nilai kosong).
+ *   3. Delapan bacaan paralel lewat Promise.all (urutan hasil = urutan elemen): status Gmail; log sukses (persetujuan yang sudah terpakai); tugas email terakhir; data lowongan;
+ *      hasil agen; status klaim; log email yang dilewati (mode uji); profil untuk lampiran.
+ *   4. Isi data: Gmail, email pengirim, status klaim (menimpa atau melengkapi baris agen), persetujuan terpakai beserta aksi dan lampiran terkirim, tanda "ditandai terkirim sendiri",
+ *      tugas email, tanda mode uji, saran alamat rekruter, alamat halaman lowongan, jalur tidak diantre, dan rencana lampiran.
+ * Padanan SQL singkat:
+ *   - log sukses: SELECT action, details, created_at FROM application_logs WHERE status = 'success' AND details->>'approval_request_id' IN (ids).
+ *   - tugas email: SELECT status, error_message, created_at, payload FROM automation_queue WHERE job_type = 'email_apply' AND payload->>'approval_request_id' IN (ids) ORDER BY created_at DESC.
+ *   - lowongan: SELECT id, title, description, requirements, responsibilities, external_url, platform_source FROM jobs WHERE id IN (jobIds).
+ *   - dilewati: SELECT status, details FROM application_logs WHERE action = 'email_apply' AND status = 'skipped' AND details->>'approval_request_id' IN (ids).
+ * Kalau diubah: menghapus penyaringan `status === "approved"` membuat persetujuan yang belum disetujui ikut dicek dan memunculkan tombol kirim.
+ */
 /**
  * Everything the email action needs for a list of approvals, read with the user's own session (RLS owner
  * policies on application_logs and automation_queue; jobs is readable by any signed-in user):
@@ -170,17 +289,23 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
   const ids = approved.map((a) => a.id);
   const jobIds = [...new Set(approved.map((a) => a.job_id).filter((x): x is string => !!x))];
 
+  // agentKnown dikendalikan oleh bacaan agen di dalam Promise.all (diubah dari dalam .then dan .catch di bawah). `let` karena nilainya berganti.
   let agentKnown = true;
   const [gmail, logs, queue, jobs, agent, claimRes, skippedLogs, profile] = await Promise.all([
+    // 1) status Gmail (dilewati bila placementOnly).
     options.placementOnly ? Promise.resolve(null) : automationApi.getGmailStatus(),
+    // 2) log sukses per persetujuan: penanda "terpakai", aksi apa yang sukses, lampiran yang terkirim, dan tanda ditandai terkirim sendiri.
     supabase.from("application_logs").select("action, details, created_at").eq("status", "success").in("details->>approval_request_id", ids),
+    // 3) tugas email_apply terbaru per persetujuan (rantai kueri: select kolom, filter job_type, filter payload, urut terbaru dulu).
     supabase
       .from("automation_queue")
       .select("status, error_message, created_at, payload")
       .eq("job_type", "email_apply")
       .in("payload->>approval_request_id", ids)
       .order("created_at", { ascending: false }),
+    // 4) data lowongan untuk saran email, alamat halaman, jalur tidak diantre, dan pratinjau lampiran. Bila tidak ada id lowongan, diganti hasil kosong dengan data larik kosong dan error null (`as any` memaksa tipe agar cocok).
     jobIds.length > 0 ? supabase.from("jobs").select("id, title, description, requirements, responsibilities, external_url, platform_source").in("id", jobIds) : Promise.resolve({ data: [], error: null } as any),
+    // 5) hasil agen. .then menyimpan `complete` ke agentKnown dan mengembalikan baris; .catch mencatat galat, menyetel agentKnown false, dan mengembalikan objek kosong.
     loadAgentApplyRows(ids)
       .then((res) => {
         agentKnown = res.complete;
@@ -191,6 +316,7 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
         agentKnown = false;
         return {} as Record<string, AgentApplyRow>;
       }),
+    // 6) status klaim kirim per persetujuan lewat backend; gagal dianggap tidak ada klaim.
     automationApi.getApprovalClaimStatuses(ids).catch(() => ({ claims: {} })),
     // Email yang tidak dikirim karena mode uji: log email_apply berstatus skipped. Hanya pelengkap tampilan.
     supabase
@@ -199,11 +325,14 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
       .eq("action", "email_apply")
       .eq("status", "skipped")
       .in("details->>approval_request_id", ids),
+    // 8) profil untuk pratinjau lampiran (dilewati bila placementOnly). Elemen ke-7 (log email yang dilewati) ada di atas, dengan komentarnya sendiri.
     options.placementOnly ? Promise.resolve(null) : loadAttachmentProfile(),
   ]);
 
+  // Alamat pengirim Gmail hanya dari jawaban status Gmail (tidak ditebak dari akun login). `typeof ... === "string" && .trim()` memastikan teks tidak kosong.
   data.gmail = gmail ? gmail.gmail === true : null;
   data.gmailEmail = typeof gmail?.email === "string" && gmail.email.trim() ? gmail.email.trim() : null;
+  // Gabungkan status klaim ke baris agen: `Object.entries` mengubah kamus menjadi pasangan [kunci, nilai]; `claimRes?.claims ?? {}` aman bila kosong. Klaim bernilai "none" dilewati.
   for (const [aid, info] of Object.entries(claimRes?.claims ?? {})) {
     if (!info || info.state === "none") continue;
     const base = agent[aid] ?? { status: "completed", fields_filled: null };
@@ -212,6 +341,7 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
   data.agent = agent;
   data.agentKnown = agentKnown;
 
+  // Loop atas log sukses: `(row as any)` = pemaksaan tipe (isi kolom JSON details tidak diketahui TypeScript). `details->>approval_request_id` dibaca sebagai details.approval_request_id.
   if (logs.error) console.warn("[emailApply] used-check skipped:", logs.error.message);
   for (const row of logs.data ?? []) {
     const id = (row as any)?.details?.approval_request_id;
@@ -230,12 +360,14 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
     }
   }
 
+  // Tugas email terbaru per persetujuan: hanya baris PERTAMA per id yang disimpan (urutan sudah terbaru dulu).
   if (queue.error) console.warn("[emailApply] queue lookup skipped:", queue.error.message);
   for (const row of queue.data ?? []) {
     const id = (row as any)?.payload?.approval_request_id;
     if (typeof id === "string" && !data.jobs[id]) data.jobs[id] = { status: (row as any).status, error_message: (row as any).error_message };
   }
 
+  // Penanda mode uji: log email berstatus skipped.
   if (skippedLogs.error) console.warn("[emailApply] test-mode check skipped:", skippedLogs.error.message);
   for (const row of skippedLogs.data ?? []) {
     const id = (row as any)?.details?.approval_request_id;
@@ -243,6 +375,7 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
     if (typeof id === "string" && isRealSubmitOffLog(row as any) && !data.used.has(id) && data.jobs[id]?.status === "completed") data.testMode.add(id);
   }
 
+  // Empat Map (kamus dengan kunci id lowongan) disiapkan agar pencarian per persetujuan cepat: deskripsi, teks lowongan gabungan, alamat halaman aman, dan baris lowongan utuh.
   const descriptionByJob = new Map<string, string>();
   const textByJob = new Map<string, string>();
   const urlByJob = new Map<string, string>();
@@ -254,6 +387,8 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
     const url = safeJobUrl((j as any).external_url);
     if (url) urlByJob.set((j as any).id, url);
   }
+  // Loop terakhir menyusun data per persetujuan: saran email rekruter dari deskripsi, alamat halaman, jalur tidak diantre (platform_source lowongan lebih dulu, baru platform di persetujuan),
+  // dan rencana lampiran (hanya bila profil dan teks lowongan ada).
   for (const a of approved) {
     const found = a.job_id ? extractRecruiterEmails(descriptionByJob.get(a.job_id)) : [];
     if (found.length > 0) data.suggestions[a.id] = found;
@@ -283,6 +418,11 @@ export async function loadEmailApplyData(approvals: ApprovalLike[], options: { p
   return data;
 }
 
+// enqueueEmailApply(approval, applyEmail, options): memasukkan tugas kirim email ke antrean lewat backend (POST /api/automation/queue).
+// Parameter: approval (ApprovalLike), applyEmail (alamat tujuan), options.allowWithoutCv (izinkan tanpa CV). Nilai kembali: Promise dari backend.
+// Langkah: (1) buildEmailApplyRequest merakit permintaan dan mengembalikan null bila data belum lengkap atau alamat salah; (2) bila null, lempar Error berpesan Indonesia;
+// (3) automationApi.addToQueue mengirim jenis tugas dan muatan. Backend memeriksa persetujuannya; fungsi ini tidak pernah mengirim penanda persetujuan sendiri.
+// Kalau diubah: memasukkan penanda persetujuan dari klien akan membuka celah memalsukan persetujuan, karena itu keputusan hanya di backend.
 /**
  * Put an email_apply job on the queue through the backend (POST /api/automation/queue). The backend checks
  * the approval; this function never sends an `approved` flag.

@@ -1,11 +1,59 @@
+/*
+ * =====================================================================================================
+ * RouterFallbacks.tsx : layar cadangan router (halaman galat dan halaman 404)
+ * =====================================================================================================
+ *
+ * PERAN FILE
+ * Dua komponen layar penuh yang dipakai TanStack Router bila (1) sebuah halaman gagal dirender karena galat tak terduga,
+ * atau (2) alamat URL tidak cocok dengan rute mana pun. Teksnya berbahasa Indonesia dan memberi jalan keluar
+ * (coba lagi, ke Dashboard, ke beranda).
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - Dipasang di src/main.tsx lewat opsi createRouter: defaultErrorComponent dan defaultNotFoundComponent. Diimpor juga oleh
+ *     src/router.tsx (yang sendiri tidak dipakai) dan disebut di src/routes/__root.tsx (layar 404 bersama).
+ *   - Memanggil: Link dan useRouter dari @tanstack/react-router, ikon AlertTriangle dari lucide-react.
+ *   - Dijaga tes: tests/jobsPage.test.ts (teks Indonesia ada, teks Inggris bawaan tidak ada).
+ *
+ * ANALOGI LARAVEL
+ * Mirip resources/views/errors/500.blade.php dan 404.blade.php: tampilan yang muncul otomatis saat terjadi galat atau rute
+ * tidak ditemukan. Bedanya, ini dirender di browser oleh React, bukan oleh server.
+ *
+ * DAFTAR ISI
+ *   - DefaultErrorComponent    : layar "Terjadi kesalahan" dengan tombol coba lagi.
+ *   - DefaultNotFoundComponent : layar 404 "Halaman tidak ditemukan".
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kapan DefaultErrorComponent muncul?
+ *   J: Saat komponen halaman melempar galat ketika dirender atau memuat data. TanStack Router menangkapnya (seperti
+ *      error boundary) dan menampilkan layar ini sebagai pengganti layar putih kosong.
+ *   T: Kenapa detail galat hanya tampil di mode pengembangan?
+ *   J: Kondisi import.meta.env.DEV hanya true saat `vite dev`. Di produksi pesan teknis disembunyikan agar tidak
+ *      membingungkan pengguna atau membocorkan detail internal.
+ *   T: Apa beda tombol "Coba lagi" dan link "Ke Dashboard"?
+ *   J: "Coba lagi" meminta router mengambil ulang data (router.invalidate) dan mengatur ulang batas galat (reset).
+ *      Link ke /dashboard adalah <a href> biasa yang memuat ulang seluruh aplikasi dari awal.
+ */
+
+// Link = komponen tautan antar halaman tanpa memuat ulang seluruh aplikasi (seperti <a href="{{ route(...) }}"> tetapi mulus);
+// useRouter = hook (fungsi khusus React) untuk mengakses objek router, di sini untuk meminta data diambil ulang.
 import { Link, useRouter } from "@tanstack/react-router";
+// lucide-react = pustaka ikon SVG berbentuk komponen React. AlertTriangle = ikon segitiga peringatan.
 import { AlertTriangle } from "lucide-react";
 
 /**
  * Layar cadangan untuk router: dipakai saat sebuah halaman gagal dirender (error tak terduga) atau
  * alamat tidak ada. Semua teks berbahasa Indonesia; detail teknis hanya tampil di mode pengembangan.
  */
+// Props (destructuring dari objek argumen): `error` = objek galat yang tertangkap; `reset` = fungsi dari router untuk mengatur
+// ulang batas galat agar halaman dicoba dirender lagi. Tipe inline `{ error: Error; reset: () => void }` menjelaskan bentuk props.
+// Nilai kembali: elemen JSX satu layar penuh. Struktur: wadah tengah layar > ikon peringatan > judul > teks penjelasan >
+// (hanya mode dev) kotak <pre> berisi error.message > tiga tombol: Coba lagi, Ke Dashboard, Ke beranda.
+// `{kondisi && (<elemen/>)}` = render bersyarat: elemen hanya muncul bila kondisi benar (mirip @if di Blade).
+// Kalau diubah: menghapus pemanggilan reset() membuat galat tetap tampil walau data sudah diambil ulang.
+// Handler tombol "Coba lagi" (onClick): router.invalidate() menandai data rute basi supaya diambil ulang, lalu reset()
+// mencoba merender ulang halaman yang tadi gagal.
 export function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+  // Objek router; dipakai oleh handler tombol "Coba lagi" di bawah.
   const router = useRouter();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -51,6 +99,12 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
   );
 }
 
+/**
+ * Layar 404. Tidak menerima props. Mengembalikan JSX: angka 404 besar, judul "Halaman tidak ditemukan", penjelasan, dan
+ * satu <Link to="/"> ke beranda. `aria-hidden="true"` pada angka 404 menyembunyikannya dari pembaca layar karena judul
+ * di bawahnya sudah menyampaikan maknanya.
+ * Kalau diubah: mengganti to="/" mengubah tujuan tombol; Link memakai router (tanpa muat ulang halaman penuh).
+ */
 export function DefaultNotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center px-4">
