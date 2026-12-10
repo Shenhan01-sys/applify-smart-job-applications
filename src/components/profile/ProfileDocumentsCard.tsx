@@ -405,34 +405,34 @@ function DocumentSlot({ userId, kind, value, onChange, onUnavailable }: {
       {/* Wadah kontrol slot: input file dan tombol. */}
       <div className="mt-2">
         {/* Input file sungguhan. Bila dokumen sudah ada ia disembunyikan penuh dan dipicu tombol Ganti lewat ref; bila belum ada ia disembunyikan secara visual (sr-only) dan dipicu label. Mati saat ada aksi berjalan. */}
+        {/* ref: menyimpan referensi input untuk tombol Ganti. */}
+        {/* id: penghubung ke label dan pesan bantuan. */}
+        {/* type=file: input pemilih berkas. */}
+        {/* accept: membatasi jenis berkas yang boleh dipilih. */}
+        {/* onChange: memproses berkas yang dipilih. */}
+        {/* disabled: nonaktif saat ada aksi berjalan. */}
+        {/* aria-describedby: mengaitkan input dengan teks bantuan dan galat. */}
+        {/* aria-label: nama input untuk pembaca layar; berbeda bila sudah ada berkas. */}
+        {/* className: disembunyikan bila sudah ada berkas, selain itu hanya disembunyikan secara visual. */}
         <input
-          // ref: menyimpan referensi input untuk tombol Ganti.
           ref={fileInput}
-          // id: penghubung ke label dan pesan bantuan.
           id={inputId}
-          // type=file: input pemilih berkas.
           type="file"
-          // accept: membatasi jenis berkas yang boleh dipilih.
           accept={DOCUMENT_ACCEPT}
-          // onChange: memproses berkas yang dipilih.
           onChange={onPick}
-          // disabled: nonaktif saat ada aksi berjalan.
           disabled={working}
-          // aria-describedby: mengaitkan input dengan teks bantuan dan galat.
           aria-describedby={describedBy}
-          // aria-label: nama input untuk pembaca layar; berbeda bila sudah ada berkas.
           aria-label={value ? `Pilih berkas ${lower} pengganti` : `Pilih berkas ${lower}`}
-          // className: disembunyikan bila sudah ada berkas, selain itu hanya disembunyikan secara visual.
           className={value ? "hidden" : "peer sr-only"}
         />
 
         {/* Slot kosong: label bergaya tombol Unggah yang membuka dialog pilih berkas lewat htmlFor. */}
         {!value && (
           // Slot kosong: label bergaya tombol Unggah.
+          // htmlFor: membuka dialog pilih berkas saat label diklik.
+          // className: gaya tombol; tidak bisa diklik saat sedang berjalan.
           <label
-            // htmlFor: membuka dialog pilih berkas saat label diklik.
             htmlFor={inputId}
-            // className: gaya tombol; tidak bisa diklik saat sedang berjalan.
             className={`${btnBase} w-full sm:w-auto border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] hover:bg-[#0A5BE0]/10 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A5BE0] ${working ? "opacity-60 pointer-events-none" : "cursor-pointer"}`}
           >
             {/* Ikon: spinner saat mengunggah, selain itu ikon unggah. */}
