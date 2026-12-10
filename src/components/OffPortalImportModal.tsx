@@ -62,20 +62,35 @@ import { useRef, useState } from "react";
 // lucide-react: pustaka ikon. Tiap ikon adalah komponen React yang menggambar SVG, mis. `<Info className="h-4 w-4" />`
 // (className berisi kelas Tailwind CSS untuk ukuran). Semua ikon yang diimpor di sini dipakai di JSX di bawah.
 import {
+  // Ikon peringatan.
   AlertTriangle,
+  // Ikon simpan.
   BookmarkPlus,
+  // Ikon berhasil.
   CheckCircle2,
+  // Ikon tautan keluar.
   ExternalLink,
+  // Ikon berkas gambar.
   FileImage,
+  // Ikon informasi.
   Info,
+  // Ikon tautan.
   Link2,
+  // Ikon berputar saat memuat.
   Loader2,
+  // Ikon surat.
   Mail,
+  // Ikon pesan.
   MessageCircle,
+  // Ikon kode QR.
   QrCode,
+  // Ikon perisai peringatan.
   ShieldAlert,
+  // Ikon perisai aman.
   ShieldCheck,
+  // Ikon AI.
   Sparkles,
+  // Ikon hapus.
   Trash2,
 // Akhir impor dari "lucide-react".
 } from "lucide-react";
@@ -103,13 +118,21 @@ import { safeExternalHref } from "@/lib/jobCardData";
 //   validatePosterUpload({ size, headBytes }) : cek ukuran dan 'magic bytes' PNG/JPEG/WebP.
 //   type OffPortalParseResponse, type SaveOffPortalResponse : bentuk jawaban server.
 import {
+  // Teks petunjuk untuk postingan media sosial.
   OFF_PORTAL_SOCIAL_CAPTION_HINT,
+  // Menjelaskan jalur melamar lowongan.
   describeOffPortalChannel,
+  // Menjelaskan data yang tidak terbaca.
   describeUnreadFields,
+  // Mengenali alamat postingan media sosial.
   detectSocialPostUrl,
+  // Mengubah baris database menjadi data lowongan layar.
   savedRowToJobData,
+  // Memeriksa berkas poster sebelum diunggah.
   validatePosterUpload,
+  // Tipe jawaban baca lowongan.
   type OffPortalParseResponse,
+  // Tipe jawaban simpan lowongan.
   type SaveOffPortalResponse,
 // Akhir impor dari "@/lib/offPortal".
 } from "@/lib/offPortal";
@@ -799,6 +822,7 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                 </p>
               )}
 
+              {/* Tidak ada lowongan terbaca dan perlu caption: minta pengguna menempelkannya. */}
               {preview.jobs.length === 0 && preview.needsCaption ? (
                 // Wadah.
                 // Atribut aksesibilitas untuk pembaca layar. Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS).
@@ -820,6 +844,7 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                     Applify belum membuat kandidat lowongan karena isi postingan tidak bisa dibaca dari tautan. Tempel caption di kolom caption di atas, lalu tekan Analisis &amp; Pratinjau lagi.
                   </p>
                 </div>
+              // Tidak ada lowongan sama sekali.
               ) : preview.jobs.length === 0 ? (
                 // Paragraf (kelas Tailwind).
                 <p className="rounded-xl border border-[#E0E0E0] bg-[#FAFAFA] p-4 text-sm text-muted-foreground">
@@ -901,6 +926,7 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                                   {/* Teks risiko tinggi dengan jumlah penanda. */}
                                   Risiko tinggi ({highFlags.length})
                                 </span>
+                              // Risiko sedang: lencana kuning.
                               ) : job.safety.riskLevel === "caution" ? (
                                 // Teks sebaris (kelas Tailwind).
                                 <span className="inline-flex items-center gap-1 text-xs font-medium border border-amber-200 bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-full">

@@ -340,9 +340,11 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
       toast.success("Email masuk antrean. Agen akan memprosesnya."); // beri tahu pengguna
       changeConfirmation(false); // tutup konfirmasi
       onQueued(approval.id); // beri tahu induk agar memuat ulang kartu
+    // try/catch: kegagalan mengantre email tidak boleh membuat halaman berhenti.
     } catch (err) {
       setError(describeQueueError(err)); // tampilkan pesan Indonesia
       changeConfirmation(false); // tutup konfirmasi
+    // finally: tombol dipulihkan pada sukses maupun gagal.
     } finally {
       setSending(false); // lepas penanda mengantre
       setRetrying(false); // lepas penanda ulang
@@ -552,6 +554,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
             {gmailConnected === true ? (
               // Teks sebaris (kelas Tailwind).
               <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-3.5 w-3.5" /> Gmail terhubung</span>
+            // Belum tersambung (bukan sekadar belum diketahui): tampilkan ajakan menyambungkan.
             ) : gmailConnected === false ? (
               // Fragment: pembungkus tanpa elemen HTML.
               <>
@@ -600,7 +603,9 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               <p data-testid="email-confirm-sender" className="text-xs leading-relaxed">
                 {/* Komponen b. */}
                 <b>Pengirim:</b> {gmailEmail
+                  // Alamat pengirim diketahui: tampilkan tebal.
                   ? <b className="break-all">{gmailEmail}</b>
+                  // Tidak diketahui: minta pengguna menyambungkan ulang Gmail.
                   : <>akun Gmail yang terhubung (sambungkan ulang Gmail di Pengaturan agar alamat pengirim tampil di sini)</>}.
               </p>
               {/* Ringkasan lampiran, hanya bila ada rencana. */}
@@ -609,6 +614,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                 <p data-testid="email-confirm-attachments" className="text-xs leading-relaxed">
                   {/* Komponen b. */}
                   <b>Lampiran:</b> {plan.items.length > 0 ? plan.items.map((i) => i.label).join(", ") : "tidak ada"}
+                  {/* Peringatkan bila email akan dikirim tanpa CV. */}
                   {plan.noCv ? <> (tanpa CV)</> : null}.
                 </p>
               )}

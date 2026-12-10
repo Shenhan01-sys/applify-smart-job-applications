@@ -158,6 +158,7 @@ export function NotificationSettingsCard() {
       } finally { // finally: pemuatan selesai pada sukses maupun galat
         if (active) setLoading(false); // matikan tampilan "Memuat..." hanya bila komponen masih ada
       }
+    // Fungsi async langsung dipanggil, karena callback useEffect tidak boleh async.
     })();
     // Pembersih efek: tandai efek tidak aktif.
     return () => {
@@ -184,6 +185,7 @@ export function NotificationSettingsCard() {
           "Kode OTP WhatsApp belum bisa dikirim. Pastikan nomormu aktif dan periksa koneksi internetmu lalu coba lagi. Pengaturanmu tidak hilang.", // kalimat cadangan: periksa nomor dan koneksi, pengaturan tidak hilang
         ),
       );
+    // finally: selalu jalan sesudah try atau catch.
     } finally {
       setSaving(false); // buka kunci tombol, sukses atau gagal
     }
@@ -349,7 +351,9 @@ export function NotificationSettingsCard() {
             type="tel"
             value={phoneInput}
             onChange={(e) => {
+              // Simpan ketikan nomor ke state setiap kali berubah (input terkontrol).
               setPhoneInput(e.target.value);
+              // Nomor berubah, jadi status terverifikasi lama tidak berlaku lagi.
               setWaVerified(false);
             }}
             disabled={waUnavailable}
@@ -475,7 +479,9 @@ export function NotificationSettingsCard() {
         <p className="text-xs text-muted-foreground">
           {/* Ekspresi bersyarat: teks berbeda untuk email ada atau belum terkonfirmasi. */}
           {accountEmail
+            // Email akun sudah ada: jelaskan tujuan notifikasi.
             ? "Notifikasi dikirim ke email akun loginmu. Alamat ini tidak bisa diganti di sini."
+            // Belum ada atau belum terkonfirmasi: notifikasi email tidak bisa dinyalakan.
             : "Email akunmu belum terkonfirmasi atau tidak tersedia, jadi notifikasi email belum bisa diaktifkan."}
         </p>
       </div>
