@@ -221,14 +221,11 @@ export function QueuePanel({
           <Bot className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Antrean Agen
         </h2>
         {/* Tombol Muat ulang: memanggil load; nonaktif saat refreshing. */}
+        {/* Jenis button (bukan submit form). Saat diklik: load. Mati bila: refreshing. Kelas tampilan (Tailwind CSS). */}
         <button
-          // Jenis button (bukan submit form).
           type="button"
-          // Saat diklik: load.
           onClick={load}
-          // Mati bila: refreshing.
           disabled={refreshing}
-          // Kelas tampilan (Tailwind CSS).
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground disabled:opacity-60"
         >
           {/* Ikon berputar saat memuat dan teks tombol. */}

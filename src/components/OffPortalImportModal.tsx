@@ -597,32 +597,26 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                 {/* Ikon tautan di kiri input. */}
                 <Link2 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 {/* Input tautan terkontrol (value dari sourceUrl, onChange menulis balik lalu mengosongkan pratinjau). */}
+                {/* ID elemen (dipakai label atau aria). Jenis input: url. Nilai terkendali dari state: sourceUrl. Teks petunjuk saat kosong. Kelas tampilan (Tailwind CSS). */}
                 <input
-                  // ID elemen (dipakai label atau aria).
                   id="offportal-url"
-                  // Jenis input: url.
                   type="url"
-                  // Nilai terkendali dari state: sourceUrl.
                   value={sourceUrl}
                   onChange={(e) => {
                     setSourceUrl(e.target.value); // simpan ketikan ke state
                     resetPreview(); // hasil analisis lama tidak berlaku lagi
                   }}
-                  // Teks petunjuk saat kosong.
                   placeholder="https://forms.gle/... atau tautan situs karier / WhatsApp"
-                  // Kelas tampilan (Tailwind CSS).
                   className="w-full rounded-xl border-2 border-[#999999] pl-10 pr-4 h-11 text-base md:text-sm focus:outline-none focus:border-[#0A5BE0] bg-white"
                 />
               </div>
               {/* Petunjuk khusus bila tautan berasal dari postingan media sosial: pengguna diminta menempel caption. */}
               {socialHint && (
                 // Paragraf.
+                // Atribut aksesibilitas untuk pembaca layar. Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS).
                 <p
-                  // Atribut aksesibilitas untuk pembaca layar.
                   role="status"
-                  // Penanda untuk tes otomatis.
                   data-testid="offportal-social-hint"
-                  // Kelas tampilan (Tailwind CSS).
                   className="mt-2 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"
                 >
                   {/* Ikon info. */}
@@ -641,21 +635,17 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                 Teks caption atau deskripsi lowongan (opsional)
               </label>
               {/* Textarea caption terkontrol (value dari rawText); captionRef dipakai untuk memindahkan fokus. */}
+              {/* ID elemen (dipakai label atau aria). Batas atribut input. Nilai terkendali dari state: rawText. Teks petunjuk saat kosong. Kelas tampilan (Tailwind CSS). */}
               <textarea
-                // ID elemen (dipakai label atau aria).
                 id="offportal-caption"
                 ref={captionRef}
-                // Batas atribut input.
                 rows={4}
-                // Nilai terkendali dari state: rawText.
                 value={rawText}
                 onChange={(e) => {
                   setRawText(e.target.value); // simpan ketikan caption ke state
                   resetPreview(); // hasil analisis lama tidak berlaku lagi
                 }}
-                // Teks petunjuk saat kosong.
                 placeholder="Tempel caption Instagram, X, LinkedIn, grup WhatsApp, atau teks lowongan (boleh beberapa posisi sekaligus)..."
-                // Kelas tampilan (Tailwind CSS).
                 className="w-full rounded-xl border-2 border-[#999999] p-3 text-base md:text-sm focus:outline-none focus:border-[#0A5BE0] bg-white"
               />
             </div>
@@ -670,27 +660,22 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
               {/* Baris input berkas dan tombol Hapus gambar. */}
               <div className="flex flex-wrap items-center gap-3">
                 {/* Input berkas (hanya PNG, JPEG, WebP); fileInputRef dipakai untuk mengosongkannya lewat kode. */}
+                {/* ID elemen (dipakai label atau aria). Jenis input: file. Saat isian berubah: handleFileChange. Kelas tampilan (Tailwind CSS). */}
                 <input
                   ref={fileInputRef}
-                  // ID elemen (dipakai label atau aria).
                   id="offportal-image"
-                  // Jenis input: file.
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  // Saat isian berubah: handleFileChange.
                   onChange={handleFileChange}
-                  // Kelas tampilan (Tailwind CSS).
                   className="block text-sm text-muted-foreground file:mr-3 file:min-h-11 file:rounded-xl file:border-2 file:border-[#0A5BE0] file:bg-[#0A5BE0]/5 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[#0A5BE0] hover:file:bg-[#0A5BE0]/10"
                 />
                 {/* Tombol Hapus gambar hanya bila ada poster terpilih. */}
                 {posterName && (
                   // Tombol.
+                  // Jenis button (bukan submit form). Saat diklik: clearPoster. Kelas tampilan (Tailwind CSS).
                   <button
-                    // Jenis button (bukan submit form).
                     type="button"
-                    // Saat diklik: clearPoster.
                     onClick={clearPoster}
-                    // Kelas tampilan (Tailwind CSS).
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#CCCCCC] px-3 text-xs font-medium text-muted-foreground hover:text-red-700 hover:border-red-300"
                   >
                     {/* Ikon sampah. */}
@@ -725,14 +710,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
             {/* Baris tombol Analisis dan keterangannya. */}
             <div className="flex flex-wrap items-center gap-3">
               {/* Tombol Analisis dan Pratinjau: memanggil handleAnalyze; nonaktif saat memproses atau semua isian kosong. */}
+              {/* Jenis button (bukan submit form). Saat diklik: handleAnalyze. Mati bila: parsing || (!rawText.trim() && !sourceUrl.trim() && !po.... Kelas tampilan (Tailwind CSS). */}
               <button
-                // Jenis button (bukan submit form).
                 type="button"
-                // Saat diklik: handleAnalyze.
                 onClick={handleAnalyze}
-                // Mati bila: parsing || (!rawText.trim() && !sourceUrl.trim() && !po....
                 disabled={parsing || (!rawText.trim() && !sourceUrl.trim() && !posterBase64)}
-                // Kelas tampilan (Tailwind CSS).
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-50"
               >
                 {/* Spinner saat memproses, ikon bintang saat diam. */}
@@ -819,12 +801,10 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
 
               {preview.jobs.length === 0 && preview.needsCaption ? (
                 // Wadah.
+                // Atribut aksesibilitas untuk pembaca layar. Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS).
                 <div
-                  // Atribut aksesibilitas untuk pembaca layar.
                   role="status"
-                  // Penanda untuk tes otomatis.
                   data-testid="offportal-needs-caption"
-                  // Kelas tampilan (Tailwind CSS).
                   className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 space-y-1.5"
                 >
                   {/* Judul ajakan menempel caption. */}
@@ -885,16 +865,12 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                         {/* Baris atas kartu: kotak centang dan isi. */}
                         <div className="flex items-start gap-3">
                           {/* Kotak centang kandidat; checked dari selectedIndexes, onChange memanggil toggleIndex. */}
+                          {/* ID elemen (dipakai label atau aria). Jenis input: checkbox. Status centang: checked. Saat isian berubah: () => toggleIndex(idx). Kelas tampilan (Tailwind CSS). */}
                           <input
-                            // ID elemen (dipakai label atau aria).
                             id={`offportal-pick-${idx}`}
-                            // Jenis input: checkbox.
                             type="checkbox"
-                            // Status centang: checked.
                             checked={checked}
-                            // Saat isian berubah: () => toggleIndex(idx).
                             onChange={() => toggleIndex(idx)}
-                            // Kelas tampilan (Tailwind CSS).
                             className="mt-1 h-4 w-4 accent-[#0A5BE0]"
                           />
                           {/* Kolom isi kartu. */}
@@ -952,14 +928,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                           {/* Tautan lamaran hanya bila lolos safeExternalHref (http atau https). */}
                           {safeUrl && (
                             // Tautan.
+                            // Tujuan tautan: safeUrl. Buka di tab baru. Keamanan tautan keluar (tanpa akses ke jendela asal). Kelas tampilan (Tailwind CSS).
                             <a
-                              // Tujuan tautan: safeUrl.
                               href={safeUrl}
-                              // Buka di tab baru.
-                              // Keamanan tautan keluar (tanpa akses ke jendela asal).
                               target="_blank"
                               rel="noopener noreferrer"
-                              // Kelas tampilan (Tailwind CSS).
                               className="inline-flex min-h-11 items-center gap-1 text-[#0A5BE0] font-medium underline underline-offset-2"
                             >
                               {/* Ikon tautan luar. */}
@@ -981,14 +954,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                           {/* Tautan WhatsApp hanya bila aman. */}
                           {safeWa && (
                             // Tautan.
+                            // Tujuan tautan: safeWa. Buka di tab baru. Keamanan tautan keluar (tanpa akses ke jendela asal). Kelas tampilan (Tailwind CSS).
                             <a
-                              // Tujuan tautan: safeWa.
                               href={safeWa}
-                              // Buka di tab baru.
                               target="_blank"
-                              // Keamanan tautan keluar (tanpa akses ke jendela asal).
                               rel="noopener noreferrer"
-                              // Kelas tampilan (Tailwind CSS).
                               className="inline-flex min-h-11 items-center gap-1 text-emerald-800 font-medium underline underline-offset-2"
                             >
                               {/* Ikon pesan. */}
@@ -1031,10 +1001,9 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                             {/* Satu baris per penanda risiko (tinggi dahulu, lalu perlu cek). */}
                             {[...highFlags, ...cautionFlags].map((flag, fi) => (
                               // Butir daftar.
+                              // key unik penanda elemen daftar untuk React. Kelas tampilan (Tailwind CSS).
                               <li
-                                // key unik penanda elemen daftar untuk React.
                                 key={fi}
-                                // Kelas tampilan (Tailwind CSS).
                                 className={flag.severity === "high" ? "text-red-800" : "text-amber-900"}
                               >
                                 {/* Label dan rincian penanda risiko. */}
@@ -1054,14 +1023,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                 // Wadah (kelas Tailwind).
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   {/* Tombol Simpan N Lowongan Pribadi: memanggil handleSavePrivate; nonaktif saat menyimpan atau tanpa centang. */}
+                  {/* Jenis button (bukan submit form). Saat diklik: handleSavePrivate. Mati bila: saving || selectedIndexes.size === 0. Kelas tampilan (Tailwind CSS). */}
                   <button
-                    // Jenis button (bukan submit form).
                     type="button"
-                    // Saat diklik: handleSavePrivate.
                     onClick={handleSavePrivate}
-                    // Mati bila: saving || selectedIndexes.size === 0.
                     disabled={saving || selectedIndexes.size === 0}
-                    // Kelas tampilan (Tailwind CSS).
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition disabled:opacity-50"
                   >
                     {/* Spinner saat menyimpan, ikon penanda saat diam. */}
@@ -1127,14 +1093,13 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
                           </p>
                         </div>
                         {/* Tombol Buat Draf dan Persetujuan: menutup modal lalu membuka jendela Lamar dengan AI untuk lowongan ini; modal tidak membuat draf sendiri. */}
+                        {/* Jenis button (bukan submit form). Kelas tampilan (Tailwind CSS). */}
                         <button
-                          // Jenis button (bukan submit form).
                           type="button"
                           onClick={() => {
                             handleOpenChange(false); // tutup modal dan bersihkan isian
                             onApplySavedJob(savedRowToJobData(saved)); // serahkan lowongan tersimpan ke halaman induk yang membuka AIApplyModal
                           }}
-                          // Kelas tampilan (Tailwind CSS).
                           className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#0A5BE0] px-4 py-2 text-xs font-semibold text-white hover:opacity-90 transition"
                         >
                           {/* Ikon bintang. */}
@@ -1154,14 +1119,11 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
         {/* Kaki modal: tombol Tutup. */}
         <div className="shrink-0 flex justify-end border-t border-[#E0E0E0] px-6 py-3">
           {/* Tombol Tutup: memanggil handleOpenChange(false) sehingga isian dibersihkan. */}
+          {/* Jenis button (bukan submit form). Penanda untuk tes otomatis. Saat diklik: () => handleOpenChange(false). Kelas tampilan (Tailwind CSS). */}
           <button
-            // Jenis button (bukan submit form).
             type="button"
-            // Penanda untuk tes otomatis.
             data-testid="offportal-close"
-            // Saat diklik: () => handleOpenChange(false).
             onClick={() => handleOpenChange(false)}
-            // Kelas tampilan (Tailwind CSS).
             className="inline-flex min-h-11 items-center rounded-xl border-2 border-[#16150F] bg-white px-5 text-sm font-semibold text-[#16150F] transition hover:bg-[#16150F]/5"
           >
             {/* Teks tombol. */}

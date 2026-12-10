@@ -191,10 +191,9 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
       {/* ExtensionKeeper tidak menggambar apa pun; hanya memperbarui sambungan ekstensi di latar selama pengguna masuk akun. */}
       <ExtensionKeeper />
       {/* Tautan Lewati ke konten utama: tersembunyi, muncul saat difokus dengan Tab; membantu pengguna keyboard melewati menu. */}
+      {/* Tujuan tautan: "#konten-utama". Kelas tampilan (Tailwind CSS). */}
       <a
-        // Tujuan tautan: "#konten-utama".
         href="#konten-utama"
-        // Kelas tampilan (Tailwind CSS).
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-lg"
       >
         {/* Teks tautan lewati. */}
@@ -258,18 +257,13 @@ export default function AppShell({ children, rightPanel }: { children: React.Rea
               {/* Lonceng notifikasi versi HP. */}
               <InAppNotificationsBell />
               {/* Tombol hamburger: membuka laci menu (menuOpen). aria-haspopup dan aria-expanded memberi tahu pembaca layar bahwa ini membuka dialog. */}
+              {/* Jenis button (bukan submit form). Saat diklik: () => setMenuOpen(true). Label untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
               <button
-                // Jenis button (bukan submit form).
                 type="button"
-                // Saat diklik: () => setMenuOpen(true).
                 onClick={() => setMenuOpen(true)}
-                // Label untuk pembaca layar.
                 aria-label="Buka menu"
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-haspopup="dialog"
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-expanded={menuOpen}
-                // Kelas tampilan (Tailwind CSS).
                 className="h-11 w-11 rounded-full glass grid place-items-center"
               >
                 {/* Ikon menu. */}
@@ -364,16 +358,12 @@ function NavList({ path, onNavigate }: { path: string; onNavigate?: () => void }
             // Tautan menu; aria-current page memberi tahu pembaca layar menu mana yang sedang dibuka.
             return (
               // Tautan router.
+              // key unik penanda elemen daftar untuk React. Tujuan tautan: it.to. Saat diklik: onNavigate. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS).
               <Link
-                // key unik penanda elemen daftar untuk React.
                 key={it.to}
-                // Tujuan tautan: it.to.
                 to={it.to}
-                // Saat diklik: onNavigate.
                 onClick={onNavigate}
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-current={active ? "page" : undefined}
-                // Kelas tampilan (Tailwind CSS).
                 className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${active ? "gradient-primary text-white shadow-md" : "text-muted-foreground hover:bg-black/[4%] hover:text-foreground"}`}
               >
                 {/* Ikon menu. */}
@@ -459,14 +449,11 @@ function MobileTabBar({ path }: { path: string }) {
           // Tautan tab; tinggi minimal 56 px agar mudah disentuh.
           return (
             // Tautan router.
+            // key unik penanda elemen daftar untuk React. Tujuan tautan: it.to. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS).
             <Link
-              // key unik penanda elemen daftar untuk React.
               key={it.to}
-              // Tujuan tautan: it.to.
               to={it.to}
-              // Atribut aksesibilitas untuk pembaca layar.
               aria-current={active ? "page" : undefined}
-              // Kelas tampilan (Tailwind CSS).
               className={`flex min-h-14 flex-col items-center justify-center rounded-lg py-1.5 ${active ? "text-primary font-semibold" : "text-muted-foreground"}`}
             >
               {/* Ikon tab. */}

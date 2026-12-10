@@ -321,14 +321,11 @@ export function ExtensionConnectCard() {
                 // Teks sebaris (kelas Tailwind).
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   {/* Tautan unduh zip: atribut download membuat browser menyimpan berkas, bukan membukanya. */}
+                  {/* Tujuan tautan: EXTENSION_DOWNLOAD_HREF. Nama berkas unduhan. Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS). */}
                   <a
-                    // Tujuan tautan: EXTENSION_DOWNLOAD_HREF.
                     href={EXTENSION_DOWNLOAD_HREF}
-                    // Nama berkas unduhan.
                     download={EXTENSION_DOWNLOAD_FILENAME}
-                    // Penanda untuk tes otomatis.
                     data-testid="extension-download-link"
-                    // Kelas tampilan (Tailwind CSS).
                     className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
                   >
                     {/* Ikon unduh dan label tombol. */}
@@ -339,10 +336,9 @@ export function ExtensionConnectCard() {
                   {/* Versi berkas uji yang diunduh. */}
                   <span className="text-xs text-muted-foreground">Versi uji {EXTENSION_DOWNLOAD_VERSION}</span>
                   {/* Tautan ke panduan pasang di halaman bantuan. */}
+                  {/* Tujuan tautan: EXTENSION_GUIDE_HREF. Kelas tampilan (Tailwind CSS). */}
                   <a
-                    // Tujuan tautan: EXTENSION_GUIDE_HREF.
                     href={EXTENSION_GUIDE_HREF}
-                    // Kelas tampilan (Tailwind CSS).
                     className="font-semibold text-[#0A5BE0] underline underline-offset-2"
                   >
                     {/* Teks tautan panduan. */}
@@ -429,12 +425,10 @@ export function ExtensionConnectCard() {
               {maskToken(issued.token)}
             </code>
             {/* Tombol Salin Token: memanggil copyToken dengan token lengkap dari state. */}
+            {/* Jenis button (bukan submit form). Saat diklik: () => copyToken(issued.token). Kelas tampilan (Tailwind CSS). */}
             <button
-              // Jenis button (bukan submit form).
               type="button"
-              // Saat diklik: () => copyToken(issued.token).
               onClick={() => copyToken(issued.token)}
-              // Kelas tampilan (Tailwind CSS).
               className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition"
             >
               {/* Ikon centang saat sudah tersalin, ikon salin sebelumnya. */}
@@ -450,20 +444,14 @@ export function ExtensionConnectCard() {
               {/* Penjelasan: salin otomatis gagal, silakan salin manual. */}
               <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-2.5 py-1.5">{EXTENSION_COPY_FAILED_TEXT}</p>
               {/* Input hanya-baca berisi token lengkap; dipilih seluruhnya saat difokus atau diklik agar mudah disalin dengan Ctrl+C. */}
+              {/* Jenis input: text. Hanya baca. Nilai terkendali dari state: issued.token. Label untuk pembaca layar. Saat mendapat fokus: (e) => e.currentTarget.select(). Saat diklik: (e) => e.currentTarget.select(). Kelas tampilan (Tailwind CSS). */}
               <input
-                // Jenis input: text.
                 type="text"
-                // Hanya baca.
-                // Nilai terkendali dari state: issued.token.
                 readOnly
                 value={issued.token}
-                // Label untuk pembaca layar.
                 aria-label="Token koneksi ekstensi (pilih lalu salin)"
-                // Saat mendapat fokus: (e) => e.currentTarget.select().
                 onFocus={(e) => e.currentTarget.select()}
-                // Saat diklik: (e) => e.currentTarget.select().
                 onClick={(e) => e.currentTarget.select()}
-                // Kelas tampilan (Tailwind CSS).
                 className="w-full rounded-lg border-2 border-black/[10%] bg-[#F5F5F5] px-2.5 py-2 text-xs font-mono"
               />
             </div>
@@ -477,14 +465,11 @@ export function ExtensionConnectCard() {
       {/* Baris dua tombol aksi. */}
       <div className="flex flex-wrap gap-2">
         {/* Tombol Hubungkan: menjalankan handleGenerate; nonaktif selama membuat atau mencabut token. */}
+        {/* Jenis button (bukan submit form). Saat diklik: handleGenerate. Mati bila: loading || revoking. Kelas tampilan (Tailwind CSS). */}
         <button
-          // Jenis button (bukan submit form).
           type="button"
-          // Saat diklik: handleGenerate.
           onClick={handleGenerate}
-          // Mati bila: loading || revoking.
           disabled={loading || revoking}
-          // Kelas tampilan (Tailwind CSS).
           className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
           {/* Spinner saat proses, ikon kunci saat diam. */}
@@ -493,14 +478,11 @@ export function ExtensionConnectCard() {
           {issued ? "Buat Ulang Token Ekstensi Chrome/Edge" : linked ? "Hubungkan Ulang Ekstensi Chrome/Edge" : "Hubungkan Ekstensi Chrome/Edge"}
         </button>
         {/* Tombol Putuskan semua perangkat: menjalankan handleRevokeAll (mencabut semua token ekstensi milik akun). */}
+        {/* Jenis button (bukan submit form). Saat diklik: handleRevokeAll. Mati bila: loading || revoking. Kelas tampilan (Tailwind CSS). */}
         <button
-          // Jenis button (bukan submit form).
           type="button"
-          // Saat diklik: handleRevokeAll.
           onClick={handleRevokeAll}
-          // Mati bila: loading || revoking.
           disabled={loading || revoking}
-          // Kelas tampilan (Tailwind CSS).
           className="min-h-11 px-4 rounded-lg border-2 border-red-200 text-red-700 text-sm font-semibold hover:bg-red-50 transition disabled:opacity-60 inline-flex items-center gap-2"
         >
           {/* Spinner hanya saat pencabutan berjalan. */}

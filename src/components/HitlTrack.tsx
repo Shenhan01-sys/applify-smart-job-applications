@@ -107,12 +107,10 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
       {/* Wadah posisi relatif untuk surat bergerak dan lintasan. */}
       <div className="relative">
         {/* the letter: slides to the current step */}
+        {/* Posisi huruf: absolut di atas lintasan, bergeser lewat properti left. left dihitung dari tahap aktif (letterLeft), diberi animasi geser lewat transition. Dekorasi saja: disembunyikan dari pembaca layar (aria-hidden). */}
         <div
-          // Posisi huruf: absolut di atas lintasan, bergeser lewat properti left.
           className="absolute -top-8 -translate-x-1/2 transition-[left] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          // left dihitung dari tahap aktif (letterLeft), diberi animasi geser lewat transition.
           style={{ left: letterLeft }}
-          // Dekorasi saja: disembunyikan dari pembaca layar (aria-hidden).
           aria-hidden
         >
           {/* Kotak "Surat" bergerak mengikuti tahap aktif. */}
@@ -149,8 +147,8 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
                     <span className="animate-dbPingSubtle absolute inset-0 rounded-full bg-[#D2F801]" aria-hidden />
                   )}
                   {/* Lingkaran bernomor; warna menurut aktif, selesai, atau belum. */}
+                  {/* Kelas lingkaran tahap: dasar tetap ditambah kelas warna menurut status (template string). */}
                   <span
-                    // Kelas lingkaran tahap: dasar tetap ditambah kelas warna menurut status (template string).
                     className={`relative grid h-8 w-8 place-items-center rounded-full border-2 transition-colors duration-500 ${
                       // Kelas warna lingkaran: aktif, sudah lewat, atau belum tercapai.
                       active
@@ -173,8 +171,8 @@ export function HitlTrack({ stage, caption, className = "" }: HitlTrackProps) {
                 {/* on narrow screens only the active step keeps its label (the others stay readable via sr-only) */}
                 {!active && <span className="sr-only sm:hidden">{step.label}</span>}
                 {/* Label tahap; disembunyikan di layar kecil kecuali tahap aktif. */}
+                {/* Kelas label: dasar tetap ditambah warna menurut status; label disembunyikan di layar kecil bila tidak aktif. */}
                 <span
-                  // Kelas label: dasar tetap ditambah warna menurut status; label disembunyikan di layar kecil bila tidak aktif.
                   className={`whitespace-nowrap text-xs leading-tight font-semibold ${
                     // Warna label: aktif gelap, sudah lewat biru, belum tercapai pudar.
                     active ? "text-[#16150F]" : done ? "text-[#0A5BE0]" : "text-[#16150F]/40"

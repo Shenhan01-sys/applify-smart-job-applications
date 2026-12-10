@@ -311,18 +311,13 @@ export default function SavedAnswers() {
           {/* Ikon kaca pembesar dekoratif (aria-hidden), tidak menangkap klik. */}
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           {/* Input pencarian terkontrol (controlled input): value dari state query, onChange menulis balik ke state; tiap ketikan memicu render ulang dan penyaringan. */}
+          {/* Jenis input: search. Label untuk pembaca layar. Teks petunjuk saat kosong. Nilai terkendali dari state: query. Saat isian berubah: (e) => setQuery(e.target.value). Kelas tampilan (Tailwind CSS). */}
           <input
-            // Jenis input: search.
             type="search"
-            // Label untuk pembaca layar.
             aria-label="Cari jawaban tersimpan"
-            // Teks petunjuk saat kosong.
             placeholder="Cari pertanyaan atau jawaban"
-            // Nilai terkendali dari state: query.
             value={query}
-            // Saat isian berubah: (e) => setQuery(e.target.value).
             onChange={(e) => setQuery(e.target.value)}
-            // Kelas tampilan (Tailwind CSS).
             className="min-h-11 w-full rounded-xl border border-black/[12%] bg-white pl-9 pr-3 text-base md:text-sm focus:border-[#0A5BE0]/60 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10"
           />
         </div>
@@ -355,18 +350,13 @@ export default function SavedAnswers() {
               // Butir daftar (key unik untuk React).
               <li key={row.id}>
                 {/* Tombol judul baris: buka/tutup panel jawaban. aria-expanded memberi tahu pembaca layar apakah panel terbuka; aria-controls hanya diisi bila panel ada di DOM. */}
+                {/* Jenis button (bukan submit form). Saat diklik: () => { if (!editing) toggle(row.id); }. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. ID elemen (dipakai label atau aria). Kelas tampilan (Tailwind CSS). */}
                 <button
-                  // Jenis button (bukan submit form).
                   type="button"
-                  // Saat diklik: () => { if (!editing) toggle(row.id); }.
                   onClick={() => { if (!editing) toggle(row.id); }}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-expanded={open}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-controls={open ? panelId : undefined}
-                  // ID elemen (dipakai label atau aria).
                   id={`${uid}-toggle-${row.id}`}
-                  // Kelas tampilan (Tailwind CSS).
                   className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50"
                 >
                   {/* Pembungkus teks judul dan pratinjau jawaban; min-w-0 + truncate agar teks panjang dipotong, bukan melebarkan layar. */}
@@ -390,22 +380,15 @@ export default function SavedAnswers() {
                         {/* Label tersembunyi secara visual (sr-only) tetapi dibacakan pembaca layar; htmlFor mengikat ke textarea lewat id. */}
                         <label htmlFor={`${uid}-${row.id}`} className="sr-only">Jawaban untuk: {row.question_label}</label>
                         {/* Textarea terkontrol: value dari draft, onChange menulis balik. maxLength mencegah ketikan melebihi batas; disabled saat menyimpan; aria-invalid bila ada galat. */}
+                        {/* ID elemen (dipakai label atau aria). Nilai terkendali dari state: draft. Saat isian berubah: (e) => setDraft(e.target.value). Batas atribut input. Batas atribut input. Mati bila: busy. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                         <textarea
-                          // ID elemen (dipakai label atau aria).
                           id={`${uid}-${row.id}`}
-                          // Nilai terkendali dari state: draft.
                           value={draft}
-                          // Saat isian berubah: (e) => setDraft(e.target.value).
                           onChange={(e) => setDraft(e.target.value)}
-                          // Batas atribut input.
                           rows={3}
-                          // Batas atribut input.
                           maxLength={MAX_ANSWER_LENGTH}
-                          // Mati bila: busy.
                           disabled={busy}
-                          // Atribut aksesibilitas untuk pembaca layar.
                           aria-invalid={!!error}
-                          // Kelas tampilan (Tailwind CSS).
                           className="w-full rounded-lg bg-white border-2 border-black/[10%] px-3 py-2 text-base md:text-sm focus:border-[#0A5BE0]/50 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 aria-[invalid=true]:border-red-400"
                         />
                         {/* Baris tombol Simpan dan Batal. */}

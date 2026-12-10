@@ -72,14 +72,11 @@ export function ErrorState({
       {/* Tombol Coba lagi, hanya bila pemanggil memberi onRetry. */}
       {onRetry && (
         // Tombol coba lagi (hanya bila onRetry diberikan).
+        // Jenis button agar tidak mengirim form. Klik memanggil callback dari pemanggil. Mati selama pemuatan ulang berjalan. Kelas tampilan tombol.
         <button
-          // Jenis button agar tidak mengirim form.
           type="button"
-          // Klik memanggil callback dari pemanggil.
           onClick={onRetry}
-          // Mati selama pemuatan ulang berjalan.
           disabled={retrying}
-          // Kelas tampilan tombol.
           className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-300 bg-white px-5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60"
         >
           {/* Ikon: spinner saat memuat ulang, selain itu ikon segarkan. */}

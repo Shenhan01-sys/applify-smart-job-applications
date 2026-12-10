@@ -177,10 +177,9 @@ export function AutomationStatusCard() {
             </span>
           </div>
           {/* Bilah kemajuan: persen terpakai dari batas harian (0 saat memuat). */}
+          {/* Persentase terpakai (0 saat memuat); komponen Progress menggambar bilah. Tinggi bilah. */}
           <Progress
-            // Persentase terpakai (0 saat memuat); komponen Progress menggambar bilah.
             value={limitsLoading ? 0 : ((dailyUsed / dailyLimit) * 100)}
-            // Tinggi bilah.
             className="h-1.5"
           />
           {/* Sisa lamaran hari ini. */}
@@ -240,12 +239,10 @@ export function AutomationStatusCard() {
           {/* Tautan ke halaman Persetujuan. */}
           <Link to="/approvals" className="flex-1">
             {/* Tombol Review dengan jumlah persetujuan; biru bila ada yang menunggu. */}
+            {/* Tombol berwarna utama bila ada persetujuan menunggu. Ukuran kecil. Kelas tampilan; biru bila ada yang menunggu. */}
             <Button
-              // Tombol berwarna utama bila ada persetujuan menunggu.
               variant={pending.length > 0 ? 'default' : 'outline'}
-              // Ukuran kecil.
               size="sm"
-              // Kelas tampilan; biru bila ada yang menunggu.
               className={`w-full text-xs ${pending.length > 0 ? 'bg-[#0A5BE0]' : ''}`}
             >
               {/* Teks tombol dengan jumlah persetujuan menunggu. */}

@@ -342,18 +342,13 @@ export default function LlmKeysCard() {
           {/* Satu ProviderRow per penyedia; row = kunci tersimpan untuk penyedia ini (atau null); onSaved dan onRemoved memperbarui daftar di state induk. */}
           {visibleProviders(data.providers).map((info) => (
             // Komponen ProviderRow.
+            // key unik penanda elemen daftar untuk React. Info penyedia (nama, URL kunci, dan lain-lain). Baris kunci tersimpan untuk penyedia ini, atau null. Apakah fitur BYOK aktif. Saat tersimpan: ganti atau tambah baris di daftar induk. Saat dihapus: buang baris penyedia ini dari daftar induk.
             <ProviderRow
-              // key unik penanda elemen daftar untuk React.
               key={info.id}
-              // Info penyedia (nama, URL kunci, dan lain-lain).
               info={info}
-              // Baris kunci tersimpan untuk penyedia ini, atau null.
               row={keys.find((k) => k.provider === info.id) ?? null}
-              // Apakah fitur BYOK aktif.
               enabled={enabled}
-              // Saat tersimpan: ganti atau tambah baris di daftar induk.
               onSaved={(saved) => setKeys((current) => upsertKey(current, saved))}
-              // Saat dihapus: buang baris penyedia ini dari daftar induk.
               onRemoved={() => setKeys((current) => removeKey(current, info.id))}
             />
           ))}
@@ -628,38 +623,26 @@ function ProviderRow({
                 {row ? "Ganti kunci API" : "Kunci API"} {info.label}
               </label>
               {/* Input kunci: type password agar tidak terbaca di layar; autoComplete new-password dan atribut pengelola kata sandi mencegah kunci tersimpan oleh browser; controlled input (value dari state value). */}
+              {/* ID elemen (dipakai label atau aria). Jenis input: password. Matikan koreksi otomatis. Tanpa huruf kapital otomatis. Matikan pemeriksa ejaan (kunci rahasia). Perintah agar 1Password mengabaikan kolom ini. Perintah agar LastPass mengabaikan kolom ini. Nilai terkendali dari state: value. Mati bila: working || !usable. Atribut aksesibilitas untuk pembaca layar. Teks petunjuk saat kosong. Saat isian berubah:; Kelas tampilan (Tailwind CSS). */}
               <input
-                // ID elemen (dipakai label atau aria).
                 id={inputId}
-                // Jenis input: password.
                 type="password"
                 autoComplete="new-password"
-                // Matikan koreksi otomatis.
                 autoCorrect="off"
-                // Tanpa huruf kapital otomatis.
                 autoCapitalize="none"
-                // Matikan pemeriksa ejaan (kunci rahasia).
                 spellCheck={false}
-                // Perintah agar 1Password mengabaikan kolom ini.
                 data-1p-ignore="true"
-                // Perintah agar LastPass mengabaikan kolom ini.
                 data-lpignore="true"
-                // Nilai terkendali dari state: value.
                 value={value}
-                // Mati bila: working || !usable.
                 disabled={working || !usable}
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-describedby={info.keyUrl ? hintId : undefined}
-                // Teks petunjuk saat kosong.
                 placeholder={usable ? "Tempel kunci API di sini" : "Belum aktif"}
-                // Saat isian berubah:
                 onChange={(e) => {
                   // Simpan nilai ke state.
                   setValue(e.target.value);
                   // Hapus pesan galat lama.
                   if (notice?.tone === "error") setNotice(null);
                 }}
-                // Kelas tampilan (Tailwind CSS).
                 className={`${INPUT_CLASS} min-h-11`}
               />
               {/* Tautan untuk mendapatkan kunci, hanya bila penyedia punya alamat. */}
@@ -667,14 +650,11 @@ function ProviderRow({
                 // Paragraf (kelas Tailwind).
                 <p id={hintId} className="mt-1 text-xs text-muted-foreground">
                   {/* Tautan ke halaman kunci penyedia (target _blank, rel noopener noreferrer). */}
+                  {/* Tujuan tautan: info.keyUrl. Buka di tab baru. Keamanan tautan keluar (tanpa akses ke jendela asal). Kelas tampilan (Tailwind CSS). */}
                   <a
-                    // Tujuan tautan: info.keyUrl.
                     href={info.keyUrl}
-                    // Buka di tab baru.
-                    // Keamanan tautan keluar (tanpa akses ke jendela asal).
                     target="_blank"
                     rel="noopener noreferrer"
-                    // Kelas tampilan (Tailwind CSS).
                     className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"
                   >
                     {/* Teks tautan untuk mendapatkan kunci di situs penyedia. */}
@@ -688,39 +668,26 @@ function ProviderRow({
               {/* Label kolom model. */}
               <label htmlFor={modelId} className="mt-3 block text-xs font-semibold leading-snug">{llmModelLabel(requiresModel)}</label>
               {/* Input nama model; maxLength sama dengan batas validasi. */}
+              {/* ID elemen (dipakai label atau aria). Jenis input: text. Matikan pengisian otomatis. Matikan koreksi otomatis. Tanpa huruf kapital otomatis. Matikan pemeriksa ejaan. Batas atribut input. Nilai terkendali dari state: model. Mati bila: working || !usable. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Teks petunjuk saat kosong. Saat isian model berubah:; Kelas tampilan (Tailwind CSS). */}
               <input
-                // ID elemen (dipakai label atau aria).
                 id={modelId}
-                // Jenis input: text.
                 type="text"
-                // Matikan pengisian otomatis.
                 autoComplete="off"
-                // Matikan koreksi otomatis.
                 autoCorrect="off"
-                // Tanpa huruf kapital otomatis.
                 autoCapitalize="none"
-                // Matikan pemeriksa ejaan.
                 spellCheck={false}
-                // Batas atribut input.
                 maxLength={MODEL_MAX_LENGTH}
-                // Nilai terkendali dari state: model.
                 value={model}
-                // Mati bila: working || !usable.
                 disabled={working || !usable}
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-describedby={modelHintId}
-                // Atribut aksesibilitas untuk pembaca layar.
                 aria-required={requiresModel}
-                // Teks petunjuk saat kosong.
                 placeholder="Nama model"
-                // Saat isian model berubah:
                 onChange={(e) => {
                   // Simpan model ke state.
                   setModel(e.target.value);
                   // Hapus pesan galat lama.
                   if (notice?.tone === "error") setNotice(null);
                 }}
-                // Kelas tampilan (Tailwind CSS).
                 className={`${INPUT_CLASS} min-h-11`}
               />
               {/* Petunjuk model. */}
@@ -732,16 +699,13 @@ function ProviderRow({
               {/* Label centang persetujuan; seluruh baris bisa diklik. */}
               <label htmlFor={`${uid}-consent`} className="mt-3 flex min-h-11 cursor-pointer items-start gap-2 text-xs leading-relaxed">
                 {/* Checkbox persetujuan; tanpa centang tombol simpan tetap mati (canSave). */}
+                {/* ID elemen (dipakai label atau aria). Jenis input: checkbox. Mati bila: working || !usable. Kelas tampilan (Tailwind CSS). */}
                 <input
-                  // ID elemen (dipakai label atau aria).
                   id={`${uid}-consent`}
-                  // Jenis input: checkbox.
                   type="checkbox"
                   checked={consent}
-                  // Mati bila: working || !usable.
                   disabled={working || !usable}
                   onChange={(e) => setConsent(e.target.checked)}
-                  // Kelas tampilan (Tailwind CSS).
                   className="mt-0.5 h-5 w-5 shrink-0 accent-[#0A5BE0] disabled:cursor-not-allowed"
                 />
                 {/* Teks persetujuan. */}
@@ -772,14 +736,11 @@ function ProviderRow({
                 {/* Tombol Simpan dan uji, hanya untuk penyedia yang sudah diperiksa. */}
                 {info.verified && (
                   // Tombol.
+                  // Jenis input: submit. Mati bila: working || !canSave. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS).
                   <button
-                    // Jenis input: submit.
                     type="submit"
-                    // Mati bila: working || !canSave.
                     disabled={working || !canSave}
-                    // Atribut aksesibilitas untuk pembaca layar.
                     aria-busy={busy === "save"}
-                    // Kelas tampilan (Tailwind CSS).
                     className={PRIMARY_BUTTON}
                   >
                     {/* Spinner saat menyimpan. */}
@@ -803,15 +764,12 @@ function ProviderRow({
                       </button>
                     )}
                     {/* Tombol Hapus: membuka konfirmasi (belum menghapus). */}
+                    {/* Jenis button (bukan submit form). Saat diklik: () => { setConfirming(true); setNotice(null); }. Label untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                     <button
-                      // Jenis button (bukan submit form).
                       type="button"
-                      // Saat diklik: () => { setConfirming(true); setNotice(null); }.
                       onClick={() => { setConfirming(true); setNotice(null); }}
                       disabled={working}
-                      // Label untuk pembaca layar.
                       aria-label={`Hapus kunci ${info.label}`}
-                      // Kelas tampilan (Tailwind CSS).
                       className={SECONDARY_BUTTON}
                     >
                       {/* Ikon sampah dan teks. */}
@@ -828,10 +786,9 @@ function ProviderRow({
       {/* Pemberitahuan hasil terakhir, hanya bila ada (role alert untuk galat). */}
       {notice && (
         // Paragraf.
+        // Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS).
         <p
-          // Atribut aksesibilitas untuk pembaca layar.
           role={notice.tone === "error" ? "alert" : "status"}
-          // Kelas tampilan (Tailwind CSS).
           className={`mt-2 flex items-start gap-1.5 rounded-lg border-2 px-3 py-2 text-xs font-semibold ${NOTICE_STYLE[notice.tone]}`}
         >
           {/* Ikon sesuai nada pemberitahuan. */}

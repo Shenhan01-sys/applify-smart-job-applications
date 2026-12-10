@@ -47,12 +47,10 @@ export function ReturnLink({ search, className = "" }: { search: ReturnSearch | 
   if (!target) return null; // tanpa tujuan sah: tidak menggambar apa pun
   return ( // kembalikan tautan kembali
     // Tautan router (tanpa muat ulang) ke tujuan kembali.
+    // Tujuan hasil returnTarget. Penanda untuk tes otomatis. Kelas tampilan; className dari pemanggil ditambahkan di akhir.
     <Link
-      // Tujuan hasil returnTarget.
       to={target.to}
-      // Penanda untuk tes otomatis.
       data-testid="return-link"
-      // Kelas tampilan; className dari pemanggil ditambahkan di akhir.
       className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[#0A5BE0] hover:underline underline-offset-2 ${className}`}
     >
       {/* Ikon panah dan label tujuan. */}

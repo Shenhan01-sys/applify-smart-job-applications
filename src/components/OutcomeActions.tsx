@@ -409,20 +409,14 @@ export default function OutcomeActions({ approvalId, stage, approvalStatus, row,
         // Mulai mengembalikan tampilan (JSX).
         return (
           // Tombol.
+          // key unik penanda elemen daftar untuk React. Jenis button (bukan submit form). Penanda untuk tes otomatis. Mati bila: busy !== null. Atribut aksesibilitas untuk pembaca layar. Saat diklik: () => { setError(""); setConfirming(confirming === id ?.... Kelas tampilan (Tailwind CSS).
           <button
-            // key unik penanda elemen daftar untuk React.
             key={id}
-            // Jenis button (bukan submit form).
             type="button"
-            // Penanda untuk tes otomatis.
             data-testid={`action-${id}`}
-            // Mati bila: busy !== null.
             disabled={busy !== null}
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-expanded={confirming === id}
-            // Saat diklik: () => { setError(""); setConfirming(confirming === id ?....
             onClick={() => { setError(""); setConfirming(confirming === id ? null : id); }}
-            // Kelas tampilan (Tailwind CSS).
             className={confirming === id ? PRIMARY : OUTLINE}
           >
             {icon}

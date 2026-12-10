@@ -159,14 +159,11 @@ export default function LockedClaimBanner({ approvalId, row, onResolved }: Props
       {/* Baris tombol. */}
       <div className="flex flex-wrap gap-2">
         {/* Tombol buat persetujuan baru: resolve("create_fresh_approval"); mati saat proses. */}
+        {/* Jenis button. Klik menjalankan pemulihan dengan membuat persetujuan baru. Mati saat proses berjalan. Kelas tampilan tombol. */}
         <button
-          // Jenis button.
           type="button"
-          // Klik menjalankan pemulihan dengan membuat persetujuan baru.
           onClick={() => resolve("create_fresh_approval")}
-          // Mati saat proses berjalan.
           disabled={busy !== null}
-          // Kelas tampilan tombol.
           className="min-h-10 px-3 rounded-lg border-2 border-[#0A5BE0] text-[#0A5BE0] bg-white text-xs font-semibold hover:bg-[#0A5BE0]/5 transition disabled:opacity-60 inline-flex items-center gap-1.5"
         >
           {/* Ikon: spinner saat proses, selain itu ikon segarkan. */}

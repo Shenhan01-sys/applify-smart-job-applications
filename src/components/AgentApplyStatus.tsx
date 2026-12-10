@@ -276,10 +276,8 @@ export default function AgentApplyStatus({
           {/* STATUS UAT-048: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionLink.test.ts) | E2E BELUM */}
           {reconnectFixesWait(view.waitReason) && (
             // Komponen ExtensionReconnectButton.
+            // Setelah ekstensi tersambung ulang:; Tandai sudah tersambung ulang (state reconnected). Beri tahu induk supaya memuat ulang status.
             <ExtensionReconnectButton
-              // Setelah ekstensi tersambung ulang:
-              // Tandai sudah tersambung ulang (state reconnected).
-              // Beri tahu induk supaya memuat ulang status.
               onReconnected={() => {
                 setReconnected(true);
                 onExtensionReconnected?.();
@@ -329,12 +327,10 @@ export default function AgentApplyStatus({
         // Paragraf (kelas Tailwind).
         <p className="mt-2">
           {/* Tautan ke halaman Lowongan. */}
+          {/* Tujuan tautan: "/jobs". Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS). */}
           <Link
-            // Tujuan tautan: "/jobs".
             to="/jobs"
-            // Penanda untuk tes otomatis.
             data-testid="expired-reapply"
-            // Kelas tampilan (Tailwind CSS).
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-[#0A5BE0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A5BE0] transition-colors hover:bg-[#0A5BE0]/5"
           >
             {/* Teks tautan. */}
@@ -357,16 +353,12 @@ export default function AgentApplyStatus({
               {/* Petunjuk membuka halaman lowongan. */}
               <span>{OPEN_JOB_PAGE_HINT}</span>
               {/* Tautan ke tab lowongan: target _blank membuka tab baru; rel noopener noreferrer mencegah tab itu mengakses halaman ini. */}
+              {/* Tujuan tautan: openLoginUrl. Buka di tab baru. Keamanan tautan keluar (tanpa akses ke jendela asal). Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS). */}
               <a
-                // Tujuan tautan: openLoginUrl.
                 href={openLoginUrl}
-                // Buka di tab baru.
-                // Keamanan tautan keluar (tanpa akses ke jendela asal).
                 target="_blank"
                 rel="noopener noreferrer"
-                // Penanda untuk tes otomatis.
                 data-testid="open-login-tab"
-                // Kelas tampilan (Tailwind CSS).
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold hover:bg-amber-100 transition-colors"
               >
                 {/* Teks tautan dan ikon. */}

@@ -83,37 +83,33 @@ export function DefaultErrorComponent({ error, reset }: { error: Error; reset: (
         {/* Baris tombol. */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {/* Tombol Coba lagi: router.invalidate() memaksa data rute dimuat ulang, reset() memulihkan batas galat. */}
+          {/* Jenis tombol button (bukan submit form). Saat diklik: jalankan dua langkah berikut. Kelas tampilan tombol utama. */}
           <button
-            // Jenis tombol button (bukan submit form).
             type="button"
-            // Saat diklik: jalankan dua langkah berikut.
             onClick={() => {
               // Minta router mengambil ulang data rute yang basi.
               router.invalidate();
               // Atur ulang batas galat agar halaman dicoba dirender lagi.
               reset();
             }}
-            // Kelas tampilan tombol utama.
             className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             {/* Teks tombol. */}
             Coba lagi
           </button>
           {/* Tautan ke Dashboard. */}
+          {/* Tautan biasa ke /dashboard; memuat ulang seluruh aplikasi. Kelas tampilan tombol sekunder (garis tepi). */}
           <a
-            // Tautan biasa ke /dashboard; memuat ulang seluruh aplikasi.
             href="/dashboard"
-            // Kelas tampilan tombol sekunder (garis tepi).
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             {/* Teks tautan. */}
             Ke Dashboard
           </a>
           {/* Tautan ke beranda. */}
+          {/* Tautan ke beranda (/). Kelas tampilan tombol sekunder. */}
           <a
-            // Tautan ke beranda (/).
             href="/"
-            // Kelas tampilan tombol sekunder.
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             {/* Teks tautan. */}
@@ -149,10 +145,9 @@ export function DefaultNotFoundComponent() {
         {/* Pembungkus tautan. */}
         <div className="mt-6">
           {/* Tautan kembali ke beranda. */}
+          {/* Tujuan tautan: beranda (/) tanpa memuat ulang seluruh aplikasi. Kelas tampilan tombol gradasi. */}
           <Link
-            // Tujuan tautan: beranda (/) tanpa memuat ulang seluruh aplikasi.
             to="/"
-            // Kelas tampilan tombol gradasi.
             className="inline-flex min-h-11 items-center justify-center rounded-md gradient-primary px-5 py-2 text-sm font-medium text-white"
           >
             {/* Teks tautan. */}

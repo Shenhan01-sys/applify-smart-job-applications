@@ -562,12 +562,10 @@ export function AIJobScanner({
         {/* Kolom kanan: tombol Cari Sekarang dan Batalkan. */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Tombol Cari Sekarang: onClick memanggil startScan; mati saat mencari atau bila tidak ada situs dipilih. */}
+          {/* Saat diklik: startScan. Mati bila: isScanning || selectedPlatforms.length === 0. Kelas tampilan (Tailwind CSS). */}
           <Button
-            // Saat diklik: startScan.
             onClick={startScan}
-            // Mati bila: isScanning || selectedPlatforms.length === 0.
             disabled={isScanning || selectedPlatforms.length === 0}
-            // Kelas tampilan (Tailwind CSS).
             className="inline-flex items-center justify-center gap-2 min-h-11 px-6 rounded-xl bg-[#0A5BE0] text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {/* Ikon: spinner saat mencari, selain itu ikon radar. */}
@@ -584,16 +582,12 @@ export function AIJobScanner({
           {/* Tombol Batalkan, hanya saat pencarian berjalan. */}
           {isScanning && (
             // Tombol Batalkan: onClick memanggil cancelScan.
+            // Jenis button (bukan submit form). Gaya tombol outline. Saat diklik: cancelScan. Penanda untuk tes otomatis. Kelas tampilan (Tailwind CSS).
             <Button
-              // Jenis button (bukan submit form).
               type="button"
-              // Gaya tombol outline.
               variant="outline"
-              // Saat diklik: cancelScan.
               onClick={cancelScan}
-              // Penanda untuk tes otomatis.
               data-testid="cancel-scan-btn"
-              // Kelas tampilan (Tailwind CSS).
               className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-xl text-sm"
             >
               {/* Ikon silang. */}
@@ -615,22 +609,15 @@ export function AIJobScanner({
             Kata kunci cepat (opsional)
           </label>
           {/* Kolom isian kata kunci: state terkontrol (value dari keywordsInput), batas 120 karakter, mati saat mencari. */}
+          {/* ID elemen (dipakai label atau aria). Jenis input: text. Nilai terkendali dari state: keywordsInput. Saat isian berubah: (e) => setKeywordsInput(e.target.value). Batas atribut input. Mati bila: isScanning. Teks petunjuk saat kosong. Kelas tampilan (Tailwind CSS). */}
           <input
-            // ID elemen (dipakai label atau aria).
             id="scanner-keywords"
-            // Jenis input: text.
             type="text"
-            // Nilai terkendali dari state: keywordsInput.
             value={keywordsInput}
-            // Saat isian berubah: (e) => setKeywordsInput(e.target.value).
             onChange={(e) => setKeywordsInput(e.target.value)}
-            // Batas atribut input.
             maxLength={120}
-            // Mati bila: isScanning.
             disabled={isScanning}
-            // Teks petunjuk saat kosong.
             placeholder="Mis. Frontend Developer, Data Analyst"
-            // Kelas tampilan (Tailwind CSS).
             className="w-full min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]"
           />
         </div>
@@ -643,24 +630,16 @@ export function AIJobScanner({
           </label>
           {/* Kolom isian lokasi: batas 80 karakter, mati saat mencari (lihat penanda STATUS di bawah). */}
           {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
+          {/* ID elemen (dipakai label atau aria). Jenis input: text. Nilai terkendali dari state: locationInput. Saat isian berubah: (e) => setLocationInput(e.target.value). Batas atribut input. Mati bila: isScanning. Teks petunjuk saat kosong. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
           <input
-            // ID elemen (dipakai label atau aria).
             id="scanner-location"
-            // Jenis input: text.
             type="text"
-            // Nilai terkendali dari state: locationInput.
             value={locationInput}
-            // Saat isian berubah: (e) => setLocationInput(e.target.value).
             onChange={(e) => setLocationInput(e.target.value)}
-            // Batas atribut input.
             maxLength={80}
-            // Mati bila: isScanning.
             disabled={isScanning}
-            // Teks petunjuk saat kosong.
             placeholder={LOCATION_PLACEHOLDER}
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-describedby="scanner-location-hint"
-            // Kelas tampilan (Tailwind CSS).
             className="w-full min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]"
           />
           {/* Teks bantu lokasi (dihubungkan ke kolom lewat aria-describedby). */}
@@ -721,20 +700,14 @@ export function AIJobScanner({
                   const hint = PLATFORM_HINTS[platform.id] // petunjuk situs (saat ini kosong)
                   return ( // kembalikan satu tombol
                     // Tombol toggle satu situs: onClick memanggil togglePlatform; aria-pressed menandai terpilih; biru bila terpilih.
+                    // key unik penanda elemen daftar untuk React. Jenis button (bukan submit form). Saat diklik: () => togglePlatform(platform.id). Mati bila: isScanning. Atribut aksesibilitas untuk pembaca layar. Tooltip petunjuk platform. Kelas tampilan (Tailwind CSS).
                     <button
-                      // key unik penanda elemen daftar untuk React.
                       key={platform.id}
-                      // Jenis button (bukan submit form).
                       type="button"
-                      // Saat diklik: () => togglePlatform(platform.id).
                       onClick={() => togglePlatform(platform.id)}
-                      // Mati bila: isScanning.
                       disabled={isScanning}
-                      // Atribut aksesibilitas untuk pembaca layar.
                       aria-pressed={selectedPlatforms.includes(platform.id)}
-                      // Tooltip petunjuk platform.
                       title={hint}
-                      // Kelas tampilan (Tailwind CSS).
                       className={`inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${
                         selectedPlatforms.includes(platform.id)
                           ? 'bg-[#0A5BE0] text-white'
@@ -761,25 +734,19 @@ export function AIJobScanner({
         // Panel kemajuan: bilah, kartu situs, log, kata kunci, petunjuk.
         <div className="space-y-4">
           {/* Progress bar */}
+          {/* Atribut aksesibilitas untuk pembaca layar. Label untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
           <div
-            // Atribut aksesibilitas untuk pembaca layar.
             role="progressbar"
-            // Label untuk pembaca layar.
             aria-label="Kemajuan pencarian"
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuemin={0}
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuemax={100}
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-valuenow={progress}
-            // Kelas tampilan (Tailwind CSS).
             className="h-2 bg-[#EFEFEF] rounded-full overflow-hidden"
           >
             {/* Isi bilah: lebar sesuai persen. */}
+            {/* Kelas tampilan (Tailwind CSS). Lebar bilah sesuai persentase kemajuan. */}
             <div
-              // Kelas tampilan (Tailwind CSS).
               className="h-full bg-[#0A5BE0] rounded-full transition-all duration-500"
-              // Lebar bilah sesuai persentase kemajuan.
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -803,10 +770,9 @@ export function AIJobScanner({
               
               return ( // kembalikan satu kartu
                 // Kartu status: pudar bila tidak dipilih, biru saat menunggu, lime bila sudah ada hasil.
+                // key unik penanda elemen daftar untuk React. Kelas tampilan (Tailwind CSS).
                 <div
-                  // key unik penanda elemen daftar untuk React.
                   key={platform.name}
-                  // Kelas tampilan (Tailwind CSS).
                   className={`rounded-xl border p-3 text-center transition-all ${
                     !isSelected
                       ? 'border-gray-200 opacity-50'
@@ -846,10 +812,9 @@ export function AIJobScanner({
               {/* Satu baris per tahap di log. */}
               {stages.map((stage, i) => (
                 // Satu baris log; warna menurut jenis: sukses hijau, analisis biru, galat merah, info abu-abu.
+                // key unik penanda elemen daftar untuk React. Kelas tampilan (Tailwind CSS).
                 <div
-                  // key unik penanda elemen daftar untuk React.
                   key={i}
-                  // Kelas tampilan (Tailwind CSS).
                   className={`text-sm animate-fade-in ${
                     stage.type === 'success'
                       ? 'text-green-600'

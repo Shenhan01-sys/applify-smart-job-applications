@@ -97,14 +97,11 @@ export function AppliedMarkers({ view, onNavigate }: { view: AppliedView; /** Di
           {/* Tautan menuju halaman terkait, hanya bila lencana punya tautan. */}
           {badge.link && (
             // Tautan router ke halaman terkait.
+            // Tujuan dari data lencana. Saat diklik: panggil callback induk (mis. tutup panel). Penanda untuk tes otomatis. Kelas tampilan tautan.
             <Link
-              // Tujuan dari data lencana.
               to={badge.link.to}
-              // Saat diklik: panggil callback induk (mis. tutup panel).
               onClick={onNavigate}
-              // Penanda untuk tes otomatis.
               data-testid={`applied-link-${badge.tone}`}
-              // Kelas tampilan tautan.
               className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0A5BE0] underline underline-offset-2 hover:text-[#16150F]"
             >
               {/* Teks tautan. */}

@@ -112,16 +112,12 @@ export function ExtensionReconnectButton({ onReconnected }: { onReconnected?: ()
     // Wadah tombol dan pesan.
     <div className="mt-2 space-y-2">
       {/* Tombol utama: menjalankan reconnect; nonaktif selama proses (disabled mengikuti state). */}
+      {/* Jenis button. Klik menjalankan fungsi reconnect. Mati selama proses berjalan. Penanda untuk tes otomatis. Kelas tampilan tombol. */}
       <button
-        // Jenis button.
         type="button"
-        // Klik menjalankan fungsi reconnect.
         onClick={reconnect}
-        // Mati selama proses berjalan.
         disabled={state === "working"}
-        // Penanda untuk tes otomatis.
         data-testid="extension-reconnect-button"
-        // Kelas tampilan tombol.
         className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
       >
         {/* Ikon: spinner berputar saat proses, ikon muat ulang saat diam. */}
@@ -136,14 +132,11 @@ export function ExtensionReconnectButton({ onReconnected }: { onReconnected?: ()
           {/* Kalimat penjelasan dari konstanta teks. */}
           <p>{EXTENSION_RECONNECT_FAILED_TEXT}</p>
           {/* Tautan cadangan ke halaman Pengaturan bagian ekstensi (jalur salin tempel); Link dari TanStack Router berpindah halaman tanpa memuat ulang seluruh situs. */}
+          {/* Tautan ke halaman Pengaturan. Loncat ke bagian ekstensi (#ekstensi). Penanda untuk tes otomatis. Kelas tampilan tautan. */}
           <Link
-            // Tautan ke halaman Pengaturan.
             to="/settings"
-            // Loncat ke bagian ekstensi (#ekstensi).
             hash="ekstensi"
-            // Penanda untuk tes otomatis.
             data-testid="extension-reconnect-link"
-            // Kelas tampilan tautan.
             className="inline-flex min-h-9 items-center gap-1 rounded-lg border-2 border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
           >
             {/* Tulisan tautan. */}

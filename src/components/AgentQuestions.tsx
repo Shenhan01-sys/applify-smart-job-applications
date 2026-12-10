@@ -365,26 +365,17 @@ export default function AgentQuestions({ approvalId, row, onRerun }: Props) {
   // `started` (agar StartedNote tampil), lalu beri tahu induk (onRerun) supaya status agen diperbarui dan polling jalan.
   return (
     // Komponen QuestionForm.
+    // key unik penanda elemen daftar untuk React. ID persetujuan. Pertanyaan yang masih terbuka. Pertanyaan yang sudah dijawab. Jawaban tersimpan. Pertanyaan yang diisi sendiri oleh pengguna. Status unggah berkas. Info ekstensi. Saat tombol edit diklik: mulai menyunting. Saat agen dimulai ulang:
     <QuestionForm
-      // key unik penanda elemen daftar untuk React.
       key={formKey}
-      // ID persetujuan.
       approvalId={approvalId}
-      // Pertanyaan yang masih terbuka.
       questions={open}
-      // Pertanyaan yang sudah dijawab.
       answered={answered}
-      // Jawaban tersimpan.
       saved={saved}
-      // Pertanyaan yang diisi sendiri oleh pengguna.
       selfFill={selfFill}
-      // Status unggah berkas.
       uploads={uploads}
-      // Info ekstensi.
       extension={extension}
-      // Saat tombol edit diklik: mulai menyunting.
       onEdit={startEditing}
-      // Saat agen dimulai ulang:
       onStarted={() => {
         // Tandai sudah dimulai.
         setStarted(true);
@@ -493,14 +484,11 @@ function AnsweredList({ questions, onEdit }: { questions: PendingQuestion[]; onE
                 {/* Petunjuk cara mengubah jawaban. */}
                 <span className="mt-1 block text-xs text-muted-foreground leading-relaxed">{EDIT_ANSWER_HINT}</span>
                 {/* Tombol ubah jawaban; onClick membuka sunting untuk kunci pertanyaan ini. */}
+                {/* Jenis button (bukan submit form). Penanda untuk tes otomatis. Saat diklik: () => onEdit(q.key). Kelas tampilan (Tailwind CSS). */}
                 <button
-                  // Jenis button (bukan submit form).
                   type="button"
-                  // Penanda untuk tes otomatis.
                   data-testid="agent-answer-edit"
-                  // Saat diklik: () => onEdit(q.key).
                   onClick={() => onEdit(q.key)}
-                  // Kelas tampilan (Tailwind CSS).
                   className="mt-1.5 inline-flex min-h-11 items-center rounded-lg border-2 border-[#999999] bg-white px-4 text-sm font-semibold transition hover:bg-black/[4%]"
                 >
                   {/* Teks tombol. */}
@@ -899,22 +887,15 @@ function QuestionForm({
                     // Label (key unik untuk React; kelas Tailwind).
                     <label key={opt.v} className="inline-flex min-h-11 items-center gap-2 text-sm">
                       {/* Radio tunggal. */}
+                      {/* ID elemen (dipakai label atau aria). Jenis input: radio. Nama grup radio. Nilai terkendali dari state: opt.v. Status centang: value === opt.v. Saat isian berubah: () => setAnswer(q.key, opt.v). Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                       <input
-                        // ID elemen (dipakai label atau aria).
                         id={n === 0 ? id : undefined}
-                        // Jenis input: radio.
                         type="radio"
-                        // Nama grup radio.
                         name={id}
-                        // Nilai terkendali dari state: opt.v.
                         value={opt.v}
-                        // Status centang: value === opt.v.
                         checked={value === opt.v}
-                        // Saat isian berubah: () => setAnswer(q.key, opt.v).
                         onChange={() => setAnswer(q.key, opt.v)}
-                        // Atribut aksesibilitas untuk pembaca layar.
                         aria-invalid={!!err}
-                        // Kelas tampilan (Tailwind CSS).
                         className="h-4 w-4 accent-[#0A5BE0]"
                       />
                       {/* Teks pilihan. */}
@@ -934,20 +915,14 @@ function QuestionForm({
                 {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
                 {/* Dropdown pilihan jawaban. */}
+                {/* ID elemen (dipakai label atau aria). Nilai terkendali dari state: value. Saat isian berubah: (e) => setAnswer(q.key, e.target.value). Mati bila: busy. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                 <select
-                  // ID elemen (dipakai label atau aria).
                   id={id}
-                  // Nilai terkendali dari state: value.
                   value={value}
-                  // Saat isian berubah: (e) => setAnswer(q.key, e.target.value).
                   onChange={(e) => setAnswer(q.key, e.target.value)}
-                  // Mati bila: busy.
                   disabled={busy}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-invalid={!!err}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-describedby={describedBy}
-                  // Kelas tampilan (Tailwind CSS).
                   className={`${INPUT_CLASS} min-h-11`}
                 >
                   {/* Opsi kosong "Pilih jawaban". */}
@@ -965,24 +940,16 @@ function QuestionForm({
                 {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
                 {/* Kotak teks panjang. */}
+                {/* ID elemen (dipakai label atau aria). Nilai terkendali dari state: value. Saat isian berubah: (e) => setAnswer(q.key, e.target.value). Mati bila: busy. Batas atribut input. Batas atribut input. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                 <textarea
-                  // ID elemen (dipakai label atau aria).
                   id={id}
-                  // Nilai terkendali dari state: value.
                   value={value}
-                  // Saat isian berubah: (e) => setAnswer(q.key, e.target.value).
                   onChange={(e) => setAnswer(q.key, e.target.value)}
-                  // Mati bila: busy.
                   disabled={busy}
-                  // Batas atribut input.
                   rows={4}
-                  // Batas atribut input.
                   maxLength={MAX_ANSWER_LENGTH}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-invalid={!!err}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-describedby={describedBy}
-                  // Kelas tampilan (Tailwind CSS).
                   className={`${INPUT_CLASS} py-2 resize-y`}
                 />
               </>
@@ -996,26 +963,17 @@ function QuestionForm({
                 {/* Label kolom. */}
                 <label htmlFor={id} className={labelClass}>{labelText}</label>
                 {/* Input teks. */}
+                {/* ID elemen (dipakai label atau aria). Jenis input: text. Nilai terkendali dari state: value. Saat isian berubah: (e) => setAnswer(q.key, e.target.value). Mati bila: busy. Batas atribut input. Matikan pengisian otomatis browser. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
                 <input
-                  // ID elemen (dipakai label atau aria).
                   id={id}
-                  // Jenis input: text.
                   type="text"
-                  // Nilai terkendali dari state: value.
                   value={value}
-                  // Saat isian berubah: (e) => setAnswer(q.key, e.target.value).
                   onChange={(e) => setAnswer(q.key, e.target.value)}
-                  // Mati bila: busy.
                   disabled={busy}
-                  // Batas atribut input.
                   maxLength={MAX_ANSWER_LENGTH}
-                  // Matikan pengisian otomatis browser.
                   autoComplete="off"
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-invalid={!!err}
-                  // Atribut aksesibilitas untuk pembaca layar.
                   aria-describedby={describedBy}
-                  // Kelas tampilan (Tailwind CSS).
                   className={`${INPUT_CLASS} min-h-11`}
                 />
                 {/* Petunjuk bila select tanpa daftar opsi. */}
@@ -1072,14 +1030,11 @@ function QuestionForm({
         {/* Baris tombol kirim. */}
         <div>
           {/* Tombol simpan dan jalankan: type submit memicu onSubmit; mati saat proses atau tabel belum ada. */}
+          {/* Jenis input: submit. Mati bila: busy || tableMissing. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
           <button
-            // Jenis input: submit.
             type="submit"
-            // Mati bila: busy || tableMissing.
             disabled={busy || tableMissing}
-            // Atribut aksesibilitas untuk pembaca layar.
             aria-busy={busy}
-            // Kelas tampilan (Tailwind CSS).
             className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white transition hover:bg-[#0256d3] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {/* Spinner saat proses. */}

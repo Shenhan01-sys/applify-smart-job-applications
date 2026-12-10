@@ -147,19 +147,16 @@ export function PlatformSelector({ selected, onChange }: PlatformSelectorProps) 
               {/* Kolom kiri: kotak centang dan namanya. */}
               <div className="flex items-center space-x-3">
                 {/* Kotak centang terkontrol: checked bila nama ada di selected; klik memanggil togglePlatform. id harus sama dengan htmlFor label. */}
+                {/* ID elemen (dipakai label atau aria). Status centang: selected.includes(platform.name). Saat centang berubah: () => togglePlatform(platform.name). */}
                 <Checkbox
-                  // ID elemen (dipakai label atau aria).
                   id={`platform-${platform.name}`}
-                  // Status centang: selected.includes(platform.name).
                   checked={selected.includes(platform.name)}
-                  // Saat centang berubah: () => togglePlatform(platform.name).
                   onCheckedChange={() => togglePlatform(platform.name)}
                 />
                 {/* Label yang terhubung lewat htmlFor, sehingga klik label ikut mencentang kotak. */}
+                {/* Menghubungkan label ke input berdasarkan id. Kelas tampilan (Tailwind CSS). */}
                 <Label
-                  // Menghubungkan label ke input berdasarkan id.
                   htmlFor={`platform-${platform.name}`}
-                  // Kelas tampilan (Tailwind CSS).
                   className="text-sm font-medium cursor-pointer"
                 >
                   {/* Nama tampilan, cadangan nama internal. */}

@@ -243,16 +243,12 @@ export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent
     // Log baru (misalnya kode salah, agen meminta lagi) = formulir baru yang kosong.
     return (
       // Komponen CodeForm.
+      // key unik penanda elemen daftar untuk React. ID tugas antrean. Sisa detik berlaku. Panjang kode. Saat kode terkirim: beri tahu induk.
       <CodeForm
-        // key unik penanda elemen daftar untuk React.
         key={`${queueJobId}|${row?.logged_at ?? ""}`}
-        // ID tugas antrean.
         queueJobId={queueJobId}
-        // Sisa detik berlaku.
         secondsLeft={state.secondsLeft}
-        // Panjang kode.
         codeLength={state.codeLength}
-        // Saat kode terkirim: beri tahu induk.
         onSent={() => onCodeSent(approvalId)}
       />
     );
@@ -275,10 +271,9 @@ export default function AgentSecurityCode({ approvalId, row, onRerun, onCodeSent
         {/* Komponen NeedsCheckSteps. */}
         <NeedsCheckSteps />
         {/* Komponen RerunButton. */}
+        {/* ID persetujuan. Saat agen dimulai ulang: */}
         <RerunButton
-          // ID persetujuan.
           approvalId={approvalId}
-          // Saat agen dimulai ulang:
           onStarted={() => {
             // Tandai sudah dimulai.
             setRerunStarted(true);
@@ -531,12 +526,10 @@ function CodeForm({
           <KeyRound className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> {SECURITY_CODE_HEADING}
         </h4>
         {/* Hitung mundur sisa waktu; role timer dibacakan pembaca layar. */}
+        {/* Atribut aksesibilitas untuk pembaca layar. Label untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
         <span
-          // Atribut aksesibilitas untuk pembaca layar.
           role="timer"
-          // Label untuk pembaca layar.
           aria-label={`Sisa waktu ${formatCountdown(secondsLeft)}`}
-          // Kelas tampilan (Tailwind CSS).
           className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-900"
         >
           {/* Ikon jam dan sisa waktu. */}
@@ -562,45 +555,29 @@ function CodeForm({
             {/* Label kolom kode. */}
             <label htmlFor={inputId} className="block text-xs font-semibold leading-snug">{SECURITY_CODE_LABEL}</label>
             {/* Input kode: autoComplete one-time-code membantu pengisian dari SMS atau email; onPaste merapikan tempelan; onBlur menandai sudah disentuh agar galat baru tampil. */}
+            {/* ID elemen (dipakai label atau aria). Jenis input: text. Mode papan ketik teks. Petunjuk kode sekali pakai untuk browser. Matikan koreksi otomatis. Tanpa huruf kapital otomatis. Matikan pemeriksa ejaan. Batas atribut input. Nilai terkendali dari state: value. Mati bila: busy. Teks petunjuk saat kosong. Saat isian berubah:; Saat tempel: tangani lewat fungsi paste. Saat kehilangan fokus: tandai sudah disentuh. Atribut aksesibilitas untuk pembaca layar. Atribut aksesibilitas untuk pembaca layar. Kelas tampilan (Tailwind CSS). */}
             <input
-              // ID elemen (dipakai label atau aria).
               id={inputId}
-              // Jenis input: text.
               type="text"
-              // Mode papan ketik teks.
               inputMode="text"
-              // Petunjuk kode sekali pakai untuk browser.
               autoComplete="one-time-code"
-              // Matikan koreksi otomatis.
               autoCorrect="off"
-              // Tanpa huruf kapital otomatis.
               autoCapitalize="none"
-              // Matikan pemeriksa ejaan.
               spellCheck={false}
-              // Batas atribut input.
               maxLength={CODE_MAX_LENGTH}
-              // Nilai terkendali dari state: value.
               value={value}
-              // Mati bila: busy.
               disabled={busy}
-              // Teks petunjuk saat kosong.
               placeholder={codePlaceholder(codeLength)}
-              // Saat isian berubah:
               onChange={(e) => {
                 // Simpan nilai.
                 setValue(e.target.value);
                 // Hapus galat lama.
                 if (error) setError("");
               }}
-              // Saat tempel: tangani lewat fungsi paste.
               onPaste={paste}
-              // Saat kehilangan fokus: tandai sudah disentuh.
               onBlur={() => setTouched(true)}
-              // Atribut aksesibilitas untuk pembaca layar.
               aria-invalid={showCheck}
-              // Atribut aksesibilitas untuk pembaca layar.
               aria-describedby={showCheck ? errId : undefined}
-              // Kelas tampilan (Tailwind CSS).
               className={`${INPUT_CLASS} min-h-11`}
             />
             {/* Pesan validasi kode, hanya bila sudah disentuh dan tidak sah. */}

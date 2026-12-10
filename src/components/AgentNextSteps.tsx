@@ -87,16 +87,12 @@ export default function AgentNextSteps({ items, jobUrl }: { items: NextStepItem[
             {/* Tautan buka tab lowongan, hanya bila langkah memintanya dan alamatnya sah. */}
             {item.openTab && openUrl && (
               // Tautan buka tab lowongan (hanya bila langkah meminta dan URL aman).
+              // Alamat tujuan sudah disaring safeJobUrl. Buka di tab baru. Cegah halaman tujuan mengakses jendela asal (keamanan). Penanda untuk tes otomatis. Kelas tampilan tombol tautan.
               <a
-                // Alamat tujuan sudah disaring safeJobUrl.
                 href={openUrl}
-                // Buka di tab baru.
-                // Cegah halaman tujuan mengakses jendela asal (keamanan).
                 target="_blank"
                 rel="noopener noreferrer"
-                // Penanda untuk tes otomatis.
                 data-testid="open-job-tab"
-                // Kelas tampilan tombol tautan.
                 className="mt-1.5 flex min-h-9 w-fit items-center gap-1.5 rounded-lg border-2 border-blue-200 bg-white px-3 py-1.5 font-semibold text-blue-950 transition-colors hover:bg-blue-100"
               >
                 {/* Teks tautan dan ikon tautan luar. */}

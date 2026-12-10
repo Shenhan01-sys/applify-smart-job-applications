@@ -220,16 +220,12 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
           {/* Satu tombol per tangkapan layar yang tersedia. */}
           {shots.map((kind) => (
             // Satu tombol per jenis tangkapan layar.
+            // key unik untuk React. Jenis button agar tidak mengirim form. Klik memanggil open(kind) untuk meminta URL bertanda tangan. Semua tombol mati selama ada tangkapan layar yang sedang dibuka. Kelas tampilan tombol.
             <button
-              // key unik untuk React.
               key={kind}
-              // Jenis button agar tidak mengirim form.
               type="button"
-              // Klik memanggil open(kind) untuk meminta URL bertanda tangan.
               onClick={() => open(kind)}
-              // Semua tombol mati selama ada tangkapan layar yang sedang dibuka.
               disabled={busy !== null}
-              // Kelas tampilan tombol.
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-[#16150F]/15 bg-white px-3 text-xs font-semibold hover:border-[#0A5BE0] hover:text-[#0A5BE0] transition disabled:opacity-60"
             >
               {/* Ikon spinner saat membuka, selain itu ikon gambar. */}
@@ -304,26 +300,20 @@ export default function AgentEvidence({ screenshots, filledFields, loggedAt, con
               // Kalau tidak gagal: tampilkan gambar.
               ) : (
                 // Elemen gambar tangkapan layar.
+                // Sumber: URL sementara dari penyimpanan. Teks alternatif sesuai jenis. Bila gagal dimuat, tandai imageFailed. Kelas tampilan gambar.
                 <img
-                  // Sumber: URL sementara dari penyimpanan.
                   src={viewer.url}
-                  // Teks alternatif sesuai jenis.
                   alt={SHOT_ALT[viewer.kind]}
-                  // Bila gagal dimuat, tandai imageFailed.
                   onError={() => setImageFailed(true)}
-                  // Kelas tampilan gambar.
                   className="w-full rounded-lg border-2 border-[#16150F]/10 object-contain"
                 />
               )}
               {/* Tautan buka gambar di tab baru. */}
+              {/* Tautan membuka gambar di tab baru. Buka di tab baru. Keamanan tautan keluar. Kelas tampilan tautan. */}
               <a
-                // Tautan membuka gambar di tab baru.
                 href={viewer.url}
-                // Buka di tab baru.
-                // Keamanan tautan keluar.
                 target="_blank"
                 rel="noopener noreferrer"
-                // Kelas tampilan tautan.
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#0A5BE0] underline underline-offset-4"
               >
                 {/* Ikon dan teks tautan. */}
