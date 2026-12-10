@@ -181,10 +181,10 @@ function BlindModePage() {
           ))}
         </ul>
         {/* Tautan ke halaman Profil. */}
+        {/* to: Menuju Profil. */}
+        {/* className: Kelas tampilan. */}
         <Link
-          // Menuju Profil.
           to="/profile"
-          // Kelas tampilan.
           className="mt-8 inline-flex min-h-11 items-center rounded-xl gradient-primary px-5 text-sm font-semibold text-white glow-primary"
         >
           {/* Teks tautan. */}

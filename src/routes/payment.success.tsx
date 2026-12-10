@@ -287,8 +287,8 @@ function PaymentSuccessPage() {
       <main className="max-w-3xl mx-auto px-4 md:px-8 py-10 md:py-16">
         {/* Hero success */}
         {/* Blok hero sukses; animasi masuk mengikuti `revealed`. */}
+        {/* className: Kelas animasi muncul. */}
         <div
-          // Kelas animasi muncul.
           className={`text-center transition-all duration-500 ${
             // Sebelum revealed true bagian ini transparan dan sedikit turun; sesudahnya naik dan terlihat.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
@@ -318,8 +318,8 @@ function PaymentSuccessPage() {
 
         {/* Receipt card */}
         {/* Kartu bukti pembayaran. */}
+        {/* className: Kartu struk, muncul sedikit lebih lambat (delay-150). */}
         <div
-          // Kartu struk, muncul sedikit lebih lambat (delay-150).
           className={`mt-10 glass rounded-2xl p-6 md:p-8 transition-all duration-500 delay-150 ${
             // Efek muncul yang sama.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
@@ -342,10 +342,10 @@ function PaymentSuccessPage() {
             {/* Baris id transaksi dengan tombol salin. */}
             <Row label="ID Transaksi">
               {/* Tombol salin id: memanggil `copy`. */}
+              {/* onClick: Klik menyalin nomor transaksi (fungsi copy di atas). */}
+              {/* className: Kelas tampilan. */}
               <button
-                // Klik menyalin nomor transaksi (fungsi copy di atas).
                 onClick={copy}
-                // Kelas tampilan.
                 className="inline-flex items-center gap-1.5 font-mono text-xs hover:text-[#0A5BE0] transition"
               >
                 {/* Nomor transaksi. */}
@@ -432,8 +432,8 @@ function PaymentSuccessPage() {
 
         {/* What's next */}
         {/* Kartu langkah berikutnya. */}
+        {/* className: Kartu langkah selanjutnya, muncul paling akhir kedua. */}
         <div
-          // Kartu langkah selanjutnya, muncul paling akhir kedua.
           className={`mt-6 glass rounded-2xl p-6 md:p-7 transition-all duration-500 delay-300 ${
             // Efek muncul.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
@@ -470,8 +470,8 @@ function PaymentSuccessPage() {
 
         {/* CTAs */}
         {/* Baris tombol aksi. */}
+        {/* className: Baris tombol aksi. */}
         <div
-          // Baris tombol aksi.
           className={`mt-8 flex flex-col sm:flex-row gap-3 transition-all duration-500 delay-500 ${
             // Efek muncul.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
@@ -479,20 +479,20 @@ function PaymentSuccessPage() {
           }`}
         >
           {/* Tautan ke /dashboard. */}
+          {/* Tombol utama menuju dashboard. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Tombol utama menuju dashboard.
             to="/dashboard"
-            // Kelas tampilan.
             className="flex-1 h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center justify-center gap-2"
           >
             {/* Teks dan ikon panah. */}
             Mulai Lamaran <ArrowRight className="h-4 w-4" />
           </Link>
           {/* Tautan ke /settings (tagihan). */}
+          {/* Tombol kedua menuju pengaturan. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Tombol kedua menuju pengaturan.
             to="/settings"
-            // Kelas tampilan.
             className="h-12 px-5 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition inline-flex items-center justify-center"
           >
             {/* Teks tombol. */}

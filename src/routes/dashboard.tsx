@@ -649,12 +649,12 @@ export function DashboardPage() {
         {/* E2E-06: Tampilkan tindakan mendesak yang perlu segera diperiksa pengguna */}
         {!loadError && urgent.total > 0 && (
           // Banner Tindakan mendesak; data-testid untuk tes otomatis.
+          // data-testid: Penanda untuk tes.
+          // aria-label: Nama bagian untuk pembaca layar.
+          // className: Kelas tampilan.
           <section
-            // Penanda untuk tes.
             data-testid="dashboard-urgent-actions"
-            // Nama bagian untuk pembaca layar.
             aria-label="Tindakan mendesak"
-            // Kelas tampilan.
             className="rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             {/* Kolom teks banner. */}
@@ -679,10 +679,10 @@ export function DashboardPage() {
               </ul>
             </div>
             {/* Tautan ke halaman Persetujuan. */}
+            {/* to: Menuju halaman Persetujuan. */}
+            {/* className: Kelas tampilan. */}
             <Link
-              // Menuju halaman Persetujuan.
               to="/approvals"
-              // Kelas tampilan.
               className="min-h-11 shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-[#16150F] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition"
             >
               {/* Teks tautan. */}
@@ -1006,14 +1006,14 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
           {/* Chip lamaran siap dikirim, hanya bila ada. */}
           {ready > 0 && (
             // Tautan ke halaman Lamaran.
+            // to: Menuju halaman Lamaran.
+            // data-testid: Penanda tes.
+            // title: Penjelasan saat disorot kenapa angkanya bisa beda dengan halaman Persetujuan.
+            // className: Kelas tampilan.
             <Link
-              // Menuju halaman Lamaran.
               to="/applications"
-              // Penanda tes.
               data-testid="dashboard-ready-chip"
-              // Penjelasan saat disorot kenapa angkanya bisa beda dengan halaman Persetujuan.
               title="Lamaran yang sudah diisi agen atau ditandai siap, tetapi belum terkirim. Angkanya bisa berbeda dari tab Menunggu di Persetujuan, karena tab itu menghitung persetujuan, bukan lamaran."
-              // Kelas tampilan.
               className="text-xs font-bold text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-full px-3 py-1 hover:underline"
             >
               {/* Jumlah lamaran yang belum terkirim. */}
@@ -1056,10 +1056,10 @@ function Orb({ icon: Icon, value, label, accent, delay, prominent = false }: { i
     // Pembungkus animasi muncul; bulatan utama lebih tinggi (prominent).
     <div className={`flex flex-col items-center opacity-0 animate-dbPopIn group ${prominent ? "-mt-6" : ""}`} style={{ animationDelay: `${delay}ms` }}>
       {/* Bulatan putih; garis bawah berwarna sesuai accent. */}
+      {/* className: Kelas lingkaran angka; yang ditonjolkan lebih besar. */}
+      {/* style: Warna garis bawah dan bayangan dari props accent. */}
       <div
-        // Kelas lingkaran angka; yang ditonjolkan lebih besar.
         className={`bg-white rounded-full glass-solid flex flex-col items-center justify-center relative transition-all duration-300 ease-out group-hover:-translate-y-3 ${prominent ? "w-28 h-28 sm:w-32 sm:h-32" : "w-24 h-24 sm:w-28 sm:h-28"}`}
-        // Warna garis bawah dan bayangan dari props accent.
         style={{ borderBottom: `4px solid ${accent}`, boxShadow: prominent ? `0 10px 25px ${accent}26` : undefined }}
       >
         {/* Ikon dari props (huruf besar agar dikenali sebagai komponen). */}

@@ -441,14 +441,14 @@ function LinkedInSessionPage() {
               {/* Tombol periksa sesi hanya bila ada sesi. */}
               {status?.hasSession && (
                 // Tombol periksa: memanggil `handleVerify`.
+                // type="button" supaya klik tidak mengirim form.
+                // onClick = fungsi yang dijalankan saat diklik. Padanan Laravel: tombol yang mengirim request AJAX ke route verifikasi.
+                // disabled: Selama pemeriksaan berjalan tombol dimatikan, mencegah klik ganda.
+                // className: Kelas tampilan tombol (Tailwind).
                 <button
-                  // type="button" supaya klik tidak mengirim form.
                   type="button"
-                  // onClick = fungsi yang dijalankan saat diklik. Padanan Laravel: tombol yang mengirim request AJAX ke route verifikasi.
                   onClick={handleVerify}
-                  // Selama pemeriksaan berjalan tombol dimatikan, mencegah klik ganda.
                   disabled={verifying}
-                  // Kelas tampilan tombol (Tailwind).
                   className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-white text-sm font-medium hover:bg-black/[4%] transition inline-flex items-center gap-1.5 disabled:opacity-60"
                 >
                   {/* Ikon panah melingkar; berputar (animate-spin) selagi memeriksa. */}
@@ -500,22 +500,22 @@ function LinkedInSessionPage() {
                 // Kembalikan satu tombol untuk tab ini.
                 return (
                   // Tombol tab; map menggambar satu tombol per isi array tabs. Padanan Blade: @foreach($tabs as $tab).
+                  // key = penanda unik tiap item daftar, supaya React tahu item mana yang berubah.
+                  // type: Bukan tombol kirim form.
+                  // role: Atribut aksesibilitas: dibacakan sebagai tab oleh pembaca layar.
+                  // id tombol, dirujuk oleh panel lewat aria-labelledby.
+                  // aria-selected: true hanya untuk tab yang sedang aktif.
+                  // aria-controls: Menunjuk id panel yang dikendalikan tombol ini.
+                  // onClick: Klik mengganti state activeTab; React menggambar ulang dan panel yang cocok muncul. Kalau diubah: tanpa onClick, tab Panduan tidak pernah bisa dibuka.
+                  // className: Kelas tampilan: bagian awal tetap, bagian akhir dipilih sesuai aktif atau tidak.
                   <button
-                    // key = penanda unik tiap item daftar, supaya React tahu item mana yang berubah.
                     key={tab.key}
-                    // Bukan tombol kirim form.
                     type="button"
-                    // Atribut aksesibilitas: dibacakan sebagai tab oleh pembaca layar.
                     role="tab"
-                    // id tombol, dirujuk oleh panel lewat aria-labelledby.
                     id={`tab-${tab.key}`}
-                    // true hanya untuk tab yang sedang aktif.
                     aria-selected={activeTab === tab.key}
-                    // Menunjuk id panel yang dikendalikan tombol ini.
                     aria-controls={`panel-${tab.key}`}
-                    // Klik mengganti state activeTab; React menggambar ulang dan panel yang cocok muncul. Kalau diubah: tanpa onClick, tab Panduan tidak pernah bisa dibuka.
                     onClick={() => setActiveTab(tab.key)}
-                    // Kelas tampilan: bagian awal tetap, bagian akhir dipilih sesuai aktif atau tidak.
                     className={`flex min-h-11 items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
                       // Operator tiga bagian (kondisi ? a : b), sama dengan ternary di PHP.
                       activeTab === tab.key
@@ -553,40 +553,40 @@ function LinkedInSessionPage() {
                   {/* Label kotak teks cookie. */}
                   <label htmlFor="cookies-linkedin" className="text-sm font-medium text-foreground">Cookie LinkedIn</label>
                   {/* Kotak teks cookie terkontrol: `autoComplete="off"` dan `spellCheck={false}` agar cookie tidak disimpan atau dikoreksi peramban. */}
+                  {/* id dipakai oleh htmlFor milik label, sehingga klik label memfokuskan kotak teks. */}
+                  {/* rows: Tinggi enam baris. */}
+                  {/* autoComplete: Browser dilarang menawarkan isian otomatis, karena isinya rahasia. */}
+                  {/* spellCheck: Pemeriksa ejaan dimatikan agar isi cookie tidak diproses sebagai teks biasa. */}
+                  {/* aria-invalid: Menandai isian tidak valid bila ada pesan galat. */}
+                  {/* aria-describedby: Menghubungkan kotak teks dengan pesan galatnya untuk pembaca layar. */}
+                  {/* className: Kelas tampilan kotak teks. */}
+                  {/* placeholder: Teks contoh yang tampil selagi kosong; menjelaskan dua format cookie yang diterima. */}
+                  {/* value = isi kotak selalu mengikuti state cookiesText (controlled input). Padanan Blade: value="{{ old('cookies') }}", tetapi di sini diperbarui langsung. */}
+                  {/* onChange = tiap ketikan atau tempelan disalin ke state. Kalau diubah: tanpa baris ini kotak teks tidak bisa diisi, karena value terkunci pada state yang tidak pernah berubah. Cara lain: textarea tanpa state lalu dibaca dengan useRef saat tombol ditekan. */}
                   <textarea
-                    // id dipakai oleh htmlFor milik label, sehingga klik label memfokuskan kotak teks.
                     id="cookies-linkedin"
-                    // Tinggi enam baris.
                     rows={6}
-                    // Browser dilarang menawarkan isian otomatis, karena isinya rahasia.
                     autoComplete="off"
-                    // Pemeriksa ejaan dimatikan agar isi cookie tidak diproses sebagai teks biasa.
                     spellCheck={false}
-                    // Menandai isian tidak valid bila ada pesan galat.
                     aria-invalid={formError ? true : undefined}
-                    // Menghubungkan kotak teks dengan pesan galatnya untuk pembaca layar.
                     aria-describedby={formError ? "cookies-error" : undefined}
-                    // Kelas tampilan kotak teks.
                     className="mt-1.5 w-full rounded-xl bg-black/[4%] border-2 border-black/[8%] p-3 font-mono text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all resize-y"
-                    // Teks contoh yang tampil selagi kosong; menjelaskan dua format cookie yang diterima.
                     placeholder={`Tempel cookie di sini. Boleh JSON dari ekstensi cookie:\n[\n  {"name": "li_at", "value": "..."}\n]\natau teks: li_at=...; JSESSIONID=...`}
-                    // value = isi kotak selalu mengikuti state cookiesText (controlled input). Padanan Blade: value="{{ old('cookies') }}", tetapi di sini diperbarui langsung.
                     value={cookiesText}
-                    // onChange = tiap ketikan atau tempelan disalin ke state. Kalau diubah: tanpa baris ini kotak teks tidak bisa diisi, karena value terkunci pada state yang tidak pernah berubah. Cara lain: textarea tanpa state lalu dibaca dengan useRef saat tombol ditekan.
                     onChange={(e) => setCookiesText(e.target.value)}
                   />
                   {/* Pesan galat validasi hanya bila ada. */}
                   {formError && <p id="cookies-error" role="alert" className="mt-1.5 text-sm text-red-700">{formError}</p>}
                 </div>
                 {/* Tombol "Simpan sesi": memanggil `handleImport`; dinonaktifkan selama impor atau bila kotak kosong. */}
+                {/* type: Bukan submit form HTML; penyimpanan dijalankan lewat onClick. */}
+                {/* onClick: Klik menjalankan handleImport (urai cookie, lalu kirim ke backend). */}
+                {/* disabled: Tombol mati selagi menyimpan atau bila kotak masih kosong (trim membuang spasi). Backend tetap memeriksa lagi, karena atribut di browser bisa diakali. */}
+                {/* className: Kelas tampilan tombol. */}
                 <button
-                  // Bukan submit form HTML; penyimpanan dijalankan lewat onClick.
                   type="button"
-                  // Klik menjalankan handleImport (urai cookie, lalu kirim ke backend).
                   onClick={handleImport}
-                  // Tombol mati selagi menyimpan atau bila kotak masih kosong (trim membuang spasi). Backend tetap memeriksa lagi, karena atribut di browser bisa diakali.
                   disabled={importing || !cookiesText.trim()}
-                  // Kelas tampilan tombol.
                   className="min-h-11 px-5 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition inline-flex items-center gap-2 disabled:opacity-60 shadow-lg shadow-[#0A5BE0]/20"
                 >
                   {/* Ikon spinner saat menyimpan, ikon kunci saat siap. */}

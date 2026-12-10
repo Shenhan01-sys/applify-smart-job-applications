@@ -819,12 +819,12 @@ function ApprovalsPage() {
           // Gambar satu tombol tab.
           return (
             // Tombol tab: onClick memanggil handleTabChange(tab.key); kelas warnanya berubah menurut isActive.
+            // key unik per tab.
+            // onClick: Klik mengganti tab aktif.
+            // className: Awal kelas tampilan.
             <button
-              // key unik per tab.
               key={tab.key}
-              // Klik mengganti tab aktif.
               onClick={() => handleTabChange(tab.key)}
-              // Awal kelas tampilan.
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
                 // Bila tab ini aktif:
                 isActive
@@ -961,12 +961,12 @@ function ApprovalsPage() {
             // Gambar satu kartu.
             return (
               // Kartu satu persetujuan. `key={request.id}` agar React melacak kartu; `style` memberi animasi muncul bertahap (jeda i * 0.05 detik).
+              // key unik per kartu.
+              // className: Kelas tampilan kartu.
+              // style: Animasi muncul bertahap: kartu ke-i ditunda i kali 0,05 detik.
               <div
-                // key unik per kartu.
                 key={request.id}
-                // Kelas tampilan kartu.
                 className="rounded-2xl border-2 border-[#999999] bg-white p-4 hover:border-[#0A5BE0]/40 hover:shadow-md transition-all duration-200 group"
-                // Animasi muncul bertahap: kartu ke-i ditunda i kali 0,05 detik.
                 style={{ animation: `fadeInUp 0.35s ease-out ${i * 0.05}s both` }}
               >
                 {/* Baris atas kartu: kolom kiri berisi info, kolom kanan tombol Periksa. */}
@@ -1048,17 +1048,17 @@ function ApprovalsPage() {
                     {/* Ringkasan jalan agen baru tampil sesudah status agen terbaca (bukan saat memuat atau gagal baca), dan dicek terhadap log isian ekstensi (kolom wajib kosong mengalahkan "sudah lengkap"). */}
                     {approved && !expired && !isSent && placement.stage !== 'checking' && <AgentRunCard approvalId={request.id} formFacts={emailData.agent[request.id] ?? null} />}
                     {/* Kirim manual: syaratnya sama. */}
+                    {/* approvalId: id persetujuan. */}
+                    {/* row: Data percobaan agen. */}
+                    {/* jobUrl: Tautan lowongan. */}
+                    {/* coverLetter: Cover letter yang disetujui, untuk disalin. */}
+                    {/* onRerun: Dipanggil bila pengguna menjalankan agen lagi. */}
                     {approved && !expired && !isSent && (
                       <AgentManualSubmit
-                        // id persetujuan.
                         approvalId={request.id}
-                        // Data percobaan agen.
                         row={emailData.agent[request.id]}
-                        // Tautan lowongan.
                         jobUrl={emailData.jobUrls[request.id]}
-                        // Cover letter yang disetujui, untuk disalin.
                         coverLetter={request.cover_letter ?? null}
-                        // Dipanggil bila pengguna menjalankan agen lagi.
                         onRerun={handleAgentRerun}
                       />
                     )}
@@ -1068,22 +1068,22 @@ function ApprovalsPage() {
                       <LockedClaimBanner approvalId={request.id} row={emailData.agent[request.id]} onResolved={() => loadData({ quiet: true })} />
                     )}
                     {/* Tombol hasil akhir, disembunyikan selama status masih dimuat. */}
+                    {/* approvalId: id persetujuan. */}
+                    {/* stage: Tahap kartu menentukan tombol yang ditawarkan. */}
+                    {/* approvalStatus: Status persetujuan. */}
+                    {/* row: Data percobaan agen. */}
+                    {/* jobUrl: Tautan lowongan. */}
+                    {/* platform: Nama portal. */}
+                    {/* onChanged: Dipanggil sesudah pengguna menandai hasil. */}
+                    {/* onShowPending: Pindah ke tab Menunggu. */}
                     {!statusLoading && <OutcomeActions
-                      // id persetujuan.
                       approvalId={request.id}
-                      // Tahap kartu menentukan tombol yang ditawarkan.
                       stage={placement.stage}
-                      // Status persetujuan.
                       approvalStatus={request.status}
-                      // Data percobaan agen.
                       row={emailData.agent[request.id]}
-                      // Tautan lowongan.
                       jobUrl={emailData.jobUrls[request.id]}
-                      // Nama portal.
                       platform={request.platform}
-                      // Dipanggil sesudah pengguna menandai hasil.
                       onChanged={(change) => handleOutcomeChanged(request.id, change)}
-                      // Pindah ke tab Menunggu.
                       onShowPending={() => handleTabChange("pending")}
                     />}
                     {/* Panel email: IIFE (fungsi yang langsung dipanggil) supaya bisa menghitung variabel lokal sebelum JSX. */}
@@ -1105,28 +1105,28 @@ function ApprovalsPage() {
                       // Kembalikan panel email.
                       return (
                         // EmailApplyPanel: kirim lamaran lewat email; props memberi data Gmail, lowongan, saran, mode uji, dan alasan blokir.
+                        // approval: Data persetujuan.
+                        // gmailConnected: Apakah Gmail sudah terhubung.
+                        // gmailEmail: Alamat Gmail yang dipakai.
+                        // used: Apakah persetujuan ini sudah pernah dipakai untuk mengirim (mencegah kirim dua kali).
+                        // job: Status tugas pengiriman email.
+                        // suggestions: Saran alamat tujuan.
+                        // testMode: Mode uji: email tidak ke perusahaan asli.
+                        // plan: Rencana lampiran.
+                        // sent: Lampiran yang sudah terkirim.
+                        // agentBlockedReason: Alasan bila jalur agen menghalangi pengiriman email.
+                        // onQueued: Dipanggil saat email masuk antrean.
                         <EmailApplyPanel
-                          // Data persetujuan.
                           approval={request}
-                          // Apakah Gmail sudah terhubung.
                           gmailConnected={emailData.gmail}
-                          // Alamat Gmail yang dipakai.
                           gmailEmail={emailData.gmailEmail}
-                          // Apakah persetujuan ini sudah pernah dipakai untuk mengirim (mencegah kirim dua kali).
                           used={emailData.used.has(request.id)}
-                          // Status tugas pengiriman email.
                           job={emailData.jobs[request.id]}
-                          // Saran alamat tujuan.
                           suggestions={emailData.suggestions[request.id]}
-                          // Mode uji: email tidak ke perusahaan asli.
                           testMode={emailData.testMode.has(request.id)}
-                          // Rencana lampiran.
                           plan={emailData.attachmentPlans[request.id]}
-                          // Lampiran yang sudah terkirim.
                           sent={emailData.sentAttachments[request.id]}
-                          // Alasan bila jalur agen menghalangi pengiriman email.
                           agentBlockedReason={blockedByAgent}
-                          // Dipanggil saat email masuk antrean.
                           onQueued={(id) =>
                             // Perbarui state agar kartu langsung menampilkan "menunggu" tanpa memuat ulang. `...d` menyalin isi lama, lalu satu kunci diganti.
                             setEmailData((d) => ({ ...d, jobs: { ...d.jobs, [id]: { status: 'pending', error_message: null } } }))
@@ -1138,10 +1138,10 @@ function ApprovalsPage() {
                   {/* Tombol Periksa hanya pada tahap "review". */}
                   {placement.stage === 'review' && (
                     // Tombol Periksa: onClick memanggil handleReview(request).
+                    // onClick: Klik membuka jendela tinjau untuk persetujuan ini.
+                    // className: Kelas tampilan.
                     <button
-                      // Klik membuka jendela tinjau untuk persetujuan ini.
                       onClick={() => handleReview(request)}
-                      // Kelas tampilan.
                       className="min-h-11 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition inline-flex items-center gap-1.5 shrink-0 group-hover:shadow-md hover:-translate-y-0.5"
                     >
                       {/* Teks tombol. */}
@@ -1159,25 +1159,25 @@ function ApprovalsPage() {
       {/* Modal Periksa hanya bila ada persetujuan yang dipilih. */}
       {selectedRequest && (
         // ApprovalReviewModal: `open` memakai modalOpen; onClose menutup modal; onApproved, onRejected, onAnswersChanged memanggil fungsi di atas.
+        // request: Persetujuan yang sedang ditinjau.
+        // jobUrl: Tautan lowongannya.
+        // open: Jendela terbuka atau tidak.
+        // onClose: Dipanggil saat jendela ditutup:
+        // onApproved: Dipanggil sesudah pengguna menekan Setujui di dalam jendela. Inilah gerbang persetujuan manusia.
+        // onRejected: Dipanggil sesudah pengguna menolak.
+        // onAnswersChanged: Dipanggil saat jawaban formulir diubah.
         <ApprovalReviewModal
-          // Persetujuan yang sedang ditinjau.
           request={selectedRequest as any}
-          // Tautan lowongannya.
           jobUrl={emailData.jobUrls[selectedRequest.id]}
-          // Jendela terbuka atau tidak.
           open={modalOpen}
-          // Dipanggil saat jendela ditutup:
           onClose={() => {
             // tutup jendela,
             setModalOpen(false);
             // dan lupakan pilihan.
             setSelectedRequest(null);
           }}
-          // Dipanggil sesudah pengguna menekan Setujui di dalam jendela. Inilah gerbang persetujuan manusia.
           onApproved={handleApproved}
-          // Dipanggil sesudah pengguna menolak.
           onRejected={handleRejected}
-          // Dipanggil saat jawaban formulir diubah.
           onAnswersChanged={handleAnswersChanged}
         />
       )}

@@ -419,8 +419,8 @@ function PaymentPage() {
               <div key={label} className="flex items-center gap-2">
                 {/* Bulatan nomor: hijau bila selesai, biru bila aktif, abu-abu selainnya. */}
                 {/* Bulatan nomor langkah. */}
+                {/* className: Kelas bulatan disusun menurut status. */}
                 <div
-                  // Kelas bulatan disusun menurut status.
                   className={`h-6 w-6 rounded-full grid place-items-center text-xs font-bold ${
                     // Langkah yang sudah selesai:
                     done
@@ -454,10 +454,10 @@ function PaymentPage() {
         {/* Kolom kiri: pilih metode atau petunjuk bayar. */}
         <section>
           {/* Tombol kembali: bila di langkah petunjuk kembali ke pilihan metode, selain itu ke /subscription. */}
+          {/* onClick: Perilaku tombol kembali bergantung langkah: dari instruksi balik ke pilihan metode; dari pilihan balik ke halaman paket. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Perilaku tombol kembali bergantung langkah: dari instruksi balik ke pilihan metode; dari pilihan balik ke halaman paket.
             onClick={() => (step === "instruct" ? setStep("choose") : navigate({ to: "/subscription" }))}
-            // Kelas tampilan.
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4"
           >
             {/* Ikon panah. */}
@@ -491,12 +491,12 @@ function PaymentPage() {
                   // Kembalikan satu kartu metode.
                   return (
                     // Kartu metode: klik memilihnya; kartu terpilih diberi cincin biru.
+                    // key unik per metode.
+                    // onClick: Klik menyimpan id metode ke state selected; React menggambar ulang sehingga kartu itu bercincin biru. Setara radio button pada form Laravel, tetapi nilainya hidup di state.
+                    // className: Kelas tampilan kartu.
                     <button
-                      // key unik per metode.
                       key={m.id}
-                      // Klik menyimpan id metode ke state selected; React menggambar ulang sehingga kartu itu bercincin biru. Setara radio button pada form Laravel, tetapi nilainya hidup di state.
                       onClick={() => setSelected(m.id)}
-                      // Kelas tampilan kartu.
                       className={`group text-left glass rounded-2xl p-4 transition relative ${
                         // Kartu terpilih diberi cincin biru, lainnya hanya berubah saat disorot.
                         active ? "ring-2 ring-[#0A5BE0] bg-white" : "hover:bg-white"
@@ -545,12 +545,12 @@ function PaymentPage() {
               </div>
 
               {/* Tombol lanjut: pindah ke langkah petunjuk; nonaktif bila belum ada metode terpilih. */}
+              {/* onClick: Klik pindah ke langkah instruksi. */}
+              {/* disabled: Tombol mati sampai ada metode dipilih; `!selected` benar bila masih null. */}
+              {/* className: Kelas tampilan. */}
               <button
-                // Klik pindah ke langkah instruksi.
                 onClick={() => setStep("instruct")}
-                // Tombol mati sampai ada metode dipilih; `!selected` benar bila masih null.
                 disabled={!selected}
-                // Kelas tampilan.
                 className="mt-6 w-full h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
               >
                 {/* Teks tombol. */}
@@ -563,18 +563,18 @@ function PaymentPage() {
           {step === "instruct" && currentMethod && (
             // Komponen petunjuk (di bawah): menerima metode, jumlah, nama paket, penanda proses, dan dua fungsi aksi.
             // Komponen anak (didefinisikan di bawah) yang menampilkan instruksi bayar. Nilai dikirim lewat props, mirip parameter @include di Blade.
+            // method: Data metode terpilih.
+            // amount: Nominal dalam angka.
+            // tierName: Nama paket untuk ditampilkan (diisi label harga).
+            // processing: Apakah sedang diproses.
+            // onConfirm: Fungsi yang dipanggil anak saat tombol bayar ditekan.
+            // onCancel: Fungsi batal: kembali ke langkah pilih.
             <PaymentInstructions
-              // Data metode terpilih.
               method={currentMethod}
-              // Nominal dalam angka.
               amount={price.amount}
-              // Nama paket untuk ditampilkan (diisi label harga).
               tierName={price.label}
-              // Apakah sedang diproses.
               processing={processing}
-              // Fungsi yang dipanggil anak saat tombol bayar ditekan.
               onConfirm={onConfirm}
-              // Fungsi batal: kembali ke langkah pilih.
               onCancel={() => setStep("choose")}
             />
           )}
@@ -814,10 +814,10 @@ function PaymentInstructions({
                 <p className="font-mono text-sm truncate">applify://pay?method={method.id}</p>
               </div>
               {/* Tombol salin tautan: memanggil `copy(deeplink)`. */}
+              {/* onClick: Menyalin tautan lengkap ke clipboard. */}
+              {/* className: Kelas tampilan. */}
               <button
-                // Menyalin tautan lengkap ke clipboard.
                 onClick={() => copy(deeplink)}
-                // Kelas tampilan.
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-xs font-semibold hover:bg-black/[3%] transition"
               >
                 {/* Ikon centang setelah tersalin, ikon salin sebelumnya. */}
@@ -858,24 +858,24 @@ function PaymentInstructions({
       {/* Baris dua tombol aksi. */}
       <div className="mt-6 grid sm:grid-cols-[1fr_auto] gap-3">
         {/* Tombol "Ganti Metode". */}
+        {/* onClick: Klik membatalkan, memanggil fungsi dari induk. */}
+        {/* disabled: Tidak bisa dibatalkan selagi memproses. */}
+        {/* className: Kelas tampilan. */}
         <button
-          // Klik membatalkan, memanggil fungsi dari induk.
           onClick={onCancel}
-          // Tidak bisa dibatalkan selagi memproses.
           disabled={processing}
-          // Kelas tampilan.
           className="h-12 px-5 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition disabled:opacity-60"
         >
           {/* Teks tombol. */}
           Ganti Metode
         </button>
         {/* Tombol "Konfirmasi & Bayar": memanggil `onConfirm`; dinonaktifkan selama proses. */}
+        {/* onClick: Klik memanggil onConfirm milik induk (simulasi bayar). */}
+        {/* disabled: Mati selagi memproses, mencegah klik ganda. */}
+        {/* className: Kelas tampilan. */}
         <button
-          // Klik memanggil onConfirm milik induk (simulasi bayar).
           onClick={onConfirm}
-          // Mati selagi memproses, mencegah klik ganda.
           disabled={processing}
-          // Kelas tampilan.
           className="h-12 px-6 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 min-w-[200px]"
         >
           {/* Saat proses tampilkan pemutar dan "Memproses", selain itu "Konfirmasi & Bayar" dengan jumlah. */}

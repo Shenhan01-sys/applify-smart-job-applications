@@ -645,22 +645,22 @@ function GreenCareerPage() {
                     // Kembalikan kartu lowongan.
                     return (
                       // Satu kartu per lowongan.
+                      // key unik.
+                      // job: Data lowongan.
+                      // view: Tampilan kecocokan yang sudah dihitung.
+                      // onStart: Tombol mulai asesmen.
+                      // savedResult: Hasil asesmen yang pernah disimpan, bila ada.
+                      // onViewResult: Tombol lihat hasil lama, hanya bila ada.
+                      // busy: Ada proses berjalan: tombol lain dimatikan.
+                      // loadingThis: Spinner hanya pada kartu ini.
                       <JobCard
-                        // key unik.
                         key={j.id}
-                        // Data lowongan.
                         job={j}
-                        // Tampilan kecocokan yang sudah dihitung.
                         view={matchViews.get(j.id)!}
-                        // Tombol mulai asesmen.
                         onStart={() => startAssessment(j)}
-                        // Hasil asesmen yang pernah disimpan, bila ada.
                         savedResult={savedResult}
-                        // Tombol lihat hasil lama, hanya bila ada.
                         onViewResult={savedResult ? () => { setJob(j); setResult(savedResult); setView("result"); } : undefined}
-                        // Ada proses berjalan: tombol lain dimatikan.
                         busy={busy}
-                        // Spinner hanya pada kartu ini.
                         loadingThis={busyJobId === j.id}
                       />
                     );
@@ -807,12 +807,12 @@ function JobCard({
         {/* Baris dua tautan. */}
         <div className="flex flex-wrap gap-2">
           {/* Tautan ke /jobs dengan pencarian judul lowongan ini (`?cari=<judul>`). */}
+          {/* to: Menuju halaman Lowongan. */}
+          {/* search: Isi kotak cari dengan judul lowongan ini. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Menuju halaman Lowongan.
             to="/jobs"
-            // Isi kotak cari dengan judul lowongan ini.
             search={{ cari: job.title }}
-            // Kelas tampilan.
             className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-800 hover:border-[#0A5BE0] transition"
           >
             {/* Ikon dan teks. */}
@@ -821,14 +821,14 @@ function JobCard({
           {/* Tautan situs asal hanya bila alamatnya http atau https (`safeJobUrl` menolak `javascript:` dan sejenisnya). */}
           {safeJobUrl(job.external_url) && (
             // Tautan ke situs asli lowongan; `target="_blank"` membuka tab baru dan `rel="noopener noreferrer"` mencegah tab baru mengakses halaman ini.
+            // href: Alamat asli; safeJobUrl hanya meloloskan alamat web yang aman.
+            // target: Buka di tab baru.
+            // rel: Tab baru tidak bisa mengendalikan halaman ini.
+            // className: Kelas tampilan.
             <a
-              // Alamat asli; safeJobUrl hanya meloloskan alamat web yang aman.
               href={safeJobUrl(job.external_url) ?? undefined}
-              // Buka di tab baru.
               target="_blank"
-              // Tab baru tidak bisa mengendalikan halaman ini.
               rel="noopener noreferrer"
-              // Kelas tampilan.
               className="min-h-11 inline-flex items-center justify-center gap-1 rounded-lg border-2 border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 hover:border-neutral-400 transition"
             >
               {/* Teks tautan. */}
@@ -1074,17 +1074,17 @@ function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, 
               Lanjut jawab
             </button>
             {/* Tombol "Ya, keluar". */}
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Klik konfirmasi: */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Klik konfirmasi:
               onClick={() => {
                 // tutup dialog,
                 setConfirmLeaveOpen(false);
                 // lalu kembali ke daftar.
                 onBack();
               }}
-              // Kelas tampilan.
               className="min-h-11 rounded-xl bg-neutral-900 px-5 text-sm font-semibold text-white"
             >
               {/* Teks tombol. */}

@@ -220,26 +220,26 @@ function ForgotPasswordPage() {
                   {/* Ikon amplop di kiri kolom. */}
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   {/* Kolom email terkontrol: nilai dari state `email`, tiap ketikan memperbarui state; `required` dan `type="email"` membuat peramban memeriksa bentuk email sebelum formulir terkirim. */}
+                  {/* id dipasangkan dengan label. */}
+                  {/* name: Nama field. */}
+                  {/* type: Browser memeriksa bentuk alamat email. */}
+                  {/* autoComplete: Boleh diisi otomatis. */}
+                  {/* inputMode: Papan ketik email di ponsel. */}
+                  {/* value: Isi kotak mengikuti state email. */}
+                  {/* onChange: Tiap ketikan disimpan ke state. Setara $request->input('email'), tetapi nilainya sudah ada sebelum form dikirim. Kalau baris ini dihapus, kotak tidak bisa diketik. */}
+                  {/* placeholder: Teks contoh. */}
+                  {/* required: Wajib diisi. */}
+                  {/* className: Kelas tampilan. */}
                   <input
-                    // id dipasangkan dengan label.
                     id="forgot-email"
-                    // Nama field.
                     name="email"
-                    // Browser memeriksa bentuk alamat email.
                     type="email"
-                    // Boleh diisi otomatis.
                     autoComplete="email"
-                    // Papan ketik email di ponsel.
                     inputMode="email"
-                    // Isi kotak mengikuti state email.
                     value={email}
-                    // Tiap ketikan disimpan ke state. Setara $request->input('email'), tetapi nilainya sudah ada sebelum form dikirim. Kalau baris ini dihapus, kotak tidak bisa diketik.
                     onChange={(e) => setEmail(e.target.value)}
-                    // Teks contoh.
                     placeholder="nama@email.com"
-                    // Wajib diisi.
                     required
-                    // Kelas tampilan.
                     className="w-full h-12 pl-10 pr-4 rounded-xl border-2 border-border bg-background text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                   />
                 </div>
@@ -255,12 +255,12 @@ function ForgotPasswordPage() {
               )}
 
               {/* Tombol kirim (`type="submit"` memicu `onSubmit` di <form>); dinonaktifkan selama `loading`. */}
+              {/* type submit memicu onSubmit pada form. */}
+              {/* disabled: Mati selagi mengirim agar tidak terkirim dua kali. */}
+              {/* className: Kelas tampilan. */}
               <button
-                // type submit memicu onSubmit pada form.
                 type="submit"
-                // Mati selagi mengirim agar tidak terkirim dua kali.
                 disabled={loading}
-                // Kelas tampilan.
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {/* Pemutar kecil hanya saat `loading` benar. */}

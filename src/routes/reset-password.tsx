@@ -316,20 +316,20 @@ function ResetPasswordPage() {
                   {/* Ikon gembok di kiri kolom. */}
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   {/* Kolom sandi baru: `type` bergantian "text"/"password"; `autoComplete="new-password"` memberi tahu pengelola sandi peramban bahwa ini sandi baru. */}
+                  {/* value dan onChange: kotak sandi baru dikendalikan state password. Kalau onChange dihapus, kotak tidak bisa diketik. */}
                   <input id="new-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" required aria-describedby="new-password-hint"
-                    // value dan onChange: kotak sandi baru dikendalikan state password. Kalau onChange dihapus, kotak tidak bisa diketik.
                     value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimal 8 karakter" className={`${inputClass} pr-12`} />
                   {/* Tombol mata: membalik `showPassword`. */}
+                  {/* type: Bukan tombol kirim. */}
+                  {/* onClick: Membalik tampil atau sembunyi; (v) => !v memakai nilai sebelumnya. */}
+                  {/* aria-label: Nama tombol untuk pembaca layar. */}
+                  {/* aria-pressed: Status tombol. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Bukan tombol kirim.
                     type="button"
-                    // Membalik tampil atau sembunyi; (v) => !v memakai nilai sebelumnya.
                     onClick={() => setShowPassword((v) => !v)}
-                    // Nama tombol untuk pembaca layar.
                     aria-label={showPassword ? "Sembunyikan kata sandi baru" : "Tampilkan kata sandi baru"}
-                    // Status tombol.
                     aria-pressed={showPassword}
-                    // Kelas tampilan.
                     className="absolute right-0 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted-foreground hover:text-foreground"
                   >
                     {/* Ikon mata tercoret saat sandi tampil, ikon mata biasa saat tersamar. */}
@@ -348,20 +348,20 @@ function ResetPasswordPage() {
                   {/* Ikon gembok. */}
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   {/* Kolom ulangi sandi (komponen terkontrol). */}
+                  {/* value: Kotak ulangan sandi, dikendalikan state confirm. Padanan aturan 'confirmed' di validasi Laravel. */}
                   <input id="confirm-password" name="confirm" type={showConfirm ? "text" : "password"} autoComplete="new-password" required
-                    // Kotak ulangan sandi, dikendalikan state confirm. Padanan aturan 'confirmed' di validasi Laravel.
                     value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Ketik sekali lagi" className={`${inputClass} pr-12`} />
                   {/* Tombol mata kolom ulangi sandi: membalik `showConfirm`. */}
+                  {/* type: Bukan tombol kirim. */}
+                  {/* onClick: Tampil atau sembunyikan ulangan sandi. */}
+                  {/* aria-label: Nama tombol. */}
+                  {/* aria-pressed: Status tombol. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Bukan tombol kirim.
                     type="button"
-                    // Tampil atau sembunyikan ulangan sandi.
                     onClick={() => setShowConfirm((v) => !v)}
-                    // Nama tombol.
                     aria-label={showConfirm ? "Sembunyikan ulangan kata sandi" : "Tampilkan ulangan kata sandi"}
-                    // Status tombol.
                     aria-pressed={showConfirm}
-                    // Kelas tampilan.
                     className="absolute right-0 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted-foreground hover:text-foreground"
                   >
                     {/* Ikon mata sesuai keadaan. */}
@@ -375,8 +375,8 @@ function ResetPasswordPage() {
                 <div role="alert" className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-sm text-destructive">{error}</div>
               )}
               {/* Tombol kirim: dinonaktifkan selama `loading`. */}
+              {/* className: Kelas tampilan tombol; type submit di baris atas memicu onSubmit, dan disabled mencegah klik ganda. */}
               <button type="submit" disabled={loading}
-                // Kelas tampilan tombol; type submit di baris atas memicu onSubmit, dan disabled mencegah klik ganda.
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2">
                 {/* Pemutar kecil hanya saat `loading` benar. */}
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -396,10 +396,10 @@ function ResetPasswordPage() {
                 Kata sandi sudah diganti. Kamu akan dibawa ke dashboard.
               </p>
               {/* Tautan pintas ke /dashboard bila pengguna tidak mau menunggu pewaktu. */}
+              {/* to: Menuju dashboard tanpa menunggu pewaktu. */}
+              {/* className: Kelas tampilan. */}
               <Link
-                // Menuju dashboard tanpa menunggu pewaktu.
                 to="/dashboard"
-                // Kelas tampilan.
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition"
               >
                 {/* Teks tautan. */}

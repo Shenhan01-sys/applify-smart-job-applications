@@ -185,14 +185,14 @@ function BantuanPage() {
                   // Baris tombol unduh dan keterangan versi.
                   <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                     {/* Tautan unduhan: `href` menunjuk berkas zip statis dan atribut `download` membuat peramban menyimpan berkas, bukan membukanya. */}
+                    {/* href: Alamat berkas zip. */}
+                    {/* download: Atribut download membuat browser mengunduh, bukan membuka. */}
+                    {/* data-testid: Penanda untuk tes. */}
+                    {/* className: Kelas tampilan. */}
                     <a
-                      // Alamat berkas zip.
                       href={EXTENSION_DOWNLOAD_HREF}
-                      // Atribut download membuat browser mengunduh, bukan membuka.
                       download={EXTENSION_DOWNLOAD_FILENAME}
-                      // Penanda untuk tes.
                       data-testid="help-extension-download"
-                      // Kelas tampilan.
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
                     >
                       {/* Ikon dan teks unduh. */}

@@ -1098,14 +1098,14 @@ function JobsPage() {
             {/* Tombol "Tampilkan semua lowongan", hanya saat ada hasil pencarian. */}
             {scanResult && (
               // Tombol biasa (type button); onClick mengosongkan scanResult sehingga daftar biasa dimuat lagi; data-testid hanya untuk tes otomatis.
+              // type: Bukan tombol kirim.
+              // data-testid: Penanda untuk tes otomatis.
+              // onClick: Klik membuang hasil pindai sehingga semua lowongan tampil lagi.
+              // className: Kelas tampilan.
               <button
-                // Bukan tombol kirim.
                 type="button"
-                // Penanda untuk tes otomatis.
                 data-testid="show-all-jobs"
-                // Klik membuang hasil pindai sehingga semua lowongan tampil lagi.
                 onClick={() => setScanResult(null)}
-                // Kelas tampilan.
                 className="mt-2 min-h-11 text-sm font-semibold text-[#0A5BE0] underline underline-offset-2 hover:text-[#16150F]"
               >
                 Tampilkan semua lowongan
@@ -1143,18 +1143,18 @@ function JobsPage() {
         {/* Dua tombol: pemindai dan impor off-portal. */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Tombol buka-tutup panel pemindai: onClick membalik showScanner; disabled selama scanning; aria-expanded dan aria-controls untuk pembaca layar. */}
+          {/* type: Bukan tombol kirim. */}
+          {/* onClick: Klik membuka atau menutup panel pemindai. */}
+          {/* disabled: Panel tidak bisa ditutup selama pencarian berjalan: tombol Batalkan ada di dalam panel. */}
+          {/* aria-expanded: Memberi tahu pembaca layar apakah panel terbuka. */}
+          {/* aria-controls: id panel yang dikendalikan. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Klik membuka atau menutup panel pemindai.
             onClick={() => setShowScanner(!showScanner)}
-            // Panel tidak bisa ditutup selama pencarian berjalan: tombol Batalkan ada di dalam panel.
             disabled={scanning}
-            // Memberi tahu pembaca layar apakah panel terbuka.
             aria-expanded={showScanner}
-            // id panel yang dikendalikan.
             aria-controls="panel-pemindai"
-            // Kelas tampilan.
             className="w-full min-h-12 rounded-xl border-2 border-[#0A5BE0] bg-[#0A5BE0]/5 text-[#0A5BE0] font-semibold text-sm hover:bg-[#0A5BE0]/10 transition flex items-center justify-center gap-2 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {/* Ikon otak. */}
@@ -1163,14 +1163,14 @@ function JobsPage() {
             {showScanner ? "Tutup pencarian lowongan" : SCANNER_BUTTON_LABEL}
           </button>
           {/* Tombol impor poster atau tautan off-portal: onClick membuka modal. */}
+          {/* type: Bukan tombol kirim. */}
+          {/* data-testid: Penanda tes. */}
+          {/* onClick: Klik membuka jendela impor lowongan dari luar portal. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Penanda tes.
             data-testid="open-offportal-modal"
-            // Klik membuka jendela impor lowongan dari luar portal.
             onClick={() => setShowOffPortalModal(true)}
-            // Kelas tampilan.
             className="w-full min-h-12 rounded-xl border-2 border-[#16150F] bg-white text-[#16150F] font-semibold text-sm hover:bg-[#16150F]/5 transition flex items-center justify-center gap-2 px-4"
           >
             {/* Ikon penanda. */}
@@ -1220,18 +1220,18 @@ function JobsPage() {
             {/* Ikon kaca pembesar di dalam kotak. */}
             <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             {/* Kotak cari terkontrol: value dari searchQuery, onChange memperbarui state di setiap ketikan (memicu EFEK 2). */}
+            {/* id untuk label. */}
+            {/* type: Kotak jenis cari. */}
+            {/* placeholder: Teks contoh. */}
+            {/* value: Isi mengikuti state searchQuery. */}
+            {/* onChange: Tiap ketikan disimpan ke state; useEffect di atas lalu mengambil data. Setara form GET ?q= tanpa tombol kirim. Kalau diubah: tanpa onChange kotak tidak bisa diketik. */}
+            {/* className: Kelas tampilan. */}
             <input
-              // id untuk label.
               id="cari-lowongan"
-              // Kotak jenis cari.
               type="search"
-              // Teks contoh.
               placeholder="Cari posisi, perusahaan, atau lokasi..."
-              // Isi mengikuti state searchQuery.
               value={searchQuery}
-              // Tiap ketikan disimpan ke state; useEffect di atas lalu mengambil data. Setara form GET ?q= tanpa tombol kirim. Kalau diubah: tanpa onChange kotak tidak bisa diketik.
               onChange={(e) => setSearchQuery(e.target.value)}
-              // Kelas tampilan.
               className="w-full rounded-xl border-2 border-[#999999] pl-11 pr-4 h-12 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:border-[#0A5BE0] bg-white"
             />
           </div>
@@ -1241,16 +1241,16 @@ function JobsPage() {
           {/* .map menggambar satu tombol per entri FILTERS. */}
           {FILTERS.map((filter) => (
             // Tombol penyaring: onClick mengganti activeFilter; aria-pressed menandai yang aktif; kelas warna menurut aktif atau tidak.
+            // key unik per tombol filter.
+            // type: Bukan tombol kirim.
+            // onClick: Klik mengganti filter aktif.
+            // aria-pressed: Menandai filter yang aktif.
+            // className: Awal kelas tampilan.
             <button
-              // key unik per tombol filter.
               key={filter.key}
-              // Bukan tombol kirim.
               type="button"
-              // Klik mengganti filter aktif.
               onClick={() => setActiveFilter(filter.key)}
-              // Menandai filter yang aktif.
               aria-pressed={activeFilter === filter.key}
-              // Awal kelas tampilan.
               className={`min-h-11 text-sm px-4 py-2 rounded-full border-2 transition ${
                 // Bila aktif:
                 activeFilter === filter.key
@@ -1273,14 +1273,14 @@ function JobsPage() {
               Situs
             </label>
             {/* Dropdown Situs terkontrol: value dari sourceFilter, onChange memperbarui state. */}
+            {/* value: Nilai terpilih dari state. */}
+            {/* onChange: Memilih situs menyimpan ke state, daftar langsung tersaring. */}
+            {/* className: Awal kelas tampilan. */}
             <select
               id="filter-source"
               data-testid="filter-source"
-              // Nilai terpilih dari state.
               value={sourceFilter}
-              // Memilih situs menyimpan ke state, daftar langsung tersaring.
               onChange={(e) => setSourceFilter(e.target.value)}
-              // Awal kelas tampilan.
               className={`min-h-11 max-w-[14rem] rounded-full border-2 bg-white px-4 py-2 text-base md:text-sm transition focus:outline-none focus:border-[#0A5BE0] ${
                 // Disorot biru bila saringan situs aktif.
                 sourceFilter === SOURCE_FILTER_ALL ? "border-[#999999] text-foreground" : "border-[#0A5BE0] text-[#0A5BE0] font-semibold"
@@ -1300,14 +1300,14 @@ function JobsPage() {
             </select>
           </div>
           {/* Tombol "Sembunyikan indikasi berisiko": onClick membalik hideRiskyJobs; aria-pressed menandai aktif. */}
+          {/* type: Bukan tombol kirim. */}
+          {/* onClick: Klik membalik pilihan; (prev) => !prev memakai nilai sebelumnya. */}
+          {/* aria-pressed: Menandai aktif atau tidak. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Klik membalik pilihan; (prev) => !prev memakai nilai sebelumnya.
             onClick={() => setHideRiskyJobs((prev) => !prev)}
-            // Menandai aktif atau tidak.
             aria-pressed={hideRiskyJobs}
-            // Kelas tampilan.
             className={`min-h-11 text-sm px-4 py-2 rounded-full border-2 transition ${
               // Bila aktif:
               hideRiskyJobs
@@ -1325,12 +1325,12 @@ function JobsPage() {
         {/* Panduan kontekstual: hanya tampil bila daftar menampilkan lowongan portal yang butuh ekstensi dan belum ditutup pengguna. */}
         {!loading && !hideStaleList && hasPortalJobs && !extensionBannerDismissed && (
           // Kotak banner panduan ekstensi.
+          // role: Catatan untuk pembaca layar.
+          // data-testid: Penanda tes.
+          // className: Kelas tampilan.
           <div
-            // Catatan untuk pembaca layar.
             role="note"
-            // Penanda tes.
             data-testid="jobs-extension-banner"
-            // Kelas tampilan.
             className="mt-3 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-4 py-3 text-xs text-[#16150F]"
           >
             {/* Kolom teks banner. */}
@@ -1350,22 +1350,22 @@ function JobsPage() {
               {/* Baris tautan. */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
                 {/* Tautan ke /settings bagian ekstensi. */}
+                {/* to: Menuju halaman Pengaturan. */}
+                {/* hash: Langsung gulir ke bagian ekstensi. */}
+                {/* className: Kelas tampilan. */}
                 <Link
-                  // Menuju halaman Pengaturan.
                   to="/settings"
-                  // Langsung gulir ke bagian ekstensi.
                   hash="ekstensi"
-                  // Kelas tampilan.
                   className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline underline-offset-2"
                 >
                   {/* Teks tautan. */}
                   Pasang dan hubungkan ekstensi
                 </Link>
                 {/* Tautan panduan ekstensi (halaman bantuan). */}
+                {/* href: Alamat panduan. */}
+                {/* className: Kelas tampilan. */}
                 <a
-                  // Alamat panduan.
                   href={EXTENSION_GUIDE_HREF}
-                  // Kelas tampilan.
                   className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline underline-offset-2"
                 >
                   {/* Teks tautan. */}
@@ -1374,19 +1374,19 @@ function JobsPage() {
               </div>
             </div>
             {/* Tombol Tutup: onClick menyimpan penutupan banner dan menyembunyikannya sekarang. */}
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Klik menutup banner: */}
+            {/* aria-label: Nama tombol untuk pembaca layar. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Klik menutup banner:
               onClick={() => {
                 // ingat di penyimpanan browser,
                 dismissExtensionBanner();
                 // dan sembunyikan sekarang.
                 setExtensionBannerDismissed(true);
               }}
-              // Nama tombol untuk pembaca layar.
               aria-label="Tutup panduan ekstensi"
-              // Kelas tampilan.
               className="min-h-11 shrink-0 rounded-lg border border-[#0A5BE0]/30 bg-white px-3 text-xs font-semibold text-[#0A5BE0] transition hover:bg-[#0A5BE0]/10"
             >
               {/* Teks tombol. */}
@@ -1421,12 +1421,12 @@ function JobsPage() {
         </div>
       ) : listView === "error" ? (
         // ErrorState: pesan galat; onRetry menyalakan loading lalu fetchJobs lagi.
+        // title: Judul kotak galat.
+        // message: Pesan galat dari state.
+        // onRetry: Tombol Coba lagi mengambil ulang data.
         <ErrorState
-          // Judul kotak galat.
           title="Lowongan belum bisa dimuat"
-          // Pesan galat dari state.
           message={loadError}
-          // Tombol Coba lagi mengambil ulang data.
           onRetry={() => { setLoading(true); fetchJobs(searchQuery); }}
         />
       ) : listView === "list" ? (
@@ -1465,26 +1465,26 @@ function JobsPage() {
             // Item daftar; key = id lowongan; style animasi muncul bertahap (jeda i * 0.05 detik).
             <li key={job.id} style={{ animation: `fadeInUp 0.35s ease-out ${i * 0.05}s both` }}>
               {/* JobCard: props menurunkan lowongan, skor, status tersimpan, dan callback (simpan, lamar, detail diperbarui). */}
+              {/* job: Data lowongan untuk satu kartu. */}
+              {/* match: Skor kecocokan. */}
+              {/* matchUnavailable: Alasan bila skor tidak bisa dihitung. */}
+              {/* isSaved: Apakah sudah disimpan. */}
+              {/* onToggleSave: Aksi tombol simpan. */}
+              {/* onApply: Aksi tombol lamar. */}
+              {/* onJobUpdated: Dipanggil bila rincian lowongan diperbarui. */}
+              {/* applied: Status lamaran yang sudah ada. */}
+              {/* outsideIndonesia: Penanda lowongan di luar Indonesia. */}
+              {/* detailAttempts: Catatan percobaan memuat rincian, agar tidak diulang. */}
               <JobCard
-                // Data lowongan untuk satu kartu.
                 job={job}
-                // Skor kecocokan.
                 match={matchOf(job)}
-                // Alasan bila skor tidak bisa dihitung.
                 matchUnavailable={skillsError ? "Kecocokan belum bisa dihitung. Skill profilmu belum termuat." : undefined}
-                // Apakah sudah disimpan.
                 isSaved={savedJobs.has(job.id)}
-                // Aksi tombol simpan.
                 onToggleSave={() => toggleSaveJob(job)}
-                // Aksi tombol lamar.
                 onApply={() => handleApply(job)}
-                // Dipanggil bila rincian lowongan diperbarui.
                 onJobUpdated={handleJobUpdated}
-                // Status lamaran yang sudah ada.
                 applied={applied[job.id]}
-                // Penanda lowongan di luar Indonesia.
                 outsideIndonesia={Boolean(scanResult?.outsideUrls?.has(String(job.external_url ?? "")))}
-                // Catatan percobaan memuat rincian, agar tidak diulang.
                 detailAttempts={detailAttempts.current}
               />
             </li>
@@ -1525,12 +1525,12 @@ function JobsPage() {
           )}
           {/* Tombol pemindai bila tindakannya scanner dan panel belum terbuka. */}
           {emptyState.action === "scanner" && !showScanner && (
+            // type: Bukan tombol kirim.
+            // onClick: Klik membuka panel pemindai.
+            // className: Kelas tampilan.
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Klik membuka panel pemindai.
               onClick={() => setShowScanner(true)}
-              // Kelas tampilan.
               className="min-h-11 px-6 rounded-xl bg-[#0A5BE0] text-white font-semibold text-sm hover:opacity-90 transition"
             >
               {/* Label tombol. */}
@@ -1542,17 +1542,17 @@ function JobsPage() {
 
       {/* Modal Impor Lowongan Off-Portal (Poster, Caption, Link, QR) */}
       {/* OffPortalImportModal: open dan onOpenChange mengatur tampil; onSaved memuat ulang daftar; onApplySavedJob membuka modal lamar. */}
+      {/* open: Jendela terbuka atau tidak. */}
+      {/* onOpenChange: Dipanggil saat jendela dibuka atau ditutup. */}
+      {/* onSaved: Dipanggil sesudah lowongan tersimpan: */}
+      {/* onApplySavedJob: Aksi bila pengguna langsung ingin melamar. */}
       <OffPortalImportModal
-        // Jendela terbuka atau tidak.
         open={showOffPortalModal}
-        // Dipanggil saat jendela dibuka atau ditutup.
         onOpenChange={setShowOffPortalModal}
-        // Dipanggil sesudah lowongan tersimpan:
         onSaved={() => {
           // muat ulang daftar.
           if (!isMockMode()) void fetchJobs(searchQuery);
         }}
-        // Aksi bila pengguna langsung ingin melamar.
         onApplySavedJob={handleApply}
       />
 
@@ -1560,26 +1560,26 @@ function JobsPage() {
       {/* Modal Lamar dengan AI, hanya bila terbuka dan ada lowongan terpilih. */}
       {showApplyModal && selectedJob && (
         // AIApplyModal: props menurunkan data lowongan dan callback tutup, sukses, dan draf dibuat.
+        // jobId: id lowongan yang dilamar.
+        // jobTitle: Judul.
+        // company: Perusahaan.
+        // jobData: Data lengkap lowongan.
+        // match: Skor kecocokan.
+        // profileSkills: Skill profil untuk disorot.
+        // applied: Status lamaran yang sudah ada.
+        // onClose: Menutup jendela dan memperbarui tanda "sudah dilamar".
+        // onSuccess: Sesudah sukses: muat ulang lowongan dan kuota.
+        // onDraftCreated: Sesudah draf dibuat: perbarui kuota dan tanda lamaran.
         <AIApplyModal
-          // id lowongan yang dilamar.
           jobId={selectedJob.id}
-          // Judul.
           jobTitle={selectedJob.title}
-          // Perusahaan.
           company={selectedJob.company}
-          // Data lengkap lowongan.
           jobData={selectedJob}
-          // Skor kecocokan.
           match={matchOf(selectedJob)}
-          // Skill profil untuk disorot.
           profileSkills={profileSkills}
-          // Status lamaran yang sudah ada.
           applied={applied[selectedJob.id]}
-          // Menutup jendela dan memperbarui tanda "sudah dilamar".
           onClose={() => { setShowApplyModal(false); setSelectedJob(null); reloadApplied(); }}
-          // Sesudah sukses: muat ulang lowongan dan kuota.
           onSuccess={() => { fetchJobs(searchQuery); reloadQuota(); }}
-          // Sesudah draf dibuat: perbarui kuota dan tanda lamaran.
           onDraftCreated={() => { reloadQuota(); reloadApplied(); }}
         />
       )}

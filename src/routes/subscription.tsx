@@ -318,10 +318,10 @@ function SubscriptionPage() {
               Login sebagai <span className="font-semibold text-foreground">{user?.email ?? "demo@applify.id"}</span>
             </span>
             {/* Tautan kembali: ke /dashboard bila paket Free, selain itu ke /settings. */}
+            {/* to: Tujuan tombol Kembali: pengguna gratis ke dashboard, pengguna berbayar ke pengaturan. */}
+            {/* className: Kelas tampilan tautan. */}
             <Link
-              // Tujuan tombol Kembali: pengguna gratis ke dashboard, pengguna berbayar ke pengaturan.
               to={current.tier === "free" ? "/dashboard" : "/settings"}
-              // Kelas tampilan tautan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition"
             >
               {/* Ikon panah kiri. */}
@@ -389,10 +389,10 @@ function SubscriptionPage() {
             return (
               // Kartu paket; paket populer diperbesar sedikit, paket aktif diberi cincin hijau.
               // Satu kartu per elemen TIERS. map = foreach yang menghasilkan elemen baru.
+              // key unik per kartu, wajib pada daftar React.
+              // className: Kelas tampilan disusun dengan template string.
               <div
-                // key unik per kartu, wajib pada daftar React.
                 key={t.id}
-                // Kelas tampilan disusun dengan template string.
                 className={`relative glass rounded-3xl p-7 flex flex-col ${
                   // Kartu populer diperbesar dan diberi cincin biru.
                   t.popular ? "md:scale-[1.04] ring-2 ring-[#0A5BE0]" : ""
@@ -467,12 +467,12 @@ function SubscriptionPage() {
                 )}
 
                 {/* Tombol pilih paket: memanggil `onSelect`; dinonaktifkan selama paket ini diproses. */}
+                {/* onClick: Klik memanggil onSelect dengan id paket kartu ini. Ditulis sebagai arrow function agar tidak langsung jalan saat digambar. Kalau diubah: onClick={onSelect(t.id)} tanpa arrow akan menjalankannya setiap render. */}
+                {/* disabled: Tombol dimatikan hanya pada kartu yang sedang diproses. */}
+                {/* className: Awal kelas tampilan tombol. */}
                 <button
-                  // Klik memanggil onSelect dengan id paket kartu ini. Ditulis sebagai arrow function agar tidak langsung jalan saat digambar. Kalau diubah: onClick={onSelect(t.id)} tanpa arrow akan menjalankannya setiap render.
                   onClick={() => onSelect(t.id)}
-                  // Tombol dimatikan hanya pada kartu yang sedang diproses.
                   disabled={busyTier === t.id}
-                  // Awal kelas tampilan tombol.
                   className={`mt-7 inline-flex justify-center items-center h-11 rounded-xl text-sm font-semibold transition disabled:opacity-60 ${
                     // Pilihan gaya bertingkat: paket aktif dulu.
                     isCurrent
@@ -579,22 +579,22 @@ function SubscriptionPage() {
           {/* Kaki dialog berisi dua tombol. */}
           <DialogFooter className="gap-2 sm:gap-2">
             {/* Tombol "Tutup". */}
+            {/* type: Bukan tombol kirim form. */}
+            {/* onClick: Menutup dialog dengan mengubah state kampusOpen menjadi false. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan tombol kirim form.
               type="button"
-              // Menutup dialog dengan mengubah state kampusOpen menjadi false.
               onClick={() => setKampusOpen(false)}
-              // Kelas tampilan.
               className="min-h-11 rounded-xl border-2 border-[#999999] px-4 text-sm font-semibold hover:bg-black/[4%] transition"
             >
               {/* Teks tombol. */}
               Tutup
             </button>
             {/* Tautan ke formulir minat. */}
+            {/* to: Tautan menuju halaman daftar tunggu. */}
+            {/* className: Kelas tampilan tautan. */}
             <Link
-              // Tautan menuju halaman daftar tunggu.
               to="/waitinglist"
-              // Kelas tampilan tautan.
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-[#F4F1E8] hover:bg-black transition"
             >
               {/* Teks tautan. */}

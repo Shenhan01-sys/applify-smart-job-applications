@@ -1060,14 +1060,14 @@ function ProfilePage() {
             {/* Tombol Simpan sekarang, hanya bila ada perubahan isian. */}
             {hasUnsavedChanges && (
               // Tombol: onClick memanggil handleSave; mati selama menyimpan.
+              // type: Bukan tombol kirim.
+              // disabled: Mati selagi menyimpan.
+              // onClick: Klik menyimpan; `void` berarti hasil promise tidak ditunggu.
+              // className: Kelas tampilan.
               <button
-                // Bukan tombol kirim.
                 type="button"
-                // Mati selagi menyimpan.
                 disabled={saving}
-                // Klik menyimpan; `void` berarti hasil promise tidak ditunggu.
                 onClick={() => { void handleSave(); }}
-                // Kelas tampilan.
                 className="min-h-11 px-2 font-semibold text-[#0A5BE0] underline underline-offset-2 disabled:opacity-50"
               >
                 {/* Teks tombol. */}
@@ -1092,12 +1092,12 @@ function ProfilePage() {
               {/* Kalimat pembuka. */}
               <p className="mt-1 text-sm text-muted-foreground">{WELCOME_LEAD}</p>
             </div>
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Klik menutup sambutan. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Klik menutup sambutan.
               onClick={closeWelcome}
-              // Kelas tampilan.
               className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-[#0A5BE0] hover:bg-[#0A5BE0]/10"
             >
               {/* Teks tombol. */}
@@ -1131,12 +1131,12 @@ function ProfilePage() {
               {REMINDER_LEAD} {profileMissing.map((m) => m.replace(/\.$/, "")).join("; ")}.
             </p>
           </div>
+          {/* type: Bukan tombol kirim. */}
+          {/* onClick: Menutup pengingat. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Menutup pengingat.
             onClick={closeReminder}
-            // Kelas tampilan.
             className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-amber-900 hover:bg-amber-100"
           >
             {/* Teks tombol. */}
@@ -1148,14 +1148,14 @@ function ProfilePage() {
       {/* Kotak galat bila profil gagal dimuat. */}
       {loadError && (
         // ErrorState: onRetry menyalakan loading dan menaikkan reloadKey.
+        // className: Jarak bawah.
+        // title: Judul kotak galat.
+        // message: Pesan galat, plus peringatan data mungkin tidak lengkap.
+        // onRetry: Coba lagi: nyalakan penanda memuat dan naikkan reloadKey sehingga useEffect memuat ulang.
         <ErrorState
-          // Jarak bawah.
           className="mb-4"
-          // Judul kotak galat.
           title="Profil belum bisa dimuat"
-          // Pesan galat, plus peringatan data mungkin tidak lengkap.
           message={`${loadError} Data yang tampil di bawah belum tentu lengkap.`}
-          // Coba lagi: nyalakan penanda memuat dan naikkan reloadKey sehingga useEffect memuat ulang.
           onRetry={() => { setLoading(true); setReloadKey((k) => k + 1); }}
         />
       )}
@@ -1173,16 +1173,16 @@ function ProfilePage() {
       {/* Kartu impor profil dari PDF, hanya bila ada pengguna. */}
       {user && (
         // LinkedInImportCard: props memberi data yang sudah ada, alasan nonaktif, dan callback sesudah impor.
+        // userId: id pemilik data.
+        // existing: Data yang sudah ada, agar impor tidak membuat duplikat.
+        // disabledReason: Impor dimatikan bila profil belum termuat penuh.
+        // onImported: Dipanggil sesudah impor tersimpan.
         <LinkedInImportCard
           ref={importRef}
           secondary
-          // id pemilik data.
           userId={user.id}
-          // Data yang sudah ada, agar impor tidak membuat duplikat.
           existing={{ basic: formData, experiences: workExps, education: educations, certifications: certs, achievements, skills: userSkills }}
-          // Impor dimatikan bila profil belum termuat penuh.
           disabledReason={loadError ? "Profilmu belum termuat penuh, jadi data yang sudah ada belum bisa dicek. Muat ulang profil dulu." : undefined}
-          // Dipanggil sesudah impor tersimpan.
           onImported={handleImported}
         />
       )}
@@ -1218,16 +1218,17 @@ function ProfilePage() {
                     }`} />
                   )}
                   {/* Tombol langkah: onClick memanggil changeStep; aria-label menjelaskan status langkah. */}
+                  {/* type: Bukan tombol kirim. */}
+                  {/* onClick: Klik pindah ke langkah itu; arah animasi ditentukan maju atau mundur. */}
+                  {/* aria-current: Menandai langkah aktif. */}
+                  {/* aria-label: Nama tombol lengkap untuk pembaca layar. */}
+                  {/* className: Kelas tampilan. */}
+                  {/* style: Animasi denyut pada langkah aktif. */}
                   <button
-                    // Bukan tombol kirim.
                     type="button"
-                    // Klik pindah ke langkah itu; arah animasi ditentukan maju atau mundur.
                     onClick={() => changeStep(s.id, s.id > step ? 'next' : 'prev')}
-                    // Menandai langkah aktif.
                     aria-current={isActive ? "step" : undefined}
-                    // Nama tombol lengkap untuk pembaca layar.
                     aria-label={`Langkah ${s.id}: ${s.label}${s.optional ? ", opsional" : ""}${isCompleted ? ", selesai" : isActive ? ", sedang dibuka" : ""}`}
-                    // Kelas tampilan.
                     className={`relative z-10 min-h-11 min-w-11 rounded-full grid place-items-center text-sm font-bold transition-all duration-300 ${
                       // Bila aktif:
                       isActive 
@@ -1241,7 +1242,6 @@ function ProfilePage() {
                           : 'bg-black/[4%] text-muted-foreground border-2 border-black/[8%] hover:border-[#0A5BE0]/40'
                     // Akhir template string.
                     }`}
-                    // Animasi denyut pada langkah aktif.
                     style={isActive ? { animation: 'pulse-ring 2s infinite' } : {}}
                   >
                     {/* Ikon centang bila selesai, ikon langkah bila belum. */}
@@ -1304,12 +1304,12 @@ function ProfilePage() {
 
           {/* Step Content with Animation */}
           {/* Wadah isi langkah; key=animKey memutar ulang animasi tiap pindah langkah. */}
+          {/* key berganti membuat React memasang ulang isi, sehingga animasi diputar lagi. */}
+          {/* className: Tinggi minimum agar halaman tidak melompat. */}
+          {/* style: Gaya animasi. */}
           <div 
-            // key berganti membuat React memasang ulang isi, sehingga animasi diputar lagi.
             key={animKey}
-            // Tinggi minimum agar halaman tidak melompat.
             className="min-h-[300px]"
-            // Gaya animasi.
             style={{
               // Arah maju:
               animation: direction === 'next' 
@@ -1362,14 +1362,17 @@ function ProfilePage() {
             {/* Langkah 4: preferensi. */}
             {step === 4 && (
               // Step4Preferences: props memberi nilai, penyetel, galat, status pemuatan, dan tombol coba lagi.
+              // preferences: Nilai preferensi saat ini.
+              // setPreferences: Fungsi pengubahnya, supaya komponen anak bisa memperbarui state milik induk.
+              // errors: Galat per kolom.
+              // onSalaryError: Dipanggil anak saat format gaji salah atau sudah benar.
+              // state: Keadaan pemuatan preferensi.
+              // loadError: Pesan galat pemuatan.
+              // onRetry: Aksi coba lagi.
               <Step4Preferences
-                // Nilai preferensi saat ini.
                 preferences={preferences}
-                // Fungsi pengubahnya, supaya komponen anak bisa memperbarui state milik induk.
                 setPreferences={setPreferences}
-                // Galat per kolom.
                 errors={prefErrors}
-                // Dipanggil anak saat format gaji salah atau sudah benar.
                 onSalaryError={(key, message) => setPrefErrors((prev) => {
                   // Salin objek galat lama.
                   const next = { ...prev };
@@ -1380,11 +1383,8 @@ function ProfilePage() {
                   // Kembalikan objek baru supaya React menggambar ulang.
                   return next;
                 })}
-                // Keadaan pemuatan preferensi.
                 state={prefsState}
-                // Pesan galat pemuatan.
                 loadError={prefsError}
-                // Aksi coba lagi.
                 onRetry={loadPreferences}
               />
             )}
@@ -1395,6 +1395,7 @@ function ProfilePage() {
                 {/* Kotak langkah lanjut sesudah Simpan dan Selesai. */}
                 {finished && (
                   // FinishedNextSteps: menampilkan kekurangan profil dan tombol memperbaiki.
+                  // onFix: Tombol perbaiki kembali ke langkah 1.
                   <FinishedNextSteps
                     missing={profileGaps({
                       // nama
@@ -1409,7 +1410,6 @@ function ProfilePage() {
                       education: educations.length,
                     // yang dikirim hanya daftar kekurangan
                     }).missing}
-                    // Tombol perbaiki kembali ke langkah 1.
                     onFix={() => changeStep(1, 'prev')}
                   />
                 )}
@@ -1425,14 +1425,14 @@ function ProfilePage() {
           {/* Baris tombol navigasi. */}
           <div className="mt-2 flex justify-between items-center pt-4 border-t border-black/[6%]">
             {/* Tombol Kembali: onClick pindah ke langkah sebelumnya; mati di langkah 1. */}
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Klik mundur satu langkah. */}
+            {/* disabled: Mati di langkah pertama. */}
+            {/* className: Kelas tampilan. */}
             <button 
-              // Bukan tombol kirim.
               type="button"
-              // Klik mundur satu langkah.
               onClick={() => changeStep(step - 1, 'prev')} 
-              // Mati di langkah pertama.
               disabled={step === 1}
-              // Kelas tampilan.
               className="min-h-11 px-5 rounded-xl border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
             >
               {/* Ikon dan teks. */}
@@ -1444,16 +1444,16 @@ function ProfilePage() {
               {/* Tombol Simpan, hanya sebelum langkah terakhir. */}
               {step < steps.length && (
                 // Tombol Simpan: onClick memanggil handleSave; mati selama menyimpan.
+                // type: Bukan tombol kirim.
+                // onClick: Klik menyimpan tanpa pindah langkah.
+                // disabled: Mati selagi menyimpan agar tidak dobel.
+                // aria-describedby: Petunjuk untuk pembaca layar.
+                // className: Kelas tampilan.
                 <button 
-                  // Bukan tombol kirim.
                   type="button"
-                  // Klik menyimpan tanpa pindah langkah.
                   onClick={() => { void handleSave(); }} 
-                  // Mati selagi menyimpan agar tidak dobel.
                   disabled={saving} 
-                  // Petunjuk untuk pembaca layar.
                   aria-describedby="profile-save-hint"
-                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#0A5BE0]/10 transition disabled:opacity-60"
                 >
                   {/* Spinner saat menyimpan, ikon disket saat siap. */}
@@ -1466,10 +1466,10 @@ function ProfilePage() {
               {/* Tombol Lanjut bila belum langkah terakhir, selain itu Simpan dan Selesai. */}
               {step < steps.length ? (
                 // Tombol Lanjut: onClick pindah ke langkah berikutnya.
+                // onClick: Klik maju satu langkah.
+                // className: Kelas tampilan.
                 <button 
-                  // Klik maju satu langkah.
                   onClick={() => changeStep(step + 1, 'next')} 
-                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#0A5BE0]/90 transition shadow-lg shadow-[#0A5BE0]/20 hover:shadow-[#0A5BE0]/30 hover:-translate-y-0.5 active:translate-y-0"
                 >
                   {/* Teks dan ikon. */}
@@ -1478,14 +1478,14 @@ function ProfilePage() {
               // Di langkah terakhir:
               ) : (
                 // Tombol Simpan dan Selesai: onClick memanggil handleFinish.
+                // type: Bukan tombol kirim.
+                // onClick: Klik menyimpan semuanya lalu menyelesaikan.
+                // disabled: Mati selagi menyimpan.
+                // className: Kelas tampilan.
                 <button 
-                  // Bukan tombol kirim.
                   type="button"
-                  // Klik menyimpan semuanya lalu menyelesaikan.
                   onClick={handleFinish} 
-                  // Mati selagi menyimpan.
                   disabled={saving}
-                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl bg-green-700 text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-green-800 disabled:opacity-60 transition shadow-lg shadow-green-500/20 hover:shadow-green-500/30 hover:-translate-y-0.5 active:translate-y-0"
                 >
                   {/* Ikon dan teks tombol. */}
@@ -1512,16 +1512,16 @@ function ProfilePage() {
               <p className="text-xs text-muted-foreground">Diperbarui otomatis dari profilmu</p>
             </div>
             {/* Tombol lipat pratinjau (hanya di layar sempit): onClick membalik previewOpen. */}
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Buka tutup pratinjau; (v) => !v membalik nilai sebelumnya. */}
+            {/* aria-expanded: Status terbuka untuk pembaca layar. */}
+            {/* aria-controls: id bagian yang dikendalikan. */}
+            {/* className: Hanya tampil di layar kecil. */}
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Buka tutup pratinjau; (v) => !v membalik nilai sebelumnya.
               onClick={() => setPreviewOpen((v) => !v)}
-              // Status terbuka untuk pembaca layar.
               aria-expanded={previewOpen}
-              // id bagian yang dikendalikan.
               aria-controls="cv-preview-body"
-              // Hanya tampil di layar kecil.
               className="lg:hidden min-h-11 px-3 rounded-full border border-black/[8%] bg-black/[4%] text-xs font-medium text-muted-foreground hover:bg-black/[7%]"
             >
               {/* Teks mengikuti keadaan. */}
@@ -1951,16 +1951,16 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       {/* Baris persetujuan memakai AI untuk impor. */}
       <div className="mt-3 flex items-start gap-2 text-sm">
         {/* Checkbox persetujuan: checked dari aiConsent; onCheckedChange mengubah state; mati selama bekerja. */}
+        {/* id untuk label. */}
+        {/* checked: Tercentang sesuai state aiConsent. */}
+        {/* onCheckedChange: Mengubah centang menyimpan persetujuan memakai AI untuk membaca CV. */}
+        {/* disabled: Mati selagi ada proses. */}
+        {/* aria-describedby: Menghubungkan dengan teks persetujuan. */}
         <Checkbox
-          // id untuk label.
           id="resume-ai-consent"
-          // Tercentang sesuai state aiConsent.
           checked={aiConsent}
-          // Mengubah centang menyimpan persetujuan memakai AI untuk membaca CV.
           onCheckedChange={(checked) => setAiConsent(checked === true)}
-          // Mati selagi ada proses.
           disabled={working}
-          // Menghubungkan dengan teks persetujuan.
           aria-describedby="resume-ai-consent-copy"
         />
         {/* Label persetujuan berisi teks persetujuan AI. */}
@@ -1974,24 +1974,24 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       {/* Area berkas; aria-busy memberi tahu pembaca layar saat bekerja. */}
       <div className="mt-4" aria-busy={working}>
         {/* Input berkas: accept dari RESUME_ACCEPT; onChange memanggil onPick; disembunyikan dari tampilan, dipicu lewat label atau tombol. */}
+        {/* ref: dipakai tombol Ganti untuk membuka pemilih berkas. */}
+        {/* id untuk label. */}
+        {/* type: Pemilih berkas. Setara input type="file" di Blade; di sini berkas langsung diunggah ke Supabase Storage. */}
+        {/* accept: Jenis berkas yang boleh dipilih. */}
+        {/* onChange: Begitu berkas dipilih, onPick mengunggahnya. */}
+        {/* disabled: Mati selagi ada proses. */}
+        {/* aria-describedby: Petunjuk dan galat untuk pembaca layar. */}
+        {/* aria-label: Nama saat mengganti berkas. */}
+        {/* className: Disembunyikan secara visual; yang diklik adalah labelnya. */}
         <input
-          // ref: dipakai tombol Ganti untuk membuka pemilih berkas.
           ref={fileInput}
-          // id untuk label.
           id="resume-file"
-          // Pemilih berkas. Setara input type="file" di Blade; di sini berkas langsung diunggah ke Supabase Storage.
           type="file"
-          // Jenis berkas yang boleh dipilih.
           accept={RESUME_ACCEPT}
-          // Begitu berkas dipilih, onPick mengunggahnya.
           onChange={onPick}
-          // Mati selagi ada proses.
           disabled={working}
-          // Petunjuk dan galat untuk pembaca layar.
           aria-describedby={error ? "resume-hint resume-import-hint resume-error" : "resume-hint resume-import-hint"}
-          // Nama saat mengganti berkas.
           aria-label={resume ? "Pilih berkas CV pengganti" : undefined}
-          // Disembunyikan secara visual; yang diklik adalah labelnya.
           className={showPicker ? "peer sr-only" : "hidden"}
         />
 
@@ -2007,10 +2007,10 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
         {/* Pemilih berkas hanya bila tidak sedang memuat dan belum ada CV. */}
         {busy !== "load" && showPicker && (
           // Label yang berfungsi sebagai tombol Unggah CV (htmlFor mengarah ke input berkas).
+          // htmlFor: Klik label membuka pemilih berkas.
+          // className: Kelas tampilan.
           <label
-            // Klik label membuka pemilih berkas.
             htmlFor="resume-file"
-            // Kelas tampilan.
             className={`${btnBase} w-full sm:w-auto border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] hover:bg-[#0A5BE0]/10 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A5BE0] ${working ? "opacity-60 pointer-events-none" : "cursor-pointer"}`}
           >
             {/* Spinner saat mengunggah, ikon unggah bila tidak. */}
@@ -2121,12 +2121,12 @@ function Step1Basic({ formData, setFormData, errors }: {
         // Kembalikan satu kolom.
         return (
           // Wadah kolom; key = nama kunci; style animasi muncul bertahap.
+          // key unik per kolom.
+          // className: Kelas kelompok.
+          // style: Animasi muncul bertahap.
           <div 
-            // key unik per kolom.
             key={field.key}
-            // Kelas kelompok.
             className="group"
-            // Animasi muncul bertahap.
             style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}
           >
             {/* Label kolom; htmlFor mengarah ke input. */}
@@ -2135,20 +2135,24 @@ function Step1Basic({ formData, setFormData, errors }: {
               <Icon className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" /> {field.label}{(field.key === 'full_name' || field.key === 'current_title') && <span className="text-red-600" aria-hidden="true"> *</span>}
             </label>
             {/* Input terkontrol: value dari formData; onChange memperbarui formData (angka diurai dengan parseInt); email hanya baca. */}
+            {/* id untuk label. */}
+            {/* inputMode: Jenis papan ketik di ponsel sesuai kolom. */}
+            {/* aria-required: Nama dan jabatan wajib. */}
+            {/* aria-describedby: Menghubungkan galat atau petunjuk dengan kotak. */}
+            {/* type: Jenis input dari daftar fields. */}
+            {/* value: Isi kotak dari state; angka 0 tetap ditampilkan. */}
+            {/* onChange: Tiap ketikan dijalankan fungsi ini. Satu fungsi melayani semua kolom. */}
+            {/* placeholder: Teks contoh. */}
+            {/* readOnly: Email tidak bisa diubah karena dipakai untuk login. */}
+            {/* aria-invalid: !! mengubah teks galat menjadi true atau false. */}
+            {/* className: Kelas tampilan. */}
             <input 
-              // id untuk label.
               id={`profile-${field.key}`}
-              // Jenis papan ketik di ponsel sesuai kolom.
               inputMode={field.type === 'number' ? 'numeric' : field.type === 'url' ? 'url' : field.type === 'email' ? 'email' : field.key === 'phone' ? 'tel' : undefined}
-              // Nama dan jabatan wajib.
               aria-required={field.key === 'full_name' || field.key === 'current_title' ? true : undefined}
-              // Menghubungkan galat atau petunjuk dengan kotak.
               aria-describedby={errors[field.key] ? `profile-${field.key}-error` : field.key === 'email' ? 'profile-email-hint' : field.key === 'portfolio_url' ? 'profile-portfolio-hint' : field.key === 'current_title' ? 'profile-title-hint' : undefined}
-              // Jenis input dari daftar fields.
               type={field.type}
-              // Isi kotak dari state; angka 0 tetap ditampilkan.
               value={field.type === 'number' ? (formData[field.key] ?? '') : (formData[field.key] || '')}
-              // Tiap ketikan dijalankan fungsi ini. Satu fungsi melayani semua kolom.
               onChange={(e) => {
                 // value: angka untuk kolom number (0 bila bukan angka), teks untuk lainnya.
                 const value = field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value;
@@ -2156,13 +2160,9 @@ function Step1Basic({ formData, setFormData, errors }: {
                 // `[field.key]: value` mengisi kolom yang namanya ada di variabel; `...prev` menjaga kolom lain. Setara $form[$key] = $value di PHP. Kalau `...prev` dihapus, kolom lain hilang setiap mengetik.
                 setFormData((prev: any) => ({ ...prev, [field.key]: value }));
               }}
-              // Teks contoh.
               placeholder={field.placeholder}
-              // Email tidak bisa diubah karena dipakai untuk login.
               readOnly={field.key === 'email'}
-              // !! mengubah teks galat menjadi true atau false.
               aria-invalid={!!errors[field.key]}
-              // Kelas tampilan.
               className="mt-1.5 w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all duration-200 hover:border-black/[12%] aria-[invalid=true]:border-red-400 read-only:opacity-70 read-only:cursor-not-allowed"
             />
             {/* Petunjuk kolom jabatan. */}
@@ -2296,18 +2296,22 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                 {/* Dua kolom gaji memakai input teks; kolom lain input angka. */}
                 {field.key === "desired_salary" || field.key === "current_ctc" ? (
                   // Input gaji (teks berformat Indonesia).
+                  // id untuk label.
+                  // type: Jenis teks supaya bisa mengetik "6,5 jt".
+                  // inputMode: Papan angka di ponsel.
+                  // value: Isi dari draf teks, bukan langsung dari angka.
+                  // placeholder: Teks contoh.
+                  // onChange: Tiap ketikan:
+                  // onBlur: Saat kursor keluar dari kotak (blur), teks dirapikan menjadi angka.
+                  // aria-invalid: Menandai isian salah.
+                  // aria-describedby: Petunjuk untuk pembaca layar.
+                  // className: Kelas tampilan.
                   <input
-                    // id untuk label.
                     id={id}
-                    // Jenis teks supaya bisa mengetik "6,5 jt".
                     type="text"
-                    // Papan angka di ponsel.
                     inputMode="decimal"
-                    // Isi dari draf teks, bukan langsung dari angka.
                     value={salaryDrafts[field.key]}
-                    // Teks contoh.
                     placeholder="Contoh: 5.000.000 atau 6,5 jt"
-                    // Tiap ketikan:
                     onChange={(e) => {
                       // raw: teks yang diketik.
                       const raw = e.target.value;
@@ -2328,7 +2332,6 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                         setPreferences((current) => ({ ...current, [key]: parsed ?? 0 }));
                       }
                     }}
-                    // Saat kursor keluar dari kotak (blur), teks dirapikan menjadi angka.
                     onBlur={() => {
                       // key: kolom gaji yang kehilangan fokus.
                       const key = field.key as "desired_salary" | "current_ctc";
@@ -2349,45 +2352,40 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                       // Hapus galat gaji.
                       onSalaryError(key, "");
                     }}
-                    // Menandai isian salah.
                     aria-invalid={!!errors[field.key]}
-                    // Petunjuk untuk pembaca layar.
                     aria-describedby={`${id}-hint`}
-                    // Kelas tampilan.
                     className={`w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400 ${field.prefix ? 'pl-10' : 'pl-4'} pr-4`}
                   />
                 // Selain gaji: kolom masa pemberitahuan.
                 ) : (
                   // Input angka masa pemberitahuan.
+                  // id.
+                  // type: Jenis angka.
+                  // inputMode: Papan angka.
+                  // value: STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah Kolom ini hanya masa pemberitahuan: kosong = null (belum diisi), 0 tetap 0 (bisa langsung) dan tampil "0". `??` menampilkan kosong bila nilainya null.
+                  // placeholder: Teks contoh.
+                  // onChange: Tiap perubahan:
+                  // min: Tidak boleh negatif.
+                  // step: Besar lompatan tombol panah.
+                  // aria-invalid: Menandai isian salah.
+                  // aria-describedby: Petunjuk.
+                  // className: Kelas tampilan.
                   <input
-                    // id.
                     id={id}
-                    // Jenis angka.
                     type="number"
-                    // Papan angka.
                     inputMode="numeric"
-                    // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
-                    // Kolom ini hanya masa pemberitahuan: kosong = null (belum diisi), 0 tetap 0 (bisa langsung) dan tampil "0".
-                    // `??` menampilkan kosong bila nilainya null.
                     value={preferences.notice_period ?? ''}
-                    // Teks contoh.
                     placeholder="Kosongkan bila tidak ingin diisi"
-                    // Tiap perubahan:
                     onChange={(e) => {
                       // raw: teks yang diketik, dipangkas.
                       const raw = e.target.value.trim();
                       // Kosong menjadi null; selain itu bilangan bulat minimal 0.
                       setPreferences({ ...preferences, notice_period: raw === '' ? null : Math.max(0, parseInt(raw, 10) || 0) });
                     }}
-                    // Tidak boleh negatif.
                     min={0}
-                    // Besar lompatan tombol panah.
                     step={field.step}
-                    // Menandai isian salah.
                     aria-invalid={!!errors[field.key]}
-                    // Petunjuk.
                     aria-describedby={`${id}-hint`}
-                    // Kelas tampilan.
                     className={`w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400 ${field.prefix ? 'pl-10' : 'pl-4'} pr-4`}
                   />
                 )}
@@ -2420,10 +2418,10 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
             // Kembalikan satu tombol.
             return (
               // Tombol pilihan: aria-pressed menandai aktif; onClick menambah atau membuang nilai dari work_types.
+              // onClick: Klik menambah atau membuang pilihan dari daftar (toggle). Setara checkbox name="work_types[]" di Blade.
+              // className: Gaya sesuai terpilih atau tidak.
               <button key={o.value} type="button" aria-pressed={active}
-                // Klik menambah atau membuang pilihan dari daftar (toggle). Setara checkbox name="work_types[]" di Blade.
                 onClick={() => setPreferences({ ...preferences, work_types: toggleInList(preferences.work_types, o.value) })}
-                // Gaya sesuai terpilih atau tidak.
                 className={chip(active)}>{o.label}</button>
             );
           })}
@@ -2441,18 +2439,18 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
           <MapPin className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" /> Lokasi pencarian
         </label>
         {/* Input terkontrol: value dari preferences.search_location; onChange memperbarui. */}
+        {/* id untuk label. */}
+        {/* value: Isi dari state. */}
+        {/* onChange: Simpan ketikan. */}
+        {/* placeholder: Teks contoh. */}
+        {/* aria-invalid: Menandai isian salah. */}
+        {/* className: Kelas tampilan. */}
         <input
-          // id untuk label.
           id="pref-search_location"
-          // Isi dari state.
           value={preferences.search_location}
-          // Simpan ketikan.
           onChange={(e) => setPreferences({ ...preferences, search_location: e.target.value })}
-          // Teks contoh.
           placeholder="Contoh: Yogyakarta, Jakarta, atau Remote"
-          // Menandai isian salah.
           aria-invalid={!!errors.search_location}
-          // Kelas tampilan.
           className="mt-1.5 w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400"
         />
         {/* Pesan galat lokasi, bila ada. */}
@@ -2488,12 +2486,12 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
           {missing.map((m) => <li key={m}>{m}</li>)}
         </ul>
         {/* Tombol perbaiki: onClick memanggil onFix (kembali ke langkah 1). */}
+        {/* type: Bukan tombol kirim. */}
+        {/* onClick: Kembali ke langkah yang perlu dilengkapi. */}
+        {/* className: Kelas tampilan. */}
         <button
-          // Bukan tombol kirim.
           type="button"
-          // Kembali ke langkah yang perlu dilengkapi.
           onClick={onFix}
-          // Kelas tampilan.
           className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition"
         >
           {/* Teks tombol. */}
@@ -2538,10 +2536,10 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
     <div className="space-y-5">
       {/* Profile Summary */}
       {/* Kotak ringkasan profil dasar. */}
+      {/* className: Kartu identitas. */}
+      {/* style: Animasi muncul. */}
       <div 
-        // Kartu identitas.
         className="rounded-xl bg-[#0A5BE0]/5 border-2 border-[#0A5BE0]/20 p-4"
-        // Animasi muncul.
         style={{ animation: `fadeInUp 0.4s ease-out 0s both` }}
       >
         {/* Baris inisial dan nama. */}
@@ -2579,12 +2577,12 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
           // Kembalikan satu kotak.
           return (
             // Kotak statistik; style animasi muncul bertahap.
+            // key unik.
+            // className: Kelas tampilan.
+            // style: Animasi bertahap.
             <div 
-              // key unik.
               key={stat.label}
-              // Kelas tampilan.
               className={`rounded-xl ${stat.bg} border-2 border-black/[6%] p-3 text-center transition-all duration-300 hover:scale-105 hover:shadow-sm`}
-              // Animasi bertahap.
               style={{ animation: `fadeInUp 0.4s ease-out ${0.1 + i * 0.1}s both` }}
             >
               {/* Ikon statistik. */}
@@ -2600,10 +2598,10 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
 
       {/* Preferences Summary */}
       {/* Kotak ringkasan preferensi. */}
+      {/* className: Kartu ringkasan preferensi. */}
+      {/* style: Animasi. */}
       <div 
-        // Kartu ringkasan preferensi.
         className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 space-y-2"
-        // Animasi.
         style={{ animation: `fadeInUp 0.4s ease-out 0.4s both` }}
       >
         {/* Judul kotak. */}
@@ -2664,10 +2662,10 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
         // Kembalikan kotak pesan penutup.
         return (
           // Kotak pesan; hijau bila siap, kuning bila belum.
+          // className: Hijau bila siap, kuning bila masih kurang.
+          // style: Animasi.
           <div
-            // Hijau bila siap, kuning bila masih kurang.
             className={`rounded-xl border-2 p-4 ${ready ? "bg-green-50 border-green-200 text-center" : "bg-amber-50 border-amber-200"}`}
-            // Animasi.
             style={{ animation: `fadeInUp 0.5s ease-out 0.6s both` }}
           >
             {/* Ikon centang hanya bila siap. */}

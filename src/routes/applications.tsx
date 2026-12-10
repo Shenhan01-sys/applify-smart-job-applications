@@ -325,12 +325,12 @@ function NeedsCheckBadge() {
   // Komponen tanpa props untuk lencana "perlu dicek".
   return (
     // Lencana kuning; data-testid hanya untuk tes otomatis; title = tooltip penjelasan.
+    // data-testid: Penanda untuk tes otomatis.
+    // title: Teks yang muncul saat lencana disorot.
+    // className: Kelas tampilan.
     <span
-      // Penanda untuk tes otomatis.
       data-testid="needs-check-badge"
-      // Teks yang muncul saat lencana disorot.
       title={NEEDS_CHECK_INTRO}
-      // Kelas tampilan.
       className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2 py-1 text-xs font-medium text-[#92400E]"
     >
       {/* Ikon tanda seru. */}
@@ -469,16 +469,17 @@ function DraggableKanbanCard({ app, gaps, fillYourself, needsCheck, duplicate, o
               {FOLLOW_UP_DONE_LABEL}
             </div>
           )}
+          {/* Di bawah area seret: tombol pembuka detail kartu. */}
+          {/* type: Bukan tombol kirim form. */}
+          {/* onMouseDown: Tombol ini bukan bagian dari seretan: tekan mouse, sentuhan, dan keyboard di sini tidak boleh memulai drag. */}
+          {/* className: Kelas tampilan tombol. */}
         </div>
         <button
-          // Bukan tombol kirim form.
           type="button"
-          // Tombol ini bukan bagian dari seretan: tekan mouse, sentuhan, dan keyboard di sini tidak boleh memulai drag.
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           onClick={onOpen}
-          // Kelas tampilan tombol.
           className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0A5BE0]/[6%] text-xs font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/[12%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A5BE0]/50"
         >
           Lihat detail
@@ -505,14 +506,14 @@ function DroppableColumn({ status, apps, children }: {
     // STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/boardLayout.test.ts) | E2E BELUM
     // Tinggi kolom dibatasi tinggi layar; kepala kolom tetap terlihat dan hanya daftar kartunya yang digulir.
     // Kolom papan: ref dari useDroppable; aria-label menyebut nama kolom dan jumlah lamaran; border berubah biru saat isOver.
+    // ref dari pustaka seret-lepas: mendaftarkan elemen ini sebagai tempat menjatuhkan kartu.
+    // role: Dibaca sebagai satu kelompok oleh pembaca layar.
+    // aria-label: Nama kelompok: label kolom dan jumlah lamaran.
+    // className: Kelas dasar kolom, ditambah warna sesuai keadaan.
     <div
-      // ref dari pustaka seret-lepas: mendaftarkan elemen ini sebagai tempat menjatuhkan kartu.
       ref={setNodeRef}
-      // Dibaca sebagai satu kelompok oleh pembaca layar.
       role="group"
-      // Nama kelompok: label kolom dan jumlah lamaran.
       aria-label={`Kolom ${applicationStatusLabel(status)}, ${apps.length} lamaran`}
-      // Kelas dasar kolom, ditambah warna sesuai keadaan.
       className={`${BOARD_COLUMN_CLASS} ${
         // Disorot biru saat ada kartu di atasnya, abu-abu bila tidak.
         isOver ? 'border-[#0A5BE0] bg-[#0A5BE0]/5' : 'border-black/[8%] bg-black/[2.5%]'
@@ -549,12 +550,12 @@ function AppListRow({ app, gaps, fillYourself, needsCheck, duplicate, profileSki
   // Kembalikan satu baris daftar.
   return (
     // Seluruh baris adalah satu tombol; onClick membuka jendela detail.
+    // type: Bukan tombol kirim form.
+    // onClick: Klik baris membuka jendela detail.
+    // className: Kelas tampilan.
     <button
-      // Bukan tombol kirim form.
       type="button"
-      // Klik baris membuka jendela detail.
       onClick={onOpen}
-      // Kelas tampilan.
       className="w-full min-h-11 rounded-xl border-2 border-[#999999] bg-white p-4 flex items-center gap-4 text-left hover:border-[#0A5BE0] transition"
     >
       {/* Kotak ikon. */}
@@ -1342,14 +1343,14 @@ export function AppsPage() {
         {/* Tombol pilihan tampilan Papan atau Daftar. */}
         <div className="flex gap-2" role="group" aria-label="Pilih tampilan">
           {/* Tombol Papan: onClick memanggil handleViewChange("kanban"); disembunyikan di layar sempit; aria-pressed menandai aktif. */}
+          {/* type: Bukan tombol kirim. */}
+          {/* onClick: Klik pindah ke tampilan papan (kanban). */}
+          {/* aria-pressed: Menandai tombol yang sedang aktif. */}
+          {/* className: Disembunyikan di layar ponsel (md ke atas saja). */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Klik pindah ke tampilan papan (kanban).
             onClick={() => handleViewChange("kanban")}
-            // Menandai tombol yang sedang aktif.
             aria-pressed={view === "kanban"}
-            // Disembunyikan di layar ponsel (md ke atas saja).
             className={`hidden md:inline-flex min-h-11 px-3 rounded-lg items-center gap-2 text-sm border-2 transition ${
               // Bila papan aktif:
               view === "kanban"
@@ -1364,14 +1365,14 @@ export function AppsPage() {
             <LayoutGrid className="h-4 w-4" aria-hidden="true" /> Papan
           </button>
           {/* Tombol Daftar: onClick memanggil handleViewChange("list"); aria-pressed menandai aktif. */}
+          {/* type: Bukan tombol kirim. */}
+          {/* onClick: Klik pindah ke tampilan daftar. */}
+          {/* aria-pressed: Penanda aktif. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan tombol kirim.
             type="button"
-            // Klik pindah ke tampilan daftar.
             onClick={() => handleViewChange("list")}
-            // Penanda aktif.
             aria-pressed={view === "list"}
-            // Kelas tampilan.
             className={`min-h-11 px-3 rounded-lg inline-flex items-center gap-2 text-sm border-2 transition ${
               // Bila daftar aktif:
               view === "list"
@@ -1405,30 +1406,30 @@ export function AppsPage() {
                 {/* Ikon kaca pembesar. */}
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 {/* Kotak cari terkontrol: value dari searchQuery, onChange memperbarui state di setiap ketikan. */}
+                {/* type: Kotak cari bawaan browser. */}
+                {/* aria-label: Nama kotak untuk pembaca layar. */}
+                {/* value: Isi mengikuti state searchQuery. */}
+                {/* onChange: Tiap ketikan disimpan ke state; daftar langsung tersaring tanpa tombol kirim. Setara form GET ?q= di Laravel tetapi tanpa muat ulang. */}
+                {/* placeholder: Teks contoh. */}
+                {/* className: Kelas tampilan. */}
                 <input
-                  // Kotak cari bawaan browser.
                   type="search"
-                  // Nama kotak untuk pembaca layar.
                   aria-label="Cari lamaran"
-                  // Isi mengikuti state searchQuery.
                   value={searchQuery}
-                  // Tiap ketikan disimpan ke state; daftar langsung tersaring tanpa tombol kirim. Setara form GET ?q= di Laravel tetapi tanpa muat ulang.
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  // Teks contoh.
                   placeholder="Cari posisi, perusahaan, atau catatan..."
-                  // Kelas tampilan.
                   className="min-h-11 w-full rounded-xl border-2 border-[#999999] bg-white pl-9 pr-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
                 />
               </div>
               {/* Dropdown filter status terkontrol: value dari statusFilter. */}
+              {/* aria-label: Menu pilihan status. */}
+              {/* value: Nilai terpilih dari state. */}
+              {/* onChange: Mengganti pilihan menyimpan ke state dan menyaring ulang. */}
+              {/* className: Kelas tampilan. */}
               <select
-                // Menu pilihan status.
                 aria-label="Saring status lamaran"
-                // Nilai terpilih dari state.
                 value={statusFilter}
-                // Mengganti pilihan menyimpan ke state dan menyaring ulang.
                 onChange={(e) => setStatusFilter(e.target.value)}
-                // Kelas tampilan.
                 className="min-h-11 rounded-xl border-2 border-[#999999] bg-white px-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
               >
                 {/* Pilihan semua status beserta jumlahnya. */}
@@ -1474,12 +1475,12 @@ export function AppsPage() {
                 {/* Pesan tidak ada yang cocok. */}
                 <p className="text-sm font-semibold">Tidak ada lamaran yang cocok dengan pencarian atau filter ini.</p>
                 {/* Tombol mengosongkan pencarian dan filter (onClick). */}
+                {/* type: Bukan tombol kirim. */}
+                {/* onClick: Klik mengosongkan kata cari dan mengembalikan saringan status ke semua. */}
+                {/* className: Kelas tampilan. */}
                 <button
-                  // Bukan tombol kirim.
                   type="button"
-                  // Klik mengosongkan kata cari dan mengembalikan saringan status ke semua.
                   onClick={() => { setSearchQuery(""); setStatusFilter("all"); }}
-                  // Kelas tampilan.
                   className="mt-3 inline-flex min-h-11 items-center rounded-xl border-2 border-[#0A5BE0]/40 px-4 text-sm font-semibold text-[#0A5BE0] hover:bg-[#0A5BE0]/5"
                 >
                   {/* Teks tombol. */}
@@ -1490,17 +1491,17 @@ export function AppsPage() {
               // Fragmen: papan Kanban dan daftar layar sempit.
               <>
                 {/* DndContext: pembungkus seret dan lepas; props memasang sensor, deteksi tabrakan, dan penangan mulai dan selesai seret. */}
+                {/* collisionDetection: Aturan menentukan kolom mana yang sedang ditimpa kartu. */}
+                {/* onDragStart: Dipanggil saat kartu mulai diseret. */}
+                {/* onDragEnd: Dipanggil saat kartu dilepas; di sinilah status diubah dan disimpan. */}
+                {/* onDragCancel: Seretan dibatalkan: hilangkan bayangan kartu. */}
+                {/* accessibility: Pengaturan pembaca layar. */}
                 <DndContext
                   sensors={sensors}
-                  // Aturan menentukan kolom mana yang sedang ditimpa kartu.
                   collisionDetection={boardCollisionDetection}
-                  // Dipanggil saat kartu mulai diseret.
                   onDragStart={handleDragStart}
-                  // Dipanggil saat kartu dilepas; di sinilah status diubah dan disimpan.
                   onDragEnd={handleDragEnd}
-                  // Seretan dibatalkan: hilangkan bayangan kartu.
                   onDragCancel={() => setActiveDragApp(null)}
-                  // Pengaturan pembaca layar.
                   accessibility={{
                     // Petunjuk cara menyeret dengan papan ketik.
                     screenReaderInstructions: { draggable: BOARD_SCREEN_READER_INSTRUCTIONS },
@@ -1586,12 +1587,12 @@ export function AppsPage() {
           {/* Kaki dialog berisi tombol OK. */}
           <DialogFooter className="gap-2 sm:gap-2">
             {/* Tombol OK: onClick menutup dialog. */}
+            {/* type: Bukan tombol kirim. */}
+            {/* onClick: Menutup dialog penjelasan. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan tombol kirim.
               type="button"
-              // Menutup dialog penjelasan.
               onClick={() => setPendingSubmitted(null)}
-              // Kelas tampilan.
               className="min-h-11 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition"
             >
               {/* Teks tombol. */}
@@ -1646,10 +1647,11 @@ export function AppsPage() {
                     {/* Teks label. */}
                     <span className="text-muted-foreground">Ubah status</span>
                     {/* Dropdown status: onChange menolak "Terkirim" lewat dialog, selain itu memanggil moveApplication. */}
+                    {/* value: Nilai menu = status lamaran sekarang. */}
+                    {/* onChange: Dijalankan saat pengguna memilih status lain. */}
+                    {/* className: Kelas tampilan. */}
                     <select
-                      // Nilai menu = status lamaran sekarang.
                       value={selectedApp.status}
-                      // Dijalankan saat pengguna memilih status lain.
                       onChange={(e) => {
                         // target: status yang dipilih.
                         const target = e.target.value as ApplicationStatus;
@@ -1663,7 +1665,6 @@ export function AppsPage() {
                         // Pindahkan status.
                         moveApplication(selectedApp.id, target);
                       }}
-                      // Kelas tampilan.
                       className="min-h-11 rounded-lg border-2 border-[#999999] bg-white px-3 text-base md:text-sm"
                     >
                       {/* .map menggambar satu pilihan per status. */}
@@ -1699,8 +1700,8 @@ export function AppsPage() {
                           Draf ini sudah menunggu persetujuanmu (berlaku {APPROVAL_VALID_TEXT}). Tanpa persetujuan, agen tidak akan mengirim.
                         </p>
                         {/* Tautan ke /approvals. */}
+                        {/* to: Menuju halaman Persetujuan. */}
                         <Link
-                          // Menuju halaman Persetujuan.
                           to="/approvals"
                           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white hover:-translate-y-0.5 hover:shadow-lg transition"
                         >
@@ -1716,10 +1717,10 @@ export function AppsPage() {
                         {/* Hasil agen yang bermasalah, hanya bila ada. */}
                         {selectedIssue && (
                           // Kotak hasil; kuning bila kirim belum terkonfirmasi.
+                          // data-testid: Penanda untuk tes.
+                          // className: Warna kuning bila hasil belum terverifikasi, abu-abu selain itu.
                           <div
-                            // Penanda untuk tes.
                             data-testid="agent-outcome"
-                            // Warna kuning bila hasil belum terverifikasi, abu-abu selain itu.
                             className={`rounded-xl p-3 text-sm space-y-1 ${selectedIssue.tone === "unverified" ? "bg-[#FEF3C7] text-[#92400E]" : "bg-[#F5F5F5]"}`}
                           >
                             {/* Label hasil. */}
@@ -1731,22 +1732,22 @@ export function AppsPage() {
                         {/* Tombol hasil akhir, untuk kirim belum terkonfirmasi atau Perlu dicek, hanya bila persetujuan masih berlaku. */}
                         {(selectedIssue?.tone === "unverified" || selectedNeedsCheck) && selectedApprovalId && approvalLive && (
                           // OutcomeActions: onChanged menutup jendela, memuat ulang lamaran, dan menaikkan penghitung log.
+                          // approvalId: id persetujuan yang hasilnya mau ditandai.
+                          // stage: Tahap menentukan tombol apa yang ditawarkan.
+                          // approvalStatus: Status persetujuannya sudah disetujui.
+                          // row: Baris log percobaan agen.
+                          // jobUrl: Tautan lowongan asli.
+                          // platform: Nama portal.
+                          // className: Kelas tambahan.
+                          // onChanged: Dipanggil sesudah pengguna menandai hasil, untuk memuat ulang data.
                           <OutcomeActions
-                            // id persetujuan yang hasilnya mau ditandai.
                             approvalId={selectedApprovalId}
-                            // Tahap menentukan tombol apa yang ditawarkan.
                             stage={selectedNeedsCheck ? "needs_action" : "unverified"}
-                            // Status persetujuannya sudah disetujui.
                             approvalStatus="approved"
-                            // Baris log percobaan agen.
                             row={selectedFacts}
-                            // Tautan lowongan asli.
                             jobUrl={selectedJob?.external_url}
-                            // Nama portal.
                             platform={selectedJob?.platform_source}
-                            // Kelas tambahan.
                             className="mt-0"
-                            // Dipanggil sesudah pengguna menandai hasil, untuk memuat ulang data.
                             onChanged={async () => {
                               // Tutup jendela detail.
                               setSelectedApp(null);
@@ -1783,13 +1784,13 @@ export function AppsPage() {
                               {/* Tombol buka formulir, hanya bila alamat lowongan aman. */}
                               {safeJobUrl(selectedJob?.external_url) && (
                                 // Tautan ke formulir lowongan di tab baru.
+                                // href: Alamat formulir; safeJobUrl hanya meloloskan alamat web yang aman.
+                                // target: Buka di tab baru; halaman tujuan tidak bisa mengendalikan tab asal (keamanan).
+                                // className: Kelas tampilan.
                                 <a
-                                  // Alamat formulir; safeJobUrl hanya meloloskan alamat web yang aman.
                                   href={safeJobUrl(selectedJob?.external_url) as string}
-                                  // Buka di tab baru; halaman tujuan tidak bisa mengendalikan tab asal (keamanan).
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  // Kelas tampilan.
                                   className="inline-flex min-h-11 items-center rounded-lg bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3]"
                                 >
                                   {/* Teks tautan buka formulir. */}
@@ -1799,10 +1800,10 @@ export function AppsPage() {
                               {/* Tautan ke Persetujuan, hanya bila persetujuan masih berlaku. */}
                               {approvalLive && (
                                 // Tautan ke /approvals.
+                                // to: Menuju halaman Persetujuan.
+                                // className: Kelas tampilan.
                                 <Link
-                                  // Menuju halaman Persetujuan.
                                   to="/approvals"
-                                  // Kelas tampilan.
                                   className="inline-flex min-h-11 items-center rounded-lg border-2 border-[#92400E]/40 bg-white px-4 text-sm font-semibold text-[#92400E] hover:bg-black/[4%]"
                                 >
                                   {/* Teks tautan. */}
@@ -1832,16 +1833,16 @@ export function AppsPage() {
                         {/* Panel kirim manual, hanya bila berlaku. */}
                         {selectedManualState && (
                           // AgentManualSubmit: props memberi id persetujuan (bila berlaku), baris log, dan tautan lowongan.
+                          // className: Kelas tambahan.
+                          // approvalId: id persetujuan hanya dikirim bila masih berlaku.
+                          // row: Data percobaan agen.
+                          // jobUrl: Tautan lowongan.
+                          // loadCoverLetter: Minta komponen memuat cover letter untuk disalin.
                           <AgentManualSubmit
-                            // Kelas tambahan.
                             className="mt-0"
-                            // id persetujuan hanya dikirim bila masih berlaku.
                             approvalId={approvalLive ? selectedFacts?.approval_request_id : undefined}
-                            // Data percobaan agen.
                             row={selectedFacts}
-                            // Tautan lowongan.
                             jobUrl={selectedJob?.external_url}
-                            // Minta komponen memuat cover letter untuk disalin.
                             loadCoverLetter
                           />
                         )}
@@ -1912,16 +1913,16 @@ export function AppsPage() {
                           </div>
                         )}
                         {/* Tombol ajukan: onClick memanggil handleRequestApproval; mati selama sibuk atau memeriksa. */}
+                        {/* type: Bukan tombol kirim form. */}
+                        {/* onClick: Klik membuat permintaan persetujuan untuk draf ini (belum mengirim lamaran). */}
+                        {/* disabled: Mati selagi memproses atau memeriksa, mencegah pengajuan ganda. */}
+                        {/* aria-describedby: Menghubungkan tombol dengan pesan galat untuk pembaca layar. */}
+                        {/* className: Kelas tampilan. */}
                         <button
-                          // Bukan tombol kirim form.
                           type="button"
-                          // Klik membuat permintaan persetujuan untuk draf ini (belum mengirim lamaran).
                           onClick={() => handleRequestApproval(selectedApp)}
-                          // Mati selagi memproses atau memeriksa, mencegah pengajuan ganda.
                           disabled={approvalBusy || approvalUi.state === "checking"}
-                          // Menghubungkan tombol dengan pesan galat untuk pembaca layar.
                           aria-describedby={approvalError ? "detail-approval-error" : undefined}
-                          // Kelas tampilan.
                           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-white hover:-translate-y-0.5 hover:shadow-lg transition disabled:opacity-60 disabled:hover:translate-y-0"
                         >
                           {/* Ikon spinner saat sibuk, ikon perisai saat tidak. */}
@@ -2056,14 +2057,16 @@ export function AppsPage() {
                       // Kembalikan tombol.
                       return (
                         // Tombol hasil: onClick menerapkan tag ke catatan lalu langsung menyimpan; aria-pressed menandai aktif.
+                        // key unik per tombol pilihan hasil.
+                        // type: Bukan tombol kirim.
+                        // disabled: Mati selagi menyimpan.
+                        // onClick: Klik menyusun catatan baru berlabel hasil tersebut, lalu menyimpannya.
+                        // aria-pressed: Menandai pilihan yang aktif.
+                        // className: Kelas tampilan menurut aktif atau tidak.
                         <button
-                          // key unik per tombol pilihan hasil.
                           key={preset}
-                          // Bukan tombol kirim.
                           type="button"
-                          // Mati selagi menyimpan.
                           disabled={savingNote}
-                          // Klik menyusun catatan baru berlabel hasil tersebut, lalu menyimpannya.
                           onClick={() => {
                             // next: teks catatan dengan tag baru.
                             const next = applyOutcomePreset(noteDraft, preset);
@@ -2072,9 +2075,7 @@ export function AppsPage() {
                             // Simpan ke database.
                             handleSaveCompanyResponse(next);
                           }}
-                          // Menandai pilihan yang aktif.
                           aria-pressed={active}
-                          // Kelas tampilan menurut aktif atau tidak.
                           className={`min-h-11 rounded-lg border-2 px-3 text-xs font-semibold transition ${
                             // Bila aktif:
                             active
@@ -2093,14 +2094,14 @@ export function AppsPage() {
                     {/* Tombol Bersihkan hasil, hanya bila sudah ada catatan. */}
                     {selectedApp.company_response && (
                       // Tombol Bersihkan: onClick mengosongkan kotak dan menyimpan.
+                      // type: Bukan tombol kirim.
+                      // disabled: Mati selagi menyimpan.
+                      // onClick: Kosongkan kotak lalu simpan catatan kosong.
+                      // className: Kelas tampilan.
                       <button
-                        // Bukan tombol kirim.
                         type="button"
-                        // Mati selagi menyimpan.
                         disabled={savingNote}
-                        // Kosongkan kotak lalu simpan catatan kosong.
                         onClick={() => { setNoteDraft(""); handleSaveCompanyResponse(""); }}
-                        // Kelas tampilan.
                         className="min-h-11 rounded-lg border-2 border-black/15 px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
                       >
                         {/* Teks tombol. */}
@@ -2109,20 +2110,20 @@ export function AppsPage() {
                     )}
                   </div>
                   {/* Kotak catatan terkontrol (maksimal 1000 karakter): value dari noteDraft, onChange memperbarui state. */}
+                  {/* rows: Dua baris. */}
+                  {/* maxLength: Maksimal 1000 karakter. */}
+                  {/* aria-label: Nama kotak untuk pembaca layar. */}
+                  {/* value: Isi mengikuti state noteDraft. */}
+                  {/* onChange: Simpan ketikan ke state; belum ke database sampai tombol Simpan ditekan. */}
+                  {/* placeholder: Teks contoh. */}
+                  {/* className: Kelas tampilan. */}
                   <textarea
-                    // Dua baris.
                     rows={2}
-                    // Maksimal 1000 karakter.
                     maxLength={1000}
-                    // Nama kotak untuk pembaca layar.
                     aria-label="Catatan pribadi atau balasan perusahaan"
-                    // Isi mengikuti state noteDraft.
                     value={noteDraft}
-                    // Simpan ketikan ke state; belum ke database sampai tombol Simpan ditekan.
                     onChange={(e) => setNoteDraft(e.target.value)}
-                    // Teks contoh.
                     placeholder="Catat jadwal wawancara, alasan penolakan, atau balasan HRD di sini..."
-                    // Kelas tampilan.
                     className="w-full rounded-xl border-2 border-[#999999] bg-white p-3 text-sm focus:border-[#0A5BE0] focus:outline-none"
                   />
                   {/* Baris penjelasan dan tombol simpan. */}
@@ -2137,13 +2138,13 @@ export function AppsPage() {
                         : "Disimpan di lamaranmu sendiri."}
                     </span>
                     {/* Tombol simpan: mati saat menyimpan atau catatan tidak berubah; onClick menyimpan noteDraft. */}
+                    {/* disabled: Mati bila sedang menyimpan atau isi tidak berubah dibanding yang tersimpan. */}
+                    {/* onClick: Klik menyimpan catatan. */}
+                    {/* className: Kelas tampilan. */}
                     <button
                       type="button"
-                      // Mati bila sedang menyimpan atau isi tidak berubah dibanding yang tersimpan.
                       disabled={savingNote || noteDraft.trim() === (selectedApp.company_response ?? "").trim()}
-                      // Klik menyimpan catatan.
                       onClick={() => handleSaveCompanyResponse(noteDraft)}
-                      // Kelas tampilan.
                       className="min-h-11 rounded-xl bg-[#0A5BE0] px-4 text-sm font-semibold text-white hover:bg-[#0256d3] transition disabled:opacity-50"
                     >
                       {/* Teks tombol berganti selama menyimpan. */}
@@ -2184,14 +2185,14 @@ export function AppsPage() {
                       kamu kirim sendiri; Applify tidak mengirim email tindak lanjut.
                     </p>
                     {/* Tombol penanda sudah follow-up: onClick memanggil handleFollowUp; hanya mencatat, tidak mengirim email. */}
+                    {/* type: Bukan tombol kirim. */}
+                    {/* onClick: Klik hanya mencatat bahwa pengguna sudah menghubungi perusahaan. */}
+                    {/* title: Keterangan saat disorot. */}
+                    {/* className: Kelas tampilan. */}
                     <button
-                      // Bukan tombol kirim.
                       type="button"
-                      // Klik hanya mencatat bahwa pengguna sudah menghubungi perusahaan.
                       onClick={() => handleFollowUp(selectedApp.id)}
-                      // Keterangan saat disorot.
                       title="Hanya mencatat bahwa kamu sudah menghubungi perusahaan. Tidak ada email yang dikirim."
-                      // Kelas tampilan.
                       className="mt-3 min-h-11 px-4 rounded-lg bg-[#92400E] text-white text-sm font-semibold hover:opacity-90 transition inline-flex items-center gap-1.5"
                     >
                       {/* Ikon surat. */}

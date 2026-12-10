@@ -268,12 +268,12 @@ function AuthCallbackPage() {
           <p className="text-sm text-red-700 mt-2">{errorMsg}</p>
         </div>
         {/* Tautan kembali ke /login; `search` membawa mode tab (masuk atau daftar) yang tadi dipakai. */}
+        {/* to: Kembali ke halaman login. */}
+        {/* search: Bawa lagi mode dan tujuan semula. */}
+        {/* className: Kelas tampilan. */}
         <Link
-          // Kembali ke halaman login.
           to="/login"
-          // Bawa lagi mode dan tujuan semula.
           search={backSearch}
-          // Kelas tampilan.
           className="inline-flex min-h-11 items-center px-6 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition"
         >
           {/* Teks tautan. */}

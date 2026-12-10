@@ -167,10 +167,10 @@ function ScrollReveal({ children, delay = 0, className = "" }: { children: React
 function AgentMark({ size = 32 }: { size?: number }) {
   return (
     // Kotak logo.
+    // className: Kelas tata letak.
+    // style: Ukuran logo mengikuti props size.
     <div
-      // Kelas tata letak.
       className="grid place-items-center rounded-xl font-display font-extrabold"
-      // Ukuran logo mengikuti props size.
       style={{ width: size, height: size, background: "#D2F801", color: "#16150F", fontSize: size * 0.6, lineHeight: 1 }}
     >
       {/* Huruf logo. */}
@@ -423,12 +423,12 @@ function Navbar({ authLink }: { authLink: string }) {
                 <LogIn className="h-3.5 w-3.5" /> Masuk
               </Link>
               {/* Tombol Daftar Gratis: `search` mengisi parameter query `?mode=daftar` hanya bila tujuannya /login, supaya halaman login langsung membuka tab daftar. Bila tujuan bukan /login, `search` bernilai undefined (tanpa parameter). */}
+              {/* to: Tujuan dihitung dari status login. */}
+              {/* search: Untuk pengunjung, buka formulir dalam mode daftar. */}
+              {/* className: Kelas tampilan. */}
               <Link
-                // Tujuan dihitung dari status login.
                 to={authLink}
-                // Untuk pengunjung, buka formulir dalam mode daftar.
                 search={authLink === "/login" ? { mode: "daftar" } : undefined}
-                // Kelas tampilan.
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#16150F] px-4 text-sm font-semibold text-[#F4F1E8] hover:bg-black transition"
               >
                 {/* Ikon dan teks daftar. */}
@@ -499,12 +499,12 @@ function Hero({ authLink }: { authLink: string }) {
           {/* Baris tombol: Daftar Gratis (utama) dan Lihat Cara Kerja (anchor ke #cara-kerja). */}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {/* Tombol utama: pola `search` sama seperti di Navbar. */}
+            {/* to: Tujuan tombol utama. */}
+            {/* search: Mode daftar untuk pengunjung. */}
+            {/* className: Kelas tampilan. */}
             <Link
-              // Tujuan tombol utama.
               to={authLink}
-              // Mode daftar untuk pengunjung.
               search={authLink === "/login" ? { mode: "daftar" } : undefined}
-              // Kelas tampilan.
               className="inline-flex h-12 items-center rounded-xl bg-[#16150F] px-6 text-sm font-semibold text-[#F4F1E8] hover:bg-black transition"
             >
               {/* Teks tombol. */}
@@ -1826,12 +1826,12 @@ function HowItWorks() {
               const isActive = activeStep === idx;
               // Elemen yang dikembalikan di bawah punya `onClick` tetapi tidak punya `role` atau `tabIndex`, sehingga tidak dapat difokus dengan keyboard. Kekurangan aksesibilitas ini ada di landing yang dipertahankan dengan desain aslinya.
               return (
+                // key unik per langkah.
+                // onClick: Klik langkah memilihnya secara manual.
+                // className: Kelas kartu langkah.
                 <div
-                  // key unik per langkah.
                   key={step.id}
-                  // Klik langkah memilihnya secara manual.
                   onClick={() => handleManualClick(idx)}
-                  // Kelas kartu langkah.
                   className={`relative group cursor-pointer p-4 rounded-2xl transition-all duration-300 ease-out border-2 ${
                     // Gaya aktif dan tidak aktif.
                     isActive ? "bg-white border-transparent shadow-[0_8px_30px_rgb(0,0,0,0.04)] scale-100" : "bg-transparent border-transparent hover:bg-neutral-100/50 scale-[0.98]"
@@ -2074,14 +2074,15 @@ function ImpactPillars() {
           {/* Grid dua kolom untuk dua kartu pilar. */}
           <div className="mt-12 grid gap-6 md:grid-cols-2">
             {/* Kartu pilar ekonomi: `tone` (warna), `tag` (label kecil), `title`, `points` (larik string), dan `icon` (komponen ikon). */}
+            {/* tone: Warna pilar pertama. */}
+            {/* tag: Label. */}
+            {/* title: Judul. */}
+            {/* points: Daftar poin (array). */}
+            {/* icon: Ikon. */}
             <PillarCard
-              // Warna pilar pertama.
               tone="#0A5BE0"
-              // Label.
               tag="Pilar Ekonomi"
-              // Judul.
               title="Produktivitas & peluang kerja"
-              // Daftar poin (array).
               points={[
                 // Poin 1.
                 "Cari lowongan dari sumber yang tersedia di Applify.",
@@ -2090,18 +2091,18 @@ function ImpactPillars() {
                 // Poin 3.
                 "Pantau status lamaran dalam satu tempat.",
               ]}
-              // Ikon.
               icon={TrendingUp}
             />
             {/* Kartu pilar sosial dengan props yang sama. */}
+            {/* tone: Warna pilar kedua. */}
+            {/* tag: Label. */}
+            {/* title: Judul. */}
+            {/* points: Daftar poin. */}
+            {/* icon: Ikon. */}
             <PillarCard
-              // Warna pilar kedua.
               tone="#D9741A"
-              // Label.
               tag="Pilar Sosial"
-              // Judul.
               title="Kesetaraan & inklusi"
-              // Daftar poin.
               points={[
                 // Poin 1.
                 "Gunakan profil dan pengalamanmu untuk menyiapkan draf.",
@@ -2110,7 +2111,6 @@ function ImpactPillars() {
                 // Poin 3.
                 "Mulai dengan fitur paket Free yang tersedia.",
               ]}
-              // Ikon.
               icon={Scale}
             />
           </div>
@@ -2232,12 +2232,12 @@ function GreenCareerSpotlight({ authLink }: { authLink: string }) {
                 ))}
               </div>
               {/* Tombol ajakan ke Green Career lewat `authLink`; pola `search` sama seperti tombol Daftar di Navbar. */}
+              {/* to: Tujuan tombol. */}
+              {/* search: Mode daftar untuk pengunjung. */}
+              {/* className: Kelas tampilan. */}
               <Link
-                // Tujuan tombol.
                 to={authLink}
-                // Mode daftar untuk pengunjung.
                 search={authLink === "/login" ? { mode: "daftar" } : undefined}
-                // Kelas tampilan.
                 className="mt-8 inline-flex h-11 items-center rounded-xl bg-[#D2F801] px-6 text-sm font-semibold text-[#16150F] hover:opacity-90 transition"
               >
                 {/* Teks tombol. */}
@@ -2425,10 +2425,10 @@ function Pricing({ authLink }: { authLink: string }) {
                   Mulai Gratis langsung ke pendaftaran, dan paket Pro tidak menawarkan tombol yang tidak bisa dipakai. */}
               {/* Tiga cabang tombol: (1) Free: tautan pendaftaran; (2) Pro saat penagihan mati: teks "Belum dibuka selama uji coba"; (3) selain itu: `Link` ke /waitinglist (Kampus) atau /subscription (Pro bila penagihan aktif). */}
               {t.name === "Free" ? (
+                // href: Pengunjung diarahkan ke formulir daftar; pengguna login ke dashboard.
+                // className: Kelas tampilan.
                 <a
-                  // Pengunjung diarahkan ke formulir daftar; pengguna login ke dashboard.
                   href={authLink === "/login" ? "/login?mode=daftar" : authLink}
-                  // Kelas tampilan.
                   className="mt-7 inline-flex justify-center items-center h-11 rounded-xl text-sm font-semibold transition border-2 border-[color:var(--border)] bg-white hover:bg-black/[3%]"
                 >
                   {/* Teks tombol paket gratis. */}
@@ -2441,10 +2441,10 @@ function Pricing({ authLink }: { authLink: string }) {
                   Belum dibuka selama uji coba
                 </p>
               ) : (
+                // to: Kampus ke daftar tunggu, selain itu ke halaman paket.
+                // className: Kelas tampilan.
                 <Link
-                  // Kampus ke daftar tunggu, selain itu ke halaman paket.
                   to={t.name === "Kampus" ? "/waitinglist" : "/subscription"}
-                  // Kelas tampilan.
                   className={`mt-7 inline-flex justify-center items-center h-11 rounded-xl text-sm font-semibold transition ${t.popular ? "bg-[#16150F] text-[#F4F1E8] hover:bg-black" : "border-2 border-[color:var(--border)] bg-white hover:bg-black/[3%]"}`}
                 >
                   {/* Teks tombol. */}
@@ -2546,12 +2546,12 @@ function FinalCTA({ authLink }: { authLink: string }) {
             {/* Paragraf pendek ajakan membuat akun gratis. */}
             <p className="mt-4 text-[#C9C4B2] max-w-xl mx-auto">Buat akun gratis untuk mulai melengkapi profil dan menyiapkan draf lamaran.</p>
             {/* Tombol ajakan akhir: pola `search` sama seperti tombol Daftar lain. */}
+            {/* to: Tujuan tombol. */}
+            {/* search: Mode daftar untuk pengunjung. */}
+            {/* className: Kelas tampilan. */}
             <Link
-              // Tujuan tombol.
               to={authLink}
-              // Mode daftar untuk pengunjung.
               search={authLink === "/login" ? { mode: "daftar" } : undefined}
-              // Kelas tampilan.
               className="mt-8 inline-flex h-14 items-center rounded-2xl bg-[#D2F801] px-8 text-base font-semibold text-[#16150F] hover:opacity-90 transition"
             >
               {/* Teks tombol. */}
@@ -2687,12 +2687,12 @@ function MobileStickyBar({ authLink }: { authLink: string }) {
       {/* Tombol Masuk (kecil, `flex-1`). */}
       <Link to={authLink} className="flex-1 h-11 rounded-xl border-2 border-[color:var(--border)] bg-white grid place-items-center text-sm font-semibold hover:bg-black/[3%] transition">Masuk</Link>
       {/* Tombol Daftar Gratis (lebih lebar, `flex-[2]`). */}
+      {/* to: Tujuan tombol. */}
+      {/* search: Mode daftar. */}
+      {/* className: Kelas tampilan. */}
       <Link
-        // Tujuan tombol.
         to={authLink}
-        // Mode daftar.
         search={authLink === "/login" ? { mode: "daftar" } : undefined}
-        // Kelas tampilan.
         className="flex-[2] h-11 rounded-xl bg-[#16150F] grid place-items-center text-sm font-semibold text-[#F4F1E8] hover:bg-black transition"
       >
         {/* Teks tombol. */}

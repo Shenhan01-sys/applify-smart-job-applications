@@ -260,20 +260,20 @@ function UjiPortalPage() {
         {/* Baris dua tautan. */}
         <div className="mt-6 flex flex-wrap gap-3">
           {/* Tautan kembali ke Lamaran Saya. */}
+          {/* to: Menuju Lamaran Saya. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Menuju Lamaran Saya.
             to="/applications"
-            // Kelas tampilan.
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:opacity-90 transition"
           >
             {/* Teks tautan. */}
             Kembali ke Lamaran Saya
           </Link>
           {/* Tautan ke halaman Persetujuan. */}
+          {/* to: Menuju Persetujuan. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Menuju Persetujuan.
             to="/approvals"
-            // Kelas tampilan.
             className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-black/15 bg-white px-5 text-sm font-semibold hover:bg-black/[3%] transition"
           >
             {/* Teks tautan. */}
@@ -300,22 +300,22 @@ function UjiPortalPage() {
         {label}{required && <span className="text-red-700"> *</span>}
       </label>
       {/* Input terkontrol: nilai dari state, tiap ketikan memanggil `set(k)`. */}
+      {/* id sama dengan htmlFor pada label. */}
+      {/* name dipakai agen untuk mengenali kolom saat mengisi otomatis. */}
+      {/* type: Jenis input. */}
+      {/* value: Isi dari state formulir f. */}
+      {/* onChange: set(k) membuat fungsi penyimpan untuk kolom k. Setara old('nama') ditambah pengikatan dua arah. */}
+      {/* aria-invalid: Menandai isian salah. */}
+      {/* aria-describedby: Menghubungkan pesan galat. */}
+      {/* className: Kelas tampilan. */}
       <input
-        // id sama dengan htmlFor pada label.
         id={k}
-        // name dipakai agen untuk mengenali kolom saat mengisi otomatis.
         name={k}
-        // Jenis input.
         type={type}
-        // Isi dari state formulir f.
         value={f[k] as string}
-        // set(k) membuat fungsi penyimpan untuk kolom k. Setara old('nama') ditambah pengikatan dua arah.
         onChange={set(k)}
-        // Menandai isian salah.
         aria-invalid={!!errors[k]}
-        // Menghubungkan pesan galat.
         aria-describedby={errors[k] ? `${k}-err` : undefined}
-        // Kelas tampilan.
         className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
       />
       {/* Pesan galat isian hanya bila ada. */}
@@ -351,20 +351,20 @@ function UjiPortalPage() {
           {/* Label surat lamaran. */}
           <label htmlFor="surat" className="block text-sm font-semibold">Surat Lamaran<span className="text-red-700"> *</span></label>
           {/* Kotak teks surat terkontrol. */}
+          {/* id kolom surat. */}
+          {/* name kolom. */}
+          {/* rows: Enam baris. */}
+          {/* value: Isi dari state. */}
+          {/* onChange: Simpan ketikan. */}
+          {/* aria-invalid: Menandai isian salah. */}
+          {/* className: Kelas tampilan. */}
           <textarea
-            // id kolom surat.
             id="surat"
-            // name kolom.
             name="surat"
-            // Enam baris.
             rows={6}
-            // Isi dari state.
             value={f.surat}
-            // Simpan ketikan.
             onChange={set("surat")}
-            // Menandai isian salah.
             aria-invalid={!!errors.surat}
-            // Kelas tampilan.
             className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
           />
           {/* Pesan galat surat hanya bila ada. */}

@@ -591,18 +591,18 @@ function AutomationSettingsPage() {
           // Kembalikan satu tombol.
           return (
             // Tombol tab: onClick memanggil handleTabChange; aria-selected menandai tab aktif.
+            // key unik per tab.
+            // type: Bukan tombol kirim form.
+            // role: Dibaca sebagai tab oleh pembaca layar.
+            // aria-selected: Menandai tab aktif.
+            // onClick: Klik pindah tab.
+            // className: Awal kelas tampilan.
             <button
-              // key unik per tab.
               key={tab.id}
-              // Bukan tombol kirim form.
               type="button"
-              // Dibaca sebagai tab oleh pembaca layar.
               role="tab"
-              // Menandai tab aktif.
               aria-selected={isActive}
-              // Klik pindah tab.
               onClick={() => handleTabChange(tab.id)}
-              // Awal kelas tampilan.
               className={`flex min-h-11 items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all duration-200 ${
                 // Bila tab aktif:
                 isActive
@@ -626,10 +626,10 @@ function AutomationSettingsPage() {
       {/* Kartu isi. */}
       <div className="glass rounded-2xl p-5 md:p-6 overflow-hidden">
         {/* Wadah isi; key=tabKey memutar ulang animasi tiap ganti tab. */}
+        {/* key berganti membuat isi dipasang ulang sehingga animasi diputar lagi. */}
+        {/* className: Arah animasi mengikuti arah pindah tab. */}
         <div
-          // key berganti membuat isi dipasang ulang sehingga animasi diputar lagi.
           key={tabKey}
-          // Arah animasi mengikuti arah pindah tab.
           className={direction === 'next' ? 'animate-slide-right' : 'animate-slide-left'}
         >
           {/* Tab Data Pribadi. */}
@@ -646,10 +646,10 @@ function AutomationSettingsPage() {
               {/* Catatan kolom identitas yang diisi dari profil, hanya bila ada. */}
               {profileSyncedCount > 0 && (
                 // Kotak catatan.
+                // data-testid: Penanda untuk tes.
+                // className: Kelas tampilan.
                 <div
-                  // Penanda untuk tes.
                   data-testid="profile-identity-sync-note"
-                  // Kelas tampilan.
                   className="rounded-xl border border-[#0A5BE0]/25 bg-[#0A5BE0]/5 px-4 py-3 text-xs text-foreground"
                 >
                   {/* Memberi tahu berapa kolom yang diisikan otomatis dari profil. */}
@@ -698,14 +698,14 @@ function AutomationSettingsPage() {
                 {/* Kolom lama pengalaman (tahun). */}
                 <InputField label="Lama pengalaman kerja (tahun)" value={settings.years_of_experience || ''} onChange={(v: string) => updateField('years_of_experience', v)} />
                 {/* Pilihan sponsor visa: nilai dari visaSelectValue, disimpan lewat visaValueToStore. */}
+                {/* Label pilihan. */}
+                {/* value: Nilai dari database diubah ke bentuk yang dipakai menu pilihan. */}
+                {/* options: Daftar pilihan. */}
+                {/* onChange: Saat diganti, nilai diubah kembali ke bentuk penyimpanan lalu dimasukkan ke state. Setara mutator di model Eloquent. */}
                 <SelectField 
-                  // Label pilihan.
                   label="Butuh sponsor visa kerja?" 
-                  // Nilai dari database diubah ke bentuk yang dipakai menu pilihan.
                   value={visaSelectValue(settings.require_visa)}
-                  // Daftar pilihan.
                   options={VISA_OPTIONS}
-                  // Saat diganti, nilai diubah kembali ke bentuk penyimpanan lalu dimasukkan ke state. Setara mutator di model Eloquent.
                   onChange={(v: string) => updateField('require_visa', visaValueToStore(v))}
                 />
                 {/* Dua kolom gaji. */}
@@ -727,18 +727,18 @@ function AutomationSettingsPage() {
                   {/* Label textarea. */}
                   <label htmlFor="setting-cover-letter" className="text-sm font-medium text-foreground">Surat lamaran bawaan</label>
                   {/* Textarea terkontrol: value dari settings.cover_letter; onChange memanggil updateField. */}
+                  {/* id untuk label. */}
+                  {/* rows: Enam baris. */}
+                  {/* value: Isi dari state; `|| ''` karena kotak tidak menerima null. */}
+                  {/* onChange: Tiap ketikan disimpan lewat updateField; baru masuk database saat tombol Simpan ditekan. Setara $request->input('cover_letter') yang dikirim sekali saat submit. */}
+                  {/* placeholder: Teks contoh. */}
+                  {/* className: Kelas tampilan. */}
                   <textarea
-                    // id untuk label.
                     id="setting-cover-letter"
-                    // Enam baris.
                     rows={6}
-                    // Isi dari state; `|| ''` karena kotak tidak menerima null.
                     value={settings.cover_letter || ''}
-                    // Tiap ketikan disimpan lewat updateField; baru masuk database saat tombol Simpan ditekan. Setara $request->input('cover_letter') yang dikirim sekali saat submit.
                     onChange={(e) => updateField('cover_letter', e.target.value)}
-                    // Teks contoh.
                     placeholder="Templat surat lamaran bawaanmu..."
-                    // Kelas tampilan.
                     className="mt-1.5 w-full rounded-xl bg-black/[4%] border-2 border-black/[8%] p-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all resize-y"
                   />
                 </div>
@@ -768,49 +768,49 @@ function AutomationSettingsPage() {
               {/* Wadah kolom. */}
               <div className="space-y-4">
                 {/* CommaListField: kata kunci pencarian, teks dipisah koma diubah menjadi daftar. */}
+                {/* Label. */}
+                {/* value: Nilai berupa daftar (array). */}
+                {/* onChange: Teks dipisah koma diubah menjadi array lalu disimpan ke search_keywords. */}
+                {/* placeholder: Teks contoh. */}
                 <CommaListField
-                  // Label.
                   label="Kata kunci pencarian (pisahkan dengan koma)"
-                  // Nilai berupa daftar (array).
                   value={settings.search_keywords}
-                  // Teks dipisah koma diubah menjadi array lalu disimpan ke search_keywords.
                   onChange={(list: string[]) => updateField('search_keywords', list)}
-                  // Teks contoh.
                   placeholder="Software Engineer, React Developer, Full Stack"
                 />
                 {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
                 {/* Kolom lokasi pencarian dengan petunjuk dan placeholder. */}
+                {/* Label. */}
+                {/* value: Nilai lokasi. */}
+                {/* onChange: Simpan ke search_location. */}
+                {/* placeholder: Teks contoh. */}
+                {/* hint: Petunjuk di bawah kotak. */}
+                {/* icon: Ikon. */}
                 <InputField 
-                  // Label.
                   label="Lokasi pencarian" 
-                  // Nilai lokasi.
                   value={settings.search_location || ''} 
-                  // Simpan ke search_location.
                   onChange={(v: string) => updateField('search_location', v)} 
-                  // Teks contoh.
                   placeholder={SETTINGS_LOCATION_PLACEHOLDER}
-                  // Petunjuk di bawah kotak.
                   hint={SETTINGS_LOCATION_HINT}
-                  // Ikon.
                   icon={MapPin}
                 />
                 {/* Pilihan "hanya lamaran cepat" tidak ditampilkan: belum ada pencarian yang memakainya. */}
                 {/* CommaListField: perusahaan yang dihindari. */}
+                {/* Label. */}
+                {/* value: Daftar perusahaan yang dikecualikan. */}
+                {/* onChange: Simpan ke blacklist_companies. */}
                 <CommaListField
-                  // Label.
                   label="Perusahaan yang dihindari (pisahkan dengan koma)"
-                  // Daftar perusahaan yang dikecualikan.
                   value={settings.blacklist_companies}
-                  // Simpan ke blacklist_companies.
                   onChange={(list: string[]) => updateField('blacklist_companies', list)}
                 />
                 {/* CommaListField: kata yang dihindari di lowongan. */}
+                {/* Label. */}
+                {/* value: Daftar kata terlarang. */}
+                {/* onChange: Simpan ke blacklist_words. */}
                 <CommaListField
-                  // Label.
                   label="Kata yang dihindari di lowongan (pisahkan dengan koma)"
-                  // Daftar kata terlarang.
                   value={settings.blacklist_words}
-                  // Simpan ke blacklist_words.
                   onChange={(list: string[]) => updateField('blacklist_words', list)}
                 />
               </div>
@@ -839,14 +839,14 @@ function AutomationSettingsPage() {
                 </p>
               </div>
               {/* Saklar berhenti saat ada pertanyaan yang tak bisa dijawab; bawaan hidup (`?? true`). */}
+              {/* Label saklar. */}
+              {/* description: Penjelasan saklar. */}
+              {/* checked: `??` memakai true bila belum pernah diatur. */}
+              {/* onChange: Simpan pilihan ke pause_at_failed_question. */}
               <ToggleField 
-                // Label saklar.
                 label="Berhenti saat ada pertanyaan yang tak bisa dijawab" 
-                // Penjelasan saklar.
                 description="Agen berhenti bila menemukan pertanyaan formulir yang tidak bisa dijawab dari datamu"
-                // `??` memakai true bila belum pernah diatur.
                 checked={settings.pause_at_failed_question ?? true}
-                // Simpan pilihan ke pause_at_failed_question.
                 onChange={(v: boolean) => updateField('pause_at_failed_question', v)}
               />
               {/* Saklar "Pakai ekstensi otomatis" dihapus (29 Nov 2026): backend tidak lagi membaca extension_auto_use. Ekstensi
@@ -884,14 +884,14 @@ function AutomationSettingsPage() {
             // Tab lain punya tombol simpan.
             ) : (
               // Tombol Simpan Pengaturan: onClick memanggil handleSave; mati selama menyimpan.
+              // onClick: Klik menyimpan seluruh pengaturan.
+              // type: Bukan submit bawaan.
+              // disabled: Mati selagi menyimpan.
+              // className: Kelas tampilan.
               <button
-                // Klik menyimpan seluruh pengaturan.
                 onClick={handleSave}
-                // Bukan submit bawaan.
                 type="button"
-                // Mati selagi menyimpan.
                 disabled={saving}
-                // Kelas tampilan.
                 className="min-h-11 px-8 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition inline-flex items-center gap-2 disabled:opacity-60 shadow-lg shadow-[#0A5BE0]/20 hover:shadow-[#0A5BE0]/30 hover:-translate-y-0.5"
               >
                 {/* Spinner saat menyimpan, ikon simpan bila tidak. */}
@@ -943,24 +943,24 @@ function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, 
         {label}
       </label>
       {/* Input terkontrol: value dari induk; onChange meneruskan teks ke induk; aria-invalid bila ada galat. */}
+      {/* id untuk label. */}
+      {/* type: Jenis input. */}
+      {/* inputMode: Jenis papan ketik di ponsel. */}
+      {/* value: Isi kotak dari props value (dikendalikan induk). */}
+      {/* onChange: Kirim teks baru ke induk. */}
+      {/* onBlur: Dipanggil saat kursor keluar kotak. */}
+      {/* placeholder: Teks contoh. */}
+      {/* aria-invalid: Menandai isian salah. */}
+      {/* className: Kelas tampilan. */}
       <input
-        // id untuk label.
         id={id}
-        // Jenis input.
         type={type}
-        // Jenis papan ketik di ponsel.
         inputMode={inputMode ?? (type === 'number' ? 'numeric' : undefined)}
-        // Isi kotak dari props value (dikendalikan induk).
         value={value}
-        // Kirim teks baru ke induk.
         onChange={(e) => onChange(e.target.value)}
-        // Dipanggil saat kursor keluar kotak.
         onBlur={onBlur}
-        // Teks contoh.
         placeholder={placeholder}
-        // Menandai isian salah.
         aria-invalid={error ? true : undefined}
-        // Kelas tampilan.
         className="mt-1.5 w-full h-12 rounded-xl bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all hover:border-black/[12%]"
       />
       {/* Petunjuk, hanya bila tidak ada galat. */}
@@ -1003,16 +1003,16 @@ function CommaListField({ label, value, onChange, placeholder }: { label: string
   // Kembalikan InputField berisi teks gabungan.
   return (
     // InputField: value teks mentah; onChange menyimpan teks dan mengirim daftar hasil urai; onBlur merapikan teks.
+    // Label diteruskan.
+    // value: Yang ditampilkan adalah teks mentah, agar koma bisa diketik.
+    // placeholder: Teks contoh.
+    // onChange: Tiap ketikan: simpan teks, dan kirim versi array ke induk. parseCommaList setara array_filter(array_map('trim', explode(',', $teks))) di PHP.
+    // onBlur: Saat kursor keluar, teks dirapikan.
     <InputField
-      // Label diteruskan.
       label={label}
-      // Yang ditampilkan adalah teks mentah, agar koma bisa diketik.
       value={text}
-      // Teks contoh.
       placeholder={placeholder}
-      // Tiap ketikan: simpan teks, dan kirim versi array ke induk. parseCommaList setara array_filter(array_map('trim', explode(',', $teks))) di PHP.
       onChange={(v: string) => { setText(v); onChange(parseCommaList(v)); }}
-      // Saat kursor keluar, teks dirapikan.
       onBlur={() => setText(listToText(parseCommaList(text)))}
     />
   );
@@ -1036,14 +1036,14 @@ function SelectField({ label, value, options, onChange }: any) {
       {/* Label pilihan. */}
       <label htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
       {/* Dropdown terkontrol: value dari induk; onChange meneruskan nilai terpilih. */}
+      {/* id untuk label. */}
+      {/* value: Pilihan aktif. */}
+      {/* onChange: Kirim pilihan baru ke induk. */}
+      {/* className: Kelas tampilan. */}
       <select
-        // id untuk label.
         id={id}
-        // Pilihan aktif.
         value={value}
-        // Kirim pilihan baru ke induk.
         onChange={(e) => onChange(e.target.value)}
-        // Kelas tampilan.
         className="mt-1.5 w-full h-12 rounded-xl bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all appearance-none cursor-pointer"
       >
         {/* .map menggambar satu opsi per entri options. */}
@@ -1083,27 +1083,27 @@ function ToggleField({ label, description, checked, onChange }: any) {
         <p id={descId} className="text-xs text-muted-foreground">{description}</p>
       </div>
       {/* Tombol saklar: role switch; aria-checked menunjukkan hidup atau mati; onClick membalik nilai. */}
+      {/* type: Bukan tombol kirim. */}
+      {/* role: Dibaca sebagai saklar oleh pembaca layar. */}
+      {/* aria-checked: Status hidup atau mati. */}
+      {/* aria-labelledby: Nama saklar. */}
+      {/* aria-describedby: Penjelasannya. */}
+      {/* onClick: Klik membalik nilai. `!checked` = kebalikan nilai sekarang. Setara checkbox di Blade. */}
+      {/* className: Warna biru bila hidup. */}
       <button
-        // Bukan tombol kirim.
         type="button"
-        // Dibaca sebagai saklar oleh pembaca layar.
         role="switch"
-        // Status hidup atau mati.
         aria-checked={checked}
-        // Nama saklar.
         aria-labelledby={labelId}
-        // Penjelasannya.
         aria-describedby={descId}
-        // Klik membalik nilai. `!checked` = kebalikan nilai sekarang. Setara checkbox di Blade.
         onClick={() => onChange(!checked)}
-        // Warna biru bila hidup.
         className={`relative h-11 w-14 shrink-0 rounded-full transition-colors duration-200 ${checked ? 'bg-[#0A5BE0]' : 'bg-black/[12%]'}`}
       >
         {/* Bulatan geser; posisinya berubah menurut checked. */}
+        {/* aria-hidden: Hiasan saja. */}
+        {/* className: Bulatan bergeser ke kanan bila hidup. */}
         <span
-          // Hiasan saja.
           aria-hidden="true"
-          // Bulatan bergeser ke kanan bila hidup.
           className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow-sm transition-all duration-200 ${checked ? 'left-[calc(100%-1.75rem)]' : 'left-1'}`}
         />
       </button>
@@ -1251,12 +1251,12 @@ function AITierDisplay() {
           {/* .map menggambar satu kartu per model. */}
           {currentModels.models.map((m, i) => (
             // Kartu model; key = nama model; style animasi muncul bertahap.
+            // key unik per model.
+            // className: Kelas tampilan.
+            // style: Animasi bertahap.
             <div 
-              // key unik per model.
               key={m.name}
-              // Kelas tampilan.
               className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all"
-              // Animasi bertahap.
               style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.1}s both` }}
             >
               {/* Baris kartu. */}

@@ -509,14 +509,14 @@ function RadarScene({ data }: { data: SkillAxis[] }) {
         {/* Pembungkus animasi: melayang. */}
         <div className="w-full h-full animate-srFloat">
           {/* Kanvas SVG radar (`role="img"` dan `aria-label` memberi ringkasan teks untuk pembaca layar). */}
+          {/* viewBox: Ukuran bidang gambar. */}
+          {/* role: Dianggap satu gambar oleh pembaca layar. */}
+          {/* aria-label: Uraian isi grafik sebagai teks. */}
+          {/* className: Kelas tampilan. */}
           <svg
-            // Ukuran bidang gambar.
             viewBox={`0 0 ${SVG_SIZE} ${SVG_SIZE}`}
-            // Dianggap satu gambar oleh pembaca layar.
             role="img"
-            // Uraian isi grafik sebagai teks.
             aria-label={`Grafik radar skill. ${describeRadar(data)}.`}
-            // Kelas tampilan.
             className="w-full h-full relative z-20 overflow-visible"
           >
             {/* jaring laba-laba */}

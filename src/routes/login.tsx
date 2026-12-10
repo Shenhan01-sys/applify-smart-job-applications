@@ -161,31 +161,31 @@ function GoogleIcon() {
     // Kanvas SVG 24x24 satuan, diperbesar jadi 20px lewat kelas Tailwind `h-5 w-5`; `aria-hidden` menyembunyikannya dari pembaca layar karena hanya dekorasi.
     <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
       {/* Potongan biru logo Google (bentuk digambar oleh atribut `d`, warna resmi #4285F4). */}
+      {/* d: Bentuk huruf G (data koordinat SVG), bagian biru. */}
+      {/* fill: Warna biru Google. */}
       <path
-        // Bentuk huruf G (data koordinat SVG), bagian biru.
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-        // Warna biru Google.
         fill="#4285F4"
       />
       {/* Potongan hijau logo Google (#34A853). */}
+      {/* d: Bagian hijau. */}
+      {/* fill: Warna hijau. */}
       <path
-        // Bagian hijau.
         d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-        // Warna hijau.
         fill="#34A853"
       />
       {/* Potongan kuning logo Google (#FBBC05). */}
+      {/* d: Bagian kuning. */}
+      {/* fill: Warna kuning. */}
       <path
-        // Bagian kuning.
         d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-        // Warna kuning.
         fill="#FBBC05"
       />
       {/* Potongan merah logo Google (#EA4335). */}
+      {/* d: Bagian merah. */}
+      {/* fill: Warna merah. */}
       <path
-        // Bagian merah.
         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-        // Warna merah.
         fill="#EA4335"
       />
     </svg>
@@ -202,10 +202,10 @@ function LinkedInIcon() {
     // Kanvas SVG yang sama dengan ikon Google: 24x24 satuan, ditampilkan 20px, disembunyikan dari pembaca layar.
     <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
       {/* Satu jalur gambar berisi huruf "in" LinkedIn berwarna biru resmi #0A66C2. */}
+      {/* d: Bentuk logo "in" (koordinat SVG). */}
+      {/* fill: Warna biru LinkedIn. */}
       <path
-        // Bentuk logo "in" (koordinat SVG).
         d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"
-        // Warna biru LinkedIn.
         fill="#0A66C2"
       />
     </svg>
@@ -678,32 +678,32 @@ function LoginPage() {
           {/* Pemilih tab Masuk/Daftar: dua tombol sama lebar dalam grid 2 kolom. */}
           <div role="tablist" aria-label="Pilih mode autentikasi" className="mb-5 grid grid-cols-2 gap-1.5 rounded-xl bg-black/[5%] p-1">
             {/* Tab "Masuk": mengaktifkan formulir masuk dan membersihkan pesan lama. */}
+            {/* type: Bukan tombol kirim form. */}
+            {/* role: Dibaca sebagai tab oleh pembaca layar. */}
+            {/* aria-selected: Tab Masuk aktif bila isSignUp false. */}
+            {/* onClick: Klik: pindah ke mode Masuk dan bersihkan semua pesan lama. */}
+            {/* className: Warna mengikuti tab aktif. */}
             <button
-              // Bukan tombol kirim form.
               type="button"
-              // Dibaca sebagai tab oleh pembaca layar.
               role="tab"
-              // Tab Masuk aktif bila isSignUp false.
               aria-selected={!isSignUp}
-              // Klik: pindah ke mode Masuk dan bersihkan semua pesan lama.
               onClick={() => { setIsSignUp(false); setError(""); setSuccessMsg(""); setResendNote(""); }}
-              // Warna mengikuti tab aktif.
               className={`min-h-11 rounded-lg text-sm font-semibold transition ${!isSignUp ? "bg-white text-[#16150F] shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {/* Label tab. */}
               Masuk
             </button>
             {/* Tab "Daftar": mengaktifkan formulir daftar dan membersihkan pesan lama. */}
+            {/* type: Bukan tombol kirim form. */}
+            {/* role: Peran tab. */}
+            {/* aria-selected: Tab Daftar aktif bila isSignUp true. */}
+            {/* onClick: Klik: pindah ke mode Daftar dan bersihkan pesan. Satu komponen dipakai untuk dua form; di Laravel biasanya dua halaman Blade (login dan register). */}
+            {/* className: Warna mengikuti tab aktif. */}
             <button
-              // Bukan tombol kirim form.
               type="button"
-              // Peran tab.
               role="tab"
-              // Tab Daftar aktif bila isSignUp true.
               aria-selected={isSignUp}
-              // Klik: pindah ke mode Daftar dan bersihkan pesan. Satu komponen dipakai untuk dua form; di Laravel biasanya dua halaman Blade (login dan register).
               onClick={() => { setIsSignUp(true); setError(""); setSuccessMsg(""); setResendNote(""); }}
-              // Warna mengikuti tab aktif.
               className={`min-h-11 rounded-lg text-sm font-semibold transition ${isSignUp ? "bg-white text-[#16150F] shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {/* Label tab. */}
@@ -721,14 +721,14 @@ function LoginPage() {
           )}
 
           {/* Google OAuth Button */}
+          {/* type: Bukan submit form email. */}
+          {/* onClick: Klik memulai login Google (OAuth). */}
+          {/* disabled: Mati selagi proses agar tidak diklik dua kali. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan submit form email.
             type="button"
-            // Klik memulai login Google (OAuth).
             onClick={handleGoogleAuth}
-            // Mati selagi proses agar tidak diklik dua kali.
             disabled={googleLoading}
-            // Kelas tampilan.
             className="w-full min-h-12 rounded-xl border-2 border-black/[12%] bg-white text-[#16150F] font-semibold text-sm hover:bg-black/[3%] transition disabled:opacity-60 flex items-center justify-center gap-3"
           >
             {/* Saat sibuk tampilkan pemutar, selain itu ikon Google. */}
@@ -745,14 +745,14 @@ function LoginPage() {
           </button>
 
           {/* Tombol LinkedIn: sama dengan tombol Google tetapi memanggil `handleLinkedInAuth`. */}
+          {/* type: Bukan submit. */}
+          {/* onClick: Klik memulai login LinkedIn. */}
+          {/* disabled: Mati selagi proses. */}
+          {/* className: Kelas tampilan. */}
           <button
-            // Bukan submit.
             type="button"
-            // Klik memulai login LinkedIn.
             onClick={handleLinkedInAuth}
-            // Mati selagi proses.
             disabled={linkedInLoading}
-            // Kelas tampilan.
             className="mt-3 w-full min-h-12 rounded-xl border-2 border-black/[12%] bg-white text-[#16150F] font-semibold text-sm hover:bg-black/[3%] transition disabled:opacity-60 flex items-center justify-center gap-3"
           >
             {/* Saat sibuk tampilkan pemutar, selain itu ikon LinkedIn. */}
@@ -798,26 +798,26 @@ function LoginPage() {
                 {/* Ikon amplop di kiri kolom email. */}
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 {/* Kolom email: komponen terkontrol (nilai dari state, setiap ketikan memperbarui state). */}
+                {/* id dipasangkan dengan htmlFor pada label. */}
+                {/* name: Nama field, membantu pengelola sandi. */}
+                {/* type: Jenis email: browser memeriksa bentuk alamatnya. */}
+                {/* autoComplete: Browser boleh mengisi otomatis dengan email tersimpan. */}
+                {/* inputMode: Ponsel menampilkan papan ketik email. */}
+                {/* value: Isi kotak mengikuti state email (controlled input). */}
+                {/* onChange: Tiap ketikan disimpan ke state. Padanan Laravel: di Blade nilainya baru sampai ke server saat submit ($request->input('email')); di React nilainya sudah ada di memori sejak diketik. Cara lain: input tanpa state lalu dibaca dengan new FormData(e.target) saat submit. Kalau diubah: tanpa onChange kotak tidak bisa diketik. */}
+                {/* placeholder: Teks contoh. */}
+                {/* required: Wajib diisi, diperiksa browser sebelum onSubmit jalan. */}
+                {/* className: Kelas tampilan. */}
                 <input
-                  // id dipasangkan dengan htmlFor pada label.
                   id="login-email"
-                  // Nama field, membantu pengelola sandi.
                   name="email"
-                  // Jenis email: browser memeriksa bentuk alamatnya.
                   type="email"
-                  // Browser boleh mengisi otomatis dengan email tersimpan.
                   autoComplete="email"
-                  // Ponsel menampilkan papan ketik email.
                   inputMode="email"
-                  // Isi kotak mengikuti state email (controlled input).
                   value={email}
-                  // Tiap ketikan disimpan ke state. Padanan Laravel: di Blade nilainya baru sampai ke server saat submit ($request->input('email')); di React nilainya sudah ada di memori sejak diketik. Cara lain: input tanpa state lalu dibaca dengan new FormData(e.target) saat submit. Kalau diubah: tanpa onChange kotak tidak bisa diketik.
                   onChange={(e) => setEmail(e.target.value)}
-                  // Teks contoh.
                   placeholder="nama@email.com"
-                  // Wajib diisi, diperiksa browser sebelum onSubmit jalan.
                   required
-                  // Kelas tampilan.
                   className="w-full h-12 pl-10 pr-4 rounded-xl border-2 border-border bg-background text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                 />
               </div>
@@ -840,39 +840,39 @@ function LoginPage() {
                 {/* Ikon gembok di kiri kolom sandi. */}
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 {/* Kolom sandi: `type` bergantian "text"/"password" menurut `showPassword`; `autoComplete` memberi tahu pengelola sandi peramban apakah ini sandi baru atau lama. */}
+                {/* id untuk label. */}
+                {/* name: Nama field. */}
+                {/* type: Jenis berganti text atau password sesuai tombol mata. */}
+                {/* autoComplete: Memberi tahu pengelola sandi apakah ini sandi baru atau sandi lama. */}
+                {/* value: Isi mengikuti state password. */}
+                {/* onChange: Simpan ketikan ke state. */}
+                {/* placeholder: Teks contoh sesuai mode. */}
+                {/* required: Wajib diisi. */}
+                {/* aria-describedby: Menghubungkan petunjuk aturan sandi untuk pembaca layar. */}
+                {/* className: Kelas tampilan. */}
                 <input
-                  // id untuk label.
                   id="login-password"
-                  // Nama field.
                   name="password"
-                  // Jenis berganti text atau password sesuai tombol mata.
                   type={showPassword ? "text" : "password"}
-                  // Memberi tahu pengelola sandi apakah ini sandi baru atau sandi lama.
                   autoComplete={isSignUp ? "new-password" : "current-password"}
-                  // Isi mengikuti state password.
                   value={password}
-                  // Simpan ketikan ke state.
                   onChange={(e) => setPassword(e.target.value)}
-                  // Teks contoh sesuai mode.
                   placeholder={isSignUp ? "Minimal 8 karakter" : "Masukkan kata sandi"}
-                  // Wajib diisi.
                   required
-                  // Menghubungkan petunjuk aturan sandi untuk pembaca layar.
                   aria-describedby={isSignUp ? "login-password-hint" : undefined}
-                  // Kelas tampilan.
                   className="w-full h-12 pl-10 pr-12 rounded-xl border-2 border-border bg-background text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                 />
                 {/* Tombol mata: membalik `showPassword`. */}
+                {/* type: Bukan submit. */}
+                {/* onClick: Membalik nilai showPassword (true menjadi false dan sebaliknya). */}
+                {/* aria-label: Nama tombol untuk pembaca layar. */}
+                {/* aria-pressed: Status tombol hidup atau mati. */}
+                {/* className: Kelas tampilan. */}
                 <button
-                  // Bukan submit.
                   type="button"
-                  // Membalik nilai showPassword (true menjadi false dan sebaliknya).
                   onClick={() => setShowPassword(!showPassword)}
-                  // Nama tombol untuk pembaca layar.
                   aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                  // Status tombol hidup atau mati.
                   aria-pressed={showPassword}
-                  // Kelas tampilan.
                   className="absolute right-0 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted-foreground hover:text-foreground"
                 >
                   {/* Ikon mata tercoret saat sandi tampil, ikon mata biasa saat tersamar. */}
@@ -905,14 +905,14 @@ function LoginPage() {
                 {/* Baris dua tombol aksi. */}
                 <div className="flex flex-wrap gap-2">
                   {/* Tombol kirim ulang email verifikasi. */}
+                  {/* type: Bukan submit. */}
+                  {/* onClick: Minta Supabase mengirim ulang email verifikasi. */}
+                  {/* disabled: Mati selagi mengirim. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Bukan submit.
                     type="button"
-                    // Minta Supabase mengirim ulang email verifikasi.
                     onClick={handleResendVerification}
-                    // Mati selagi mengirim.
                     disabled={resendBusy}
-                    // Kelas tampilan.
                     className="min-h-11 px-4 rounded-xl bg-[#0A5BE0] text-white text-xs font-semibold hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-1.5"
                   >
                     {/* Pemutar kecil saat permintaan kirim ulang berjalan. */}
@@ -921,12 +921,12 @@ function LoginPage() {
                     Kirim ulang email verifikasi
                   </button>
                   {/* Tombol "Ganti email": menghapus pesan agar pengguna kembali ke formulir. */}
+                  {/* type: Bukan submit. */}
+                  {/* onClick: Bersihkan pesan sukses sehingga tombol Daftar muncul lagi. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Bukan submit.
                     type="button"
-                    // Bersihkan pesan sukses sehingga tombol Daftar muncul lagi.
                     onClick={() => { setSuccessMsg(""); setResendNote(""); setError(""); }}
-                    // Kelas tampilan.
                     className="min-h-11 px-4 rounded-xl border-2 border-border bg-white text-xs font-semibold hover:bg-black/[3%] transition"
                   >
                     {/* Label tombol. */}
@@ -937,12 +937,12 @@ function LoginPage() {
             // Bila belum ada pesan sukses: tampilkan tombol kirim formulir.
             ) : (
               // Tombol kirim formulir (`type="submit"` memicu `onSubmit` di <form>); dinonaktifkan selama `loading`.
+              // type submit: menekan tombol atau Enter menjalankan handleSubmit lewat onSubmit pada form.
+              // disabled: Mati selagi menunggu jawaban Supabase.
+              // className: Kelas tampilan.
               <button
-                // type submit: menekan tombol atau Enter menjalankan handleSubmit lewat onSubmit pada form.
                 type="submit"
-                // Mati selagi menunggu jawaban Supabase.
                 disabled={loading}
-                // Kelas tampilan.
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {/* Pemutar kecil bila formulir sedang dikirim. */}
@@ -974,12 +974,12 @@ function LoginPage() {
           {/* Pembungkus tombol ganti mode di bawah formulir. */}
           <div className="mt-6 text-center">
             {/* Tombol teks yang membalik `isSignUp` (Masuk <-> Daftar) dan membersihkan pesan lama. */}
+            {/* type: Bukan submit. */}
+            {/* onClick: Membalik mode daftar atau masuk dan membersihkan pesan. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Bukan submit.
               type="button"
-              // Membalik mode daftar atau masuk dan membersihkan pesan.
               onClick={() => { setIsSignUp(!isSignUp); setError(""); setSuccessMsg(""); setResendNote(""); }}
-              // Kelas tampilan.
               className="min-h-11 px-3 text-sm text-primary hover:underline"
             >
               {/* Teks tautan sesuai mode. */}

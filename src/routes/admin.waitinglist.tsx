@@ -420,10 +420,10 @@ function AdminWaitinglistPage() {
             punya akses ke admin panel. Hubungi super-admin untuk diinvite.
           </p>
           {/* Tautan kembali ke beranda. */}
+          {/* to: Menuju beranda. */}
+          {/* className: Kelas tampilan. */}
           <Link
-            // Menuju beranda.
             to="/"
-            // Kelas tampilan.
             className="mt-5 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition"
           >
             {/* Teks tautan. */}
@@ -462,12 +462,12 @@ function AdminWaitinglistPage() {
           {/* Kelompok kanan: tombol Refresh dan Export CSV. */}
           <div className="flex items-center gap-2">
             {/* Tombol Refresh: memanggil `load` untuk membaca ulang waitinglist; dinonaktifkan selama memuat. */}
+            {/* onClick: Klik memuat ulang data. */}
+            {/* disabled: Mati selagi memuat. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Klik memuat ulang data.
               onClick={load}
-              // Mati selagi memuat.
               disabled={refreshing}
-              // Kelas tampilan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition disabled:opacity-60"
             >
               {/* Ikon berputar selama `refreshing`. */}
@@ -476,12 +476,12 @@ function AdminWaitinglistPage() {
               <span className="hidden sm:inline">Refresh</span>
             </button>
             {/* Tombol Export CSV: memanggil `exportCSV`; dinonaktifkan bila tidak ada baris tersaring. */}
+            {/* onClick: Klik mengunduh CSV dari baris yang sedang tersaring. */}
+            {/* disabled: Mati bila tidak ada baris. */}
+            {/* className: Kelas tampilan. */}
             <button
-              // Klik mengunduh CSV dari baris yang sedang tersaring.
               onClick={exportCSV}
-              // Mati bila tidak ada baris.
               disabled={filtered.length === 0}
-              // Kelas tampilan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60"
             >
               {/* Ikon unduh. */}
@@ -522,16 +522,16 @@ function AdminWaitinglistPage() {
           {/* Kartu statistik: pendaftar 7 hari terakhir. */}
           <StatCard icon={Calendar} label="7 hari" value={stats.last7d} accent="#1C9656" />
           {/* Kartu statistik: kampus teratas (angka = jumlah pendaftar, keterangan = nama kampus; "—" bila kosong). */}
+          {/* icon: Ikon kartu. */}
+          {/* label: Judul kartu. */}
+          {/* value: Jumlah pendaftar dari kampus terbanyak. */}
+          {/* sub: Nama kampusnya. */}
+          {/* accent: Warna kartu. */}
           <StatCard
-            // Ikon kartu.
             icon={TrendingUp}
-            // Judul kartu.
             label="Top kampus"
-            // Jumlah pendaftar dari kampus terbanyak.
             value={stats.topUniversities[0]?.[1] ?? 0}
-            // Nama kampusnya.
             sub={stats.topUniversities[0]?.[0] ?? "—"}
-            // Warna kartu.
             accent="#D9741A"
           />
         </div>
@@ -558,12 +558,12 @@ function AdminWaitinglistPage() {
                   // Setiap baris berupa tombol: klik menyaring tabel menurut status itu, klik lagi membatalkan.
                   return (
                     // Tombol baris status; `key` = penanda unik elemen daftar untuk React.
+                    // key unik.
+                    // onClick: Klik menyaring menurut status ini; klik lagi membatalkan.
+                    // className: Awal kelas tampilan.
                     <button
-                      // key unik.
                       key={status}
-                      // Klik menyaring menurut status ini; klik lagi membatalkan.
                       onClick={() => setStatusFilter(statusFilter === status ? "all" : status)}
-                      // Awal kelas tampilan.
                       className={`block w-full text-left rounded-lg p-2 -mx-2 transition ${
                         // Disorot bila sedang dipilih.
                         statusFilter === status ? "bg-[#0A5BE0]/[6%]" : "hover:bg-black/[3%]"
@@ -583,10 +583,10 @@ function AdminWaitinglistPage() {
                       {/* Latar batang persentase. */}
                       <div className="h-1.5 rounded-full bg-black/[8%] overflow-hidden">
                         {/* Isi batang persentase. */}
+                        {/* className: Kelas tampilan. */}
+                        {/* style: Lebar sesuai persentase. */}
                         <div
-                          // Kelas tampilan.
                           className="h-full gradient-primary transition-all"
-                          // Lebar sesuai persentase.
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -597,10 +597,10 @@ function AdminWaitinglistPage() {
             {/* Tombol reset hanya muncul bila ada saringan status aktif. */}
             {statusFilter !== "all" && (
               // Tombol "Reset filter".
+              // onClick: Klik mengembalikan saringan ke semua.
+              // className: Kelas tampilan.
               <button
-                // Klik mengembalikan saringan ke semua.
                 onClick={() => setStatusFilter("all")}
-                // Kelas tampilan.
                 className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
                 {/* Ikon dan teks. */}
@@ -617,23 +617,23 @@ function AdminWaitinglistPage() {
             {/* Ikon kaca pembesar di kiri kotak. */}
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             {/* Kotak pencarian terkontrol: nilainya dari state `query`. */}
+            {/* value: Isi kotak mengikuti state query. */}
+            {/* onChange: Simpan ketikan; tabel langsung tersaring. */}
+            {/* placeholder: Teks contoh. */}
+            {/* className: Kelas tampilan. */}
             <input
-              // Isi kotak mengikuti state query.
               value={query}
-              // Simpan ketikan; tabel langsung tersaring.
               onChange={(e) => setQuery(e.target.value)}
-              // Teks contoh.
               placeholder="Cari nama, email, universitas, prodi, job goal…"
-              // Kelas tampilan.
               className="w-full h-10 pl-10 pr-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/30 focus:border-[#0A5BE0]"
             />
             {/* Tombol hapus teks pencarian, tampil hanya bila kotak terisi. */}
             {query && (
               // Tombol bersihkan.
+              // onClick: Klik mengosongkan pencarian.
+              // className: Kelas tampilan.
               <button
-                // Klik mengosongkan pencarian.
                 onClick={() => setQuery("")}
-                // Kelas tampilan.
                 className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded grid place-items-center text-muted-foreground hover:bg-black/[5%]"
               >
                 {/* Ikon silang. */}
@@ -646,12 +646,12 @@ function AdminWaitinglistPage() {
             {/* Ikon corong di kiri pilihan. */}
             <Filter className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             {/* Menu pilihan status; nilainya mengikuti state `statusFilter`. */}
+            {/* value: Pilihan saringan dari state. */}
+            {/* onChange: Simpan pilihan. */}
+            {/* className: Kelas tampilan. */}
             <select
-              // Pilihan saringan dari state.
               value={statusFilter}
-              // Simpan pilihan.
               onChange={(e) => setStatusFilter(e.target.value)}
-              // Kelas tampilan.
               className="w-full h-10 pl-10 pr-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/30 focus:border-[#0A5BE0]"
             >
               {/* Pilihan bawaan: tanpa saringan. */}
@@ -734,10 +734,10 @@ function AdminWaitinglistPage() {
                   {/* Satu baris tabel untuk tiap baris data pada halaman aktif. */}
                   {pageRows.map((r, i) => (
                     // Baris data; `key` berasal dari `id` baris; warna belang-belang menurut urutan genap/ganjil.
+                    // key unik per baris.
+                    // className: Kelas baris.
                     <tr
-                      // key unik per baris.
                       key={r.id}
-                      // Kelas baris.
                       className={`border-t border-[color:var(--border)] hover:bg-[#0A5BE0]/[3%] transition ${
                         // Warna selang-seling; % = sisa bagi.
                         i % 2 === 0 ? "bg-white" : "bg-[#FBF9F2]"
@@ -796,10 +796,10 @@ function AdminWaitinglistPage() {
                         {/* Bila email ada, tampil sebagai tautan; bila tidak, tanda hubung. */}
                         {r.email ? (
                           // Tautan `mailto:` yang membuka aplikasi email pengguna.
+                          // href: mailto membuka aplikasi email.
+                          // className: Kelas tampilan.
                           <a
-                            // mailto membuka aplikasi email.
                             href={`mailto:${r.email}`}
-                            // Kelas tampilan.
                             className="inline-flex items-center gap-1 text-[#0A5BE0] hover:underline text-sm"
                           >
                             {/* Ikon amplop. */}
@@ -834,12 +834,12 @@ function AdminWaitinglistPage() {
                 {/* Kelompok tombol halaman. */}
                 <div className="flex items-center gap-1">
                   {/* Tombol halaman sebelumnya: `Math.max(0, ...)` menjaga nomor tidak negatif; dinonaktifkan di halaman pertama. */}
+                  {/* onClick: Halaman sebelumnya; Math.max mencegah nomor negatif. */}
+                  {/* disabled: Mati di halaman pertama. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Halaman sebelumnya; Math.max mencegah nomor negatif.
                     onClick={() => setPage((p) => Math.max(0, p - 1))}
-                    // Mati di halaman pertama.
                     disabled={page === 0}
-                    // Kelas tampilan.
                     className="h-8 w-8 rounded-lg border-2 border-[color:var(--border)] bg-white grid place-items-center hover:bg-black/[3%] disabled:opacity-40 transition"
                   >
                     {/* Ikon panah kiri. */}
@@ -851,12 +851,12 @@ function AdminWaitinglistPage() {
                     {page + 1} / {totalPages}
                   </span>
                   {/* Tombol halaman berikutnya: `Math.min(...)` menjaga nomor tidak melewati halaman terakhir. */}
+                  {/* onClick: Halaman berikutnya, tidak melewati halaman terakhir. */}
+                  {/* disabled: Mati di halaman terakhir. */}
+                  {/* className: Kelas tampilan. */}
                   <button
-                    // Halaman berikutnya, tidak melewati halaman terakhir.
                     onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                    // Mati di halaman terakhir.
                     disabled={page >= totalPages - 1}
-                    // Kelas tampilan.
                     className="h-8 w-8 rounded-lg border-2 border-[color:var(--border)] bg-white grid place-items-center hover:bg-black/[3%] disabled:opacity-40 transition"
                   >
                     {/* Ikon panah kanan. */}
@@ -918,19 +918,19 @@ function StatCard({
     // Kotak kartu kaca; `overflow-hidden` memotong lingkaran dekorasi yang melewati tepi.
     <div className="glass rounded-2xl p-4 relative overflow-hidden">
       {/* Lingkaran warna kabur di pojok sebagai dekorasi. */}
+      {/* className: Lingkaran hiasan di pojok. */}
+      {/* style: Warnanya dari props. */}
       <div
-        // Lingkaran hiasan di pojok.
         className="absolute -top-2 -right-2 h-12 w-12 rounded-full opacity-20 blur-xl"
-        // Warnanya dari props.
         style={{ background: accent }}
       />
       {/* Baris ikon. */}
       <div className="flex items-center justify-between">
         {/* Kotak berwarna aksen tempat ikon. */}
+        {/* className: Kotak ikon. */}
+        {/* style: Warna dari props. */}
         <div
-          // Kotak ikon.
           className="h-8 w-8 rounded-lg grid place-items-center text-white"
-          // Warna dari props.
           style={{ background: accent }}
         >
           {/* Ikon yang diteruskan lewat properti `icon`. */}
