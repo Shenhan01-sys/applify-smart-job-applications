@@ -137,6 +137,7 @@ const SidebarProvider = React.forwardRef< // Komponen SidebarProvider dibungkus 
         {/* Elemen komponen TooltipProvider; atribut: tanpa atribut tambahan. */}
         <TooltipProvider delayDuration={0}>
           {/* Elemen HTML <div>; atribut: style; className digabung lewat cn(); ref diteruskan dari forwardRef; sisa props pemanggil disebar ke elemen. */}
+          {/* style mengisi dua variabel CSS lebar sidebar (penuh dan mode ikon) lalu menimpanya dengan style dari pemanggil; semua anak membaca lebar dari variabel itu. */}
           <div
             style={
               { // objek gaya sebagai nilai atribut style
@@ -205,6 +206,7 @@ const Sidebar = React.forwardRef< // Komponen Sidebar dibungkus forwardRef agar 
         // Elemen komponen Sheet; atribut: tanpa atribut tambahan.
         <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
           {/* Elemen komponen SheetContent; atribut: data-sidebar; data-mobile; className digabung lewat cn(); style; side. */}
+          {/* side menentukan laci muncul dari kiri atau kanan; style mengganti lebarnya dengan lebar versi ponsel; data-mobile menandai tampilan ponsel; [&>button]:hidden menyembunyikan tombol tutup bawaan Sheet. */}
           <SheetContent
             data-sidebar="sidebar"
             data-mobile="true"
@@ -232,6 +234,7 @@ const Sidebar = React.forwardRef< // Komponen Sidebar dibungkus forwardRef agar 
 
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); data-state; data-collapsible; data-variant; data-side.
+      // empat atribut data-* adalah "saklar" CSS: data-state (expanded/collapsed), data-collapsible (diisi hanya saat tertutup), data-variant, dan data-side. Anak-anaknya mengubah tampilan lewat selector group-data-[...].
       <div
         ref={ref}
         className="group peer hidden text-sidebar-foreground md:block"
@@ -268,6 +271,7 @@ const Sidebar = React.forwardRef< // Komponen Sidebar dibungkus forwardRef agar 
           {...props}
         >
           {/* Elemen HTML <div>; atribut: data-sidebar; className digabung lewat cn(). */}
+          {/* data-sidebar="sidebar" menjadi penanda untuk selector CSS; kelas group-data-[variant=floating] hanya aktif pada varian melayang (sudut bulat, garis tepi, bayangan). */}
           <div
             data-sidebar="sidebar"
             className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow"
@@ -290,6 +294,7 @@ const SidebarTrigger = React.forwardRef< // Komponen SidebarTrigger dibungkus fo
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Button; atribut: ref diteruskan dari forwardRef; data-sidebar; variant = pilihan varian gaya; size = pilihan ukuran; className digabung lewat cn(); onClick = penangan klik; sisa props pemanggil disebar ke elemen.
+    // onClick menjalankan dulu onClick milik pemanggil (?. = hanya kalau ada), lalu toggleSidebar() membuka atau menutup sidebar. variant ghost dan size icon = tombol kecil tanpa latar.
     <Button
       ref={ref}
       data-sidebar="trigger"
@@ -317,6 +322,7 @@ const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"bu
 
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <button>; atribut: ref diteruskan dari forwardRef; data-sidebar; aria-label = nama untuk pembaca layar; tabIndex; onClick = penangan klik; title; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // onClick = toggleSidebar membuka atau menutup sidebar; tabIndex={-1} mengeluarkan garis tipis ini dari urutan tombol Tab; title memberi teks bantuan saat kursor diam di atasnya.
       <button
         ref={ref}
         data-sidebar="rail"
@@ -364,6 +370,7 @@ const SidebarInput = React.forwardRef< // Komponen SidebarInput dibungkus forwar
 >(({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Input; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="input" menandai kolom isian milik sidebar; {...props} membawa value, onChange, dan placeholder dari pemanggil.
     <Input
       ref={ref}
       data-sidebar="input"
@@ -381,6 +388,7 @@ const SidebarHeader = React.forwardRef<HTMLDivElement, React.ComponentProps<"div
   ({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // data-sidebar="header" menandai bagian atas sidebar.
       <div
         ref={ref}
         data-sidebar="header"
@@ -396,6 +404,7 @@ const SidebarFooter = React.forwardRef<HTMLDivElement, React.ComponentProps<"div
   ({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // data-sidebar="footer" menandai bagian bawah sidebar.
       <div
         ref={ref}
         data-sidebar="footer"
@@ -413,6 +422,7 @@ const SidebarSeparator = React.forwardRef< // Komponen SidebarSeparator dibungku
 >(({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Separator; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="separator" menandai garis pemisah milik sidebar.
     <Separator
       ref={ref}
       data-sidebar="separator"
@@ -427,6 +437,7 @@ const SidebarContent = React.forwardRef<HTMLDivElement, React.ComponentProps<"di
   ({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // data-sidebar="content" menandai area tengah yang bisa digulir (flex-1 overflow-auto).
       <div
         ref={ref}
         data-sidebar="content"
@@ -445,6 +456,7 @@ const SidebarGroup = React.forwardRef<HTMLDivElement, React.ComponentProps<"div"
   ({ className, ...props }, ref) => { // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     return ( // Kembalikan JSX komponen.
       // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // data-sidebar="group" menandai satu kelompok menu.
       <div
         ref={ref}
         data-sidebar="group"
@@ -464,6 +476,7 @@ const SidebarGroupLabel = React.forwardRef< // Komponen SidebarGroupLabel dibung
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Comp; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="group-label" menandai judul kelompok; saat sidebar mode ikon, judul digeser dan disembunyikan.
     <Comp
       ref={ref}
       data-sidebar="group-label"
@@ -486,6 +499,7 @@ const SidebarGroupAction = React.forwardRef< // Komponen SidebarGroupAction dibu
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Comp; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="group-action" menandai tombol kecil di pojok judul kelompok.
     <Comp
       ref={ref}
       data-sidebar="group-action"
@@ -505,6 +519,7 @@ SidebarGroupAction.displayName = "SidebarGroupAction"; // Nama tampilan SidebarG
 const SidebarGroupContent = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>( // Komponen SidebarGroupContent dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="group-content" menandai isi kelompok.
     <div
       ref={ref}
       data-sidebar="group-content"
@@ -518,6 +533,7 @@ SidebarGroupContent.displayName = "SidebarGroupContent"; // Nama tampilan Sideba
 const SidebarMenu = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul">>( // Komponen SidebarMenu dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <ul>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu" menandai daftar menu (<ul>).
     <ul
       ref={ref}
       data-sidebar="menu"
@@ -531,6 +547,7 @@ SidebarMenu.displayName = "SidebarMenu"; // Nama tampilan SidebarMenu untuk Reac
 const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li">>( // Komponen SidebarMenuItem dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <li>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu-item" menandai satu butir daftar (<li>).
     <li
       ref={ref}
       data-sidebar="menu-item"
@@ -588,6 +605,7 @@ const SidebarMenuButton = React.forwardRef< // Komponen SidebarMenuButton dibung
 
     const button = ( // Fungsi button didefinisikan sebagai arrow function.
       // Elemen komponen Comp; atribut: ref diteruskan dari forwardRef; data-sidebar; data-size; data-active; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+      // data-size dan data-active dibaca selector CSS: ukuran tombol dan sorotan menu yang sedang aktif (isActive); className dirakit oleh cva dari variant dan size.
       <Comp
         ref={ref}
         data-sidebar="menu-button"
@@ -614,6 +632,7 @@ const SidebarMenuButton = React.forwardRef< // Komponen SidebarMenuButton dibung
         {/* Elemen komponen TooltipTrigger; atribut: tanpa atribut tambahan. */}
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         {/* Elemen komponen TooltipContent; atribut: side; align = perataan terhadap pemicu; hidden; ...tooltip. */}
+        {/* tooltip hanya tampil saat sidebar tertutup di layar lebar: hidden bernilai true bila state bukan "collapsed" atau sedang di ponsel; {...tooltip} berisi teksnya. */}
         <TooltipContent
           side="right"
           align="center"
@@ -637,6 +656,7 @@ const SidebarMenuAction = React.forwardRef< // Komponen SidebarMenuAction dibung
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Comp; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu-action" menandai tombol aksi kecil di kanan butir menu.
     <Comp
       ref={ref}
       data-sidebar="menu-action"
@@ -661,6 +681,7 @@ SidebarMenuAction.displayName = "SidebarMenuAction"; // Nama tampilan SidebarMen
 const SidebarMenuBadge = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>( // Komponen SidebarMenuBadge dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu-badge" menandai angka atau label kecil di kanan butir menu.
     <div
       ref={ref}
       data-sidebar="menu-badge"
@@ -692,6 +713,7 @@ const SidebarMenuSkeleton = React.forwardRef< // Komponen SidebarMenuSkeleton di
 
   return ( // Kembalikan JSX komponen.
     // Elemen HTML <div>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu-skeleton" menandai kerangka pemuatan (tampilan abu-abu selagi data belum datang).
     <div
       ref={ref}
       data-sidebar="menu-skeleton"
@@ -701,6 +723,7 @@ const SidebarMenuSkeleton = React.forwardRef< // Komponen SidebarMenuSkeleton di
       {/* ikon placeholder bila showIcon aktif */}
       {showIcon && <Skeleton className="size-4 rounded-md" data-sidebar="menu-skeleton-icon" />}
       {/* Elemen komponen Skeleton; atribut: className digabung lewat cn(); data-sidebar; style. */}
+      {/* style mengisi variabel CSS --skeleton-width dengan width acak yang dihitung di atas, supaya panjang baris kerangka bervariasi. */}
       <Skeleton
         className="h-4 max-w-(--skeleton-width) flex-1"
         data-sidebar="menu-skeleton-text"
@@ -718,6 +741,7 @@ SidebarMenuSkeleton.displayName = "SidebarMenuSkeleton"; // Nama tampilan Sideba
 const SidebarMenuSub = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul">>( // Komponen SidebarMenuSub dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   ({ className, ...props }, ref) => ( // Fungsi render menerima className, ...props serta ref dari forwardRef; ...props = sisa props yang diteruskan ke elemen.
     // Elemen HTML <ul>; atribut: ref diteruskan dari forwardRef; data-sidebar; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-sidebar="menu-sub" menandai daftar submenu; disembunyikan pada mode ikon.
     <ul
       ref={ref}
       data-sidebar="menu-sub"
@@ -749,6 +773,7 @@ const SidebarMenuSubButton = React.forwardRef< // Komponen SidebarMenuSubButton 
 
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Comp; atribut: ref diteruskan dari forwardRef; data-sidebar; data-size; data-active; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+    // data-size dan data-active dibaca selector CSS untuk ukuran dan sorotan submenu yang aktif.
     <Comp
       ref={ref}
       data-sidebar="menu-sub-button"

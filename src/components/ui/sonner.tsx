@@ -13,10 +13,11 @@ type ToasterProps = React.ComponentProps<typeof Sonner>; // Tipe TypeScript Toas
 const Toaster = ({ ...props }: ToasterProps) => { // Fungsi Toaster didefinisikan sebagai arrow function.
   return ( // Kembalikan JSX komponen.
     // Elemen komponen Sonner; atribut: className digabung lewat cn(); toastOptions; sisa props pemanggil disebar ke elemen.
+    // toastOptions.classNames: kelas Tailwind per bagian notifikasi (kotak toast, deskripsi, tombol aksi, tombol batal) supaya warnanya mengikuti tema aplikasi.
     <Sonner
       className="toaster group"
       toastOptions={{
-        classNames: {
+        classNames: { // Objek kelas per bagian toast.
           toast: // Pilihan toast: kelasnya ada di baris berikut.
             "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg", // Kelas Tailwind: warna dan tepi, sudut dan bayangan.
           description: "group-[.toast]:text-muted-foreground", // Properti description = "group-[.toast]:text-muted-foreground".

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"; // cn() menggabungkan kelas Tailwind (clsx + t
 
 const toggleVariants = cva( // Fungsi varian dibuat dengan cva: argumen pertama = kelas dasar semua varian, argumen kedua = objek konfigurasi varian.
   "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors hover:bg-muted hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0", // Kelas Tailwind: tata letak flex atau grid, ukuran, warna dan tepi, tipografi, sudut dan bayangan, dan lainnya.
-  {
+  { // defaultVariants: varian dan ukuran bawaan.
     variants: { // variants: kunci = nama prop (misal variant, size), nilainya peta pilihan -> kelas Tailwind.
       variant: { // Prop variant: daftar pilihan nilai beserta kelasnya.
         default: "bg-transparent", // Pilihan default: warna dan tepi.
@@ -39,6 +39,7 @@ const Toggle = React.forwardRef< // Komponen Toggle dibungkus forwardRef agar re
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> & VariantProps<typeof toggleVariants> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, variant, size, ...props }, ref) => ( // Fungsi render menerima className, variant, size, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
   // Merender bagian Root dari Radix (TogglePrimitive); atribut: ref diteruskan dari forwardRef; className digabung lewat cn(); sisa props pemanggil disebar ke elemen.
+  // toggleVariants() merakit kelas dari variant dan size, ditambah className pemanggil; {...props} membawa pressed dan onPressedChange.
   <TogglePrimitive.Root
     ref={ref}
     className={cn(toggleVariants({ variant, size, className }))}

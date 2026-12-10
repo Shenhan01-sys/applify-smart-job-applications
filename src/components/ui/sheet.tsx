@@ -33,7 +33,7 @@ SheetOverlay.displayName = SheetPrimitive.Overlay.displayName; // Nama tampilan 
 
 const sheetVariants = cva( // Fungsi varian dibuat dengan cva: argumen pertama = kelas dasar semua varian, argumen kedua = objek konfigurasi varian.
   "fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out", // Kelas Tailwind: posisi dan lapisan, tata letak flex atau grid, jarak, warna dan tepi, sudut dan bayangan, dan lainnya.
-  {
+  { // Objek defaultVariants: nilai bila pemanggil tidak memilih.
     variants: { // variants: kunci = nama prop (misal variant, size), nilainya peta pilihan -> kelas Tailwind.
       side: { // Prop side: daftar pilihan nilai beserta kelasnya.
         top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top", // Pilihan top: posisi dan lapisan, warna dan tepi, animasi buka-tutup (data-state dari Radix).
@@ -50,15 +50,16 @@ const sheetVariants = cva( // Fungsi varian dibuat dengan cva: argumen pertama =
   },
 );
 
-interface SheetContentProps
+interface SheetContentProps // Interface menggabungkan props Radix dengan pilihan varian.
   extends // Pewarisan tipe: props HTML bawaan elemen ditambah props khusus komponen.
     React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>, // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {} // Badan kosong: semua field sudah datang dari dua tipe yang diwarisi.
 
 const SheetContent = React.forwardRef< // Komponen SheetContent dibungkus forwardRef agar ref dari induk sampai ke elemen DOM di dalamnya.
   React.ElementRef<typeof SheetPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   SheetContentProps // Argumen tipe generik forwardRef: tipe props komponen.
 >(({ side = "right", className, children, ...props }, ref) => ( // Fungsi render menerima side = "right", className, children, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender panel samping di body.
   <SheetPortal>
     {/* Elemen <SheetOverlay/> dalam satu baris. */}
     <SheetOverlay />

@@ -23,6 +23,7 @@ const ToggleGroup = React.forwardRef< // Komponen ToggleGroup dibungkus forwardR
     className={cn("flex items-center justify-center gap-1", className)}
     {...props}
   >
+    {/* Provider membagikan variant dan size ke semua ToggleGroupItem tanpa mengoper props satu per satu. */}
     <ToggleGroupContext.Provider value={{ variant, size }}>{children}</ToggleGroupContext.Provider>
   </ToggleGroupPrimitive.Root>
 ));
@@ -41,7 +42,7 @@ const ToggleGroupItem = React.forwardRef< // Komponen ToggleGroupItem dibungkus 
     <ToggleGroupPrimitive.Item
       ref={ref}
       className={cn( // className digabung lewat cn(): kelas dasar komponen + className dari pemanggil.
-        toggleVariants({
+        toggleVariants({ // toggleVariants() merakit kelas tombol dari variant dan size.
           variant: context.variant || variant, // Properti variant = context.variant || variant.
           size: context.size || size, // Properti size = context.size || size.
         }),

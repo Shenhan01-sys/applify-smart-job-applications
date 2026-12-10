@@ -15,8 +15,10 @@ const TooltipContent = React.forwardRef< // Komponen TooltipContent dibungkus fo
   React.ElementRef<typeof TooltipPrimitive.Content>, // Tipe ref: jenis elemen DOM yang dihasilkan bagian Radix ini.
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content> // Tipe props: semua props bagian Radix ini kecuali ref (ref diurus forwardRef).
 >(({ className, sideOffset = 4, ...props }, ref) => ( // Fungsi render menerima className, sideOffset = 4, ...props serta ref dari forwardRef; ...props adalah sisa props yang diteruskan ke elemen.
+  // Portal merender tooltip di body agar tidak terpotong.
   <TooltipPrimitive.Portal>
     {/* Merender bagian Content dari Radix (TooltipPrimitive); atribut: ref diteruskan dari forwardRef; sideOffset = jarak (px) dari elemen pemicu; className digabung lewat cn(); sisa props pemanggil disebar ke elemen. */}
+    {/* sideOffset = jarak balon tooltip dari elemen pemicu dalam piksel (bawaan 4). */}
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
