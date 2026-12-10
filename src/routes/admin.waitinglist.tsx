@@ -48,9 +48,13 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 // Ikon dari pustaka lucide-react.
 import {
+  // Ikon unduh, segarkan, cari, saring, pengguna, kalender, dan grafik.
   Download, RefreshCw, Search, Filter, Users, Calendar, TrendingUp,
+  // Ikon spinner, perisai, topi wisuda, dan panah halaman.
   Loader2, ShieldCheck, ShieldOff, GraduationCap, ChevronLeft, ChevronRight,
+  // Ikon bintang, surat, silang, dan tautan luar.
   Sparkles, Mail, X, ExternalLink,
+// Semuanya dari pustaka lucide-react.
 } from "lucide-react";
 // Klien Supabase bersama.
 import { supabase } from "@/lib/supabase";
@@ -158,6 +162,9 @@ function AdminWaitinglistPage() {
     setRefreshing(true);
     // Kueri supabase-js ke tabel waitinglist; `await` menunggu respons.
     // Padanan Eloquent: `Waitinglist::orderByDesc('created_at')->get()`. Kalau diubah: `ascending: true` menampilkan pendaftar terlama dulu; tanpa `.order` urutan tidak dijamin. Kueri ini hanya dijalankan sesudah efek cek peran di bawah mengonfirmasi admin, tetapi perlindungan data yang sebenarnya harus ada di kebijakan RLS server (kebijakannya tidak diperiksa di file ini).
+    // SQL: SELECT * FROM waitinglist ORDER BY created_at DESC;
+    // Eloquent: Waitinglist::latest()->get();
+    // Cara lain yang hasilnya sama: .select("*").order(...) lewat endpoint backend. Siapa yang boleh membaca semua baris ditentukan RLS di database, bukan oleh baris kode ini.
     const { data, error } = await supabase
       // Tabel yang dibaca: waitinglist.
       .from("waitinglist")
@@ -169,6 +176,7 @@ function AdminWaitinglistPage() {
     if (error) {
       // Tampilkan toast galat berisi rincian dari server.
       toast.error("Daftar tunggu belum bisa dimuat. Muat ulang halaman, lalu coba lagi. Rincian: " + error.message);
+    // Tidak ada galat:
     } else {
       // Sukses: isi `rows`; `?? []` memakai larik kosong bila `data` null.
       setRows((data as WaitinglistEntry[]) ?? []);
@@ -198,8 +206,12 @@ function AdminWaitinglistPage() {
     (async () => {
       // Kueri ke tabel profiles untuk membaca bendera admin pengguna ini.
       // Padanan Eloquent: `Profile::where('id', $user->id)->value('is_admin')`. Cara lain yang hasilnya sama untuk nilai boolean: `!data?.is_admin` pada syarat di bawah. Kalau diubah: pemeriksaan ini di klien hanya mengatur tampilan; siapa pun yang memanggil API langsung tidak melewatinya, jadi data tetap dilindungi oleh RLS di server.
+      // SQL: SELECT is_admin FROM profiles WHERE id = :uid LIMIT 1;
+      // Eloquent: abort_unless(auth()->user()->is_admin, 403); (di Laravel biasanya jadi middleware atau Gate)
+      // Kalau pemeriksaan ini dihapus, tampilan admin terbuka bagi semua pengguna login; data tetap hanya sebanyak yang diizinkan RLS.
       const { data, error } = await supabase
         // Tabel yang dibaca: profiles.
+        // tabel profil
         .from("profiles")
         .select("is_admin")
         .eq("id", user.id)
@@ -214,13 +226,16 @@ function AdminWaitinglistPage() {
         return;
       }
       // Lolos cek: tandai admin sehingga efek berikutnya memuat data.
+      // Lolos: tandai sebagai admin.
       setAdminState("admin");
     })();
     // Fungsi pembersih: React menjalankannya saat efek dijalankan ulang atau komponen dilepas.
     return () => {
       // Tandai efek dibatalkan supaya hasil kueri yang telat tidak mengubah state.
+      // Pembersih: abaikan jawaban bila komponen sudah dilepas.
       cancelled = true;
     };
+  // Dependensi [user, authLoading]: periksa ulang setelah sesi selesai dimuat atau pengguna berganti.
   }, [user, authLoading]);
 
     // Efek memuat data: hanya jalan bila status sudah admin (array dependensi [adminState]); tanpa itu tidak ada kueri data.
@@ -248,9 +263,11 @@ function AdminWaitinglistPage() {
     // Hitung pendaftar per status kerja (seperti GROUP BY work_status + COUNT); `reduce` memulai dari objek kosong `{}` sebagai akumulator.
     const byStatus = rows.reduce<Record<string, number>>((acc, r) => {
       // Tambah satu pada hitungan status ini; `|| 0` dipakai bila status belum pernah muncul.
+      // Tambah hitungan untuk status kerja ini. Setara SQL: SELECT work_status, COUNT(*) FROM waitinglist GROUP BY work_status; tetapi dihitung di browser.
       acc[r.work_status] = (acc[r.work_status] || 0) + 1;
       // Kembalikan akumulator untuk iterasi berikutnya.
       return acc;
+    // reduce berjalan dari objek kosong {} dan mengisinya baris demi baris. Cara lain: perulangan for biasa.
     }, {});
     // Hitung pendaftar per kampus dengan cara yang sama.
     const byUniversity = rows.reduce<Record<string, number>>((acc, r) => {
@@ -260,6 +277,7 @@ function AdminWaitinglistPage() {
       acc[key] = (acc[key] || 0) + 1;
       // Kembalikan akumulator.
       return acc;
+    // Sama, untuk universitas.
     }, {});
     // Ubah objek hitungan menjadi larik pasangan [kampus, jumlah].
     const topUniversities = Object.entries(byUniversity)
@@ -269,6 +287,7 @@ function AdminWaitinglistPage() {
       .slice(0, 5);
     // Hasil ringkasan yang dipakai kartu statistik.
     return { total, last24h, last7d, byStatus, topUniversities };
+  // useMemo: statistik hanya dihitung ulang bila rows berubah.
   }, [rows]);
 
     // filtered : baris yang lolos saringan status kerja dan pencarian (huruf kecil, mencari di nama, kampus, prodi, tujuan, lokasi, email).
@@ -285,14 +304,21 @@ function AdminWaitinglistPage() {
       if (!q) return true;
       // Baris lolos bila kata kunci muncul di salah satu kolom di bawah (operator `||` berhenti di kecocokan pertama).
       return (
+        // Cocok bila kata cari ada di salah satu kolom. Setara ->where('full_name','like',"%q%")->orWhere(...) di Laravel, tetapi disaring di browser.
         r.full_name.toLowerCase().includes(q) ||
+        // universitas
         r.university.toLowerCase().includes(q) ||
+        // jurusan
         r.major.toLowerCase().includes(q) ||
+        // pekerjaan yang diincar
         r.job_goal.toLowerCase().includes(q) ||
+        // lokasi
         r.location_goal.toLowerCase().includes(q) ||
+        // email (diberi teks kosong bila null)
         (r.email ?? "").toLowerCase().includes(q)
       );
     });
+  // Dependensi [rows, query, statusFilter]: saring ulang bila data, kata cari, atau saringan berubah. Kalau array dikosongkan, hasil saring tidak pernah diperbarui.
   }, [rows, query, statusFilter]);
 
     // Paginasi: `totalPages` minimal 1; `pageRows` = potongan baris untuk halaman aktif (`slice(page * 25, (page + 1) * 25)`).
@@ -304,7 +330,9 @@ function AdminWaitinglistPage() {
     // Setiap pencarian atau saringan berubah, kembali ke halaman pertama.
   useEffect(() => {
     // Kembali ke halaman pertama.
+    // Kembali ke halaman pertama.
     setPage(0);
+  // Dependensi [query, statusFilter]: setiap saringan berubah, halaman direset agar tidak menunjuk halaman kosong.
   }, [query, statusFilter]);
 
     // exportCSV : mengunduh baris yang sudah tersaring sebagai file CSV. Langkah: tolak bila kosong; susun baris judul dan baris data
@@ -321,7 +349,9 @@ function AdminWaitinglistPage() {
     }
     // Daftar kolom yang diekspor; urutannya menjadi urutan kolom CSV.
     const headers = [
+      // Nama kolom berkas CSV, sesuai nama kolom database.
       "created_at", "full_name", "university", "age", "major", "work_status",
+      // Kolom lanjutan.
       "job_goal", "location_goal", "email", "user_id", "referrer",
     ];
     // csvCell menetralkan sel yang diawali = + - @ tab atau CR supaya isian publik tidak jadi rumus di Excel (BS-06).
@@ -385,14 +415,18 @@ function AdminWaitinglistPage() {
           <h1 className="mt-5 font-display text-2xl font-extrabold">403 — Akses Ditolak</h1>
           {/* Keterangan: email pengguna yang sedang login (atau "(belum login)") belum punya akses. */}
           <p className="mt-2 text-sm text-muted-foreground">
+            {/* Memberi tahu akun mana yang ditolak. */}
             Email <span className="font-mono text-foreground">{user?.email ?? "(belum login)"}</span> belum
             punya akses ke admin panel. Hubungi super-admin untuk diinvite.
           </p>
           {/* Tautan kembali ke beranda. */}
           <Link
+            // Menuju beranda.
             to="/"
+            // Kelas tampilan.
             className="mt-5 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition"
           >
+            {/* Teks tautan. */}
             Kembali ke Beranda
           </Link>
         </div>
@@ -421,6 +455,7 @@ function AdminWaitinglistPage() {
             </Link>
             {/* Lencana "Admin" (tersembunyi di layar sangat kecil lewat kelas `hidden sm:inline-flex`). */}
             <span className="hidden sm:inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-[#16150F] text-[#D2F801] text-xs font-bold uppercase tracking-wider">
+              {/* Lencana admin. */}
               <ShieldCheck className="h-3 w-3" /> Admin
             </span>
           </div>
@@ -428,8 +463,11 @@ function AdminWaitinglistPage() {
           <div className="flex items-center gap-2">
             {/* Tombol Refresh: memanggil `load` untuk membaca ulang waitinglist; dinonaktifkan selama memuat. */}
             <button
+              // Klik memuat ulang data.
               onClick={load}
+              // Mati selagi memuat.
               disabled={refreshing}
+              // Kelas tampilan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition disabled:opacity-60"
             >
               {/* Ikon berputar selama `refreshing`. */}
@@ -439,8 +477,11 @@ function AdminWaitinglistPage() {
             </button>
             {/* Tombol Export CSV: memanggil `exportCSV`; dinonaktifkan bila tidak ada baris tersaring. */}
             <button
+              // Klik mengunduh CSV dari baris yang sedang tersaring.
               onClick={exportCSV}
+              // Mati bila tidak ada baris.
               disabled={filtered.length === 0}
+              // Kelas tampilan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl gradient-primary text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-60"
             >
               {/* Ikon unduh. */}
@@ -462,10 +503,12 @@ function AdminWaitinglistPage() {
           <p className="text-xs uppercase tracking-[0.22em] text-[#0A5BE0] font-bold">Waitinglist</p>
           {/* Judul halaman. */}
           <h1 className="mt-1 font-display text-2xl md:text-3xl font-extrabold tracking-tight">
+            {/* Judul halaman. */}
             Early Access <span className="text-gradient-primary">Pendaftar.</span>
           </h1>
           {/* Kalimat penjelasan halaman. */}
           <p className="mt-1 text-sm text-muted-foreground">
+            {/* Keterangan. */}
             Daftar calon pengguna yang isi waitinglist Applify.
           </p>
         </div>
@@ -480,10 +523,15 @@ function AdminWaitinglistPage() {
           <StatCard icon={Calendar} label="7 hari" value={stats.last7d} accent="#1C9656" />
           {/* Kartu statistik: kampus teratas (angka = jumlah pendaftar, keterangan = nama kampus; "—" bila kosong). */}
           <StatCard
+            // Ikon kartu.
             icon={TrendingUp}
+            // Judul kartu.
             label="Top kampus"
+            // Jumlah pendaftar dari kampus terbanyak.
             value={stats.topUniversities[0]?.[1] ?? 0}
+            // Nama kampusnya.
             sub={stats.topUniversities[0]?.[0] ?? "—"}
+            // Warna kartu.
             accent="#D9741A"
           />
         </div>
@@ -494,13 +542,16 @@ function AdminWaitinglistPage() {
           <div className="glass rounded-2xl p-5 mb-6">
             {/* Judul kartu rincian. */}
             <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground font-bold mb-3">
+              {/* Judul rincian. */}
               Breakdown Status Kerja
             </p>
             {/* Daftar baris rincian. */}
             <div className="space-y-2">
               {/* Urutkan status dari yang terbanyak lalu gambar satu baris per status. */}
               {Object.entries(stats.byStatus)
+                // Urutkan dari jumlah terbanyak.
                 .sort((a, b) => b[1] - a[1])
+                // Satu baris per status.
                 .map(([status, count]) => {
                   // Persentase status terhadap total (0 bila total 0 agar tidak membagi dengan nol).
                   const pct = stats.total > 0 ? (count / stats.total) * 100 : 0;
@@ -508,23 +559,34 @@ function AdminWaitinglistPage() {
                   return (
                     // Tombol baris status; `key` = penanda unik elemen daftar untuk React.
                     <button
+                      // key unik.
                       key={status}
+                      // Klik menyaring menurut status ini; klik lagi membatalkan.
                       onClick={() => setStatusFilter(statusFilter === status ? "all" : status)}
+                      // Awal kelas tampilan.
                       className={`block w-full text-left rounded-lg p-2 -mx-2 transition ${
+                        // Disorot bila sedang dipilih.
                         statusFilter === status ? "bg-[#0A5BE0]/[6%]" : "hover:bg-black/[3%]"
+                      // Akhir template string.
                       }`}
                     >
                       {/* Baris nama status dan angka. */}
                       <div className="flex items-center justify-between text-sm mb-1">
+                        {/* Nama status. */}
                         <span className="font-semibold">{status}</span>
+                        {/* Jumlah dan persentase. */}
                         <span className="text-muted-foreground">
+                          {/* toFixed(0) membulatkan tanpa koma. */}
                           {count} · {pct.toFixed(0)}%
                         </span>
                       </div>
                       {/* Latar batang persentase. */}
                       <div className="h-1.5 rounded-full bg-black/[8%] overflow-hidden">
+                        {/* Isi batang persentase. */}
                         <div
+                          // Kelas tampilan.
                           className="h-full gradient-primary transition-all"
+                          // Lebar sesuai persentase.
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -536,9 +598,12 @@ function AdminWaitinglistPage() {
             {statusFilter !== "all" && (
               // Tombol "Reset filter".
               <button
+                // Klik mengembalikan saringan ke semua.
                 onClick={() => setStatusFilter("all")}
+                // Kelas tampilan.
                 className="mt-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
+                {/* Ikon dan teks. */}
                 <X className="h-3 w-3" /> Reset filter
               </button>
             )}
@@ -553,16 +618,22 @@ function AdminWaitinglistPage() {
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             {/* Kotak pencarian terkontrol: nilainya dari state `query`. */}
             <input
+              // Isi kotak mengikuti state query.
               value={query}
+              // Simpan ketikan; tabel langsung tersaring.
               onChange={(e) => setQuery(e.target.value)}
+              // Teks contoh.
               placeholder="Cari nama, email, universitas, prodi, job goal…"
+              // Kelas tampilan.
               className="w-full h-10 pl-10 pr-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/30 focus:border-[#0A5BE0]"
             />
             {/* Tombol hapus teks pencarian, tampil hanya bila kotak terisi. */}
             {query && (
               // Tombol bersihkan.
               <button
+                // Klik mengosongkan pencarian.
                 onClick={() => setQuery("")}
+                // Kelas tampilan.
                 className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded grid place-items-center text-muted-foreground hover:bg-black/[5%]"
               >
                 {/* Ikon silang. */}
@@ -576,8 +647,11 @@ function AdminWaitinglistPage() {
             <Filter className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             {/* Menu pilihan status; nilainya mengikuti state `statusFilter`. */}
             <select
+              // Pilihan saringan dari state.
               value={statusFilter}
+              // Simpan pilihan.
               onChange={(e) => setStatusFilter(e.target.value)}
+              // Kelas tampilan.
               className="w-full h-10 pl-10 pr-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/30 focus:border-[#0A5BE0]"
             >
               {/* Pilihan bawaan: tanpa saringan. */}
@@ -599,9 +673,11 @@ function AdminWaitinglistPage() {
             <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" />
             {/* Teks "Memuat data". */}
             <p className="text-sm text-muted-foreground font-mono uppercase tracking-widest text-xs">
+              {/* Teks memuat. */}
               Memuat data…
             </p>
           </div>
+        // Bila hasil saring kosong:
         ) : filtered.length === 0 ? (
           // Keadaan kosong: tidak ada baris yang cocok.
           <div className="glass rounded-2xl p-12 text-center">
@@ -615,11 +691,15 @@ function AdminWaitinglistPage() {
             {/* Kalimat keadaan kosong. */}
             <p className="mt-1 text-sm text-muted-foreground">
               {/* Pesan berbeda: bila ada saringan atau pencarian aktif, sarankan reset; bila tidak, memang belum ada pendaftar. */}
+              {/* Saran berbeda tergantung sedang menyaring atau tidak. */}
               {query || statusFilter !== "all"
+                // Sedang menyaring.
                 ? "Coba reset filter di atas."
+                // Memang belum ada data.
                 : "Belum ada yang submit waitinglist Applify."}
             </p>
           </div>
+        // Bila ada data: tampilkan tabel.
         ) : (
           // Keadaan ada data: kartu berisi tabel.
           <div className="glass rounded-2xl overflow-hidden">
@@ -655,9 +735,13 @@ function AdminWaitinglistPage() {
                   {pageRows.map((r, i) => (
                     // Baris data; `key` berasal dari `id` baris; warna belang-belang menurut urutan genap/ganjil.
                     <tr
+                      // key unik per baris.
                       key={r.id}
+                      // Kelas baris.
                       className={`border-t border-[color:var(--border)] hover:bg-[#0A5BE0]/[3%] transition ${
+                        // Warna selang-seling; % = sisa bagi.
                         i % 2 === 0 ? "bg-white" : "bg-[#FBF9F2]"
+                      // Akhir template string.
                       }`}
                     >
                       {/* Sel waktu pendaftaran. */}
@@ -671,6 +755,7 @@ function AdminWaitinglistPage() {
                         <div className="font-semibold">{r.full_name}</div>
                         {/* Keterangan kampus dan usia, hanya tampil di layar kecil. */}
                         <div className="text-xs text-muted-foreground md:hidden">
+                          {/* Universitas dan umur. */}
                           {r.university} · {r.age} th
                         </div>
                       </td>
@@ -687,11 +772,13 @@ function AdminWaitinglistPage() {
                       <td className="px-4 py-3 hidden lg:table-cell">
                         {/* Lencana status kerja. */}
                         <span className="inline-flex items-center h-6 px-2 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] text-xs font-semibold">
+                          {/* Status kerja. */}
                           {r.work_status}
                         </span>
                       </td>
                       {/* Sel pekerjaan yang diincar; dipotong dengan elipsis bila panjang, teks penuh ada di atribut `title`. */}
                       <td className="px-4 py-3 hidden xl:table-cell text-sm max-w-[200px] truncate" title={r.job_goal}>
+                        {/* Pekerjaan yang diincar. */}
                         {r.job_goal}
                       </td>
                       {/* Sel lokasi yang diincar, dipotong dengan cara yang sama. */}
@@ -700,6 +787,7 @@ function AdminWaitinglistPage() {
                         <span className="inline-flex items-center gap-1">
                           {/* Ikon topi wisuda. */}
                           <GraduationCap className="h-3 w-3 text-muted-foreground" />
+                          {/* Lokasi. */}
                           {r.location_goal}
                         </span>
                       </td>
@@ -709,14 +797,18 @@ function AdminWaitinglistPage() {
                         {r.email ? (
                           // Tautan `mailto:` yang membuka aplikasi email pengguna.
                           <a
+                            // mailto membuka aplikasi email.
                             href={`mailto:${r.email}`}
+                            // Kelas tampilan.
                             className="inline-flex items-center gap-1 text-[#0A5BE0] hover:underline text-sm"
                           >
                             {/* Ikon amplop. */}
                             <Mail className="h-3 w-3" />
                             {/* Teks email dipotong bila panjang. */}
+                            {/* Alamat email. */}
                             <span className="truncate max-w-[160px]">{r.email}</span>
                           </a>
+                        // Bila tidak ada email:
                         ) : (
                           // Tanda hubung untuk email kosong.
                           <span className="text-xs text-muted-foreground">—</span>
@@ -734,15 +826,20 @@ function AdminWaitinglistPage() {
               <div className="flex items-center justify-between px-4 py-3 border-t border-[color:var(--border)] text-sm">
                 {/* Keterangan rentang baris yang tampil (misalnya 1 sampai 25) dan jumlah total. */}
                 <span className="text-xs text-muted-foreground">
+                  {/* Rentang baris yang tampil. */}
                   Menampilkan {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filtered.length)} dari{" "}
+                  {/* Jumlah total hasil saring. */}
                   {filtered.length}
                 </span>
                 {/* Kelompok tombol halaman. */}
                 <div className="flex items-center gap-1">
                   {/* Tombol halaman sebelumnya: `Math.max(0, ...)` menjaga nomor tidak negatif; dinonaktifkan di halaman pertama. */}
                   <button
+                    // Halaman sebelumnya; Math.max mencegah nomor negatif.
                     onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    // Mati di halaman pertama.
                     disabled={page === 0}
+                    // Kelas tampilan.
                     className="h-8 w-8 rounded-lg border-2 border-[color:var(--border)] bg-white grid place-items-center hover:bg-black/[3%] disabled:opacity-40 transition"
                   >
                     {/* Ikon panah kiri. */}
@@ -750,12 +847,16 @@ function AdminWaitinglistPage() {
                   </button>
                   {/* Penunjuk halaman aktif dari total halaman. */}
                   <span className="text-xs text-muted-foreground px-2">
+                    {/* Nomor halaman. */}
                     {page + 1} / {totalPages}
                   </span>
                   {/* Tombol halaman berikutnya: `Math.min(...)` menjaga nomor tidak melewati halaman terakhir. */}
                   <button
+                    // Halaman berikutnya, tidak melewati halaman terakhir.
                     onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                    // Mati di halaman terakhir.
                     disabled={page >= totalPages - 1}
+                    // Kelas tampilan.
                     className="h-8 w-8 rounded-lg border-2 border-[color:var(--border)] bg-white grid place-items-center hover:bg-black/[3%] disabled:opacity-40 transition"
                   >
                     {/* Ikon panah kanan. */}
@@ -768,6 +869,7 @@ function AdminWaitinglistPage() {
         )}
 
         {/* Catatan kaki halaman admin. */}
+        {/* CATATAN SIDANG: teks kaki halaman menyebut policy RLS lama bernama authenticated_select_waitinglist dan menyuruh menggantinya. Di database/schema.sql tidak ada policy bernama itu (yang ada: insert oleh pengguna login dan baca milik sendiri), dan ada migrasi draft untuk membuangnya. Kondisi di production belum terverifikasi dari repo. Cara memperbaiki: hapus teks teknis ini dari tampilan, dan pastikan policy baca khusus admin tercatat di schema.sql. */}
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Admin panel · RLS policy{" "}
           {/* Nama policy RLS yang disebut di catatan ini (tulisan statis, bukan hasil pembacaan dari database). */}
@@ -796,6 +898,7 @@ function StatCard({
   sub,
   // Warna aksen (kode heksadesimal).
   accent,
+// Tipe props komponen kartu angka.
 }: {
   // Tipe: komponen ikon lucide (sama dengan tipe ikon Users).
   icon: typeof Users;
@@ -806,7 +909,9 @@ function StatCard({
   // Tipe: teks opsional (tanda `?`).
   sub?: string;
   // Tipe: teks.
+  // warna aksen
   accent: string;
+// Akhir tipe props.
 }) {
   // Mengembalikan JSX kartu.
   return (
@@ -814,14 +919,18 @@ function StatCard({
     <div className="glass rounded-2xl p-4 relative overflow-hidden">
       {/* Lingkaran warna kabur di pojok sebagai dekorasi. */}
       <div
+        // Lingkaran hiasan di pojok.
         className="absolute -top-2 -right-2 h-12 w-12 rounded-full opacity-20 blur-xl"
+        // Warnanya dari props.
         style={{ background: accent }}
       />
       {/* Baris ikon. */}
       <div className="flex items-center justify-between">
         {/* Kotak berwarna aksen tempat ikon. */}
         <div
+          // Kotak ikon.
           className="h-8 w-8 rounded-lg grid place-items-center text-white"
+          // Warna dari props.
           style={{ background: accent }}
         >
           {/* Ikon yang diteruskan lewat properti `icon`. */}

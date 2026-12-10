@@ -118,7 +118,9 @@ const CARDS = [
   // Kartu 2: ikon database, menjelaskan bahwa data tidak berubah dan tidak ada pengaturan yang disimpan.
   { icon: Database, title: "Datamu tidak berubah", desc: "Tombol itu hanya mengubah tampilan. Tidak ada pengaturan yang disimpan, dan draf lamaran yang dibuat agen belum memakainya." },
   // Kartu 3: ikon jam, menjelaskan bahwa fitur lamaran anonim sungguhan belum tersedia (rencana pengembangan).
+  // Butir ketiga daftar: fitur lanjutan belum tersedia.
   { icon: Clock, title: "Segera hadir", desc: "Lamaran yang benar-benar menyembunyikan identitas belum tersedia. Fitur ini baru berupa rencana pengembangan." },
+// `as const` membuat daftar ini tetap.
 ] as const;
 
 /**
@@ -142,17 +144,20 @@ const CARDS = [
 function BlindModePage() {
   // Mengembalikan JSX; seluruh halaman dibungkus <AppShell> (sidebar, tab bawah, header).
   return (
+    // Kerangka halaman.
     <AppShell>
       {/* Kolom isi selebar maksimal `max-w-3xl` dengan animasi muncul dari bawah. */}
       <div className="max-w-3xl animate-fade-in-up">
         {/* Lencana "Mode Anonim (pratinjau)". */}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16150F] text-white px-3 py-1 text-xs font-bold">
+          {/* Lencana yang jujur menyebut "pratinjau". */}
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Mode Anonim (pratinjau)
         </span>
         {/* Judul halaman. */}
         <h1 className="mt-4 text-3xl md:text-4xl font-bold tracking-tight">Lihat CV-mu <span className="text-gradient-primary">tanpa identitas.</span></h1>
         {/* Paragraf penjelasan. */}
         <p className="mt-3 text-muted-foreground">
+          {/* Penjelasan tujuan fitur. */}
           Banyak orang ingin dinilai dari skill dan pencapaian lebih dulu. Mode Anonim membantumu membayangkan bagaimana CV terbaca bila nama dan latar belakang disembunyikan.
           Saat ini fitur ini baru berupa pratinjau.
         </p>
@@ -177,9 +182,12 @@ function BlindModePage() {
         </ul>
         {/* Tautan ke halaman Profil. */}
         <Link
+          // Menuju Profil.
           to="/profile"
+          // Kelas tampilan.
           className="mt-8 inline-flex min-h-11 items-center rounded-xl gradient-primary px-5 text-sm font-semibold text-white glow-primary"
         >
+          {/* Teks tautan. */}
           Coba pratinjau di Profil Saya
         </Link>
       </div>

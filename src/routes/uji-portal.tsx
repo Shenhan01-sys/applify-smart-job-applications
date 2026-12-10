@@ -74,7 +74,9 @@ import { useState, type FormEvent } from "react";
  */
 export const Route = createFileRoute("/uji-portal")({
   // Pengaturan `<head>` halaman: judul tab dan meta robots.
+  // head mengatur judul tab dan meta halaman.
   head: () => ({
+    // Daftar tag meta.
     meta: [
       // Judul tab peramban.
       { title: "Portal Uji Applify — Formulir Lamaran Tiruan" },
@@ -242,6 +244,7 @@ function UjiPortalPage() {
     // tidak pernah menggambar formulir lagi (tidak ada tombol kembali ke formulir; muat ulang halaman untuk mengulang).
   // Setelah berhasil kirim tampilkan halaman terima kasih.
   if (kode) {
+    // Bila formulir sudah dikirim (ada kode bukti), tampilkan halaman konfirmasi.
     return (
       // Pembungkus halaman terima kasih.
       <main className="mx-auto max-w-xl px-4 py-12">
@@ -251,22 +254,29 @@ function UjiPortalPage() {
         <p className="mt-3">Lamaran Anda sudah kami terima. Nomor referensi: <span className="font-mono font-semibold">{kode}</span>.</p>
         {/* Catatan bahwa ini portal uji dan tidak ada data yang diteruskan. */}
         <p className="mt-3 text-sm text-muted-foreground">
+          {/* Penegasan ini portal latihan; tidak ada data yang disimpan. */}
           Ini Portal Uji Applify, bukan lowongan sungguhan. Tidak ada data yang disimpan atau diteruskan ke perusahaan.
         </p>
         {/* Baris dua tautan. */}
         <div className="mt-6 flex flex-wrap gap-3">
           {/* Tautan kembali ke Lamaran Saya. */}
           <Link
+            // Menuju Lamaran Saya.
             to="/applications"
+            // Kelas tampilan.
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:opacity-90 transition"
           >
+            {/* Teks tautan. */}
             Kembali ke Lamaran Saya
           </Link>
           {/* Tautan ke halaman Persetujuan. */}
           <Link
+            // Menuju Persetujuan.
             to="/approvals"
+            // Kelas tampilan.
             className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-black/15 bg-white px-5 text-sm font-semibold hover:bg-black/[3%] transition"
           >
+            {/* Teks tautan. */}
             Buka Persetujuan
           </Link>
         </div>
@@ -286,17 +296,26 @@ function UjiPortalPage() {
     <div className="mt-4">
       {/* Label; `htmlFor` menunjuk ke `id` input. */}
       <label htmlFor={k} className="block text-sm font-semibold">
+        {/* Label, dengan bintang merah bila wajib. */}
         {label}{required && <span className="text-red-700"> *</span>}
       </label>
       {/* Input terkontrol: nilai dari state, tiap ketikan memanggil `set(k)`. */}
       <input
+        // id sama dengan htmlFor pada label.
         id={k}
+        // name dipakai agen untuk mengenali kolom saat mengisi otomatis.
         name={k}
+        // Jenis input.
         type={type}
+        // Isi dari state formulir f.
         value={f[k] as string}
+        // set(k) membuat fungsi penyimpan untuk kolom k. Setara old('nama') ditambah pengikatan dua arah.
         onChange={set(k)}
+        // Menandai isian salah.
         aria-invalid={!!errors[k]}
+        // Menghubungkan pesan galat.
         aria-describedby={errors[k] ? `${k}-err` : undefined}
+        // Kelas tampilan.
         className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
       />
       {/* Pesan galat isian hanya bila ada. */}
@@ -333,12 +352,19 @@ function UjiPortalPage() {
           <label htmlFor="surat" className="block text-sm font-semibold">Surat Lamaran<span className="text-red-700"> *</span></label>
           {/* Kotak teks surat terkontrol. */}
           <textarea
+            // id kolom surat.
             id="surat"
+            // name kolom.
             name="surat"
+            // Enam baris.
             rows={6}
+            // Isi dari state.
             value={f.surat}
+            // Simpan ketikan.
             onChange={set("surat")}
+            // Menandai isian salah.
             aria-invalid={!!errors.surat}
+            // Kelas tampilan.
             className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
           />
           {/* Pesan galat surat hanya bila ada. */}
@@ -346,13 +372,16 @@ function UjiPortalPage() {
         </div>
         {/* Baris kotak centang pernyataan. */}
         <div className="mt-4 flex items-start gap-2">
+          {/* Kotak centang pernyataan, dikendalikan state setuju. */}
           <input id="setuju" name="setuju" type="checkbox" checked={f.setuju} onChange={set("setuju")} className="mt-1" />
+          {/* Teks pernyataan wajib. */}
           <label htmlFor="setuju" className="text-sm">Saya menyatakan data di atas benar.<span className="text-red-700"> *</span></label>
         </div>
         {/* Pesan galat pernyataan hanya bila ada. */}
         {errors.setuju && <p role="alert" className="mt-1 text-sm text-red-700">Pernyataan: {errors.setuju}</p>}
         {/* Tombol kirim dengan `id="submitBtn"` (kemungkinan dipakai agen atau tes untuk menekannya; tidak tercatat di kode). */}
         <button id="submitBtn" type="submit" className="mt-6 rounded-xl bg-[#16150F] px-6 py-3 font-semibold text-[#F4F1E8]">
+          {/* Tombol kirim; di portal uji ini pengiriman hanya menghasilkan kode bukti di browser. */}
           Kirim Lamaran
         </button>
       </form>

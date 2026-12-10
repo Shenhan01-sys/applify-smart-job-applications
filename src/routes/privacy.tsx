@@ -73,6 +73,7 @@ export const Route = createFileRoute("/privacy")({
 // Kalau diubah: mengganti `key={d}` pada butir dengan nilai yang tidak unik (butir kembar) menimbulkan peringatan
 // React. Mengganti urutan array PRIVACY_SECTIONS mengubah urutan bagian di layar, tanpa menyentuh komponen ini.
 function PrivacyPage() {
+  // Komponen statis: hanya mengembalikan tampilan.
   return (
     // Pembungkus halaman: latar tema dan jarak tepi.
     <div className="app-ui min-h-screen bg-background px-4 py-10">
@@ -80,6 +81,7 @@ function PrivacyPage() {
       <main className="mx-auto w-full max-w-2xl">
         {/* Tautan kembali ke beranda. */}
         <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
+          {/* Ikon panah dan teks tautan. */}
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke beranda
         </Link>
         {/* Judul halaman. */}
@@ -117,7 +119,9 @@ function PrivacyPage() {
 
         {/* Kalimat penutup dengan tautan ke /terms. */}
         <p className="mt-8 text-sm text-muted-foreground">
+          {/* Kalimat penunjuk ke halaman ketentuan. */}
           Ringkasan lain dan kontak peneliti ada di halaman{" "}
+          {/* Tautan internal. */}
           <Link to="/terms" className="text-primary underline underline-offset-2">Ketentuan &amp; Privasi</Link>.
         </p>
       </main>
