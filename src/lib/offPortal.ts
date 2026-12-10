@@ -1,3 +1,64 @@
+/*
+ * ===========================================================================
+ * offPortal.ts : tipe dan fungsi bantu untuk impor lowongan "off-portal"
+ * ===========================================================================
+ *
+ * PERAN FILE
+ * "Off-portal" = lowongan yang tidak berasal dari portal kerja yang didukung, misalnya poster lowongan di Instagram,
+ * caption di grup WhatsApp, atau tautan Google Form. Pengguna menempel caption atau tautan, atau mengunggah gambar
+ * poster, di modal impor. Server membaca teks itu (termasuk OCR gambar dan pembacaan QR) dan mengembalikan 1 sampai N
+ * kandidat lowongan. File ini berisi:
+ *   (a) bentuk data (tipe) jawaban server untuk pratinjau dan penyimpanan,
+ *   (b) pemeriksaan unggahan poster di browser (ukuran dan isi byte berkas),
+ *   (c) pendeteksi tautan media sosial dan LinkedIn,
+ *   (d) pembuat teks tampilan: bidang yang tidak terbaca dan label "kanal lamaran",
+ *   (e) pengubah baris tersimpan menjadi bentuk data yang dipahami kartu lowongan.
+ * Semuanya fungsi murni tanpa React dan tanpa Supabase, sehingga diuji lewat `node --test`
+ * (tests/offPortalImport.test.ts, tests/extensionFirstAts.test.ts, tests/googleFormsHandoff.test.ts).
+ *
+ * POSISI DI ALUR APPLIFY
+ *   1. src/components/OffPortalImportModal.tsx (modal impor di halaman /jobs) memeriksa poster dengan
+ *      validatePosterUpload, menampilkan hasil dengan describeOffPortalChannel dan describeUnreadFields, dan mengubah
+ *      lowongan yang tersimpan dengan savedRowToJobData supaya bisa dibuka di AIApplyModal.
+ *   2. src/services/automationApi.ts memakai tipe di file ini: parseOffPortal() -> POST /api/jobs/off-portal/parse
+ *      (pratinjau, tidak menulis ke database) dan saveOffPortalJobs() -> POST /api/jobs/off-portal/save (menyimpan
+ *      sebagai lowongan pribadi).
+ *   3. Daftar situs media sosial di sini sengaja sama dengan SOCIAL_POST_PLATFORM_LABELS di backend
+ *      (services/apply-channel.ts), menurut komentar asli di file ini.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * Tipe respons = "API Resource" atau DTO. validatePosterUpload mirip aturan validasi
+ * `'poster' => 'image|mimes:png,jpeg,webp|max:5120'` di Laravel, tetapi dijalankan di browser SEBELUM unggah dan
+ * memeriksa isi byte sebenarnya, bukan hanya ekstensi. Baris tersimpan (visibility "private") mirip query scope
+ * `where('created_by', auth()->id())`: lowongan impor hanya milik pembuatnya.
+ *
+ * DAFTAR ISI
+ *   OffPortalSourceType, OffPortalFormProvider, OffPortalUnreadField, OffPortalSocialPost : tipe kecil
+ *   ParsedOffPortalJob, OffPortalParseResponse : jawaban pratinjau server
+ *   SavedOffPortalJobRow, SaveOffPortalResponse : jawaban penyimpanan server
+ *   POSTER_MAX_BYTES, ACCEPTED_POSTER_MIME_TYPES : batas unggahan poster
+ *   detectPosterMagicBytes, validatePosterUpload : pemeriksaan poster
+ *   OffPortalChannelBadge, describeOffPortalChannel : label kanal lamaran untuk kartu pratinjau
+ *   SOCIAL_HOSTS, hostOf, hostMatches, detectSocialPostUrl, isLinkedInLink : pendeteksi tautan
+ *   OFF_PORTAL_SOCIAL_CAPTION_HINT, UNREAD_FIELD_LABELS, describeUnreadFields : teks bantuan
+ *   savedRowToJobData : baris tersimpan -> bentuk JobData
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * T: Kenapa poster diperiksa lewat "magic bytes", bukan cukup melihat ekstensi atau file.type?
+ * J: Ekstensi dan tipe MIME dari browser mudah salah atau dipalsukan (berkas .exe diganti nama jadi .png). Beberapa
+ *    byte awal berkas menandai formatnya sendiri (PNG, JPEG, WebP), jadi isi berkas ikut diperiksa. Ini pemeriksaan sisi
+ *    klien untuk umpan balik cepat; pemeriksaan di server tidak terlihat dari file ini.
+ * T: Kenapa tautan Instagram atau Facebook tidak diperlakukan sebagai tautan lamaran?
+ * J: Postingan media sosial butuh login, jadi server tidak bisa membacanya. Tautannya hanya sumber; pengguna diminta
+ *    menyalin caption lengkap lalu menempelnya (OFF_PORTAL_SOCIAL_CAPTION_HINT).
+ * T: Bagaimana Applify memutuskan label kanal (Agen, Ekstensi, Email, Manual)?
+ * J: describeOffPortalChannel memeriksa kondisi berurutan dari yang paling spesifik (LinkedIn, Google Form, ATS, email,
+ *    WhatsApp, ekstensi) dan berhenti di yang pertama cocok; urutannya menentukan hasil.
+ * T: Kenapa LinkedIn selalu "Lamar Manual"?
+ * J: Teks di kode menyatakan lowongan LinkedIn wajib dilamar manual di LinkedIn dan Applify tidak mengisi atau mengirim
+ *    lamaran di sana.
+ */
+
 /**
  * Helper murni alur impor lowongan off-portal (tempel caption/link, unggah poster/screenshot,
  * pratinjau 1..N kandidat + kanal + anti-scam, simpan privat aman-migrasi, dan buka AIApplyModal).
@@ -5,13 +66,45 @@
  * Tanpa impor React/Supabase agar dapat diuji langsung lewat `node --test`.
  */
 
+// EXTENSION_FIRST_BADGE_LABEL (lib/applyChannel.ts): teks lencana "Formulir ATS · Ekstensi" untuk situs ATS yang
+// sering menampilkan CAPTCHA, supaya teks yang sama dipakai di semua tempat. Impor ".ts" eksplisit agar `node --test`
+// bisa menjalankan file ini langsung.
 import { EXTENSION_FIRST_BADGE_LABEL } from "./applyChannel.ts";
+// JobSafetyReport (lib/jobSafety.ts): tipe laporan anti-scam untuk satu lowongan. `import type` = hanya untuk tipe,
+// dihapus saat kompilasi (tidak ada kode yang ikut dimuat).
 import type { JobSafetyReport } from "./jobSafety.ts";
 
+/**
+ * Cara lowongan masuk: dari tautan, dari poster (gambar), atau dari caption (teks tempelan). Union type: hanya tiga
+ * nilai ini yang sah. Nilai yang sama menjadi `source_type` pada baris lowongan tersimpan.
+ */
 export type OffPortalSourceType = "off_portal_link" | "off_portal_poster" | "off_portal_caption";
 
+/**
+ * Penyedia formulir pendaftaran eksternal yang dikenali dari tautan lamaran. null = bukan formulir yang dikenali.
+ * Dipakai describeOffPortalChannel untuk memilih label (Google Form punya penanganan khusus).
+ */
 export type OffPortalFormProvider = "google_forms" | "typeform" | "tally" | "airtable" | null;
 
+/*
+ * ParsedOffPortalJob : satu kandidat lowongan hasil parsing server (1 sampai N kandidat per tempelan/unggahan).
+ * Field penting:
+ *   title, company, location, description : isi lowongan; bila tidak terbaca, server memakai nilai bawaan dan
+ *     mencatatnya di `unreadFields`.
+ *   sourceGroupId : pengenal untuk mengelompokkan kandidat dari satu tempelan/unggahan (dugaan dari nama field;
+ *     arti pastinya ditentukan backend).
+ *   publicationFingerprint : sidik jari publikasi; dugaan: dipakai backend untuk mengenali lowongan yang sama
+ *     (lihat `duplicateCount` pada SaveOffPortalResponse).
+ *   applyUrl / applyEmail / whatsappUrl : tujuan lamaran yang ditemukan, bisa null.
+ *   channel : hasil klasifikasi kanal lamaran (di bawah).
+ *   safety : laporan anti-scam (JobSafetyReport).
+ * Isi `channel`:
+ *   channel.channel : "public_ats" (situs karier/ATS publik), "email_direct" (kirim ke email HR),
+ *     "auth_portal" (portal yang butuh login), atau "external_web" (situs web lain).
+ *   autoWorkerSupported / emailApplySupported / extensionSupported / manualOnly : kanal mana yang didukung. Agen server
+ *     (worker), Gmail, Ekstensi Browser, atau hanya manual.
+ *   extensionFirst : ATS rawan CAPTCHA yang langsung dikerjakan Ekstensi Browser (keterangan asli di bawah).
+ */
 export interface ParsedOffPortalJob {
   title: string;
   company: string;
@@ -44,14 +137,30 @@ export interface ParsedOffPortalJob {
   warnings?: string[];
 }
 
+/** Bidang yang gagal dibaca dari teks dan akhirnya memakai nilai bawaan. Dipetakan ke kata Indonesia di UNREAD_FIELD_LABELS. */
 export type OffPortalUnreadField = "title" | "company" | "location";
 
+/**
+ * Tautan postingan media sosial yang ditemukan di masukan pengguna. Hanya sumber informasi, BUKAN tautan lamaran:
+ * isinya tidak bisa dibaca server karena butuh login. `label` = nama platform untuk ditampilkan.
+ */
 export interface OffPortalSocialPost {
   url: string;
   platform: "instagram" | "x" | "facebook" | "threads" | "tiktok" | "linkedin_post";
   label: string;
 }
 
+/*
+ * OffPortalParseResponse : jawaban POST /api/jobs/off-portal/parse (pratinjau, belum menulis ke database).
+ *   acceptedUrls / rejectedUrls : tautan yang diterima dan ditolak server (alasan penolakan ditentukan backend).
+ *   jobs : daftar kandidat (ParsedOffPortalJob).
+ *   ocr : hasil pembacaan teks dari gambar (arti nilai di bawah disimpulkan dari namanya; definisi pasti ada di backend).
+ *     status: ok (berhasil), empty (tidak ada teks), unavailable (layanan OCR tidak tersedia), failed (gagal),
+ *     skipped (dilewati). `ran` = apakah OCR dijalankan; `textLength` = panjang teks; `truncated` = apakah teks dipotong.
+ *   qr : tautan hasil baca kode QR di poster. method: png_native (dibaca langsung dari PNG), chromium_canvas (dibaca lewat
+ *     kanvas browser Chromium di server), none (tidak terbaca). Penjelasan metode ini dari nama nilainya.
+ *   Tanda `?` = field boleh tidak ada.
+ */
 export interface OffPortalParseResponse {
   sourceGroupId: string;
   sourceType: OffPortalSourceType;
@@ -75,6 +184,11 @@ export interface OffPortalParseResponse {
   warnings?: string[];
 }
 
+/*
+ * SavedOffPortalJobRow : satu baris lowongan yang sudah disimpan server (tabel jobs). `visibility: "private"` =
+ * hanya terlihat oleh pemiliknya (`created_by`). `alreadySaved` = true bila lowongan itu ternyata sudah pernah disimpan
+ * (duplikat). Diubah menjadi bentuk kartu oleh savedRowToJobData di bawah.
+ */
 export interface SavedOffPortalJobRow {
   id: string;
   title: string;
@@ -95,6 +209,12 @@ export interface SavedOffPortalJobRow {
   alreadySaved?: boolean;
 }
 
+/*
+ * SaveOffPortalResponse : jawaban POST /api/jobs/off-portal/save. `saved` = berhasil atau tidak; `migrationRequired` =
+ * dugaan dari nama field: true bila skema database belum siap (komentar di automationApi.ts menyebut penyimpanan ini
+ * "aman terhadap status migrasi DB"), dan `message` menjelaskannya; `insertedCount` / `duplicateCount` = dugaan dari
+ * nama: jumlah baris baru dan jumlah yang sudah ada; `jobs` = baris yang dikembalikan.
+ */
 export interface SaveOffPortalResponse {
   saved: boolean;
   migrationRequired: boolean;
@@ -105,9 +225,30 @@ export interface SaveOffPortalResponse {
   jobs: SavedOffPortalJobRow[];
 }
 
+// POSTER_MAX_BYTES: batas ukuran poster = 5 x 1024 x 1024 = 5.242.880 byte (5 MiB). Dipakai validatePosterUpload.
+// Kalau diubah: pesan galat di validatePosterUpload masih menyebut "5 MB", jadi teksnya ikut disesuaikan.
 export const POSTER_MAX_BYTES = 5 * 1024 * 1024;
+// ACCEPTED_POSTER_MIME_TYPES: himpunan (Set) tiga tipe gambar yang diterima. Dalam pencarian di kode frontend dan tes
+// tidak ditemukan yang membacanya; pemeriksaan sebenarnya dilakukan lewat detectPosterMagicBytes.
 export const ACCEPTED_POSTER_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
+/*
+ * detectPosterMagicBytes
+ * Tujuan: mengenali format gambar dari beberapa byte pertama berkas ("magic bytes" atau tanda tangan berkas).
+ * Parameter: bytes = byte awal berkas (Uint8Array = array byte 0..255). Pemanggil cukup membaca 12 byte pertama.
+ * Nilai kembali: "image/png", "image/jpeg", "image/webp", atau null bila tidak dikenali atau terlalu pendek.
+ * Langkah:
+ *   1. Kurang dari 12 byte (atau bytes kosong) -> null.
+ *   2. PNG: 8 byte tetap 89 50 4E 47 0D 0A 1A 0A (50 4E 47 = huruf "PNG").
+ *   3. JPEG: 3 byte FF D8 FF (penanda awal citra JPEG).
+ *   4. WebP: berkas berformat RIFF. Byte 0-3 = huruf "RIFF" (52 49 46 46), byte 4-7 = ukuran berkas (sengaja diabaikan),
+ *      byte 8-11 = huruf "WEBP" (57 45 42 50).
+ * Catatan: angka berawalan 0x adalah bilangan heksadesimal (0x89 = 137). `===` membandingkan nilai byte.
+ * Kasus tepi: karena syarat panjang 12 byte berlaku untuk semua format, berkas JPEG yang lebih pendek dari 12 byte
+ *   ditolak (gambar JPEG yang sah praktis jauh lebih panjang).
+ * Efek samping: tidak ada.
+ * Kalau diubah: salah satu angka heksadesimal keliru membuat format itu ditolak walau berkasnya sah.
+ */
 /** Deteksi jenis gambar poster dari magic bytes awal berkas (PNG, JPEG, WebP). */
 export function detectPosterMagicBytes(bytes: Uint8Array): "image/png" | "image/jpeg" | "image/webp" | null {
   if (!bytes || bytes.length < 12) return null;
@@ -141,6 +282,20 @@ export function detectPosterMagicBytes(bytes: Uint8Array): "image/png" | "image/
   return null;
 }
 
+/*
+ * validatePosterUpload
+ * Tujuan: memeriksa berkas poster SEBELUM diunggah, supaya pengguna langsung mendapat pesan yang jelas.
+ * Parameter: input.size = ukuran berkas dalam byte; input.headBytes = byte awal berkas (modal membaca 12 byte pertama
+ *   dengan file.slice(0, 12).arrayBuffer(), bukan seluruh berkas).
+ * Nilai kembali: objek berbentuk salah satu dari dua kemungkinan (discriminated union, dibedakan oleh `ok`):
+ *   { ok: true, mimeType } bila lolos; { ok: false, error } dengan pesan Indonesia bila ditolak. Pemanggil cukup
+ *   memeriksa `check.ok`; TypeScript lalu tahu field mana yang ada.
+ * Langkah: (1) ukuran bukan angka hingga atau <= 0 -> "Berkas gambar kosong"; (2) lebih dari POSTER_MAX_BYTES ->
+ *   "melebihi 5 MB"; (3) format dicek lewat detectPosterMagicBytes, tidak dikenali -> "Format berkas tidak dikenali";
+ *   (4) lolos.
+ * Efek samping: tidak ada. Dipakai OffPortalImportModal.handleFileChange.
+ * Kalau diubah: urutan pemeriksaan menentukan pesan yang muncul bila berkas melanggar lebih dari satu aturan.
+ */
 export function validatePosterUpload(input: {
   size: number;
   headBytes: Uint8Array;
@@ -158,12 +313,20 @@ export function validatePosterUpload(input: {
   return { ok: true, mimeType: mime };
 }
 
+/**
+ * Lencana kanal lamaran untuk kartu pratinjau: `label` = teks pendek, `tone` = kelompok warna (ats, email, extension,
+ * manual), `detail` = kalimat penjelasan. Dihasilkan describeOffPortalChannel.
+ */
 export interface OffPortalChannelBadge {
   label: string;
   tone: "ats" | "email" | "extension" | "manual";
   detail: string;
 }
 
+// SOCIAL_HOSTS: daftar platform media sosial. Tiap entri punya `domains` (semua domain yang dianggap platform itu,
+// termasuk domain pendek seperti fb.me, instagr.am) dan `label` untuk ditampilkan. LinkedIn tidak ada di daftar ini:
+// ditangani terpisah di detectSocialPostUrl karena hanya path tertentu yang dianggap postingan.
+// `Array<{ domains: string[]; label: string }>` = array berisi objek dengan dua field itu.
 /** Sama dengan `SOCIAL_POST_PLATFORM_LABELS` di backend (services/apply-channel.ts). */
 const SOCIAL_HOSTS: Array<{ domains: string[]; label: string }> = [
   { domains: ["instagram.com", "instagr.am"], label: "Instagram" },
@@ -173,6 +336,25 @@ const SOCIAL_HOSTS: Array<{ domains: string[]; label: string }> = [
   { domains: ["tiktok.com"], label: "TikTok" },
 ];
 
+/*
+ * hostOf : mengambil nama host (domain) dari teks tautan, dalam huruf kecil dan tanpa awalan "www.".
+ * Parameter: raw = teks tautan (boleh tanpa skema, mis. "instagram.com/p/abc"), null, atau undefined.
+ * Nilai kembali: host seperti "instagram.com", atau "" bila tidak ada, tidak valid, atau bukan http/https.
+ * Langkah:
+ *   1. Bukan string atau kosong sesudah trim -> "".
+ *   2. Tentukan teks yang diparse: bila teks sudah diawali skema, pakai apa adanya; bila tidak, tambahkan "https://".
+ *      Regex /^[a-z][a-z0-9+.-]*:/i dibaca: ^ awal teks; [a-z] satu huruf; [a-z0-9+.-]* nol atau lebih huruf, angka, "+",
+ *      "." atau "-"; ":" tanda titik dua. Contoh yang cocok: "https:", "mailto:", "javascript:". Flag i = abaikan
+ *      huruf besar/kecil.
+ *   3. `new URL(...)` (kelas bawaan browser dan Node) mem-parse tautan; bila tidak valid ia melempar galat, yang
+ *      ditangkap try/catch -> "".
+ *   4. Protokol selain http: dan https: (mis. javascript:, ftp:, mailto:) -> "".
+ *   5. hostname dijadikan huruf kecil dan awalan "www." dibuang (regex /^www\./ = "www." di awal teks; titik di-escape
+ *      dengan backslash karena titik biasa berarti "karakter apa saja").
+ * Kasus tepi: teks berbentuk host:port tanpa skema (mis. "contoh.com:8080/x") cocok dengan regex skema, jadi diparse
+ *   sebagai skema aneh dan menghasilkan "" (dari pembacaan kode; belum diuji).
+ * Efek samping: tidak ada.
+ */
 function hostOf(raw: string | null | undefined): string {
   const text = typeof raw === "string" ? raw.trim() : "";
   if (!text) return "";
@@ -185,10 +367,31 @@ function hostOf(raw: string | null | undefined): string {
   }
 }
 
+/*
+ * hostMatches : apakah host sama dengan salah satu domain, atau subdomain-nya.
+ * `domains.some(fn)` = true bila fn benar untuk minimal satu elemen. `host === d` = persis sama; `host.endsWith(".d")` =
+ * subdomain (mis. "m.facebook.com" untuk "facebook.com"). Syarat titik di depan penting: "notfacebook.com" TIDAK cocok.
+ * Kalau diubah: bila ".${d}" diganti `${d}`, host seperti "notfacebook.com" ikut dianggap Facebook.
+ */
 function hostMatches(host: string, domains: string[]): boolean {
   return domains.some((d) => host === d || host.endsWith(`.${d}`));
 }
 
+/*
+ * detectSocialPostUrl
+ * Tujuan: mengenali tautan media sosial (bukan tautan lamaran) supaya pengguna diminta menempel caption.
+ * Parameter: raw = teks tautan. Nilai kembali: { label } nama platform (mis. "Instagram"), atau null.
+ * Langkah:
+ *   1. Ambil host lewat hostOf; kosong -> null.
+ *   2. Loop SOCIAL_HOSTS (if satu baris tanpa kurung kurawal): bila host cocok dengan salah satu platform, kembalikan labelnya.
+ *   3. LinkedIn diperlakukan lebih hati-hati: hanya path postingan yang dianggap media sosial. URL di-parse lagi, lalu path
+ *      dicek regex /^\/(?:posts|feed\/update|pulse|embed\/feed)(?:\/|$)/i. Dibaca: ^ awal path; "\/" garis miring literal;
+ *      (?:...) grup tanpa penangkapan berisi pilihan "posts", "feed/update", "pulse", atau "embed/feed"; lalu (?:\/|$) =
+ *      setelahnya harus "/" atau akhir teks, jadi "/posts/abc" cocok tetapi "/postsfoo" tidak.
+ *   4. Selain itu null (termasuk tautan LinkedIn lain seperti halaman lowongan; itu ditangani isLinkedInLink).
+ * Efek samping: tidak ada.
+ * Kalau diubah: menambah platform = tambah entri di SOCIAL_HOSTS. Menghapus `(?:\/|$)` membuat "/postsfoo" ikut cocok.
+ */
 /**
  * Nama platform bila tautan adalah postingan atau profil media sosial (Instagram, X/Twitter, Facebook, Threads,
  * TikTok, postingan LinkedIn). Server tidak bisa membaca isinya karena butuh login, dan tautan ini bukan tautan lamaran.
@@ -199,6 +402,7 @@ export function detectSocialPostUrl(raw: string | null | undefined): { label: st
   for (const entry of SOCIAL_HOSTS) if (hostMatches(host, entry.domains)) return { label: entry.label };
   if (hostMatches(host, ["linkedin.com"])) {
     try {
+      // String(raw) memastikan teks (raw tidak null di titik ini karena hostOf sudah menghasilkan host).
       const text = String(raw).trim();
       const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
       if (/^\/(?:posts|feed\/update|pulse|embed\/feed)(?:\/|$)/i.test(u.pathname)) return { label: "LinkedIn" };
@@ -209,19 +413,40 @@ export function detectSocialPostUrl(raw: string | null | undefined): { label: st
   return null;
 }
 
+/*
+ * isLinkedInLink : true bila tautan berada di domain linkedin.com (termasuk subdomain). Dipakai describeOffPortalChannel
+ * untuk memaksa label "LinkedIn · Lamar Manual". Hanya dipakai di dalam file ini.
+ */
 export function isLinkedInLink(raw: string | null | undefined): boolean {
   return hostMatches(hostOf(raw), ["linkedin.com"]);
 }
 
+// OFF_PORTAL_SOCIAL_CAPTION_HINT : bukan teks tetap, tetapi fungsi panah `(label) => teks` yang menyisipkan nama platform
+// ke kalimat petunjuk. Contoh: OFF_PORTAL_SOCIAL_CAPTION_HINT("Instagram") -> "Tautan Instagram tidak bisa dibaca otomatis ...".
+// Dipanggil OffPortalImportModal saat tautan yang ditempel adalah media sosial. Template literal memakai tanda kutip balik.
 export const OFF_PORTAL_SOCIAL_CAPTION_HINT = (label: string) =>
   `Tautan ${label} tidak bisa dibaca otomatis karena ${label} meminta login. Buka postingannya, salin caption lengkapnya, lalu tempel di kolom caption di bawah. Tautan postingan hanya jadi sumber, bukan tautan lamaran.`;
 
+// UNREAD_FIELD_LABELS : kamus nama bidang (bahasa kode) -> kata Indonesia untuk kalimat. `Record<OffPortalUnreadField,
+// string>` memaksa ketiga kunci ada (title, company, location).
 const UNREAD_FIELD_LABELS: Record<OffPortalUnreadField, string> = {
   title: "posisi",
   company: "perusahaan",
   location: "lokasi",
 };
 
+/*
+ * describeUnreadFields
+ * Tujuan: menyusun kalimat peringatan "bidang X belum terbaca dan memakai nilai bawaan" untuk satu kandidat.
+ * Parameter: fields = daftar bidang yang tidak terbaca (`readonly` = tidak diubah oleh fungsi), boleh undefined.
+ * Nilai kembali: kalimat, atau "" bila semua terbaca (pemanggil tidak menampilkan apa pun).
+ * Langkah: (1) `(fields ?? [])` = bila undefined pakai array kosong; map ke kata Indonesia; filter(Boolean) membuang
+ *   nilai kosong; (2) kosong -> ""; (3) gabungkan: bila lebih dari satu, `a, b dan c` (semua kecuali terakhir dipisah koma,
+ *   yang terakhir didahului "dan", tanpa koma sebelum "dan"); bila satu, kata itu sendiri; (4) sisipkan ke kalimat petunjuk
+ *   agar pengguna menambah baris "Posisi: ...", "Perusahaan: ..." atau "Lokasi: ...".
+ * Contoh: ["title","company"] -> "Belum terbaca dari teks: posisi dan perusahaan. ...".
+ * Efek samping: tidak ada. Dipakai OffPortalImportModal.
+ */
 /** Kalimat untuk bidang yang memakai nilai bawaan karena tidak terbaca dari teks. Kosong bila semuanya terbaca. */
 export function describeUnreadFields(fields: readonly OffPortalUnreadField[] | undefined): string {
   const list = (fields ?? []).map((f) => UNREAD_FIELD_LABELS[f]).filter(Boolean);
@@ -230,8 +455,31 @@ export function describeUnreadFields(fields: readonly OffPortalUnreadField[] | u
   return `Belum terbaca dari teks: ${joined}. Isinya memakai nilai bawaan. Periksa captionnya, atau tambahkan baris seperti "Posisi: ...", "Perusahaan: ...", dan "Lokasi: ..." lalu analisis lagi.`;
 }
 
+/*
+ * describeOffPortalChannel
+ * Tujuan: memilih label kanal lamaran (siapa yang akan mengirim lamaran dan bagaimana) untuk kartu pratinjau.
+ * Parameter: job = kandidat lowongan, tetapi cukup lima field saja (`Pick<ParsedOffPortalJob, ...>` = ambil sebagian
+ *   field dari tipe; tes bisa mengoper objek kecil).
+ * Nilai kembali: OffPortalChannelBadge { label, tone, detail }.
+ * Langkah (urutan = prioritas; yang PERTAMA cocok langsung dikembalikan):
+ *   1. applyUrl di linkedin.com -> "LinkedIn · Lamar Manual" (Applify tidak mengisi atau mengirim lamaran di LinkedIn).
+ *   2. formProvider google_forms -> bila agen server mendukung: "Google Form · Agen"; bila tidak, "Google Form · Ekstensi"
+ *      (jika ekstensi mendukung) atau "Google Form" manual.
+ *   3. formProvider typeform / tally / airtable -> "Formulir Online" (manual: draf disiapkan di Applify, formulir diisi sendiri).
+ *   4. public_ats dengan extensionFirst -> label ekstensi (ATS rawan CAPTCHA langsung ke Ekstensi Browser).
+ *   5. public_ats biasa -> "Formulir ATS · Agen".
+ *   6. Ada email HR atau kanal email_direct -> "Email HR (Gmail)".
+ *   7. Ada tautan WhatsApp atau platform whatsapp -> "WhatsApp Manual".
+ *   8. Ekstensi mendukung -> "Situs Web · Ekstensi".
+ *   9. Selain itu "Situs Web · Manual" (ada applyUrl) atau "Manual" (tidak ada tujuan sama sekali).
+ * `tone` memberi petunjuk warna lencana di UI (ats, email, extension, manual).
+ * Efek samping: tidak ada (fungsi murni). Dipakai OffPortalImportModal untuk tiap kandidat.
+ * Kalau diubah: urutan cabang mengubah hasil. Mis. memindahkan cabang public_ats (langkah 5) ke atas cabang
+ *   extensionFirst (langkah 4) membuat label ekstensi tidak pernah tampil.
+ */
 /** Label kanal yang mudah dipahami pelamar pada kartu pratinjau off-portal. */
 export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProvider" | "applyEmail" | "whatsappUrl" | "applyUrl" | "channel">): OffPortalChannelBadge {
+  // Cabang 1: LinkedIn selalu manual, apa pun klasifikasi kanal dari server.
   if (isLinkedInLink(job.applyUrl)) {
     return {
       label: "LinkedIn · Lamar Manual",
@@ -239,6 +487,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Lowongan LinkedIn wajib dilamar manual di LinkedIn. Applify tidak mengisi atau mengirim lamaran di sana.",
     };
   }
+  // Cabang 2: Google Form punya tiga kemungkinan, tergantung dukungan agen dan ekstensi.
   if (job.formProvider === "google_forms") {
     if (job.channel.autoWorkerSupported) {
       return {
@@ -255,6 +504,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
         : "Formulir Google Form terdeteksi; kamu bisa menyiapkan draf jawaban & surat lalu membukanya langsung.",
     };
   }
+  // Cabang 3: formulir eksternal lain tidak diisi otomatis; hanya disiapkan drafnya.
   if (job.formProvider === "typeform" || job.formProvider === "tally" || job.formProvider === "airtable") {
     return {
       label: "Formulir Online",
@@ -262,6 +512,9 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Tautan formulir pendaftaran eksternal terdeteksi; siapkan draf di Applify lalu isi di situs formulir.",
     };
   }
+  // Cabang 4: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters menurut komentar tipe) langsung ke Ekstensi Browser.
+  // Harus berada SEBELUM cabang public_ats biasa di bawahnya, kalau tidak, cabang ini tidak pernah tercapai.
+  // (Penanda STATUS di dalam blok ini dibiarkan tepat di atas `return` yang ditandainya.)
   if (job.channel.channel === "public_ats" && job.channel.extensionFirst) {
     // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
     return {
@@ -270,6 +523,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Situs lowongan ini sering menampilkan CAPTCHA ke agen server, jadi lamarannya langsung dikerjakan Ekstensi Browser Applify di laptopmu setelah kamu menyetujui draf.",
     };
   }
+  // Cabang 5: ATS publik biasa: agen server yang mengisi setelah draf disetujui.
   if (job.channel.channel === "public_ats") {
     return {
       label: "Formulir ATS · Agen",
@@ -277,6 +531,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Situs karier perusahaan yang didukung pengisian agen setelah kamu menyetujui draf.",
     };
   }
+  // Cabang 6: email HR. Detailnya berbeda bila alamatnya sudah terbaca (ternary `a ? x : y` di bawah).
   if (job.applyEmail || job.channel.channel === "email_direct") {
     return {
       label: "Email HR (Gmail)",
@@ -286,6 +541,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
         : "Lamaran dikirim lewat Gmail setelah persetujuan.",
     };
   }
+  // Cabang 7: WhatsApp tidak dikirim otomatis; pengguna mengirim sendiri.
   if (job.whatsappUrl || job.channel.platform === "whatsapp") {
     return {
       label: "WhatsApp Manual",
@@ -293,6 +549,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Tautan WhatsApp terdeteksi; siapkan draf pesan di Applify lalu kirim manual langsung lewat WhatsApp.",
     };
   }
+  // Cabang 8: situs karier lain yang didukung Ekstensi Browser (Chrome atau Edge di laptop).
   if (job.channel.extensionSupported) {
     return {
       label: "Situs Web · Ekstensi",
@@ -300,6 +557,7 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
       detail: "Situs karier ini didukung Ekstensi Browser khusus laptop (Chrome atau Edge).",
     };
   }
+  // Cabang 9 (cadangan): tidak ada kanal otomatis yang cocok.
   return {
     label: job.applyUrl ? "Situs Web · Manual" : "Manual",
     tone: "manual",
@@ -309,6 +567,23 @@ export function describeOffPortalChannel(job: Pick<ParsedOffPortalJob, "formProv
   };
 }
 
+/*
+ * savedRowToJobData
+ * Tujuan: baris lowongan yang baru disimpan server hanya punya sebagian kolom; kartu lowongan (JobCard) dan AIApplyModal
+ *   mengharapkan objek JobData yang lengkap. Fungsi ini membuat objek itu dengan nilai bawaan netral untuk kolom yang
+ *   tidak ada (skor 0, daftar kosong, gaji IDR per bulan).
+ * Parameter: row = SavedOffPortalJobRow. Nilai kembali: objek bentuk JobData (tipe dikembalikan oleh inferensi TypeScript,
+ *   tidak ditulis eksplisit; kecocokannya diperiksa di tempat pemakaian, yaitu parameter onApplySavedJob).
+ * Catatan sintaks:
+ *   - `a || b` memakai b bila a "falsy" (kosong, 0, null); `a ?? b` memakai b hanya bila a null atau undefined.
+ *     Di sini `||` dipakai untuk teks yang mungkin kosong (type, platform_source, status), `??` untuk nilai yang boleh
+ *     berupa string kosong tetapi tidak boleh null (workplace_type, external_url, posted_at).
+ *   - `[] as string[]` = array kosong dengan tipe elemen ditegaskan (tanpa itu TypeScript menebak never[]).
+ *   - external_url null diubah menjadi undefined (`?? undefined`) karena tipe JobData memakai field opsional, bukan null.
+ * Efek samping: tidak ada. posted_at tanpa nilai memakai waktu sekarang (new Date().toISOString()), jadi hasilnya
+ *   bisa berbeda tiap panggilan untuk baris tanpa posted_at.
+ * Kalau diubah: bila field yang diharapkan JobCard dihapus dari objek ini, kartu bisa error atau kosong saat dirender.
+ */
 /** Ubah baris lowongan privat hasil simpan server menjadi bentuk yang diterima JobCard & AIApplyModal. */
 export function savedRowToJobData(row: SavedOffPortalJobRow) {
   return {

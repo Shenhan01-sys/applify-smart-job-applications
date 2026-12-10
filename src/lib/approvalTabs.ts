@@ -1,4 +1,67 @@
 /**
+ * ============================================================================================================
+ * approvalTabs.ts  (src/lib/approvalTabs.ts)
+ * ============================================================================================================
+ *
+ * PERAN FILE
+ * "Otak" halaman /approvals (Persetujuan). Untuk SETIAP permintaan persetujuan lamaran, fungsi utama placeApproval() memutuskan
+ * tiga hal: masuk tab mana (Menunggu atau Riwayat), berada di tahap apa (mis. "Sedang diproses", "Perlu tindakanmu",
+ * "Terkirim"), dan label lencana apa yang tampil di kartu. Keputusannya berupa pohon pemeriksaan berurutan yang membaca
+ * status persetujuan, hasil kerja agen (worker atau ekstensi), tugas email, dan masa berlaku. Tidak ada React, tidak ada
+ * Supabase, tidak ada panggilan jaringan: hanya fungsi murni, sehingga bisa dites cepat dengan `node --test`.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Alurnya: draf AI -> diajukan (approval_requests berstatus pending) -> pengguna menyetujui di /approvals -> backend mengantrekan
+ * tugas ke agen (worker Playwright atau ekstensi Chrome) -> agen mengisi formulir -> hasilnya dicatat di log. Kartu persetujuan
+ * harus mencerminkan keadaan terbaru itu. Pemanggil:
+ *  - src/routes/approvals.tsx          : splitApprovalTabs() membagi daftar kartu ke dua tab, pendingBreakdown() untuk angka rincian,
+ *                                        isAgedUnverified() dan placementContextFromData() untuk tiap kartu;
+ *  - src/routes/dashboard.tsx dan src/lib/dashboardUrgent.ts : memakai fungsi yang sama agar banner Beranda dan tab Menunggu
+ *                                        tidak berbeda hitungan (APPROVAL_HISTORY_LIMIT, placeApproval);
+ *  - src/services/emailApplyService.ts : menyediakan data yang dibentuk menjadi PlacementSourceData;
+ *  - src/components/OutcomeActions.tsx dan src/lib/outcomeActions.ts : memakai tipe ApprovalStage.
+ * File ini memanggil agentApplyStatus.ts (membaca baris agen), securityCode.ts (menunggu kode), formQuestions.ts (pertanyaan
+ * yang belum dijawab), statusLabels.ts, statusVocabulary.ts, emailApply.ts (tipe), emailTestMode.ts, approveOutcome.ts (tipe).
+ * Tes: tests/statusActions.test.ts, tests/handoffCard.test.ts, tests/uat016UnverifiedCards.test.ts,
+ * tests/uat055ElevenLabsCard.test.ts, tests/uat027UploadHelperQuestion.test.ts.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * Setara accessor Eloquent `getDisplayStageAttribute()` pada model ApprovalRequest, yang menyimpulkan "status tampilan" dari
+ * beberapa tabel sekaligus (approval_requests + antrean tugas + log percobaan) memakai rangkaian `if` berurutan. Dalam bahasa
+ * rekayasa perangkat lunak ini disebut mesin status (state machine) berbasis aturan: urutan `if` = prioritas; yang pertama
+ * cocok menang. splitApprovalTabs() mirip `$collection->partition(...)` pada Laravel Collection.
+ *
+ * DAFTAR ISI
+ * - Tipe: ApprovalTab, ApprovalStage, ApprovalPlacement, ApprovalPlacementInput, ApprovalPlacementContext,
+ *         PlacementSourceData, PlacedApproval, ApprovalTabs, PendingBreakdown.
+ * - Konstanta: STAGE_LABEL, SENT_BY_USER_LABEL, FAILED_CLOSED_LABEL, EXPIRED_NOT_SENT_LABEL, STATUS_LOADING_LABEL,
+ *              EXPIRED_UNKNOWN_LABEL, UNVERIFIED_AGE_OUT_MS, EXPIRED_UNVERIFIED_LABEL, APPROVAL_HISTORY_LIMIT, HISTORY_STAGES.
+ * - emptyPlacementData(), placementContextFromData(data, id, local) : menyiapkan konteks satu kartu.
+ * - place(), isExpiredByTime(), isEmailJobActive()                  : pembantu pribadi.
+ * - placeApproval(approval, ctx)   : INTI, pohon keputusan tab, tahap, dan label.
+ * - isAgedUnverified(placement, row): kartu Riwayat "kirim belum terkonfirmasi" yang sudah lama?
+ * - pendingBreakdown(tabs)          : rincian jumlah tab Menunggu.
+ * - splitApprovalTabs(items, contextFor, now): bagi daftar kartu ke dua tab.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * T: Kenapa "Disetujui" tidak langsung masuk Riwayat?
+ * J: Agen berjalan di peramban tanpa layar di server, jadi pengguna tidak bisa menekan kirim sendiri. Disetujui baru berarti
+ *    "izin diberikan". Kartu masuk Riwayat hanya bila lamaran benar-benar terkirim atau sudah ditutup. Selama masih antre,
+ *    diproses, menunggu kode atau jawaban, kartu tetap di Menunggu.
+ * T: Kenapa urutan `if` di placeApproval penting? Apa yang terjadi bila urutannya ditukar?
+ * J: Yang pertama cocok menang. Contoh: pemeriksaan "sudah terkirim" (log success) sengaja paling atas karena lebih kuat daripada
+ *    status lain; bila ditukar dengan "menunggu kode", lamaran yang sudah terkirim bisa tampak masih menunggu. Pernyataan pengguna
+ *    ("Belum terkirim, ulangi" atau "Tutup") juga mengalahkan "kirim belum terkonfirmasi".
+ * T: Kenapa tab Menunggu dan banner Beranda tidak boleh berbeda angka?
+ * J: Keduanya memakai fungsi yang sama (placeApproval lewat placementContextFromData), sehingga pengguna tidak melihat dua angka
+ *    berbeda untuk hal yang sama.
+ * T: Apa itu kartu "kirim belum terkonfirmasi" dan kenapa ada batas 3 hari?
+ * J: Agen sudah menekan kirim tetapi halaman konfirmasi tidak terdeteksi, jadi lamaran mungkin sudah terkirim. Kartu dibiarkan di
+ *    Menunggu agar pengguna memutuskan. Bila persetujuannya sudah kedaluwarsa lebih dari 3 hari (UNVERIFIED_AGE_OUT_MS), kartu
+ *    dipindah ke Riwayat supaya tidak menumpuk, dengan tindakan yang sama.
+ */
+
+/**
  * Tab mana yang memuat satu persetujuan di halaman Persetujuan, dan label statusnya.
  *
  * Agen pengisi formulir berjalan di peramban tanpa layar di server, jadi pengguna tidak bisa menekan kirim
@@ -11,17 +74,49 @@
  * tidak dipercaya: bentuk yang rusak tidak pernah melempar galat.
  */
 
+// Semua impor memakai akhiran ".ts" eksplisit supaya file ini bisa dijalankan langsung oleh `node --test` tanpa bundler.
+// Dari agentApplyStatus.ts: pembaca "status agen" untuk satu persetujuan.
+//  - awaitingLoginState(row, now)  : apakah agen menunggu pengguna login di portal,
+//  - describeAgentApply(row, now)  : ringkasan (label, petunjuk, nada/tone) dari percobaan agen terbaru,
+//  - isAgentApplyActive(row)       : tugas agen masih antre atau berjalan,
+//  - isAgentApplyBusy(row, now)    : tugas agen sibuk (sedang bekerja atau baru saja),
+//  - isExtensionJobStale(row, now) : tugas ekstensi tanpa denyut lebih dari 5 menit,
+//  - type AgentApplyRow            : bentuk baris status agen (impor `type` hanya untuk tipe, hilang saat kompilasi).
 import { awaitingLoginState, describeAgentApply, isAgentApplyActive, isAgentApplyBusy, isExtensionJobStale, type AgentApplyRow } from "./agentApplyStatus.ts";
+// Tipe baris antrean email (tugas email_apply). Hanya tipe, tidak ada kode yang ikut dimuat saat dijalankan.
 import type { EmailQueueRow } from "./emailApply.ts";
+// Teks label untuk tahap "Belum dikirim (mode uji)", yaitu email yang selesai tetapi pengiriman nyata dimatikan.
 import { EMAIL_TEST_MODE_LABEL } from "./emailTestMode.ts";
+// questionsToAnswer(row): daftar pertanyaan formulir yang masih menunggu jawaban pengguna (dari percobaan agen terbaru).
 import { questionsToAnswer } from "./formQuestions.ts";
+// Tipe dua jalur yang sengaja tidak diantrekan ke agen: "manual" (lamar sendiri, mis. LinkedIn) dan "email_direct" (kirim lewat panel Email).
 import type { NotQueuedRoute } from "./approveOutcome.ts";
+// awaitingCodeState(row, now): apakah agen sedang menunggu kode keamanan dari email (lihat securityCode.ts).
 import { awaitingCodeState } from "./securityCode.ts";
+// approvalStatusLabel(status): teks Indonesia untuk status mentah; effectiveApprovalStatus(status, expiresAt, now):
+// mengubah "pending" yang sudah lewat masa berlaku menjadi "expired" (kolom di database tidak berubah sendiri).
 import { approvalStatusLabel, effectiveApprovalStatus } from "./statusLabels.ts";
+// STATUS_TERM: kamus istilah status yang dipakai bersama di seluruh aplikasi (mis. "Menunggu giliran", "Sedang diproses"),
+// supaya kata yang sama tidak ditulis ulang di banyak file.
 import { STATUS_TERM } from "./statusVocabulary.ts";
 
+/**
+ * ApprovalTab: dua tab di halaman Persetujuan. "pending" = tab Menunggu, "history" = tab Riwayat.
+ */
 export type ApprovalTab = "pending" | "history";
 
+/**
+ * ApprovalStage: daftar tertutup semua "tahap" yang mungkin untuk sebuah kartu (union type: nilainya hanya salah satu dari teks
+ * di bawah). Sebelas tahap pertama masuk tab Menunggu, lima sisanya tab Riwayat (dipisah oleh HISTORY_STAGES).
+ * Arti singkat tiap tahap:
+ *  review (menunggu persetujuan pengguna), checking (status agen belum terbaca/dimuat), not_started (menunggu giliran agen),
+ *  fill_yourself (jalur manual), send_by_email (jalur email langsung), processing (agen atau email sedang bekerja),
+ *  needs_action (butuh tindakan pengguna: kode, login, jawaban, izin), filled_not_sent (formulir terisi, berhenti sebelum kirim),
+ *  unverified (sudah ditekan kirim tetapi belum terkonfirmasi), test_mode (email tidak dikirim karena mode uji),
+ *  failed_retry (gagal tetapi masih bisa dicoba lagi), sent, rejected, expired, replaced (diganti persetujuan baru), closed.
+ * Kalau diubah: menambah tahap baru berarti harus menambah kunci di STAGE_LABEL (TypeScript akan menolak bila lupa) dan
+ * memutuskan tab-nya (masuk HISTORY_STAGES atau tidak).
+ */
 export type ApprovalStage =
   // tab Menunggu
   | "review"
@@ -42,6 +137,10 @@ export type ApprovalStage =
   | "replaced"
   | "closed";
 
+/**
+ * ApprovalPlacement: hasil keputusan untuk satu kartu: tab (Menunggu atau Riwayat), tahap, dan label lencana. Dikembalikan
+ * oleh placeApproval().
+ */
 export interface ApprovalPlacement {
   tab: ApprovalTab;
   stage: ApprovalStage;
@@ -49,6 +148,12 @@ export interface ApprovalPlacement {
   label: string;
 }
 
+/**
+ * STAGE_LABEL: label bawaan untuk tiap tahap. `Record<ApprovalStage, string>` = objek yang WAJIB punya satu entri untuk setiap
+ * tahap (TypeScript memberi galat bila ada tahap yang terlewat). Beberapa label diambil dari STATUS_TERM agar kata yang sama
+ * dipakai konsisten di halaman lain. Dipakai oleh place() sebagai label bawaan, dan beberapa tempat menimpanya dengan label
+ * khusus (mis. SENT_BY_USER_LABEL). Kalau diubah: teks label hanya tampilan; tes tests/statusActions.test.ts memeriksa beberapa di antaranya.
+ */
 export const STAGE_LABEL: Record<ApprovalStage, string> = {
   review: "Menunggu persetujuan",
   checking: "Status belum terbaca",
@@ -68,9 +173,13 @@ export const STAGE_LABEL: Record<ApprovalStage, string> = {
   closed: "Ditutup",
 };
 
+// SENT_BY_USER_LABEL dipakai di placeApproval bila baris agen punya `confirmed_by === "user"` (pengguna menandai sendiri).
+// Membedakan "terkirim menurut sistem" dan "terkirim menurut pengguna" penting untuk kejujuran data uji.
 /** Terkirim menurut pernyataan pengguna (POST /mark-sent), bukan konfirmasi sistem. Data skripsi membedakannya. */
 export const SENT_BY_USER_LABEL = "Terkirim (dikonfirmasi kamu)";
 
+// FAILED_CLOSED_LABEL dan EXPIRED_NOT_SENT_LABEL sama-sama menunjuk STATUS_TERM.expiredNotSent (teks yang sama). Dua nama
+// dipakai agar maksud di titik pemakaian jelas (gagal vs. tidak terkirim); isi tekstualnya identik.
 /** Persetujuan yang gagal dan masa berlakunya habis: tidak bisa dicoba lagi, jadi ditutup (tahap expired). */
 export const FAILED_CLOSED_LABEL = STATUS_TERM.expiredNotSent;
 export const EXPIRED_NOT_SENT_LABEL = STATUS_TERM.expiredNotSent;
@@ -79,6 +188,10 @@ export const STATUS_LOADING_LABEL = "Memuat status...";
 /** Masa berlaku habis dan status agen tidak terbaca: ditutup dari Menunggu, tetapi tidak diklaim "belum terkirim". */
 export const EXPIRED_UNKNOWN_LABEL = "Masa berlaku habis, status belum terbaca";
 
+// UNVERIFIED_AGE_OUT_MS = 3 * 24 * 60 * 60 * 1000 = 259.200.000 milidetik = 3 hari (3 hari x 24 jam x 60 menit x 60 detik x 1000 ms).
+// Dipakai di placeApproval: selisih (sekarang - expires_at) harus LEBIH BESAR dari angka ini agar kartu "kirim belum terkonfirmasi"
+// dipindah ke Riwayat. Kalau diubah: angka lebih kecil memindahkan kartu lebih cepat (bisa menutup kartu yang masih ingin dicek
+// pengguna); angka lebih besar membiarkan kartu menumpuk lebih lama di Menunggu dan di banner Beranda.
 // STATUS UAT-016: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat016UnverifiedCards.test.ts) | E2E BELUM
 /**
  * Kirim belum terkonfirmasi yang sudah lama (persetujuannya kedaluwarsa lebih dari 3 hari, bukan tepat 3 hari). Kartu seperti ini sengaja tidak langsung
@@ -91,15 +204,23 @@ export const EXPIRED_UNKNOWN_LABEL = "Masa berlaku habis, status belum terbaca";
 export const UNVERIFIED_AGE_OUT_MS = 3 * 24 * 60 * 60 * 1000;
 export const EXPIRED_UNVERIFIED_LABEL = "Kedaluwarsa, kirim belum terkonfirmasi";
 
+// HISTORY_STAGES: himpunan tahap yang masuk tab Riwayat. `ReadonlySet<ApprovalStage>` = Set yang tidak boleh diubah isinya
+// dan hanya menerima nilai tahap yang sah. place() memakainya (`.has(stage)`): tahap di himpunan ini masuk "history",
+// selain itu "pending". Kalau diubah: memasukkan "failed_retry" ke sini memindahkan kartu gagal ke Riwayat dan menyembunyikan
+// tombol coba lagi dari tab Menunggu.
 /** Tahap yang masuk tab Riwayat. Selain ini, persetujuan ada di tab Menunggu. */
 const HISTORY_STAGES: ReadonlySet<ApprovalStage> = new Set(["sent", "rejected", "expired", "replaced", "closed"]);
 
+// ApprovalPlacementInput: hanya dua kolom approval_requests yang dibaca file ini (status dan expires_at). Dengan tipe sekecil ini,
+// placeApproval bisa dipanggil dari mana saja (mis. objek kartu apa pun yang punya dua properti itu).
 /** Bagian persetujuan (approval_requests) yang dibutuhkan. */
 export interface ApprovalPlacementInput {
   status?: string | null;
   expires_at?: string | null;
 }
 
+// ApprovalPlacementContext: "bukti tambahan" di luar baris persetujuan. Semua properti opsional; yang tidak diisi dianggap tidak
+// diketahui. Perhatikan beda `agentKnown` (apakah status agen sudah dibaca) dan `agent` (isi status agen).
 /** Hasil kerja agen dan email untuk persetujuan itu, dibaca dari log dan antrean (services/emailApplyService.ts). */
 export interface ApprovalPlacementContext {
   /** Percobaan agen terbaru (antrean apply atau log ekstensi). */
@@ -118,6 +239,7 @@ export interface ApprovalPlacementContext {
    * dan bukan "Status belum terbaca", yang hanya untuk bacaan yang gagal.
    */
   agentLoading?: boolean;
+  // consentRequired: izin situs untuk Ekstensi Browser belum diberikan. Di placeApproval ini membuat kartu berstatus "Perlu tindakanmu".
   /** Pengguna masih harus mengizinkan Ekstensi Browser sebelum lamaran diantre. */
   consentRequired?: boolean;
   /**
@@ -126,9 +248,13 @@ export interface ApprovalPlacementContext {
    * berlabel "Menunggu giliran", karena tidak ada giliran yang ditunggu.
    */
   notQueued?: NotQueuedRoute | null;
+  // now: waktu pembanding dalam milidetik (epoch). Bila tidak diisi, placeApproval memakai Date.now(). Dijadikan properti agar tes
+  // bisa memberi waktu palsu dan agar satu daftar kartu dinilai dengan "sekarang" yang sama (lihat splitApprovalTabs).
   now?: number;
 }
 
+// APPROVAL_HISTORY_LIMIT = 50: banyaknya baris Riwayat yang diminta dari database, dibagi bersama oleh halaman Persetujuan dan
+// banner Beranda. Kalau diubah: harus diubah di satu tempat ini saja; kedua pemakai ikut berubah.
 /**
  * Jumlah persetujuan Riwayat yang dimuat. Halaman Persetujuan dan banner Beranda memakai angka yang sama: kalau tidak,
  * persetujuan di luar batas ikut atau tidak ikut terhitung, dan angka banner berbeda dari jumlah kartu Menunggu.
@@ -139,6 +265,9 @@ export const APPROVAL_HISTORY_LIMIT = 50;
  * Bagian hasil `loadEmailApplyData` (services/emailApplyService.ts) yang dibaca `placeApproval`. Bentuk struktural supaya
  * berkas ini tetap murni, tanpa Supabase.
  */
+// Peta-peta di bawah berkunci id persetujuan (`Record<string, ...>` = objek seperti array asosiatif PHP: kunci teks -> nilai).
+//  agent: id -> percobaan agen terbaru; used: himpunan id yang punya log success; jobs: id -> tugas email terbaru;
+//  testMode: himpunan id yang email-nya tidak dikirim karena mode uji; notQueued: id -> jalur yang sengaja tidak diantre.
 export interface PlacementSourceData {
   agent: Record<string, AgentApplyRow>;
   used: ReadonlySet<string>;
@@ -150,6 +279,8 @@ export interface PlacementSourceData {
   notQueued: Record<string, NotQueuedRoute>;
 }
 
+// Fungsi panah yang mengembalikan data kosong. Dibuat sebagai fungsi (bukan objek tetap) agar tiap pemanggil mendapat objek, Set,
+// dan peta BARU, bukan objek bersama yang bisa saling mengotori bila salah satu pemanggil mengubahnya.
 /** Data kosong: status agen belum terbaca (agentKnown false), jadi tidak ada yang dianggap "tanpa tugas". */
 export const emptyPlacementData = (): PlacementSourceData => ({ agent: {}, used: new Set(), jobs: {}, testMode: new Set(), agentKnown: false, notQueued: {} });
 
@@ -164,6 +295,9 @@ export function placementContextFromData(
   id: string,
   local: { consentRequired?: boolean; notQueued?: NotQueuedRoute | null } = {},
 ): ApprovalPlacementContext {
+  // Mengambil bagian milik satu persetujuan (id) dari peta-peta data. `data.used.has(id)` = apakah id ada di himpunan (true/false).
+  // `=== true` memastikan hasilnya benar-benar boolean walau nilainya kosong atau undefined.
+  // `??` berantai: pakai `local.notQueued` bila ada; kalau tidak, `data.notQueued[id]`; kalau tidak, null.
   return {
     agent: data.agent[id],
     sent: data.used.has(id),
@@ -176,18 +310,31 @@ export function placementContextFromData(
   };
 }
 
+/**
+ * place: pembuat hasil ApprovalPlacement (fungsi pembantu pribadi).
+ * Parameter: stage (tahap), label (opsional; bila tidak diisi dipakai STAGE_LABEL[stage] lewat parameter bernilai bawaan yang
+ * merujuk parameter sebelumnya). Nilai kembali: `{ tab, stage, label }`, dengan tab "history" bila tahapnya ada di HISTORY_STAGES,
+ * selain itu "pending". Tanda kurung di sekitar `{ ... }` setelah `=>` membuat fungsi panah mengembalikan objek.
+ * Efek samping: tidak ada. Kalau diubah: tab selalu ditentukan oleh tahap, bukan oleh label, jadi label khusus tidak memindahkan tab.
+ */
 const place = (stage: ApprovalStage, label: string = STAGE_LABEL[stage]): ApprovalPlacement => ({
   tab: HISTORY_STAGES.has(stage) ? "history" : "pending",
   stage,
   label,
 });
 
+/**
+ * isExpiredByTime: apakah masa berlaku (expires_at, teks tanggal ISO) sudah lewat dibanding `now` (milidetik)?
+ * Kosong -> false. Date.parse menghasilkan NaN bila teks tidak sah, dan NaN lolos dari Number.isFinite sehingga hasilnya false
+ * (tanggal rusak dianggap belum kedaluwarsa). `t <= now`: tepat pada batas dihitung sudah lewat. Efek samping: tidak ada.
+ */
 function isExpiredByTime(expiresAt: string | null | undefined, now: number): boolean {
   if (!expiresAt) return false;
   const t = Date.parse(expiresAt);
   return Number.isFinite(t) && t <= now;
 }
 
+// isEmailJobActive: tugas email masih antre ("pending") atau berjalan ("processing"). `job?.status` = aman bila job kosong.
 const isEmailJobActive = (job: EmailQueueRow | null | undefined) => job?.status === "pending" || job?.status === "processing";
 
 /**

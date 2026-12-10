@@ -1,12 +1,74 @@
+/**
+ * src/routes/terms.tsx : halaman publik "Ketentuan & Privasi" (ringkasan) di URL /terms.
+ *
+ * PERAN FILE
+ * Ringkasan singkat ketentuan pemakaian untuk peserta uji coba skripsi: untuk apa Applify dipakai sekarang, data apa
+ * yang disimpan, siapa yang menerima data, bagaimana data dipakai untuk penelitian, hal yang perlu diketahui tentang
+ * agen, dan kontak peneliti. Berbeda dari /privacy (src/routes/privacy.tsx) yang lengkap dan teksnya ada di
+ * src/lib/privacyContent.ts, halaman ini menyimpan teks ringkasnya sendiri di dua array di file ini (DATA_STORED dan
+ * SHARED_WITH) plus paragraf yang ditulis langsung di JSX.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `terms.tsx` otomatis menjadi URL `/terms` (daftar rute ditulis otomatis plugin TanStackRouterVite ke
+ * src/routeTree.gen.ts). Analogi Laravel: Route::get('/terms', ...) yang mengembalikan satu view Blade statis.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari tautan "Ketentuan" di src/routes/index.tsx (footer beranda), "Ketentuan Layanan" di
+ * src/routes/login.tsx, "Baca Ketentuan dan Privasi" di src/routes/waitinglist.tsx, tombol di src/routes/settings.tsx,
+ * dan dari src/routes/privacy.tsx. Memanggil: src/lib/privacyContent.ts (hanya konstanta RESEARCHER_EMAIL) dan
+ * menaut ke "/" dan "/privacy". Halaman publik: tanpa cek login dan tanpa AppShell.
+ *
+ * DAFTAR ISI
+ *   - Route       : objek rute /terms (judul tab + komponen).
+ *   - DATA_STORED : daftar jenis data yang disimpan (tampil sebagai butir).
+ *   - SHARED_WITH : daftar pihak ketiga yang menerima data.
+ *   - Section     : komponen kerangka untuk satu bagian (judul + isi).
+ *   - TermsPage   : komponen halaman penuh.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Dari mana Anda tahu daftar data dan pihak ketiga di halaman ini benar?
+ *   J: Komentar lama di bawah menyebut isi halaman diperiksa terhadap skema database (database/schema.sql), fungsi
+ *      draf AI (supabase/functions/generate-application), dan fitur yang benar-benar ada. Tes
+ *      tests/privacyPage.test.ts memeriksa daftar penyedia AI di halaman ini sama dengan yang dipanggil kode.
+ *   T: Apa beda halaman ini dengan /privacy?
+ *   J: /terms ringkasan untuk peserta uji (singkat, bahasa sederhana). /privacy rinci per bagian dengan tautan
+ *      jangkar (#id) dan teksnya dikelola di privacyContent.ts.
+ *   T: Kenapa email peneliti tidak diketik di sini?
+ *   J: Memakai konstanta RESEARCHER_EMAIL dari privacyContent.ts supaya dua halaman (terms dan privacy) selalu
+ *      menampilkan alamat yang sama dan hanya perlu diubah di satu tempat. Tes memastikan keduanya sama.
+ */
+
+// createFileRoute = pembuat rute berbasis file TanStack Router. Link = tautan navigasi router (tanpa memuat ulang).
 import { createFileRoute, Link } from "@tanstack/react-router";
+// ArrowLeft = ikon panah kiri dari lucide-react (pustaka ikon SVG; tiap ikon adalah komponen React).
 import { ArrowLeft } from "lucide-react";
+// RESEARCHER_EMAIL = konstanta string alamat email peneliti, dipakai bersama halaman /privacy (satu sumber kebenaran).
 import { RESEARCHER_EMAIL } from "@/lib/privacyContent";
 
+/**
+ * Route : definisi rute /terms.
+ *
+ * Opsi: `head` = judul tab "Ketentuan & Privasi — Applify"; `component` = TermsPage. Tidak ada `beforeLoad`
+ * (tanpa cek login) dan tidak ada `validateSearch`.
+ *
+ * Kalau diubah: menambah `beforeLoad` pengalih ke /login membuat tautan "Ketentuan Layanan" di layar login tidak bisa
+ * dibaca sebelum masuk akun.
+ */
 export const Route = createFileRoute("/terms")({
   head: () => ({ meta: [{ title: "Ketentuan & Privasi — Applify" }] }),
   component: TermsPage,
 });
 
+/**
+ * DATA_STORED : butir-butir jenis data yang disimpan Applify, ditampilkan di bagian "Data apa yang disimpan".
+ *
+ * Tipe: array string (satu string = satu butir). Dipakai di TermsPage lewat `DATA_STORED.map((d) => <li key={d}>)`.
+ * Efek samping: tidak ada. Setiap butir diklaim cocok dengan skema database dan fitur yang ada (lihat komentar lama
+ * di bawah). Tidak ada nilai rahasia; hanya deskripsi kategori data.
+ *
+ * Kalau diubah: menambah atau menghapus string langsung mengubah daftar di layar. `key={d}` memakai isi teks sebagai
+ * kunci, jadi dua butir dengan teks sama akan menghasilkan peringatan React (kunci kembar).
+ */
 // Isi halaman ini harus tetap sama dengan perilaku kode. Setiap pernyataan diperiksa terhadap skema database
 // (database/schema.sql), fungsi draf AI (supabase/functions/generate-application), dan fitur yang benar-benar ada.
 // Kontak peneliti memakai email dukungan yang juga tampil di layar persetujuan Google (keputusan Hans, 21 November 2026).
@@ -20,6 +82,17 @@ const DATA_STORED = [
   "Sesi LinkedIn atau Gmail, hanya bila kamu sendiri menghubungkannya. Sesi disimpan terenkripsi di server.",
 ];
 
+/**
+ * SHARED_WITH : butir-butir pihak yang menerima data pengguna (Supabase, penyedia model AI, Langfuse, Google,
+ * Telegram), ditampilkan di bagian "Siapa yang menerima data".
+ *
+ * Tipe: array string. Penyedia model AI yang disebut (Google Gemini, Anthropic Claude, Numes, OpenRouter, Groq) dijaga
+ * tes tests/privacyPage.test.ts agar tetap cocok dengan penyedia yang dipanggil di kode.
+ * Catatan: butir Telegram menyatakan pemberitahuan terkirim ke satu chat milik pengelola, bukan ke akun pengguna, dan
+ * hanya bila Telegram diatur di server.
+ *
+ * Kalau diubah: bila penyedia AI baru dipakai di kode tetapi tidak ditambahkan di sini, tes tersebut gagal.
+ */
 const SHARED_WITH = [
   "Supabase menyimpan database dan mengelola akun login.",
   "Penyedia model AI (Google Gemini, Anthropic Claude, Numes, OpenRouter, dan Groq) menerima bagian profil dan deskripsi lowongan yang diperlukan untuk menulis draf lamaran atau menilai asesmen. Jangan menulis data yang tidak ingin kamu bagikan ke penyedia tersebut.",
@@ -28,6 +101,17 @@ const SHARED_WITH = [
   "Telegram: saat status lamaran berubah, server dapat mengirim pemberitahuan berisi judul lowongan dan nama perusahaan ke satu chat Telegram milik pengelola aplikasi, bukan ke akunmu. Ini hanya terjadi bila Telegram diatur di server.",
 ];
 
+/**
+ * Section : komponen kerangka satu bagian halaman (judul H2 + isi).
+ *
+ * Props (destructuring dari objek argumen):
+ *   - title    : string, judul bagian.
+ *   - children : isi bagian. `React.ReactNode` = tipe apa pun yang boleh ditaruh di dalam JSX (teks, elemen, daftar).
+ * Nilai kembali: elemen <section> berisi <h2> dan <div> pembungkus isi dengan jarak antar-elemen seragam
+ * (kelas `space-y-3`). Tanpa state dan tanpa efek samping.
+ *
+ * Kalau diubah: mengganti `<h2>` ke `<h3>` mengubah hierarki judul untuk pembaca layar (halaman ini punya satu H1).
+ */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-8">
@@ -37,6 +121,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/**
+ * TermsPage : komponen halaman /terms.
+ *
+ * Parameter: tidak ada. Nilai kembali: elemen JSX. Efek samping: tidak ada.
+ *
+ * Susunan tampilan (JSX tidak boleh diberi komentar di antara tag, jadi diuraikan di sini):
+ *   1. Tautan "Kembali ke beranda", H1 "Ketentuan & Privasi", dan satu kalimat yang menyatakan halaman ini bukan
+ *      dokumen hukum yang sudah ditinjau pengacara.
+ *   2. Enam <Section>: tujuan pemakaian (aplikasi sedang diuji sebagai bagian penelitian skripsi di Prodi Sistem
+ *      Informasi UKDW), data yang disimpan (DATA_STORED), penerima data (SHARED_WITH), data untuk penelitian,
+ *      hal tentang agen (draf ditulis AI dan bisa salah, tidak ada lamaran terkirim sebelum disetujui di halaman
+ *      Persetujuan, kuota draf dihitung per bulan), dan kontak peneliti.
+ *   3. Kontak peneliti: `href={`mailto:${RESEARCHER_EMAIL}`}` memakai template literal untuk membuat tautan email.
+ *      Tautan terakhir menaut ke /privacy.
+ *
+ * Kalau diubah: kalimat "Tidak ada lamaran yang dikirim sebelum kamu menyetujuinya" adalah janji produk. Menghapusnya
+ * dari halaman tidak mengubah perilaku sistem; yang menjamin janji itu adalah alur persetujuan di backend dan
+ * halaman /approvals (lihat src/routes/approvals.tsx).
+ */
 function TermsPage() {
   return (
     <div className="app-ui min-h-screen bg-background px-4 py-10">

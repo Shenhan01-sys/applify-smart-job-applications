@@ -1,15 +1,101 @@
+/**
+ * src/routes/subscription.tsx : halaman "Pilih Paket" (Free, Pro, Kampus) di URL /subscription.
+ *
+ * PERAN FILE
+ * Menampilkan tiga kartu paket langganan beserta harga, fitur, dan tombol pilih. Memilih paket Pro membawa pengguna ke
+ * halaman /payment (simulasi pembayaran), memilih Free kembali ke /dashboard, dan memilih Kampus membuka dialog
+ * informasi (paket Kampus tidak dibayar mandiri; pengguna diarahkan mengisi formulir minat di /waitinglist).
+ * Halaman ini hanya tampil bila fitur penagihan dinyalakan lewat env VITE_ENABLE_BILLING=true. Selama masa uji coba
+ * skripsi saklar itu mati, sehingga membuka /subscription langsung dialihkan ke /dashboard.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `subscription.tsx` otomatis menjadi URL `/subscription` (daftar rute ditulis otomatis plugin
+ * TanStackRouterVite ke src/routeTree.gen.ts). Analogi Laravel: Route::get('/subscription', ...)->middleware('auth')
+ * yang menampilkan view Blade berisi daftar paket, ditambah satu middleware tambahan "fitur billing harus menyala".
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari: kartu harga di src/routes/index.tsx (tombol paket selain Kampus menuju "/subscription"),
+ * tombol di src/routes/settings.tsx, src/routes/payment.tsx (tombol kembali, dan pengalihan bila paket Kampus atau
+ * tanpa paket), serta src/routes/payment.success.tsx (dialihkan ke sini bila tidak ada struk simulasi).
+ * Memanggil / membaca: src/lib/appConfig.ts (isBillingEnabled), src/lib/planInfo.ts (daftar fitur per paket),
+ * src/lib/subscriptionStore.ts (PLAN_PRICE dan tipe PlanTier), src/hooks/useSubscription.ts (paket aktif pengguna
+ * dari database), src/contexts/AuthContext.tsx (useAuth, untuk email di header), src/lib/supabase.ts (cek sesi di
+ * beforeLoad). Alur penagihan lengkapnya: /subscription -> /payment (pilih metode, simulasi) -> /payment/success.
+ * Penting: seluruh alur pembayaran adalah SIMULASI. Tidak ada gateway pembayaran sungguhan, dan paket pengguna di
+ * database tidak berubah (lihat komentar di src/lib/subscriptionStore.ts).
+ *
+ * DAFTAR ISI
+ *   - isMockMode       : saklar lokal mode tiruan (VITE_MOCK_MODE) di file ini.
+ *   - Route            : objek rute (penjaga: billing menyala + sudah login).
+ *   - TIERS            : data tiga kartu paket (id, nama, ikon, fitur, daftar rencana).
+ *   - SubscriptionPage : komponen halaman (header, hero, kartu harga, strip Kampus, dialog Kampus).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kalau pengguna memilih Pro, apakah paketnya langsung berubah?
+ *   J: Tidak. Tombol hanya memanggil navigate ke /payment. Di sana pembayaran disimulasikan dan hanya menulis struk
+ *      demo ke localStorage browser. Paket aktif yang tampil di kartu ("PAKET AKTIF") dibaca dari tabel `subscriptions`
+ *      lewat hook useSubscription, bukan dari simulasi.
+ *   T: Kenapa halaman ini bisa dialihkan ke dashboard?
+ *   J: `beforeLoad` memanggil isBillingEnabled(). Bila VITE_ENABLE_BILLING bukan "true", router melempar redirect
+ *      ke /dashboard sebelum halaman digambar.
+ *   T: Dari mana tombol Kampus tahu harus membuka dialog dan bukan ke pembayaran?
+ *   J: Di onSelect ada percabangan `tier === "kampus"` yang memanggil setKampusOpen(true) lalu return. Tes
+ *      tests/jobsPage.test.ts mencocokkan bentuk kode ini.
+ */
+
+// createFileRoute = pembuat rute berbasis file TanStack Router. redirect = fungsi yang kalau di-throw memindahkan
+// pengunjung ke halaman lain. useNavigate = hook untuk berpindah halaman lewat kode. Link = tautan navigasi router.
 import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+// isBillingEnabled = saklar fitur penagihan dari env VITE_ENABLE_BILLING (bernilai "true" = nyala).
 import { isBillingEnabled } from "@/lib/appConfig";
+// lucide-react = pustaka ikon SVG; tiap ikon adalah komponen React (Check = centang fitur, Sparkles = ikon Pro, dst.).
 import { Check, Sparkles, ArrowRight, ArrowLeft, Building2, GraduationCap, Zap, Loader2 } from "lucide-react";
+// useState = hook React untuk "variabel" yang bila diubah membuat komponen digambar ulang.
 import { useState } from "react";
+// Dialog* = komponen dialog (modal) dari shadcn/ui yang dibangun di atas pustaka Radix UI. Dipakai untuk dialog
+// informasi Paket Kampus.
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// useAuth = hook yang mengembalikan pengguna yang sedang login dari AuthContext (dipasang di src/main.tsx).
 import { useAuth } from "@/contexts/AuthContext";
+// FREE_FEATURES, PRO_FEATURES, PLANNED_FEATURES = daftar teks fitur tiap paket. Satu sumber kebenaran bersama
+// halaman beranda dan tab pengaturan AI; tests/planInfo.test.ts mencocokkannya dengan kode.
 import { FREE_FEATURES, PLANNED_FEATURES, PRO_FEATURES } from "@/lib/planInfo";
+// PLAN_PRICE = harga tiap paket (angka, label, periode). PlanTier = tipe string literal "free" | "pro" | "kampus".
+// `type` di depan PlanTier berarti impor tipe saja (dibuang saat dikompilasi).
 import { PLAN_PRICE, type PlanTier } from "@/lib/subscriptionStore";
+// useSubscription = hook yang membaca paket dan kuota pengguna dari database (tabel subscriptions + RPC get_quota_status).
 import { useSubscription } from "@/hooks/useSubscription";
 
+/**
+ * isMockMode : fungsi kecil lokal; true bila env VITE_MOCK_MODE bernilai persis "true".
+ *
+ * Catatan: ada versi serupa yang diekspor dari src/lib/appConfig.ts (dipakai blind-mode.tsx dan useSubscription.ts).
+ * Salinan lokal ini membaca `import.meta.env` langsung. Alasan pastinya tidak tercatat di kode; kemungkinan sisa dari
+ * sebelum appConfig.ts ada. Perilakunya sama untuk nilai "true".
+ *
+ * Kalau diubah: mode tiruan dipakai untuk demo tanpa Supabase; bila dibuat selalu true, pemeriksaan login di
+ * beforeLoad dilewati untuk semua pengunjung (hanya pemeriksaan sesi; saklar billing tetap berlaku).
+ */
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Route : definisi rute /subscription.
+ *
+ * Opsi yang dipakai:
+ *   - beforeLoad : dijalankan router sebelum halaman digambar (mirip middleware Laravel). Langkah:
+ *       1. Bila billing tidak menyala (`!isBillingEnabled()`), lempar redirect ke /dashboard. Ini penjaga pertama,
+ *          sehingga halaman tidak pernah tampil pada masa uji coba.
+ *       2. Bila mode tiruan aktif, lewati pemeriksaan sesi (demo tanpa akun).
+ *       3. Ambil sesi dari Supabase (`const { data: { session } } = await ...` = destructuring bertingkat).
+ *          Bila tidak ada sesi, redirect ke /login.
+ *   - head       : judul tab "Pilih Paket — Applify".
+ *   - component  : SubscriptionPage.
+ *
+ * Efek samping: satu panggilan membaca sesi login (tidak mengubah data).
+ *
+ * Kalau diubah: urutan dua penjaga penting. Menukar urutan tidak mengubah hasil akhir, tetapi menghapus baris
+ * isBillingEnabled membuat halaman harga terbuka pada masa uji coba (padahal sengaja disembunyikan).
+ */
 export const Route = createFileRoute("/subscription")({
   beforeLoad: async () => {
     // Langganan dan pembayaran disembunyikan dari uji coba kecuali VITE_ENABLE_BILLING=true.
@@ -22,8 +108,26 @@ export const Route = createFileRoute("/subscription")({
   component: SubscriptionPage,
 });
 
+// Catatan: impor ini ditulis SESUDAH `Route` di atas. Itu sah di JavaScript karena semua `import` diangkat
+// (hoisting) dan dieksekusi lebih dulu daripada kode lain di file, jadi `supabase` sudah tersedia saat
+// beforeLoad berjalan. supabase = klien supabase-js yang sudah dikonfigurasi.
 import { supabase } from "@/lib/supabase";
 
+/**
+ * TIERS : data tiga kartu paket yang digambar di halaman.
+ *
+ * Bentuk tiap elemen: { id, name, blurb (tagline), icon (komponen ikon), popular? (tandai "Paling Populer"),
+ * features (daftar fitur), planned? (rencana yang belum ada), highlight? (teks lencana) }.
+ * Anotasi `Array<{...}>` di depan menjelaskan bentuk elemen; `typeof Zap` berarti "tipe dari komponen ikon Zap".
+ * Tanda `?` setelah nama properti = opsional.
+ *   - free   : fitur dari FREE_FEATURES.
+ *   - pro    : fitur dari PRO_FEATURES, `popular: true`, plus daftar PLANNED_FEATURES (ditampilkan terpisah sebagai
+ *              "Rencana, belum tersedia", bukan sebagai isi paket).
+ *   - kampus : satu kalimat ajakan menghubungi tim (tidak ada harga tetap; lihat PLAN_PRICE).
+ *
+ * Kalau diubah: menambah satu objek menambah satu kartu; grid `md:grid-cols-3` dibuat untuk tiga kartu. `id` harus
+ * salah satu PlanTier karena dipakai sebagai kunci ke PLAN_PRICE.
+ */
 const TIERS: Array<{
   id: PlanTier;
   name: string;
@@ -60,13 +164,64 @@ const TIERS: Array<{
   },
 ];
 
+/**
+ * SubscriptionPage : komponen halaman pilih paket.
+ *
+ * Parameter: tidak ada. Nilai kembali: elemen JSX.
+ *
+ * Hook dan state (useState = variabel yang bila diubah membuat layar digambar ulang):
+ *   - user       : pengguna login dari useAuth (hanya untuk menampilkan email di header; bila kosong tampil "demo@applify.id").
+ *   - current    : paket aktif dari useSubscription (tier, periodEnd, dan seterusnya) dibaca dari database.
+ *   - navigate   : fungsi pindah halaman.
+ *   - busyTier   : paket yang sedang diproses (untuk menampilkan spinner "Memuat..." di tombolnya), null = tidak ada.
+ *   - kampusOpen : true = dialog Paket Kampus terbuka.
+ *
+ * Susunan tampilan (JSX tidak boleh diberi komentar di antara tag, jadi diuraikan di sini):
+ *   1. Header lengket (sticky): logo Applify, email pengguna, tombol Kembali (ke /dashboard bila paket Free, ke
+ *      /settings bila paket berbayar).
+ *   2. Hero: judul "Mulai gratis, upgrade saat siap" dan, bila paket aktif bukan Free, lencana "Paket aktif" beserta
+ *      tanggal berakhir (`new Date(...).toLocaleDateString("id-ID", ...)` = format tanggal Indonesia).
+ *   3. Tiga kartu harga hasil `TIERS.map(...)`. Per kartu: lencana "Paling Populer" (kartu Pro, bila bukan paket
+ *      aktif) atau "PAKET AKTIF" (paket yang sedang dipakai), harga dari PLAN_PRICE, daftar fitur, kotak "Rencana,
+ *      belum tersedia" (hanya bila `planned` terisi), dan tombol. Teks tombol memakai rantai ternary:
+ *      sedang proses -> "Memuat..."; paket aktif -> "Paket Saat Ini"; free -> "Aktifkan Gratis"; kampus ->
+ *      "Hubungi Kami"; selain itu -> "Pilih Paket".
+ *   4. Strip "Paket Kampus" dengan tautan ke /waitinglist (formulir minat).
+ *   5. Dialog informasi Paket Kampus (Radix Dialog), terbuka saat `kampusOpen` true.
+ *
+ * Kalau diubah: menghapus pemeriksaan `isCurrent` membuat paket aktif tidak lagi ditandai. Kelas
+ * `md:scale-[1.04]` hanya menonjolkan kartu Pro secara visual.
+ */
 function SubscriptionPage() {
+    // useAuth() mengembalikan objek konteks; `{ user }` = destructuring: ambil properti `user` saja.
   const { user } = useAuth();
   const current = useSubscription();
   const navigate = useNavigate();
   const [busyTier, setBusyTier] = useState<PlanTier | null>(null);
   const [kampusOpen, setKampusOpen] = useState(false);
 
+    /**
+     * onSelect : handler saat tombol sebuah kartu paket ditekan.
+     *
+     * Parameter: tier = paket yang dipilih ("free", "pro", atau "kampus"). Nilai kembali: Promise<void> (fungsi async,
+     * tetapi tidak ada `await` di dalamnya).
+     *
+     * Langkah kerja:
+     *   1. Bila tier sama dengan paket aktif (`tier === current.tier`), tidak melakukan apa pun.
+     *   2. Bila "kampus": buka dialog informasi (setKampusOpen(true)) lalu selesai. Tidak ada pembayaran.
+     *   3. Selain itu isi busyTier (tombol kartu itu menjadi spinner dan dinonaktifkan).
+     *   4. Bila "free": pindah ke /dashboard (tidak ada proses pembayaran untuk paket gratis).
+     *   5. Selain itu (pro): pindah ke /payment dengan query `?plan=pro&from=/subscription`.
+     *
+     * Catatan jujur: `busyTier` tidak pernah direset ke null, jadi spinner bertahan sampai halaman berganti (karena
+     * navigate selalu dipanggil, ini wajar). Properti `from` di query tidak dibaca oleh /payment (validateSearch di
+     * src/routes/payment.tsx hanya membaca `plan`), jadi `from` diabaikan. `as any` pada argumen navigate mematikan
+     * pemeriksaan tipe untuk objek search; alasan pastinya tidak tercatat di kode, kemungkinan karena tipe rute
+     * /payment belum mencakup `from`.
+     *
+     * Kalau diubah: mengganti `to: "/payment"` mengarahkan pembelian ke halaman lain. Menghapus `return` setelah
+     * navigate("/dashboard") membuat kode lanjut ke navigate("/payment") sehingga paket Free ikut membuka pembayaran.
+     */
   const onSelect = async (tier: PlanTier) => {
     if (tier === current.tier) return;
     if (tier === "kampus") {
@@ -84,6 +239,7 @@ function SubscriptionPage() {
     } as any);
   };
 
+    // Lihat JSDoc SubscriptionPage di atas untuk uraian lengkap susunan tampilan di bawah ini.
   return (
     <div className="min-h-screen bg-[#F4F1E8]">
       {/* Top bar */}

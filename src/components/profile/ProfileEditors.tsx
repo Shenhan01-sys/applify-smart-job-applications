@@ -1,8 +1,85 @@
+/**
+ * ProfileEditors.tsx
+ * ==================
+ *
+ * PERAN FILE
+ * Kumpulan empat editor daftar untuk halaman Profil: ExperienceEditor (pengalaman kerja), EducationEditor (pendidikan),
+ * SkillsEditor (skill), dan AchievementEditor (penghargaan dan publikasi). Tiap editor menampilkan daftar item yang sudah
+ * ada (kartu atau kapsul), tombol Ubah dan Hapus per item, dan satu formulir tambah atau ubah yang muncul di bawah daftar.
+ * Dilengkapi komponen kecil bersama: Field (label + input + pesan galat), EmptyState (tampilan "belum ada data"),
+ * FormShell (bingkai form dengan tombol Simpan dan Batal), dan DeleteButton (hapus dengan konfirmasi di tempat).
+ *
+ * PEMBAGIAN TUGAS (penting untuk dipahami)
+ * Editor di file ini hanya mengurus TAMPILAN dan state formulir (formulir mana yang terbuka, isi ketikan, galat validasi,
+ * status menyimpan). Tiga hal lain dikerjakan pihak lain:
+ * - Aturan validasi, pemetaan baris database <-> isian form, dan pengurutan ada di src/lib/profileForms.ts (fungsi
+ *   murni TypeScript tanpa React, jadi bisa dites dengan `node --test`).
+ * - Penyimpanan ke database dilakukan induk lewat props `onSave` dan `onDelete`. Di src/routes/profile.tsx fungsi itu
+ *   memanggil profileService (src/services/profileService.ts) yang memakai klien Supabase terhadap tabel
+ *   `work_experiences`, `education`, `user_skills`, dan `achievements` (user_id diambil dari sesi login saat insert).
+ * - Daftar `items` datang dari induk (state di profile.tsx); setelah onSave sukses induk memperbarui state itu dan editor
+ *   ikut digambar ulang.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Data yang diisi di sini adalah bahan draf lamaran: menurut teks di layar, draf AI memakai maksimal tiga pengalaman
+ * terbaru, daftar skill, riwayat pendidikan, dan penghargaan yang tercantum di sini (dan hanya yang tercantum). Dipanggil
+ * oleh src/routes/profile.tsx: ExperienceEditor di langkah 2; EducationEditor, SkillsEditor, dan AchievementEditor di
+ * langkah 3.
+ *
+ * ANALOGI LARAVEL
+ * Ini setara satu set halaman CRUD (resource controller): daftar (index), formulir tambah (create) dan ubah (edit), simpan
+ * (store atau update), dan hapus (destroy). `validateExperience` dan kawan-kawannya setara aturan di FormRequest::rules();
+ * `onSave` setara Controller@store atau update; profileService setara Repository dengan Eloquent
+ * (`supabase.from("education").insert(...)` ~ `Education::create(...)`).
+ *
+ * DAFTAR ISI (urutan di file)
+ * - Konstanta kelas Tailwind: inputCls, textareaCls, labelCls, dashedBtn.
+ * - Field, EmptyState, FormShell: komponen tampilan kecil bersama (tidak diekspor).
+ * - DeleteButton (diekspor): hapus dua langkah.
+ * - labelOf: mencari label tampilan dari nilai.
+ * - ExperienceEditor, EducationEditor, SkillsEditor, AchievementEditor (semua diekspor).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa tidak ada tombol Simpan untuk seluruh halaman?"
+ *    Tiap item disimpan sendiri begitu Simpan di formulirnya ditekan (komentar di profile.tsx menyebut "each change is saved
+ *    right away"). Itu sebabnya ada onSave dan onDelete per item.
+ * 2. "Untuk apa prop onEditingChange?"
+ *    Memberi tahu induk bahwa sebuah formulir sedang terbuka. Induk memakainya untuk memperingatkan sebelum pindah langkah
+ *    atau menutup tab (hasOpenEditor dan beforeunload di profile.tsx), supaya ketikan yang belum disimpan tidak hilang.
+ * 3. "Kenapa validasi tidak ditulis di komponen?"
+ *    Supaya aturan bisa dites tanpa browser dan dipakai ulang oleh bagian lain. Komponen cuma memanggil validateX(form) dan
+ *    menampilkan hasilnya: `{ ok: true, row }` atau `{ ok: false, errors }`.
+ * 4. "Apa yang terjadi bila penyimpanan gagal?"
+ *    onSave melempar galat; submit menangkapnya, menampilkan pesan dari saveFailureMessage, dan formulir TETAP terbuka dengan
+ *    isian yang sama, jadi pengguna tidak perlu mengetik ulang.
+ */
+
+// useState, useEffect, useId: hook React, yaitu fungsi khusus berawalan "use" yang hanya boleh dipanggil di tingkat atas
+// fungsi komponen. Masing-masing dijelaskan di tempat pemakaian pertamanya (useState di DeleteButton, useEffect dan useId
+// di ExperienceEditor). ReactNode = tipe "apa saja yang bisa dirender" (teks, elemen, null); kata `type` di depan berarti
+// hanya tipe TypeScript yang dihapus saat kompilasi.
 import { useEffect, useId, useState, type ReactNode } from "react";
+// lucide-react: pustaka ikon SVG; tiap nama adalah komponen yang dipakai seperti tag (<Pencil />). Pemakaian di file ini:
+// Briefcase (kosong: pengalaman), GraduationCap (pendidikan), Wrench (skill), Trophy (penghargaan), Building2 (avatar
+// perusahaan), Calendar, MapPin, Layers (info baris pengalaman), Star (butir pencapaian), Pencil (ubah), Trash2 (hapus),
+// Plus (tambah), X (tutup atau hapus kapsul), Loader2 (ikon berputar saat menyimpan), AlertCircle (ikon pesan galat).
 import {
   Briefcase, GraduationCap, Wrench, Building2, Calendar, MapPin, Layers, Star,
   Pencil, Trash2, Plus, X, Loader2, AlertCircle, Trophy,
 } from "lucide-react";
+// Semua yang diimpor dari src/lib/profileForms.ts, dikelompokkan:
+// - Batas dan pilihan: LIMITS (batas panjang kolom), ACHIEVEMENT_*_MAX (batas judul, penerbit, deskripsi penghargaan),
+//   DEGREE_SUGGESTIONS (saran jenjang untuk datalist), EMPLOYMENT_TYPES, LOCATION_TYPES, PROFICIENCY_LEVELS,
+//   SKILL_CATEGORIES, ACHIEVEMENT_CATEGORIES (isi dropdown).
+// - Pembuat form: empty*Form() = form kosong untuk "Tambah"; *ToForm(baris) = mengubah baris database menjadi isian form
+//   (semua isian berbentuk teks, karena begitulah nilai input HTML).
+// - Validator: validate*(form) mengembalikan { ok: true, row } atau { ok: false, errors }.
+// - Pengurut: sort* mengurutkan daftar untuk ditampilkan.
+// - Format tampilan: formatMonthYear, hasYearOnlyExperienceNote, normalizeAchievements, normalizeStringList,
+//   achievementDetails.
+// - saveFailureMessage: pesan galat ramah untuk penyimpanan yang gagal.
+// - Tipe (hanya TypeScript): *Form = bentuk isian form, *Row = bentuk baris yang dikirim ke database, FieldErrors<F> =
+//   objek pesan galat per kolom F.
 import {
   ACHIEVEMENT_CATEGORIES,
   ACHIEVEMENT_DESCRIPTION_MAX,
@@ -47,15 +124,44 @@ import {
   type SkillRow,
 } from "@/lib/profileForms";
 
+// Tailwind CSS: kelas utilitas, satu kelas = satu deklarasi CSS (`h-11` tinggi 44px, `rounded-lg` sudut membulat,
+// `border-2` garis tebal 2px, `px-4` padding kiri-kanan). `bg-black/[4%]` = hitam dengan opasitas 4 persen. Awalan
+// menentukan kapan berlaku: `focus:` saat input fokus, `hover:` saat kursor di atas, `sm:` pada layar sedang ke atas.
+// `aria-[invalid=true]:border-red-400` = garis merah bila elemen punya atribut aria-invalid="true"; itu sebabnya input di
+// bawah diberi `aria-invalid={!!errors.xxx}`. Warna #0A5BE0 adalah biru merek Applify.
+// inputCls: kelas untuk <input> dan <select>.
 // Same look as the other profile steps (Step1Basic): bordered grey inputs, #0A5BE0 accents.
 const inputCls =
   "mt-1.5 w-full h-11 rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all duration-200 hover:border-black/[12%] aria-[invalid=true]:border-red-400";
+// textareaCls: sama dengan inputCls, tetapi tinggi bebas (tanpa h-11) dan ada padding atas-bawah.
 const textareaCls =
   "mt-1.5 w-full rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 py-3 text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all duration-200 hover:border-black/[12%] aria-[invalid=true]:border-red-400";
+// labelCls: huruf kecil abu-abu kapital kecil (uppercase) untuk label kolom.
 const labelCls = "text-xs uppercase tracking-wider text-muted-foreground font-semibold";
+// dashedBtn: tombol lebar penuh bergaris putus-putus untuk "Tambah ..." di bawah daftar.
 const dashedBtn =
   "w-full h-11 rounded-xl border-2 border-dashed border-black/[12%] text-sm text-muted-foreground hover:border-[#0A5BE0]/40 hover:text-[#0A5BE0] hover:bg-[#0A5BE0]/[2%] transition-all duration-300 inline-flex items-center justify-center gap-2";
 
+/**
+ * Field: pembungkus satu kolom form: label di atas, kontrol input (`children`) di tengah, lalu pesan galat atau petunjuk.
+ *
+ * Props: label = teks label; htmlFor = id input yang dilabeli (klik label memfokuskan input, dan pembaca layar tahu
+ * pasangannya); error = pesan galat (opsional); hint = petunjuk kecil (opsional); children = elemen input yang dimasukkan
+ * pemanggil. `children` mirip `{{ $slot }}` pada Blade component.
+ * Nilai kembali: <div> berisi label, children, dan (bila ada) satu paragraf pesan.
+ * Aturan tampil: bila ada `error`, hanya galat yang tampil (merah, role="alert" supaya pembaca layar langsung
+ * membacakannya) dan hint disembunyikan; kalau tidak ada galat tetapi ada `hint`, hint tampil; selain itu tidak ada paragraf
+ * (`null`). Dua ternary bersarang: `error ? A : hint ? B : null`.
+ *
+ * KONSEP REACT DASAR (dijelaskan sekali di sini): komponen = fungsi biasa yang menerima satu objek `props` (argumen dari
+ * pemanggil, padanan atribut Blade component `<x-field label="..." />`) dan mengembalikan JSX (tampilan). JSX = sintaks mirip
+ * HTML di dalam JavaScript; `{ekspresi}` menyisipkan nilai (padanan `{{ $x }}`), `className` = atribut class,
+ * `kondisi && <X />` menampilkan X hanya bila benar (padanan @if). Props bersifat baca-saja; untuk mengubah sesuatu di
+ * pemanggil, komponen memanggil fungsi yang dilempar pemanggil (callback). Tipe props ditulis inline sebagai `{ nama: tipe }`;
+ * tanda `?` berarti boleh tidak diberikan.
+ *
+ * Kalau diubah: menukar urutan ternary membuat hint menutupi galat; menghapus htmlFor memutus hubungan label dan input.
+ */
 function Field({ label, error, hint, children, htmlFor }: { label: string; error?: string; hint?: string; children: ReactNode; htmlFor: string }) {
   return (
     <div>
@@ -70,6 +176,16 @@ function Field({ label, error, hint, children, htmlFor }: { label: string; error
   );
 }
 
+/**
+ * EmptyState: kartu bergaris putus-putus berisi ikon, judul, dan petunjuk, ditampilkan saat daftar masih kosong.
+ *
+ * Props: icon = komponen ikon yang dipilih pemanggil (misalnya Briefcase); title; hint.
+ * Catatan sintaks: `{ icon: Icon, ... }` pada parameter berarti "ambil prop `icon` dan namai variabel lokalnya `Icon`".
+ * Huruf kapital diperlukan karena di JSX tag berawalan huruf besar (`<Icon />`) dianggap komponen, sedangkan huruf kecil
+ * dianggap elemen HTML biasa. Tipe `any` dipakai untuk ikon (tidak diketatkan).
+ *
+ * Kalau diubah: bila `Icon` ditulis huruf kecil, JSX mencoba membuat elemen HTML bernama "icon" dan ikon tidak tampil.
+ */
 function EmptyState({ icon: Icon, title, hint }: { icon: any; title: string; hint: string }) {
   return (
     <div className="rounded-xl border-2 border-dashed border-black/[10%] bg-black/[2%] p-5 text-center">
@@ -80,6 +196,20 @@ function EmptyState({ icon: Icon, title, hint }: { icon: any; title: string; hin
   );
 }
 
+/**
+ * FormShell: bingkai bersama untuk formulir tambah atau ubah (judul, tombol tutup, isi, galat umum, Batal, Simpan).
+ *
+ * Props: title; saving = sedang menyimpan (mematikan Batal dan Simpan, menampilkan ikon berputar); onCancel = menutup
+ * formulir; onSubmit = dipanggil saat formulir dikirim (dipasang editor sebagai fungsi `submit`-nya); error = galat umum
+ * di bawah isian (mis. "Periksa kolom yang ditandai merah."); children = kolom-kolom form yang dilempar editor.
+ * Cara kerja: `<form noValidate onSubmit={...}>`. `noValidate` mematikan balon validasi bawaan browser karena validasi
+ * dilakukan oleh fungsi validate* di lib. Handler `(e) => { e.preventDefault(); onSubmit(); }` mencegah browser mengirim form
+ * dan memuat ulang halaman (padanan `wire:submit.prevent`), lalu memanggil callback. Tombol Simpan bertipe submit, jadi
+ * menekan Enter di sebuah input juga memicu pengiriman. Tombol X dan Batal bertipe button agar tidak ikut mengirim form.
+ *
+ * Kalau diubah: tanpa preventDefault, halaman memuat ulang dan state hilang. Bila `saving` tidak dipasang ke disabled,
+ * pengguna bisa menekan Simpan berkali-kali dan membuat data ganda.
+ */
 function FormShell({ title, saving, onCancel, onSubmit, error, children }: { title: string; saving: boolean; onCancel: () => void; onSubmit: () => void; error: string; children: ReactNode }) {
   return (
     <form
@@ -103,13 +233,31 @@ function FormShell({ title, saving, onCancel, onSubmit, error, children }: { tit
   );
 }
 
+// Catatan tambahan (JSDoc aslinya tepat di bawah): DeleteButton adalah komponen dua langkah dengan state lokal `asking`.
+// Parameter: onConfirm = fungsi hapus sungguhan dari editor; busy = sedang menghapus item ini (tombol dimatikan); label =
+// teks untuk aria-label dan tooltip, mis. "Hapus pengalaman X"; variant = "row" (ikon tempat sampah abu-abu) atau "chip"
+// (ikon X putih di kapsul biru). Nilai kembali: salah satu dari tiga tampilan tombol. Urutan keputusan: (1) bila `asking`
+// true tampilkan pasangan "Hapus" dan "Batal"; (2) bila chip, ikon X (atau ikon berputar saat busy); (3) selain itu ikon
+// tempat sampah. Klik ikon hanya membuka konfirmasi (setAsking(true)), penghapusan baru terjadi saat "Hapus" ditekan.
+// Kalau diubah: bila ikon langsung memanggil onConfirm, satu salah klik menghapus data tanpa konfirmasi. Bila
+// `setAsking(false)` di tombol Hapus dilepas, tombol konfirmasi tetap tampil bila penghapusan gagal.
 /**
  * Hapus dengan konfirmasi di tempat: ikon hapus, lalu "Hapus" dan "Batal". Dipakai pengalaman, pendidikan, skill,
  * dan penghargaan. Varian "chip" untuk kapsul biru (skill): ikon X putih dan tombol yang terbaca di atas biru.
  */
 export function DeleteButton({ onConfirm, busy, label, variant = "row" }: { onConfirm: () => void; busy: boolean; label: string; variant?: "row" | "chip" }) {
+  // useState(nilaiAwal) mengembalikan pasangan [nilai, fungsiPengubah]. React mengingat nilainya antar render; memanggil
+  // fungsiPengubah menjadwalkan render ulang (fungsi komponen dipanggil lagi, JSX baru dibandingkan dengan yang lama, hanya
+  // bagian yang berbeda disentuh di DOM). Padanan Laravel: properti publik komponen Livewire. Variabel biasa (let atau
+  // const) tidak diingat antar render, state diingat.
+  // asking = apakah sedang menampilkan "Hapus / Batal". Tiap item daftar punya DeleteButton sendiri, jadi konfirmasi satu
+  // item tidak memengaruhi item lain.
   const [asking, setAsking] = useState(false);
+  // Variabel turunan (dihitung tiap render): true bila varian kapsul biru.
   const chip = variant === "chip";
+  // Tampilan 1: mode konfirmasi. Dua tombol kecil; Hapus memanggil onConfirm lalu langsung menutup mode konfirmasi
+  // (setAsking(false) dulu, onConfirm sesudahnya). Kelas border putih dan teks putih hanya ditambahkan pada varian chip agar
+  // terbaca di latar biru (`${chip ? ... : ""}` = sisipan kelas kondisional dalam template literal).
   if (asking) {
     return (
       <span className="inline-flex items-center gap-1">
@@ -118,6 +266,7 @@ export function DeleteButton({ onConfirm, busy, label, variant = "row" }: { onCo
       </span>
     );
   }
+  // Tampilan 2: varian kapsul. Saat `busy`, ikon X diganti ikon berputar (Loader2 dengan animate-spin) selama penghapusan.
   if (chip) {
     return (
       <button type="button" onClick={() => setAsking(true)} disabled={busy} aria-label={label} title={label} className="h-6 w-6 rounded-full grid place-items-center hover:bg-white/20 disabled:opacity-50">
@@ -125,17 +274,56 @@ export function DeleteButton({ onConfirm, busy, label, variant = "row" }: { onCo
       </button>
     );
   }
+  // Tampilan 3 (bawaan): ikon tempat sampah untuk varian "row".
   return (
     <button type="button" onClick={() => setAsking(true)} disabled={busy} aria-label={label} title={label} className="h-7 w-7 rounded-md grid place-items-center text-muted-foreground hover:text-red-600 hover:bg-red-50 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
   );
 }
 
+/**
+ * labelOf: mencari teks tampilan dari sebuah nilai pada daftar pilihan.
+ *
+ * Contoh: labelOf(LOCATION_TYPES, "on-site") menghasilkan "Di kantor". Parameter: list = array objek { value, label } (tipe
+ * ReadonlyArray menerima array `as const` dari profileForms); v = nilai yang dicari (unknown karena datang dari database).
+ * Nilai kembali: label bila ketemu; bila tidak ketemu dan v berupa teks, v apa adanya (nilai lama di database tetap
+ * terbaca); selain itu string kosong. `find(...)?.label` memakai optional chaining (undefined bila tidak ketemu),
+ * `??` memberi cadangan hanya untuk null atau undefined.
+ * Kalau diubah: menghapus cadangan `typeof v === "string" ? v : ""` membuat nilai yang tidak dikenal tampil kosong.
+ */
 const labelOf = (list: ReadonlyArray<{ value: string | number; label: string }>, v: unknown) => list.find((x) => x.value === v)?.label ?? (typeof v === "string" ? v : "");
 
 // ================================================================================================
 // Work experience
 // ================================================================================================
 
+/**
+ * ExperienceEditor: editor daftar pengalaman kerja (tabel `work_experiences`). Dipakai di langkah 2 halaman Profil.
+ * Editor lain di file ini (pendidikan, skill, penghargaan) memakai pola yang sama; perbedaannya dicatat di masing-masing.
+ *
+ * Props:
+ * - items: baris pengalaman dari induk. Tipe `any[]` karena baris database tidak diketik ketat di sini.
+ * - onSave(row, id): menyimpan satu item. `id` null = tambah baru, `id` berupa teks = ubah item itu. Mengembalikan Promise
+ *   dan HARUS melempar galat bila gagal (itulah yang memicu pesan galat di formulir).
+ * - onDelete(id): menghapus satu item.
+ * - now (opsional): tanggal "hari ini" yang dipakai validasi. Hanya dilempar tes agar hasil tidak bergantung jam sistem;
+ *   bila tidak diberikan, lib memakai `new Date()`.
+ * - onEditingChange (opsional): dipanggil dengan true saat formulir terbuka dan false saat tertutup.
+ * Nilai kembali: JSX berupa daftar kartu pengalaman + (formulir tambah atau ubah, atau tombol "Tambah Pengalaman Kerja").
+ *
+ * Konsep React di editor ini (dijelaskan sekali, dirujuk oleh tiga editor lain): useId (id unik stabil), useState (nilai
+ * yang diingat dan memicu render ulang bila diubah), useEffect (efek samping sesudah render, lihat komentar di atas efeknya),
+ * controlled input (isian form yang nilainya dipegang state: `value={form.x}` dan `onChange` yang memperbarui state).
+ *
+ * Langkah kerja sepanjang hidup komponen:
+ * 1. Daftar digambar dari `items` (diurutkan sortExperiences: terbaru dulu).
+ * 2. Klik "Tambah" memanggil open("new", form kosong); klik pensil memanggil open(id, experienceToForm(baris)).
+ * 3. Pengguna mengisi form; tiap ketikan memanggil set(kolom, nilai).
+ * 4. Simpan menjalankan submit: validasi -> onSave -> tutup formulir; atau tampilkan galat dan biarkan form terbuka.
+ * 5. Hapus melewati DeleteButton (konfirmasi) lalu remove -> onDelete.
+ *
+ * Kalau diubah: bila `submit` tidak lagi memeriksa res.ok, data tidak valid (tanggal terbalik, kolom kosong) dikirim ke
+ * database; bila setEditing(null) dilepas dari blok try, formulir tidak menutup sesudah sukses simpan.
+ */
 export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange }: {
   items: any[];
   onSave: (row: ExperienceRow, id: string | null) => Promise<void>;
@@ -143,15 +331,32 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
   now?: Date;
   onEditingChange?: (open: boolean) => void;
 }) {
+  // useId: id unik stabil untuk instance editor ini (misalnya ":r1:"). Dipakai sebagai awalan id input (`${uid}-role`) supaya
+  // label dan input terhubung dan tidak bentrok dengan editor lain di halaman yang sama.
   const uid = useId();
+  // editing: formulir mana yang terbuka. Tipe `string | null` (gabungan tipe): null = hanya daftar, "new" = form tambah, selain itu
+  // id item yang sedang diubah. Satu state kecil ini sekaligus menentukan JSX mana yang dirender.
   // null = list only, "new" = add form, otherwise the id being edited
   const [editing, setEditing] = useState<string | null>(null);
+  // form: isian formulir (semua teks, karena nilai input HTML selalu teks). Nilai awalnya form kosong dari lib; `useState<T>(...)`
+  // memberi tahu kompiler tipe isi state. errors: pesan galat per kolom (`FieldErrors<ExperienceForm>` = objek kolom -> pesan).
+  // formError: galat umum di bawah form. saving: sedang menunggu onSave. busyId: id item yang sedang dihapus (untuk ikon berputar).
   const [form, setForm] = useState<ExperienceForm>(emptyExperienceForm());
   const [errors, setErrors] = useState<FieldErrors<ExperienceForm>>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // useEffect(fungsi, [dependensi]) menjalankan `fungsi` SESUDAH tampilan digambar, lalu mengulanginya hanya bila ada nilai di
+  // array dependensi yang berubah (dibandingkan dengan Object.is). Fungsi yang dikembalikan efek ("cleanup") dijalankan
+  // sebelum efek berikutnya dan saat komponen dilepas.
+  // Di sini: laporkan ke induk apakah formulir sedang terbuka (editing bukan null). Cleanup melaporkan false supaya induk tidak
+  // mengira masih ada formulir terbuka sesudah komponen dilepas (misalnya pindah langkah). Saat `editing` berubah urutannya:
+  // cleanup (false) lalu efek (nilai baru), jadi hasil akhirnya benar. `onEditingChange?.(...)` memanggil hanya bila prop ada.
+  // `onEditingChange` ada di array dependensi; induk membungkusnya dengan useCallback supaya identitasnya stabil dan efek tidak
+  // berulang di setiap render.
+  // Kalau diubah: tanpa efek ini induk tidak tahu ada formulir terbuka, sehingga peringatan "simpan atau batalkan dulu"
+  // (pindah langkah, tutup tab) tidak muncul dan ketikan bisa hilang.
   useEffect(() => {
     onEditingChange?.(editing !== null);
     return () => {
@@ -159,28 +364,80 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
     };
   }, [editing, onEditingChange]);
 
+  // open(id, f): membuka formulir. id = "new" untuk tambah atau id item untuk ubah; f = isian awal (form kosong atau hasil
+  // experienceToForm). Sekaligus membersihkan galat lama. Fungsi biasa (bukan hook), dibuat ulang tiap render.
   const open = (id: string | null, f: ExperienceForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
+  // set(kolom, nilai): mengubah satu isian. Generic `<K extends keyof ExperienceForm>`: K adalah salah satu nama kolom form dan
+  // `v` harus bertipe sama dengan kolom itu (set("is_current", true) boleh, set("is_current", "x") ditolak kompiler).
+  // setForm(fungsi): bentuk fungsional, `p` = form sebelumnya; `{ ...p, [k]: v }` menyalin semua kolom lalu menimpa satu kolom
+  // (`[k]` = nama properti dari variabel). Bentuk ini aman bila ada beberapa pembaruan beruntun karena selalu bertolak dari
+  // nilai terbaru.
   const set = <K extends keyof ExperienceForm>(k: K, v: ExperienceForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
+  /**
+   * submit: dijalankan saat form dikirim (dilewatkan ke FormShell sebagai onSubmit).
+   *
+   * Nilai kembali: Promise<void> (fungsi async; `await` menjeda sampai Promise selesai tanpa membekukan halaman).
+   * Langkah:
+   * 1. validateExperience(form, now) mengembalikan `{ ok: true, row }` atau `{ ok: false, errors }`. Bila tidak ok: simpan
+   *    pesan per kolom (errors, kolom jadi merah lewat aria-invalid), tampilkan galat umum, lalu keluar (tidak ada panggilan
+   *    ke database).
+   * 2. setSaving(true) dan bersihkan galat umum lama.
+   * 3. `await onSave(res.row, editing === "new" ? null : editing)`: id null untuk tambah baru, id item untuk ubah.
+   * 4. Sukses: setEditing(null) menutup formulir; daftar diperbarui oleh induk lewat props `items`.
+   * 5. Gagal (induk melempar galat): catch memanggil saveFailureMessage(e), formulir tetap terbuka dengan isian yang sama.
+   * 6. finally: setSaving(false) selalu dijalankan.
+   * Efek samping: memanggil onSave (tulis ke Supabase lewat induk); mengubah state.
+   *
+   * Kalau diubah: menukar urutan ke "setEditing(null) lalu await onSave" menutup form sebelum tahu hasilnya, sehingga
+   * kegagalan simpan tidak terlihat dan isian hilang.
+   */
   const submit = async () => {
     const res = validateExperience(form, now);
+    // Narrowing (penyempitan tipe): sesudah pemeriksaan `!res.ok`, kompiler tahu `res.errors` ada di dalam blok ini dan
+    // `res.row` ada di luarnya.
     if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
     setSaving(true); setFormError("");
     try {
       await onSave(res.row, editing === "new" ? null : editing);
       setEditing(null);
+    // Dalam catch, `e` apa saja yang dilempar (`any` melonggarkan tipe). saveFailureMessage(e) memakai `e.message` bila berupa
+    // teks, selain itu pesan umum "Belum tersimpan. Koneksimu mungkin terputus...".
     } catch (e: any) {
       setFormError(saveFailureMessage(e));
     } finally { setSaving(false); }
   };
 
+  // remove(id): hapus satu item. busyId menandai item itu agar tombolnya menampilkan ikon berputar dan nonaktif. try/finally
+  // memastikan busyId dibersihkan walau onDelete melempar galat. Tidak ada catch di sini; induk (profile.tsx) menampilkan toast
+  // bila penghapusan gagal. Kalau diubah: tanpa finally, tombol hapus bisa tertahan nonaktif selamanya setelah galat.
   const remove = async (id: string) => {
     setBusyId(id);
     try { await onDelete(id); } finally { setBusyId(null); }
   };
 
+  // sorted: salinan items yang diurutkan untuk tampilan (tanggal mulai terbaru dulu; pekerjaan "saat ini" di atas yang sudah
+  // selesai bila tanggal mulainya sama). Dihitung tiap render, bukan disimpan di state; `items` asli tidak diubah (lib memakai
+  // `[...items].sort`).
   const sorted = sortExperiences(items);
 
+  // TAMPILAN (JSX). Komentar tidak boleh ditaruh di dalam markup JSX, jadi peta strukturnya di sini. Akar: <div class="space-y-3">.
+  // 1. EmptyState (ikon Briefcase) bila `sorted` kosong DAN tidak sedang ada formulir terbuka (`sorted.length === 0 &&
+  //    editing === null && (...)`).
+  // 2. `sorted.map((exp, i) => ...)`: satu kartu per pengalaman. Item yang sedang diubah (editing === exp.id) dilewati dengan
+  //    `return null` karena formulirnya dirender di bawah daftar. `key={exp.id}` = identitas stabil tiap kartu untuk React.
+  //    Atribut `style={{ animation: ... }}` (kurung kurawal ganda: ekspresi JSX berisi objek) memutar animasi `fadeInUp` yang
+  //    didefinisikan di src/styles.css, tertunda `i * 0.05` detik per kartu sehingga muncul berurutan. Isi kartu: ikon gedung,
+  //    posisi (role_title) dan perusahaan, lencana "Saat ini" atau "Selesai" (dari is_current), tombol pensil (open) dan
+  //    DeleteButton; baris info (rentang bulan-tahun lewat formatMonthYear, lencana "Hanya tahun" bila catatan menandainya,
+  //    model kerja dan jenis pekerjaan lewat labelOf); deskripsi (whitespace pre-line mempertahankan baris baru); daftar
+  //    pencapaian dengan ikon bintang; kapsul skill yang dipakai.
+  // 3. Bagian bawah: bila editing tidak null, FormShell berisi grid dua kolom Field (posisi, perusahaan, jenis pekerjaan
+  //    <select>, model kerja <select>, bulan mulai dan selesai bertipe month yang bernilai "YYYY-MM"; kolom selesai dimatikan
+  //    dan dikosongkan bila is_current), dua kotak centang (masih bekerja; hanya ingat tahunnya), lalu Field deskripsi,
+  //    pencapaian (satu per baris), dan skill (pisahkan koma). Bila editing null: tombol "Tambah Pengalaman Kerja".
+  // Setiap input adalah controlled input: `value={form.x}` dan `onChange={(e) => set("x", e.target.value)}`. `aria-invalid`
+  // memicu garis merah (lihat inputCls); `maxLength={LIMITS.name}` membatasi ketikan sama dengan batas validasi.
   return (
     <div className="space-y-3">
       {sorted.length === 0 && editing === null && (
@@ -192,7 +449,10 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
       )}
 
       {sorted.map((exp, i) => {
+        // Item yang sedang diubah tidak digambar sebagai kartu (formulirnya ada di bawah daftar).
         if (editing === exp.id) return null;
+        // Kolom jsonb dari database bisa berupa array teks, array objek { title, detail }, atau string JSON; normalize* meratakannya
+        // menjadi array teks supaya aman dirender (objek mentah sebagai anak elemen membuat React error).
         const achievements = normalizeAchievements(exp.achievements);
         const skills = normalizeStringList(exp.skills_used);
         return (
@@ -298,6 +558,18 @@ export function ExperienceEditor({ items, onSave, onDelete, now, onEditingChange
 // Education
 // ================================================================================================
 
+/**
+ * EducationEditor: editor daftar pendidikan (tabel `education`). Dipakai di langkah 3 halaman Profil. Pola, props, dan
+ * state sama dengan ExperienceEditor (lihat penjelasannya di sana: onSave id null = tambah, onEditingChange, now untuk tes).
+ *
+ * Perbedaan: validator validateEducation, pengurut sortEducation (menurut tahun masuk, terbaru dulu), dan isian berbeda:
+ * institusi, jenjang (input dengan <datalist> saran S1, S2, dst. yang tetap boleh diketik bebas), jurusan, tahun masuk,
+ * tahun lulus (dimatikan bila "Masih menempuh"), IPK dan skala IPK (opsional, boleh koma desimal "3,75"), keterangan.
+ * Nilai kembali: JSX daftar kartu + formulir atau tombol "Tambah Pendidikan".
+ *
+ * Kalau diubah: ganti `sortEducation` mengubah urutan tampil saja; ganti validateEducation mengubah aturan yang mencegah
+ * tahun tidak masuk akal tersimpan.
+ */
 export function EducationEditor({ items, onSave, onDelete, now, onEditingChange }: {
   items: any[];
   onSave: (row: EducationRow, id: string | null) => Promise<void>;
@@ -305,6 +577,8 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
   now?: Date;
   onEditingChange?: (open: boolean) => void;
 }) {
+  // Pola state yang sama dengan ExperienceEditor: uid (id unik), editing (null, "new", atau id item), form, errors, formError,
+  // saving, busyId. Lihat penjelasan di ExperienceEditor.
   const uid = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<EducationForm>(emptyEducationForm());
@@ -313,6 +587,7 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor; cleanup melapor false saat dilepas).
   useEffect(() => {
     onEditingChange?.(editing !== null);
     return () => {
@@ -320,9 +595,15 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
     };
   }, [editing, onEditingChange]);
 
+  // open(id, f) membuka formulir ("new" atau id item) dengan isian awal f dan membersihkan galat. set(kolom, nilai) mengubah satu
+  // isian (generic K = nama kolom EducationForm). Keduanya identik dengan ExperienceEditor.
   const open = (id: string | null, f: EducationForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
   const set = <K extends keyof EducationForm>(k: K, v: EducationForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
+  // submit: validateEducation(form, now) -> bila gagal tampilkan galat per kolom dan berhenti; bila lolos await onSave(row, id
+  // atau null) lalu tutup formulir; kegagalan memunculkan saveFailureMessage dan formulir tetap terbuka. `now` dipakai validator
+  // untuk membatasi tahun: tahun masuk antara 1950 dan tahun ini; tahun lulus (dicek bila bukan "Masih menempuh") paling jauh 8
+  // tahun ke depan dan tidak boleh sebelum tahun masuk. Bila IPK diisi dan skala dikosongkan, skala dianggap 4.
   const submit = async () => {
     const res = validateEducation(form, now);
     if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
@@ -335,13 +616,22 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
     } finally { setSaving(false); }
   };
 
+  // remove(id): tandai item sibuk, panggil onDelete, bersihkan penanda di finally (sama dengan ExperienceEditor).
   const remove = async (id: string) => {
     setBusyId(id);
     try { await onDelete(id); } finally { setBusyId(null); }
   };
 
+  // Daftar tampil, diurutkan menurut tahun masuk terbaru dulu (sortEducation mengembalikan salinan).
   const sorted = sortEducation(items);
 
+  // TAMPILAN (JSX): EmptyState (ikon GraduationCap) bila kosong; satu kartu per pendidikan (institusi tebal, "jenjang · jurusan"
+  // di bawahnya dengan template literal kondisional; rentang `edu.start_year ?? "-"` sampai `Sekarang` bila is_current atau
+  // tahun lulus; IPK ditampilkan hanya bila `edu.gpa != null` (`!= null` menangkap null maupun undefined) dengan skala `edu.max_gpa
+  // ?? 4`; keterangan); item yang sedang diubah dilewati. Di bawah: FormShell dengan grid dua kolom (institusi memakai dua
+  // kolom lewat `sm:col-span-2`; jenjang dengan <datalist>; `inputMode="numeric"` memunculkan papan angka di ponsel;
+  // `inputMode="decimal"` untuk IPK), kotak centang "Masih menempuh" (mematikan dan mengosongkan tahun lulus), dan keterangan;
+  // atau tombol "Tambah Pendidikan".
   return (
     <div className="space-y-3">
       {sorted.length === 0 && editing === null && (
@@ -349,6 +639,7 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
       )}
 
       {sorted.map((edu, i) => {
+        // Item yang sedang diubah tidak digambar sebagai kartu.
         if (editing === edu.id) return null;
         return (
           <div key={edu.id} className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all duration-300" style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}>
@@ -421,12 +712,27 @@ export function EducationEditor({ items, onSave, onDelete, now, onEditingChange 
 // Skills
 // ================================================================================================
 
+/**
+ * SkillsEditor: editor daftar skill (tabel `user_skills`). Dipakai di langkah 3 halaman Profil. Polanya sama dengan editor
+ * lain (lihat ExperienceEditor), dengan tiga perbedaan: (1) tidak ada prop `now` karena skill tidak punya tanggal;
+ * (2) skill ditampilkan sebagai kapsul biru (daftar <ul> dengan <li> melengkung), bukan kartu, lengkap dengan angka tingkat
+ * "n/5" dan tombol pensil serta DeleteButton varian "chip"; (3) validator butuh konteks daftar yang sudah ada untuk
+ * mendeteksi nama ganda.
+ *
+ * Isian formulir: nama skill, kategori (select), tingkat 1 sampai 5 (select; nilai option berupa teks lewat String(l.value)
+ * karena nilai elemen select selalu teks, validator mengubahnya jadi angka), lama memakai dalam tahun (opsional, desimal).
+ * Nilai kembali: JSX kapsul skill + formulir atau tombol "Tambah Skill".
+ *
+ * Kalau diubah: bila konteks `existing` tidak diberikan ke validateSkill, nama skill yang sama (tanpa membedakan huruf besar
+ * dan kecil) bisa tersimpan dua kali, dan batas jumlah skill tidak diperiksa.
+ */
 export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
   items: any[];
   onSave: (row: SkillRow, id: string | null) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onEditingChange?: (open: boolean) => void;
 }) {
+  // State yang sama dengan editor lain: uid, editing, form, errors, formError, saving, busyId (lihat ExperienceEditor).
   const uid = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<SkillForm>(emptySkillForm());
@@ -435,6 +741,7 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor).
   useEffect(() => {
     onEditingChange?.(editing !== null);
     return () => {
@@ -442,9 +749,14 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
     };
   }, [editing, onEditingChange]);
 
+  // open dan set: identik dengan ExperienceEditor, hanya bertipe SkillForm.
   const open = (id: string | null, f: SkillForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
   const set = <K extends keyof SkillForm>(k: K, v: SkillForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
+  // submit: validateSkill(form, { existing: items, editingId }) memeriksa wajib isi, panjang, kategori dan tingkat valid, serta nama
+  // ganda terhadap daftar yang ada. `editingId` = null saat tambah baru (maka batas jumlah skill diperiksa) atau id skill yang
+  // sedang diubah (supaya tidak dianggap bentrok dengan dirinya sendiri). Selanjutnya sama dengan editor lain: bila gagal tampilkan
+  // galat, bila lolos `await onSave(row, id atau null)` lalu tutup form; galat simpan memunculkan saveFailureMessage.
   const submit = async () => {
     const res = validateSkill(form, { existing: items, editingId: editing === "new" ? null : editing });
     if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
@@ -457,13 +769,19 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
     } finally { setSaving(false); }
   };
 
+  // remove(id): tandai sibuk, panggil onDelete, bersihkan di finally.
   const remove = async (id: string) => {
     setBusyId(id);
     try { await onDelete(id); } finally { setBusyId(null); }
   };
 
+  // Urutan tampil: tingkat tertinggi dulu, lalu nama (sortSkills).
   const sorted = sortSkills(items);
 
+  // TAMPILAN (JSX): EmptyState (ikon Wrench) bila kosong dan tidak ada form; bila ada skill, <ul> kapsul (`flex-wrap` agar turun
+  // baris): tiap <li key={skill.id}> memuat nama, tingkat "n/5" (title menampilkan label tingkat dari PROFICIENCY_LEVELS), tombol
+  // pensil (open) dan <DeleteButton variant="chip">. Di bawah: FormShell dengan nama (lebar dua kolom), kategori, tingkat, lama
+  // memakai; atau tombol "Tambah Skill". Komentar JSX yang sudah ada di dalam markup menjelaskan konfirmasi di tempat.
   return (
     <div className="space-y-3">
       {sorted.length === 0 && editing === null && (
@@ -518,6 +836,18 @@ export function SkillsEditor({ items, onSave, onDelete, onEditingChange }: {
 // Achievements: penghargaan dan publikasi
 // ================================================================================================
 
+/**
+ * AchievementEditor: editor daftar penghargaan dan publikasi (tabel `achievements`). Dipakai di langkah 3 halaman Profil.
+ * Pola, props, dan state sama dengan ExperienceEditor (onSave dengan id null untuk tambah, onEditingChange, now untuk tes).
+ *
+ * Perbedaan: validateAchievementForm, sortAchievements (yang diunggulkan dulu, lalu tanggal terbaru, tanpa tanggal paling
+ * akhir, lalu judul), dan teks kartu dari achievementDetails (dipakai bersama pratinjau CV supaya tampilannya tidak
+ * berbeda): `meta` = jenis, penyelenggara, dan bulan tahun dipisah " · ", `description` = keterangan. Isian: judul, jenis
+ * (Penghargaan, Publikasi, Lainnya), penyelenggara atau penerbit, bulan dan tahun (semuanya opsional kecuali judul), deskripsi.
+ * Nilai kembali: JSX daftar kartu + formulir atau tombol "Tambah Penghargaan atau Publikasi".
+ *
+ * Kalau diubah: menukar achievementDetails dengan teks buatan sendiri membuat daftar di profil berbeda dengan pratinjau CV.
+ */
 export function AchievementEditor({ items, onSave, onDelete, now, onEditingChange }: {
   items: any[];
   onSave: (row: AchievementRow, id: string | null) => Promise<void>;
@@ -525,6 +855,7 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
   now?: Date;
   onEditingChange?: (open: boolean) => void;
 }) {
+  // State yang sama dengan editor lain: uid, editing, form, errors, formError, saving, busyId (lihat ExperienceEditor).
   const uid = useId();
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<AchievementForm>(emptyAchievementForm());
@@ -533,6 +864,7 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Efek lapor ke induk apakah formulir terbuka (sama dengan ExperienceEditor).
   useEffect(() => {
     onEditingChange?.(editing !== null);
     return () => {
@@ -540,9 +872,13 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
     };
   }, [editing, onEditingChange]);
 
+  // open dan set: identik dengan ExperienceEditor, hanya bertipe AchievementForm.
   const open = (id: string | null, f: AchievementForm) => { setEditing(id); setForm(f); setErrors({}); setFormError(""); };
   const set = <K extends keyof AchievementForm>(k: K, v: AchievementForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
+  // submit: validateAchievementForm(form, now) lalu pola yang sama (galat per kolom, atau await onSave dan tutup form; galat simpan
+  // lewat saveFailureMessage). Catatan: pilihan jenis "Lainnya" pada baris lama tidak menimpa kategori aslinya (validator
+  // mempertahankan nilai lama seperti "competition").
   const submit = async () => {
     const res = validateAchievementForm(form, now);
     if (!res.ok) { setErrors(res.errors); setFormError("Periksa kolom yang ditandai merah."); return; }
@@ -555,13 +891,19 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
     } finally { setSaving(false); }
   };
 
+  // remove(id): tandai sibuk, panggil onDelete, bersihkan di finally.
   const remove = async (id: string) => {
     setBusyId(id);
     try { await onDelete(id); } finally { setBusyId(null); }
   };
 
+  // Urutan tampil: yang diunggulkan (is_featured) dulu, lalu tanggal terbaru, lalu judul (sortAchievements).
   const sorted = sortAchievements(items);
 
+  // TAMPILAN (JSX): EmptyState (ikon Trophy) bila kosong dan tidak ada form; satu kartu per item (ikon piala ungu, judul, baris meta,
+  // tombol pensil dan DeleteButton, lalu deskripsi bila ada); item yang sedang diubah dilewati. Di bawah: FormShell dengan judul
+  // (lebar dua kolom), jenis (<select>), penyelenggara, bulan dan tahun (<input type="month">), dan deskripsi dengan penghitung
+  // karakter `n/ACHIEVEMENT_DESCRIPTION_MAX`; atau tombol "Tambah Penghargaan atau Publikasi".
   return (
     <div className="space-y-3">
       {sorted.length === 0 && editing === null && (
@@ -569,7 +911,9 @@ export function AchievementEditor({ items, onSave, onDelete, now, onEditingChang
       )}
 
       {sorted.map((a, i) => {
+        // Item yang sedang diubah tidak digambar sebagai kartu.
         if (editing === a.id) return null;
+        // Destructuring: achievementDetails(a) mengembalikan objek { meta, description }; keduanya diambil menjadi dua variabel.
         const { meta, description } = achievementDetails(a);
         return (
           <div key={a.id} className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all duration-300" style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}>

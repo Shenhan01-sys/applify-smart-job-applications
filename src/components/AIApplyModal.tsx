@@ -1,8 +1,108 @@
+/**
+ * AIApplyModal.tsx - jendela (modal) "Lamar dengan AI" di halaman Lowongan.
+ *
+ * PERAN FILE
+ * Modal ini muncul ketika pengguna menekan "Lamar dengan AI" pada kartu lowongan. Di sinilah seluruh langkah sisi
+ * pengguna SEBELUM persetujuan dikerjakan: memeriksa kelengkapan profil dan sisa kuota, mencari draf lama untuk
+ * lowongan yang sama, membuat draf surat lamaran dengan AI, menampilkan / menyunting / menulis ulang surat itu, lalu
+ * mengajukannya ke antrean persetujuan. Modal ini TIDAK PERNAH mengirim lamaran. Lamaran baru dikerjakan agen sesudah
+ * pengguna menekan Setujui di halaman /approvals (prinsip human-in-the-loop: manusia yang memutuskan).
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil oleh:
+ *   - src/routes/jobs.tsx. Modal dirender bila `showApplyModal && selectedJob`, dan props serta callback-nya (onClose,
+ *     onSuccess, onDraftCreated) dioper dari sana. Menutup modal berarti induk berhenti merender komponen ini.
+ * Memanggil:
+ *   - src/services/aiApplicationService.ts: Supabase Edge Function `generate-application` (AI di sisi server, memotong
+ *     kuota) dan tabel `ai_applications` (baca draf lama, simpan surat yang disunting).
+ *   - src/services/approvalService.ts -> src/services/automationApi.ts -> backend Fastify (rute /api/approvals) untuk
+ *     antrean persetujuan; src/services/automationQueue.ts -> POST /api/queue/apply untuk "Isi Formulir Saja".
+ *   - src/services/profileService.ts + src/lib/onboarding.ts: cek profil lengkap. supabase.rpc("get_quota_status") dan
+ *     tabel `subscriptions`: sisa kuota dan paket (free / pro).
+ *   - src/lib/*.ts: logika murni tanpa React (kanal lamaran, penanda sudah dilamar, saring skill, teks kemajuan, dan
+ *     seterusnya) yang dipisah supaya bisa diuji dengan `node --test`. Komponen ini hanya merangkai hasilnya.
+ * Sesudah modal: draf yang diajukan muncul di /approvals (src/routes/approvals.tsx). Tombol "Periksa sekarang" membuka
+ * halaman itu dengan parameter alamat `periksa=<id persetujuan>`.
+ *
+ * ANALOGI LARAVEL
+ * Satu file ini = view Blade + controller kecil yang digabung. Komponen React ~ Blade component; props ~ atribut
+ * komponen (`<x-modal :job-id="$id" />`); state ~ properti publik komponen Livewire: kalau nilainya berubah, tampilan
+ * diperbarui otomatis, tanpa memuat ulang halaman. Setiap `await xxxService.metode()` ~ memanggil Service/Repository
+ * (Eloquent atau HTTP client), dan `toast.success(...)` ~ `session()->flash(...)` yang tampil sebagai notifikasi.
+ *
+ * DAFTAR ISI (urut kemunculan di file)
+ *   - Impor library dan modul internal (lihat catatan per impor)
+ *   - AIApplyModalProps: kontrak props (data yang dioper induk)
+ *   - QuotaState, ExistingDraft, ProfileCheck: bentuk data state
+ *   - AIApplyModal: komponen utama
+ *       * state (useState) dan nilai turunan (canApply, editable, quotaText, ...)
+ *       * checkProfile, loadExistingDraft, loadQuota: pemuat data saat modal terbuka
+ *       * useEffect pemuat awal dan useEffect penghitung detik
+ *       * generate: buat draf baru (memotong 1 kuota)
+ *       * regenerate / performRegenerate: tulis ulang surat (gratis, mode analyze)
+ *       * handleSaveEdit / handleCancelEdit / persistPendingEdit: sunting surat
+ *       * handleRequestApproval: ajukan ke antrean persetujuan (gerbang human-in-the-loop)
+ *       * handleAutoApply: tugas "Isi Formulir Saja" (agen mengisi formulir tanpa menekan kirim)
+ *       * tabs dan JSX: tampilan (peta lengkapnya ada di atas `return`)
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Apakah AI langsung mengirim lamaran?" Tidak. Modal hanya membuat draf dan memanggil requestApprovalForDraft
+ *    (POST /api/approvals). Pengiriman baru terjadi setelah pengguna menyetujui di halaman /approvals.
+ * 2. "Mengapa ada `inFlight` (useRef) padahal sudah ada state `generating`?" setState tidak berlaku seketika: nilainya
+ *    baru terbaca sesudah render berikutnya, sehingga klik ganda yang sangat cepat bisa lolos. `ref.current` berubah
+ *    saat itu juga, jadi klik kedua langsung ditolak. Tanpa penjaga ini dua permintaan ke server bisa terkirim.
+ * 3. "Apa bedanya 'Buat draf' dengan 'Tulis ulang (gratis)'?" Buat draf memanggil Edge Function dengan mode "generate"
+ *    (menyimpan draf baru dan memotong 1 kuota bulanan). Tulis ulang memakai mode "analyze" (hanya pratinjau, tidak
+ *    memotong kuota); hasilnya baru disimpan ke database oleh kode di performRegenerate.
+ * 4. "Mengapa tombol Buat draf mati?" Tiga penyebab, dihitung di `canApply`: kuota habis, profil belum lengkap (nama,
+ *    jabatan, skill), atau lowongan / perusahaan sudah dilamar dan diblokir server. Tujuannya satu: kuota AI tidak
+ *    terbuang untuk draf yang pasti sia-sia.
+ * 5. "Bagaimana kalau sisa kuota gagal dimuat?" Nilainya dianggap tidak diketahui (null), bukan 0 atau 10. Tombol tidak
+ *    diblokir karena penegak batas yang sebenarnya adalah Edge Function di server (menjawab galat bila kuota habis).
+ */
+
+// React (library UI). Yang diimpor di sini disebut "hook": fungsi khusus yang hanya boleh dipanggil di tingkat atas
+// sebuah komponen. Penjelasan konsep React, cukup sekali di sini:
+// - Komponen = fungsi yang mengembalikan JSX (HTML di dalam JavaScript). `AIApplyModal` di bawah adalah komponen; ia
+//   dipakai seperti tag HTML (`<AIApplyModal jobId="..." />`). Props = argumen komponen (atribut tag), dioper induknya.
+// - Render ulang = fungsi komponen dipanggil lagi dari atas, lalu React membandingkan JSX baru dengan yang lama dan
+//   hanya mengubah bagian layar yang berbeda. Variabel biasa (let / const) di dalam komponen TIDAK diingat antar render;
+//   yang diingat hanya state dan ref.
+// - useState(awal): menghasilkan pasangan [nilai, setNilai]. Memanggil setNilai(baru) menyimpan nilai itu dan
+//   menjadwalkan render ulang. Nilai baru terbaca pada render berikutnya, bukan di baris kode sesudahnya.
+// - useRef(awal): kotak { current: ... } yang bertahan antar render. Mengubah .current TIDAK memicu render ulang
+//   (beda dengan state), dan perubahannya langsung terbaca.
+// - useEffect(fungsi, [dependensi]): menjalankan `fungsi` SESUDAH layar tampil, lalu mengulanginya hanya bila salah satu
+//   nilai di array dependensi berubah. Array kosong [] = sekali saat komponen muncul. Fungsi yang dikembalikan
+//   `fungsi` adalah pembersih (cleanup) yang jalan sebelum efek berikutnya atau saat komponen hilang (mirip
+//   mematikan timer / unsubscribe).
+// - useCallback(fungsi, [dependensi]): menyimpan FUNGSI antar render; identitasnya baru hanya bila dependensi berubah.
+//   Penting karena React membandingkan dependensi dengan ===, dan fungsi yang dibuat ulang tiap render selalu dianggap
+//   berbeda.
+// - useMemo(() => hitung, [dependensi]): menyimpan HASIL hitungan antar render dan menghitung ulang hanya bila
+//   dependensi berubah (mirip Cache::remember dengan kunci dependensi).
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+// TanStack Router: pustaka routing halaman (satu file per halaman di src/routes). `<Link to="/approvals">` ~
+// `<a href="{{ route('approvals') }}">` di Blade, tetapi berpindah halaman di sisi browser tanpa memuat ulang seluruh
+// halaman (SPA). Dipakai untuk tautan ke /applications, /approvals, /profile, dan /settings.
 import { Link } from "@tanstack/react-router";
+// Klien Supabase (satu instance bersama). Alias `@/` menunjuk ke folder src/ (diatur di konfigurasi Vite). Dipakai di
+// sini untuk `supabase.auth.getUser()` (~ Auth::user()), `supabase.rpc(...)` (memanggil fungsi SQL di Postgres), dan
+// `supabase.from("tabel").select()` (~ Eloquent: Model::query()->select()).
 import { supabase } from "@/lib/supabase";
+// Service untuk tabel `ai_applications` (draf lamaran) dan Edge Function `generate-application` (~ kelas Service /
+// Repository di Laravel). `type AIApplicationData` adalah impor tipe saja: modifier `type` membuatnya hilang saat build
+// dan hanya dipakai pemeriksa TypeScript (bentuk satu baris tabel ai_applications).
 import { aiApplicationService, type AIApplicationData } from "@/services/aiApplicationService";
+// Service antrean agen: `enqueueAutoApply(jobId)` mengirim POST /api/queue/apply ke backend Fastify. Dipakai tombol
+// "Isi Formulir Saja" di footer (handleAutoApply).
 import { automationQueue } from "@/services/automationQueue";
+// Service persetujuan (antrean human-in-the-loop), diimpor per nama:
+// - APPROVAL_COVER_SYNC_FAILED: kalimat peringatan bila surat gagal disinkronkan ke antrean Persetujuan.
+// - describeApprovalError: mengubah galat pengajuan menjadi kalimat untuk pengguna.
+// - getPendingApprovalFor: mencari persetujuan berstatus pending milik satu draf (GET /api/approvals/pending).
+// - requestApprovalForDraft: mengajukan draf ke antrean (POST /api/approvals); idempoten, tidak membuat dobel.
+// - syncPendingApprovalCoverLetter: menyamakan surat di antrean dengan surat yang baru disunting (PATCH).
 import {
   APPROVAL_COVER_SYNC_FAILED,
   describeApprovalError,
@@ -10,22 +110,59 @@ import {
   requestApprovalForDraft,
   syncPendingApprovalCoverLetter,
 } from "@/services/approvalService";
+// Service profil: `getSummary(userId)` menghitung isi profil (nama, jabatan, jumlah skill / pengalaman / pendidikan)
+// lewat beberapa query Supabase paralel. Dipakai checkProfile.
 import { profileService } from "@/services/profileService";
+// Mengurai jawaban RPC `get_quota_status` (JSON { used, quota, remaining, ... }) menjadi objek kuota yang rapi. Dipakai
+// loadQuota.
 import { parseQuotaStatus } from "@/lib/quotaStatus";
+// Teks nama model AI untuk layar. aiPlanLabel(tier) = "AI paket Free" / "AI paket Pro"; formatModelUsed(raw) mengubah
+// slug seperti "gemini:gemini-3.5-flash-lite" menjadi nama ramah (atau null); modelDisplay = nama model bila diketahui,
+// kalau tidak label paket. Alasannya: sebelum draf ada, layar tidak boleh mengklaim model tertentu.
 import { aiPlanLabel, formatModelUsed, modelDisplay } from "@/lib/modelLabel";
+// describeError(err, cadangan): mengubah galat apa pun (Supabase, jaringan, Edge Function) menjadi kalimat Indonesia
+// yang ramah. Parameter kedua = kalimat cadangan bila jenis galatnya tidak dikenal.
 import { describeError } from "@/lib/authErrors";
+// Aturan "satu lowongan, satu lamaran aktif" (sama dengan penjaga di Edge Function). canStartNewDraft(status) hanya
+// true bila status lamaran lama adalah "closed". Dua konstanta lainnya adalah teks toast dan teks penjelasan.
 import { ACTIVE_APPLICATION_HINT, REUSED_DRAFT_NOTICE, canStartNewDraft } from "@/lib/activeApplication";
+// applyBlockers(ringkasanProfil) mengembalikan daftar hal wajib yang belum diisi (nama, jabatan, skill). Kosong = profil
+// siap memakai kuota AI.
 import { applyBlockers } from "@/lib/onboarding";
+// src/lib/matchScore.ts (logika murni): displaySkillGaps = saring daftar "skill yang kurang" dari model;
+// highlightedSkills = saring dan potong (maks 8) skill yang disorot, hanya skill yang ada di profil; matchCaption =
+// teks "3 dari 5 skill cocok"; JobMatch = tipe hasil skor kecocokan.
 import { displaySkillGaps, highlightedSkills, matchCaption, type JobMatch } from "@/lib/matchScore";
+// Klasifikasi kanal lamaran (src/lib/applyChannel.ts), konsisten dengan backend/services/apply-channel.ts. Dari URL dan
+// platform lowongan ditentukan kanalnya (ATS publik, email, portal berlogin, web lain) dan apakah butuh Ekstensi
+// Browser. Dipakai untuk memilih teks, tombol, dan apakah "Isi Formulir Saja" ditampilkan.
 import { classifyJobChannel, needsBrowserExtension, runsExtensionFirst } from "@/lib/applyChannel";
+// safeExternalHref(url): hanya mengizinkan alamat http / https untuk dipakai sebagai href. Mencegah `javascript:` atau
+// `data:` dari data scraper menjadi tautan berbahaya.
 import { safeExternalHref } from "@/lib/jobCardData";
+// src/lib/draftApproval.ts: canRequestApproval(status) = true untuk status "draft" atau "ready" (belum terkirim);
+// draftToGenerated(baris) = mengubah satu baris ai_applications menjadi bentuk yang dibutuhkan layar (kolom yang kosong
+// atau salah bentuk menjadi nilai kosong, bukan galat).
 import { canRequestApproval, draftToGenerated } from "@/lib/draftApproval";
+// Mengubah kode status lamaran ("draft", "ready", "submitted", ...) menjadi label bahasa Indonesia.
 import { applicationStatusLabel } from "@/lib/statusLabels";
+// Teks kemajuan saat draf dibuat ("Menyusun draf... 20 detik") dan petunjuk "layanan lambat". Murni: masukannya hanya
+// jumlah detik.
 import { draftProgressText, draftWaitHint } from "@/lib/draftProgress";
+// Komponen anak: garis lintasan human-in-the-loop (Draf AI -> Persetujuanmu -> Antrean -> Agen isi form -> Terkirim).
 import { HitlTrack } from "@/components/HitlTrack";
+// Komponen anak: lencana "Sudah dilamar" / "Perusahaan sudah dilamar" / "Menunggu persetujuanmu".
 import { AppliedMarkers } from "@/components/AppliedMarkers";
+// appliedView(status) menghitung tampilan penanda sudah dilamar (lencana, label tombol, apakah tombol dinonaktifkan).
+// JobAppliedStatus = bentuk data yang dikirim server untuk satu lowongan.
 import { appliedView, type JobAppliedStatus } from "@/lib/appliedStatus";
+// Komponen dialog dari shadcn/ui (dibangun di atas Radix UI, kumpulan komponen UI tanpa gaya yang aksesibel). Dialog
+// mengurus overlay gelap, fokus keyboard, tombol Esc, dan tombol X bawaan di pojok kanan atas.
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// Pembantu untuk jawaban formulir yang disiapkan agen (src/lib/answerReview.ts): LEVEL_LABEL dan SOURCE_LABEL = teks
+// tingkat keyakinan (Tinggi / Sedang / Rendah) dan asal jawaban; confidenceLevel(angka 0..1) = tingkat keyakinan;
+// needsAttention / countNeedingAttention = jawaban yang perlu dicek pengguna; normalizeAnswers = merapikan kolom
+// `answers` (jsonb) dari server apa pun bentuknya; ApprovalAnswer = tipenya.
 import {
   LEVEL_LABEL,
   SOURCE_LABEL,
@@ -35,8 +172,12 @@ import {
   normalizeAnswers,
   type ApprovalAnswer,
 } from "@/lib/answerReview";
+// sonner: pustaka notifikasi toast (kotak pesan singkat yang hilang sendiri). `toast.success / info / warning / error`
+// ~ flash message di Laravel.
 import { toast } from "sonner";
+// Teks masa berlaku persetujuan ("24 jam"), satu sumber kebenaran di frontend (src/lib/approvalExpiry.ts).
 import { APPROVAL_VALID_TEXT } from "@/lib/approvalExpiry";
+// lucide-react: kumpulan ikon SVG yang dipakai sebagai komponen, mis. `<Bot className="h-5 w-5" />`.
 import {
   Bot,
   ShieldCheck,
@@ -54,10 +195,17 @@ import {
   UserCog,
 } from "lucide-react";
 
+/**
+ * Kontrak props modal: data dan callback yang WAJIB / BOLEH dioper induk (src/routes/jobs.tsx). Tanda `?` = opsional;
+ * `| null` = boleh bernilai null. Mirip daftar atribut yang diterima sebuah Blade component.
+ */
 interface AIApplyModalProps {
+  // jobId = id lowongan (kolom jobs.id). jobTitle dan company = teks untuk judul modal dan isi pesan.
   jobId: string;
   jobTitle: string;
   company: string;
+  // jobData = seluruh baris lowongan dari tabel jobs (bertipe any karena bentuknya bergantung sumber lowongan). Dipakai
+  // untuk klasifikasi kanal (platform, external_url) dan tautan "Buka lowongan di situsnya".
   jobData: any;
   /** Per-user match for this job (lib/matchScore.ts); null when it could not be worked out. */
   match?: JobMatch | null;
@@ -69,118 +217,253 @@ interface AIApplyModalProps {
   profileSkills?: readonly string[] | null;
   /** Penanda sudah dilamar dari server (lib/appliedStatus.ts). Dipakai memperingatkan atau memblokir SEBELUM kuota dipakai. */
   applied?: JobAppliedStatus;
+  // onClose = dipanggil agar induk menutup modal. onSuccess = dipanggil setelah draf berhasil diajukan atau tugas masuk
+  // antrean, supaya induk memuat ulang daftar lowongan dan kuota. Keduanya fungsi tanpa argumen dan tanpa nilai kembali.
   onClose: () => void;
   onSuccess: () => void;
   /** Dipanggil setelah draf baru dibuat (satu kuota terpakai), supaya halaman di belakang jendela membaca ulang kuotanya. */
   onDraftCreated?: () => void;
 }
 
+/**
+ * Bentuk state kuota: batas bulanan (quota), terpakai (used), dan sisa (remaining). Dalam komponen state ini bernilai
+ * null bila belum diketahui, tidak pernah diisi angka bawaan.
+ */
 interface QuotaState {
   remaining: number;
   quota: number;
   used: number;
 }
 
+/**
+ * Status pencarian draf lama untuk lowongan ini. Ini "discriminated union": satu properti `state` menjadi penanda, dan
+ * TypeScript otomatis menyempitkan tipenya. Contoh: hanya bila `state === "error"` properti `message` boleh dibaca.
+ * Dipakai agar tombol "Buat draf" tidak muncul sebelum jawabannya pasti.
+ *   checking = sedang mencari, none = tidak ada draf, found = ada draf (ditampilkan), error = pencarian gagal.
+ */
 type ExistingDraft =
   | { state: "checking" }
   | { state: "none" }
   | { state: "found" }
   | { state: "error"; message: string };
 
+/**
+ * Status pemeriksaan kelengkapan profil (discriminated union seperti ExistingDraft):
+ *   checking = sedang diperiksa, ok = lengkap, blocked = ada yang kurang (`missing` berisi daftar kalimatnya),
+ *   error = pemeriksaan gagal (`message`). Selain "ok", kuota AI tidak boleh dipakai.
+ */
 type ProfileCheck =
   | { state: "checking" }
   | { state: "ok" }
   | { state: "blocked"; missing: string[] }
   | { state: "error"; message: string };
 
+/**
+ * Komponen modal "Lamar dengan AI".
+ *
+ * Tujuan: mengantar pengguna dari lowongan ke draf surat lamaran yang sudah ditinjau dan diajukan ke antrean
+ * persetujuan, tanpa pernah mengirim lamaran sendiri.
+ *
+ * Parameter (props, hasil destructuring): lihat AIApplyModalProps. `match = null` dan `profileSkills = null` adalah nilai
+ * bawaan bila induk tidak mengirimnya.
+ *
+ * Nilai kembali: JSX (pohon tampilan). Peta tampilannya ada di komentar atas `return`.
+ *
+ * Langkah kerja (urutan hidup komponen):
+ *   1. Render pertama: semua state diisi nilai awal; efek pemuat awal menjalankan loadQuota, checkProfile, dan
+ *      loadExistingDraft secara paralel (tidak saling menunggu).
+ *   2. Selama pencarian draf lama berjalan, layar menampilkan "Memeriksa draf..." dan tombol Buat draf disembunyikan.
+ *   3a. Tidak ada draf -> layar awal; pengguna menekan "Buat draf dengan AI" -> generate().
+ *   3b. Ada draf -> draf lama langsung ditampilkan (kuota tidak terpakai).
+ *   4. Pengguna meninjau surat di tab, boleh menyunting atau menulis ulang (gratis).
+ *   5. "Ajukan ke Persetujuan" -> handleRequestApproval(). Sesudahnya tombol berganti menjadi "Periksa sekarang".
+ *
+ * Kasus tepi / galat: setiap pemuat punya try/catch sendiri dan menyimpan galatnya ke state, jadi satu kegagalan tidak
+ * menjatuhkan seluruh modal. Kuota atau profil yang gagal dimuat tidak pernah ditafsirkan sebagai "kosong".
+ *
+ * Efek samping: menulis ke tabel ai_applications (surat), memicu pemotongan 1 kuota di server (hanya saat generate),
+ * membuat baris persetujuan lewat backend, mengantre tugas agen, dan memanggil callback induk.
+ *
+ * Kalau diubah: menghapus penjaga `canApply` membuat kuota bisa terpakai untuk profil kosong atau lowongan yang sudah
+ * dilamar. Mengubah `tone: "professional"` di generate() mengubah nada surat (tipe AIApplicationInput menerima "professional",
+ * "casual", "enthusiastic"). Mengubah urutan cabang di area isi mengubah layar mana yang menang bila beberapa kondisi
+ * benar bersamaan (galat dan draf, misalnya).
+ */
 export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, profileSkills = null, applied, onClose, onSuccess, onDraftCreated }: AIApplyModalProps) {
+  // Hasil klasifikasi kanal lamaran untuk lowongan ini (public_ats / email_direct / auth_portal / external_web, plus
+  // apakah agen server, email, atau ekstensi didukung). `jobData ?? { id: jobId }` = pakai `{ id: jobId }` bila jobData
+  // null atau undefined (operator `??` hanya menolak null / undefined, beda dengan `||` yang juga menolak 0 dan string
+  // kosong). useMemo: dihitung ulang hanya bila jobData atau jobId berubah, bukan di tiap render.
   const channelInfo = useMemo(() => classifyJobChannel(jobData ?? { id: jobId }), [jobData, jobId]);
+  // Penjaga klik ganda untuk tiga aksi yang punya efek di server: membuat draf (memotong kuota), mengajukan persetujuan,
+  // dan mengantre tugas formulir. Disimpan di useRef, bukan state, karena nilainya harus berubah seketika dan tidak perlu
+  // menggambar ulang layar. Dipakai dengan pola: `if (inFlight.current.x) return; inFlight.current.x = true; try {...}
+  // finally { inFlight.current.x = false }`.
   // Penjaga sinkron: state `generating` baru berlaku sesudah render, jadi klik ganda yang cepat bisa lolos dan memicu
   // dua permintaan sekaligus. Ref berubah seketika.
   const inFlight = useRef({ generate: false, request: false, enqueue: false });
+  // Dua kondisi yang membuat lowongan dikerjakan Ekstensi Browser (bukan agen server): `needsLoginExtension` = portal yang
+  // butuh login (kanal auth_portal, ekstensi didukung, bukan manualOnly); `runsExtensionFirst` = ATS rawan CAPTCHA
+  // (Ashby, Lever, SmartRecruiters). `needsExtension` adalah gabungannya (||). Pengaruhnya di tampilan: kotak "Jalur
+  // lamaran" memberi tombol "Sambungkan ekstensi", dan "Isi Formulir Saja" disembunyikan.
+  // Kalau diubah: mengganti `||` menjadi `&&` membuat ATS rawan CAPTCHA dianggap bukan kasus ekstensi.
   // STATUS REQ-061: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/extensionFirstAts.test.ts) | E2E BELUM
   // `needsExtension` = lowongan dikerjakan Ekstensi Browser: portal login (needsLoginExtension) atau ATS rawan CAPTCHA (Ashby, Lever,
   // SmartRecruiters: extensionFirst). Keduanya menyembunyikan "Isi Formulir Saja" (percobaan agen server) dan menawarkan sambungkan ekstensi.
   const needsLoginExtension = needsBrowserExtension(channelInfo);
   const needsExtension = needsLoginExtension || runsExtensionFirst(channelInfo);
+  // Blok state (useState). Nama pertama = nilai saat ini, nama kedua = fungsi pengubah. Nilai dalam kurung = nilai awal.
+  // `generating` = true selama generate() menunggu Edge Function (draf baru, memotong kuota); layar berganti spinner.
   const [generating, setGenerating] = useState(false);
+  // (Diisi oleh useEffect penghitung di bawah.)
   // Detik sejak "Buat draf" ditekan, untuk teks kemajuan selama menunggu Edge Function. 0 saat tidak menunggu.
   const [generatingElapsed, setGeneratingElapsed] = useState(0);
+  // `regenerating` = true selama "Tulis ulang (gratis)" berjalan (menonaktifkan tombol dan memutar ikon).
   const [regenerating, setRegenerating] = useState(false);
+  // `confirmRewrite` = true menampilkan kotak konfirmasi sebelum surat hasil editan manual ditimpa oleh tulis ulang.
   const [confirmRewrite, setConfirmRewrite] = useState(false);
+  // `enqueuing` = true selama tugas "Isi Formulir Saja" sedang dikirim ke antrean.
   const [enqueuing, setEnqueuing] = useState(false);
+  // `requesting` = true selama "Ajukan ke Persetujuan" memanggil backend.
   const [requesting, setRequesting] = useState(false);
+  // Id persetujuan yang menunggu untuk draf ini. `string | null` ditulis sebagai generic `useState<string | null>(null)`
+  // agar TypeScript tahu tipenya (null saja tidak cukup untuk menebak). null = belum diajukan; string = sudah ada di
+  // antrean. Nilai khusus "pending" dipakai bila server tidak mengembalikan id (lihat handleRequestApproval).
   const [approvalId, setApprovalId] = useState<string | null>(null);
+  // Daftar jawaban formulir standar hasil persiapan backend untuk persetujuan ini; kosong sebelum diajukan.
   // Standard form answers the backend prepared for this approval, each with a confidence score.
   const [preparedAnswers, setPreparedAnswers] = useState<ApprovalAnswer[]>([]);
+  // Baris draf (ai_applications) yang sedang tampil. null = belum ada draf. Hampir semua cabang tampilan bergantung pada
+  // nilai ini.
   const [application, setApplication] = useState<AIApplicationData | null>(null);
+  // Tab yang sedang aktif. Tipe `"cover" | "cv" | "strategy"` = hanya tiga teks itu yang sah (union literal). Nilai awal
+  // "cover" = tab Surat Lamaran.
   const [activeTab, setActiveTab] = useState<"cover" | "cv" | "strategy">("cover");
+  // `isEditing` = true menampilkan kolom teks (textarea) untuk menyunting surat; false menampilkan surat sebagai teks.
   const [isEditing, setIsEditing] = useState(false);
+  // Isi surat yang sedang dipegang layar (bisa berbeda dari yang tersimpan di database bila pengguna baru mengetik).
+  // Perbandingannya dengan application.cover_letter dipakai untuk mendeteksi "ada editan manual".
   const [editedCoverLetter, setEditedCoverLetter] = useState("");
+  // Pesan galat umum (pembuatan draf, simpan surat, tulis ulang, antrean formulir). String kosong = tidak ada galat.
   const [error, setError] = useState("");
+  // Galat khusus pengajuan persetujuan, tampil di footer tepat di atas tombolnya.
   // Galat pengajuan persetujuan tampil di footer, tepat di atas tombolnya: area isi bisa tergulir dan galatnya tidak terlihat.
   const [approvalError, setApprovalError] = useState("");
+  // Paket pengguna ("free" atau "pro"), dibaca dari subscriptions.ai_model_tier. Menentukan label paket dan, di server,
+  // rantai model AI yang dipakai.
   const [tier, setTier] = useState<"free" | "pro">("free");
+  // Sisa kuota draf bulan ini. `null` = tidak diketahui (belum dimuat atau gagal), berbeda dari 0 = habis.
   // null = belum diketahui (belum dimuat atau gagal dimuat): tidak pernah diisi angka bawaan 10 / 10.
   const [quota, setQuota] = useState<QuotaState | null>(null);
+  // Pesan bila kuota gagal dimuat; dipakai untuk menampilkan tombol "Muat kuota lagi".
   const [quotaError, setQuotaError] = useState("");
+  // Slug model yang menulis draf terakhir (misalnya "gemini:..."). Diformat jadi nama ramah oleh modelDisplay.
   // Model yang benar-benar menulis draf terakhir (`analysis.modelUsed`); null sebelum ada draf.
   const [modelUsed, setModelUsed] = useState<string | null>(null);
+  // Hasil pemeriksaan profil (tipe ProfileCheck). Nilai awal "checking" supaya tombol terkunci sebelum jawabannya ada.
   // Profil harus punya nama, jabatan, dan skill sebelum kuota dipakai: draf dari profil kosong sia-sia.
   const [profileCheck, setProfileCheck] = useState<ProfileCheck>({ state: "checking" });
+  // Hasil pencarian draf lama (tipe ExistingDraft). Nilai awal "checking".
   // A draft this user already saved for this job is shown, not made again: a new draft uses one monthly quota.
   // "checking" hides the "Buat draf" button until the lookup answers, so nobody clicks before we know.
   const [existing, setExisting] = useState<ExistingDraft>({ state: "checking" });
+  // `confirmNewDraft` = true menampilkan konfirmasi "Draf baru memakai 1 kuota. Lanjutkan?" saat sudah ada draf lama.
   const [confirmNewDraft, setConfirmNewDraft] = useState(false);
+  // Daftar skill yang diminta lowongan tetapi tidak ada di profil, menurut model. Hanya ada di layar, tidak disimpan di
+  // database; null = belum ada draf atau pratinjau di sesi ini.
   // Skill gaps the model reported for the last draft or preview (not stored in the database).
   const [skillGaps, setSkillGaps] = useState<string[] | null>(null);
+  // Daftar skill kurang yang benar-benar ditampilkan: keluaran model disaring (judul jabatan, kalimat persyaratan, dan
+  // syarat pendidikan dibuang). Dihitung ulang hanya bila skillGaps atau jobTitle berubah.
   // Keluaran model disaring saat ditampilkan: judul jabatan, kalimat persyaratan, dan syarat pendidikan bukan skill (temuan 29).
   const shownSkillGaps = useMemo(() => (skillGaps === null ? null : displaySkillGaps(skillGaps, jobTitle)), [skillGaps, jobTitle]);
+  // Isi draf yang sedang tampil: surat, CV hasil optimasi, dan catatan strategi AI. Tipe objek ditulis langsung di
+  // `<...>` (inline type). `Record<string, any>` = objek dengan kunci teks dan nilai apa saja. Catatan: `optimizedCV`
+  // disimpan di sini tetapi tidak dibaca oleh tampilan di file ini (tab CV memakai shownSkills).
   const [aiGenerated, setAiGenerated] = useState<{
     coverLetter: string;
     optimizedCV: Record<string, any>;
     aiNotes: string;
   } | null>(null);
+  // Daftar skill mentah dari draf (kolom tailored_skills). `unknown` = tipe paling aman: nilainya wajib dicek dulu
+  // sebelum dipakai (di sini dicek oleh highlightedSkills).
   // Isi mentah tailored_skills dari draf yang sedang tampil (kolom database atau keluaran model, belum disaring).
   // Daftar yang tampil disaring saat render, bukan saat draf dimuat: skill profil bisa baru selesai dimuat sesudah
   // draf terbuka, dan penyaringan sebelum dipotong 8 butir tidak membuang skill profil yang kebetulan di urutan akhir.
   // Jalur yang sama dengan Lamaran Saya (highlightedSkills dengan tailored_skills dan skill profil): draf yang sama
   // menampilkan daftar yang sama di kedua tempat (temuan 34). Kecocokan lowongan (match) tidak ikut menentukan isinya.
   const [rawSkills, setRawSkills] = useState<unknown>([]);
+  // Skill yang ditampilkan di tab "Saran Skill CV" dan kartu "Skill disorot AI": rawSkills disaring oleh
+  // highlightedSkills (tanpa duplikat, maks 8; bila skill profil sudah dimuat, hanya skill yang ada di profil yang lolos).
   const shownSkills = useMemo(
     () => highlightedSkills(rawSkills, profileSkills),
     [rawSkills, profileSkills],
   );
 
+  // Turunan nilai (dihitung ulang tiap render; murah, jadi tanpa useMemo). planLabel = label paket ("AI paket Free");
+  // modelName = nama model bila sudah ada draf, kalau belum label paket.
   // The chain of models rotates (see PLAN_MODELS), so before a draft exists the UI names the plan, not a model.
   // After a draft it names the model the Edge Function reports in analysis.modelUsed.
   const planLabel = aiPlanLabel(tier);
   const modelName = modelDisplay(modelUsed, tier);
+  // Skor kecocokan (0..100) dari daftar lowongan untuk pengguna ini. `match?.score ?? null`: `?.` = baca score hanya bila
+  // match bukan null; `?? null` = jadikan null bila hasilnya undefined. null ditampilkan sebagai tanda "—", bukan "0%".
   // The per-user score from the job list (profile skills against skills the posting names), never jobs.match_score,
   // which is one global number. null = no basis for a score (shown as a dash, never as 0% or a default).
   const matchScore: number | null = match?.score ?? null;
+  // Tiga syarat yang menentukan boleh tidaknya membuat draf: profilOk (profil lengkap), quotaExhausted (kuota diketahui
+  // dan habis; kuota null tidak dianggap habis), dan appliedInfo.applyDisabled (sudah dilamar).
   const profileOk = profileCheck.state === "ok";
   // An unknown quota does not block: the Edge Function enforces the limit and answers 429 when it is used up.
   const quotaExhausted = quota !== null && quota.remaining <= 0;
+  // appliedInfo = tampilan penanda sudah dilamar (lencana, label tombol, alasan), dihitung dari data server `applied`.
+  // canApply = semua syarat terpenuhi -> tombol "Buat draf" aktif.
+  // Kalau diubah: menghapus `!appliedInfo.applyDisabled` membuat draf bisa dibuat untuk lowongan yang sudah dilamar.
   // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Lowongan atau perusahaan yang sudah dilamar (aturan penjaga di server): draf baru tidak dibuat, jadi kuota tidak terbuang.
   const appliedInfo = appliedView(applied);
   const canApply = !quotaExhausted && profileOk && !appliedInfo.applyDisabled;
+  // editable = ada draf DAN statusnya masih bisa diajukan (draft atau ready). Draf yang sudah terkirim, dijawab, atau
+  // ditutup hanya ditampilkan, tidak diajukan lagi.
   // A draft that was already sent (or answered, or closed) is shown but not sent to approval again.
   const editable = application !== null && canRequestApproval(application.status);
+  // Teks "sisa / batas draf" untuk layar; "belum bisa dimuat" bila kuota tidak diketahui.
   const quotaText = quota
     ? `${quota.remaining} / ${quota.quota} draf`
     : "belum bisa dimuat";
 
+  /**
+   * Memeriksa kelengkapan profil sebelum kuota boleh dipakai: draf dari profil kosong sia-sia.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void> (hasilnya masuk ke state `profileCheck`).
+   *
+   * Langkah kerja:
+   *   1. Set state "checking" (tombol terkunci).
+   *   2. Ambil pengguna yang login dari Supabase Auth; tanpa pengguna -> state "error".
+   *   3. profileService.getSummary(user.id): menghitung nama, jabatan, jumlah skill / pengalaman / pendidikan.
+   *   4. applyBlockers(...) memberi daftar hal wajib yang belum ada. Kosong -> "ok"; ada -> "blocked" beserta daftarnya.
+   *   5. Galat apa pun -> "error" (tombol tetap terkunci).
+   *
+   * useCallback dengan dependensi [] = fungsi ini identitasnya tetap sepanjang hidup komponen. Itu perlu karena ia
+   * masuk ke array dependensi useEffect di bawah; tanpa useCallback, efek akan berjalan ulang di setiap render.
+   *
+   * Kalau diubah: bila catch menyetel "ok", profil yang gagal dibaca dianggap lengkap dan kuota bisa terbuang.
+   */
   const checkProfile = useCallback(async () => {
     setProfileCheck({ state: "checking" });
     try {
+      // Destructuring bersarang: `const { data: { user } } = await ...` mengambil `data.user` dari objek jawaban
+      // supabase.auth.getUser() (~ Auth::user()). `await` menunggu Promise selesai tanpa membekukan layar.
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         setProfileCheck({ state: "error", message: "Sesi masuk berakhir. Masuk lagi untuk melanjutkan." });
         return;
       }
+      // getSummary menjalankan beberapa SELECT paralel (setara: SELECT full_name, current_title FROM profiles WHERE id = ?
+      // ditambah COUNT(*) pada user_skills, work_experiences, dan education per user_id). applyBlockers lalu menyaring
+      // yang wajib: nama, jabatan, dan minimal satu skill. Pengalaman dan pendidikan hanya saran, tidak memblokir.
       const missing = applyBlockers(await profileService.getSummary(user.id));
+      // Ternary: `kondisi ? nilaiJikaBenar : nilaiJikaSalah`.
       setProfileCheck(missing.length > 0 ? { state: "blocked", missing } : { state: "ok" });
     } catch (err) {
       // Gagal memeriksa profil = tombol tetap terkunci: lebih baik menunggu daripada membuang kuota.
@@ -188,16 +471,42 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   }, []);
 
+  /**
+   * Mencari draf yang sudah pernah dibuat pengguna untuk lowongan ini. Bila ada, draf itu ditampilkan dan TIDAK dibuat
+   * ulang, karena draf baru memakai satu kuota bulanan.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>; hasilnya masuk ke banyak state (existing, application,
+   * aiGenerated, approvalId, ...).
+   *
+   * Langkah kerja:
+   *   1. state existing = "checking".
+   *   2. aiApplicationService.getDraftForJob(jobId): SELECT * FROM ai_applications WHERE user_id = ? AND job_id = ?
+   *      ORDER BY created_at DESC LIMIT 1 (draf terbaru). Tidak ada -> existing = "none", selesai.
+   *   3. Ada -> isi state layar dari baris itu (draftToGenerated merapikan kolom).
+   *   4. Bila drafnya masih bisa diajukan, cek apakah sudah ada persetujuan pending untuk draf ini; bila ada,
+   *      simpan id dan jawaban formulirnya supaya tombol langsung menjadi "Periksa sekarang".
+   *
+   * Kasus tepi / galat: kegagalan MENCARI draf = existing "error" (draf baru diblokir agar kuota tidak terpakai untuk
+   * draf kedua). Kegagalan memeriksa persetujuan pending hanya dicatat ke console (tidak fatal).
+   *
+   * Dependensi [jobId]: fungsi dibuat ulang hanya bila lowongannya berganti.
+   *
+   * Kalau diubah: bila galat pencarian dianggap "none", tombol Buat draf muncul padahal mungkin sudah ada draf; pengguna
+   * bisa memotong kuota dua kali untuk lowongan yang sama.
+   */
   // Look for a draft this user already made for the job. Found: show it (and whether it already waits for approval).
   // The lookup failing is an error, not "no draft": drafting stays blocked until it answers.
   const loadExistingDraft = useCallback(async () => {
     setExisting({ state: "checking" });
     try {
+      // `app` berisi baris ai_applications atau null.
       const app = await aiApplicationService.getDraftForJob(jobId);
       if (!app) {
         setExisting({ state: "none" });
         return;
       }
+      // `view.tailoredSkills` ikut terisi tetapi tidak dipakai layar: daftar skill yang tampil dihitung saat render dari
+      // rawSkills (diisi dari `app.tailored_skills`), supaya skill profil yang telat dimuat tetap ikut menyaring.
       // Daftar skill yang tampil dihitung saat render dari rawSkills (shownSkills), bukan dari view.tailoredSkills.
       const view = draftToGenerated(app);
       setApplication(app);
@@ -205,52 +514,92 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       if (app.model_used) setModelUsed(app.model_used);
       setAiGenerated(view);
       setRawSkills(app.tailored_skills);
+      // React menggabungkan deretan setter ini menjadi satu render ulang (batching), jadi layar tidak berkedip. Persetujuan
+      // pending baru dicek sesudah draf ditandai "found" (di bawah), terpisah dari pengisian layar.
       setEditedCoverLetter(view.coverLetter);
       setExisting({ state: "found" });
+      // Hanya draf yang belum terkirim (draft / ready) yang mungkin punya persetujuan pending.
       if (canRequestApproval(app.status)) {
         try {
+          // Memanggil GET /api/approvals/pending lalu mencari baris untuk draf ini yang belum kedaluwarsa. Hasil null berarti
+          // belum diajukan; `pending.answers` dirapikan normalizeAnswers (bentuknya jsonb apa saja).
           const pending = await getPendingApprovalFor(app.id);
           if (pending) {
             setApprovalId(pending.id);
             setPreparedAnswers(normalizeAnswers(pending.answers));
           }
         } catch (err) {
+          // Kegagalan di sini tidak mematikan modal: draf tetap tampil, hanya status "sudah diajukan" yang tidak diketahui.
           // Not fatal here: "Ajukan ke Persetujuan" checks the pending list again and reports a failure itself.
           console.error("Error checking pending approval:", err);
         }
       }
     } catch (err) {
+      // `console.error` hanya menulis ke konsol browser (untuk developer); pesan untuk pengguna ada di state `existing`.
       console.error("Error loading existing draft:", err);
       setExisting({ state: "error", message: describeError(err, "Draf yang sudah ada belum bisa diperiksa.") });
     }
   }, [jobId]);
 
+  // Efek pemuat awal. Dijalankan SESUDAH render pertama dan diulang bila `jobId`, `checkProfile`, atau `loadExistingDraft`
+  // berubah (praktisnya: sekali saat modal terbuka dan sekali bila lowongan berganti). Tiga pemuat dipanggil berurutan
+  // tetapi masing-masing async, jadi permintaannya berjalan paralel. `loadQuota` tidak masuk array dependensi; alasan
+  // pastinya tidak tercatat di kode, kemungkinan karena ia fungsi biasa (bukan useCallback) yang identitasnya berganti
+  // tiap render, sehingga memasukkannya membuat efek berulang di setiap render. Fungsi itu didefinisikan di bawah efek
+  // ini; itu aman karena efek baru berjalan setelah render selesai, saat `loadQuota` sudah ada.
   useEffect(() => {
     loadQuota();
     checkProfile();
     loadExistingDraft();
   }, [jobId, checkProfile, loadExistingDraft]);
 
+  /**
+   * Memuat sisa kuota draf dan paket pengguna.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>; hasil masuk ke state quota, quotaError, dan tier.
+   *
+   * Langkah kerja:
+   *   1. Ambil pengguna yang login; tanpa pengguna -> berhenti diam-diam.
+   *   2. Dua permintaan paralel (Promise.all): RPC get_quota_status (kuota bulan ini) dan baca paket dari tabel
+   *      subscriptions.
+   *   3. RPC gagal -> kuota null + pesan galat (JANGAN tampil seperti kuota penuh). Berhasil -> parse jadi { quota, used,
+   *      remaining }.
+   *   4. Paket dibaca terpisah: gagal baca paket tidak membatalkan kuota; paket tetap "free" bila bukan "pro".
+   *
+   * Kalau diubah: bila `setQuota(null)` pada galat diganti angka bawaan (mis. 10), layar akan memalsukan kuota. Server
+   * tetap penegak sebenarnya (Edge Function menolak bila habis).
+   */
   const loadQuota = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      // Promise.all menunggu semua Promise di dalam array selesai dan mengembalikan hasilnya dalam urutan yang sama; kedua
+      // query berjalan bersamaan, bukan berurutan. Destructuring array `[statusRes, subRes]` memberi nama pada kedua hasil.
+      // - get_quota_status: fungsi Postgres (SECURITY DEFINER) yang menjawab JSON { used, quota, remaining, tier, period }
+      //   dari tabel subscriptions (lihat database/rpc.sql dan migrasi sesudahnya). Setara `SELECT get_quota_status(?)`.
+      // - subscriptions: setara `SELECT ai_model_tier FROM subscriptions WHERE user_id = ? LIMIT 1`; `.maybeSingle()` = boleh
+      //   nol baris (hasil null), galat bila ada lebih dari satu. Eloquent: Subscription::where('user_id', $id)->first().
       // Quota comes from the database function the Edge Function also uses (it counts this month's drafts);
       // the plan tier comes from subscriptions. The old code read columns that do not exist in schema.sql.
       const [statusRes, subRes] = await Promise.all([
         supabase.rpc("get_quota_status", { p_user_id: user.id }),
         supabase.from("subscriptions").select("ai_model_tier").eq("user_id", user.id).maybeSingle(),
       ]);
+      // Supabase tidak melempar exception untuk galat query; ia mengembalikan objek { data, error }, jadi `error` harus
+      // dicek manual (beda dengan Eloquent yang melempar exception).
       if (statusRes.error) {
         // A failed RPC must not look like a full quota: keep it unknown and say so.
         console.error("Error loading quota:", statusRes.error);
         setQuota(null);
         setQuotaError(describeError(statusRes.error, "Sisa kuota belum bisa dimuat."));
       } else {
+        // Mengurai JSON jawaban RPC (menormalkan angka dan nama kolom) menjadi { quota, used, remaining }.
         const q = parseQuotaStatus(statusRes.data);
         setQuota({ quota: q.quota, used: q.used, remaining: q.remaining });
         setQuotaError("");
       }
+      // `subRes.data?.ai_model_tier === "pro" ? "pro" : "free"`: `?.` mencegah galat bila data null; nilai selain "pro"
+      // (termasuk null) menjadi "free".
       if (!subRes.error) setTier(subRes.data?.ai_model_tier === "pro" ? "pro" : "free");
     } catch (err) {
       console.error("Error loading quota:", err);
@@ -259,30 +608,69 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   };
 
+  // Efek penghitung detik untuk teks kemajuan. Berjalan setiap kali `generating` berubah.
+  //   - generating false: reset ke 0 dan berhenti (tidak ada timer). `return;` tanpa nilai = tanpa pembersih.
+  //   - generating true: catat waktu mulai, lalu setInterval menghitung ulang detik berjalan tiap 1000 ms.
+  // Fungsi yang dikembalikan (`() => clearInterval(timer)`) adalah cleanup: dijalankan React sebelum efek berikutnya dan
+  // saat modal ditutup, sehingga timer tidak menggantung dan tidak memperbarui komponen yang sudah hilang.
+  // Kalau diubah: bila cleanup dihapus, timer lama terus berjalan setiap kali draf dibuat ulang.
   // Penghitung detik hanya berjalan selama draf dibuat; dibersihkan saat selesai, gagal, atau jendela ditutup.
   useEffect(() => {
     if (!generating) {
       setGeneratingElapsed(0);
       return;
     }
+    // Date.now() = milidetik sejak 1 Januari 1970 (epoch). Detik berjalan = selisih sekarang dan startedAt dibagi 1000,
+    // dibulatkan ke bawah (Math.floor). Dihitung dari jam, bukan dengan menambah 1 tiap tick, agar akurat walau tab
+    // browser sempat melambat.
     const startedAt = Date.now();
     setGeneratingElapsed(0);
     const timer = setInterval(() => setGeneratingElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(timer);
   }, [generating]);
 
+  /**
+   * Membuat draf lamaran baru dengan AI. INI satu-satunya aksi di modal yang memotong kuota bulanan.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>; hasil masuk ke state.
+   *
+   * Langkah kerja:
+   *   1. Dua penjaga: profil harus lengkap, dan tidak boleh ada permintaan generate yang sedang jalan (klik ganda).
+   *   2. aiApplicationService.createDraftWithAnalysis({ jobId, tone: "professional" }) memanggil Edge Function
+   *      `generate-application` mode "generate": server memeriksa kuota, menulis surat dengan model AI, menyimpan baris
+   *      ai_applications, dan memotong kuota.
+   *   3. Salin hasil ke state layar (draf, skill kurang, model, surat, skill mentah) dan kosongkan sisa state persetujuan.
+   *   4. Beri tahu induk lewat onDraftCreated agar lencana kuota di halaman Lowongan memuat ulang.
+   *   5. Kuota diperbarui dari jawaban Edge Function, atau dibaca ulang dari database bila jawaban tidak memuatnya.
+   *
+   * Kasus tepi / galat: bila server mengembalikan lamaran aktif yang sudah ada (`reused` true: permintaan ganda atau
+   * jendela lama), ditampilkan toast dan kuota tidak terpakai. Galat apa pun masuk ke state `error` dalam kalimat ramah.
+   * `finally` selalu membuka kembali penjaga dan mematikan spinner.
+   *
+   * Kalau diubah: menghapus `inFlight` membuat dua klik cepat mengirim dua permintaan. Menghapus `if (!profileOk) return`
+   * membuka celah memakai kuota dengan profil kosong bila tombol entah bagaimana terpencet.
+   */
   // Generate the application draft (server-side AI; consumes 1 monthly quota)
   const generate = async () => {
+    // Penjaga pertama. Tombolnya sendiri sudah mati lewat `canApply`; ini jaring pengaman bila fungsi terpanggil dengan jalur
+    // lain.
     if (!profileOk) return; // penjaga kedua: tombol sudah terkunci, tetapi kuota tidak boleh terpakai karena celah
+    // Penjaga kedua: tolak bila generate lain masih berjalan. Pola `return` lebih awal (early return) memotong fungsi di sini.
     if (inFlight.current.generate) return; // klik ganda: satu permintaan saja, kuota tidak terpotong dua kali
+    // Nyalakan penjaga SEBELUM await pertama, supaya klik kedua yang datang beberapa milidetik kemudian sudah terblokir.
     inFlight.current.generate = true;
     try {
       setGenerating(true);
       setError("");
+      // Destructuring dengan ganti nama: `application: app` mengambil properti `application` tetapi menamainya `app` di sini.
+      // Jawabannya: `application` (baris draf yang tersimpan), `analysis` (skillGaps, warnings, modelUsed, quota; hanya
+      // untuk layar), dan `reused` (true bila server memakai lamaran aktif yang sudah ada).
       const { application: app, analysis, reused } = await aiApplicationService.createDraftWithAnalysis({ jobId, tone: "professional" });
       setApplication(app);
       setSkillGaps(analysis.skillGaps);
       setModelUsed(analysis.modelUsed);
+      // `as Record<string, any>` = type assertion (memberi tahu TypeScript bentuknya; tidak ada efek saat jalan). `|| {}` =
+      // pakai objek kosong bila nilainya null / undefined.
       setAiGenerated({
         coverLetter: app.cover_letter,
         optimizedCV: (app.optimized_cv as Record<string, any>) || {},
@@ -297,11 +685,16 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       setPreparedAnswers([]);
       setApprovalError("");
       setIsEditing(false);
+      // `fn?.()` = panggil fungsi hanya bila ada (prop ini opsional). Dipanggil juga saat `reused` true; tidak berbahaya karena
+      // induk hanya memuat ulang kuota dan penanda.
       // Draf terbuat berarti kuota terpakai: lencana kuota di halaman Lowongan (di belakang jendela ini) harus
       // dibaca ulang, kalau tidak ia tetap menulis angka lama (temuan 32, uji klik 21 November 2026).
       onDraftCreated?.();
+      // Kuota tidak terpakai pada kasus ini, jadi pengguna diberi tahu mengapa yang tampil bukan draf baru.
       // Lamaran aktif yang sudah ada dikembalikan server (permintaan ganda): bukan draf baru, kuota tidak terpakai.
       if (reused) toast.info(REUSED_DRAFT_NOTICE);
+      // analysis.quota = kuota SESUDAH draf ini menurut Edge Function; dipakai agar angka di layar langsung benar tanpa
+      // permintaan tambahan.
       // The Edge Function reports the quota after this draft; use it so the screen is right at once.
       // Without it (older response), ask the database again.
       if (analysis.quota) {
@@ -311,13 +704,35 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
         await loadQuota();
       }
     } catch (err: any) {
+      // `catch (err: any)` memberi tipe any pada galat (secara bawaan unknown) agar bisa dibaca bebas. describeError mengubah
+      // galat (kuota habis, jaringan, AI sibuk, batas waktu browser) menjadi kalimat yang jelas untuk pengguna.
       setError(describeError(err, "Draf belum bisa dibuat. Coba lagi."));
     } finally {
+      // `finally` jalan baik sukses maupun gagal: buka kembali penjaga dan matikan spinner supaya tombol tidak macet.
       inFlight.current.generate = false;
       setGenerating(false);
     }
   };
 
+  /**
+   * Menulis ulang surat lamaran tanpa memotong kuota (Edge Function mode "analyze" = pratinjau). Hasilnya LANGSUNG
+   * disimpan sebagai surat draf ini.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>.
+   *
+   * Langkah kerja:
+   *   1. Butuh draf yang sudah ada; nyalakan `regenerating`, tutup kotak konfirmasi, bersihkan galat.
+   *   2. aiApplicationService.getJobInsights(jobId) memanggil Edge Function mode "analyze" dan mengembalikan surat, CV,
+   *      skill, catatan strategi, dan skill kurang.
+   *   3. Perbarui state layar dengan hasil itu.
+   *   4. Simpan surat baru ke ai_applications (UPDATE cover_letter), lalu sinkronkan ke persetujuan pending bila ada.
+   *   5. Toast sesuai hasil sinkron: "synced" sukses, "failed" peringatan, "skipped" diam.
+   *
+   * Kasus tepi / galat: yang disimpan ke database hanya surat; skill dan catatan strategi baru hanya tampil di layar. Kode
+   * tidak memeriksa apakah surat hasil tulis ulang kosong sebelum menyimpannya.
+   *
+   * Kalau diubah: bila getJobInsights diganti pemanggilan mode "generate", tombol "gratis" ini jadi memotong kuota.
+   */
   // Free preview-style regeneration (mode "analyze" — does NOT consume quota)
   const performRegenerate = async () => {
     if (!application) return;
@@ -325,6 +740,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       setRegenerating(true);
       setConfirmRewrite(false);
       setError("");
+      // Hasil mode "analyze" tidak disimpan oleh server; karena itu langkah penyimpanan dilakukan sendiri di bawah.
       const insights = await aiApplicationService.getJobInsights(jobId);
       setSkillGaps(insights.skillGaps);
       if (insights.modelUsed) setModelUsed(insights.modelUsed);
@@ -335,10 +751,17 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
         aiNotes: insights.aiNotes,
       });
       setRawSkills(insights.tailoredSkills);
+      // Setara `UPDATE ai_applications SET cover_letter = ?, updated_at = now() WHERE id = ?` (Eloquent:
+      // AIApplication::find($id)->update([...])).
       await aiApplicationService.updateCoverLetter(application.id, insights.coverLetter);
+      // Bila draf sudah di antrean persetujuan (approvalId ada), surat di sana juga diganti lewat PATCH ke backend. Hasilnya
+      // tidak melempar galat: "synced" / "skipped" / "failed", agar kegagalan sinkron tidak membuat penyimpanan draf tampak gagal.
       const synced = await syncPendingApprovalCoverLetter(approvalId, insights.coverLetter);
+      // Spread `{ ...application, cover_letter: x }` = salin semua properti application lalu timpa cover_letter dengan nilai
+      // baru; objek lama tidak diubah (state React harus diganti dengan objek baru, bukan dimodifikasi di tempat).
       setApplication({ ...application, cover_letter: insights.coverLetter });
       setIsEditing(false);
+      // Dua baris ini satu rantai if / else if: sukses -> toast hijau, gagal -> toast peringatan; "skipped" tidak menampilkan apa pun.
       if (synced === "synced") toast.success("Surat baru ikut diperbarui di antrean Persetujuan.");
       else if (synced === "failed") toast.warning(APPROVAL_COVER_SYNC_FAILED);
     } catch (err: any) {
@@ -348,8 +771,15 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   };
 
+  /**
+   * Tombol "Tulis ulang (gratis)". Bila isi surat di layar BERBEDA dari yang tersimpan (ada editan manual yang belum
+   * disimpan), minta konfirmasi dulu supaya editan tidak hilang tanpa sadar; kalau tidak, langsung jalankan
+   * performRegenerate. `void` di depan pemanggilan = sengaja mengabaikan Promise-nya (tidak ditunggu).
+   * Kalau diubah: bila pembandingan dihapus, editan manual bisa tertimpa tanpa peringatan.
+   */
   const regenerate = () => {
     if (!application) return;
+    // `?? ""` = jadikan string kosong bila cover_letter null / undefined, supaya pembandingan tidak salah.
     if (editedCoverLetter !== (application.cover_letter ?? "")) {
       setConfirmRewrite(true);
       return;
@@ -357,6 +787,12 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     void performRegenerate();
   };
 
+  /**
+   * Menyimpan surat yang disunting pengguna: UPDATE ke ai_applications, lalu menyamakan surat di antrean persetujuan
+   * (bila draf sudah diajukan), lalu menutup mode sunting. Galat ditampilkan di state `error`.
+   * Kalau diubah: tanpa syncPendingApprovalCoverLetter, surat di draf dan surat di antrean persetujuan bisa berbeda; yang
+   * dibaca agen nanti adalah surat di antrean.
+   */
   const handleSaveEdit = async () => {
     if (!application) return;
     try {
@@ -372,12 +808,27 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   };
 
+  /**
+   * Membatalkan sunting: isi kolom dikembalikan ke surat tersimpan; bila tidak ada, ke surat hasil AI; bila tidak ada
+   * juga, string kosong (rantai `??`). Tidak memanggil server: hanya state yang berubah.
+   * Kalau diubah: bila `setIsEditing(false)` dihapus, kolom sunting tetap terbuka walau isinya sudah dikembalikan.
+   */
   const handleCancelEdit = () => {
+    // Rantai `a ?? b ?? c` mengambil nilai pertama yang bukan null / undefined.
     setEditedCoverLetter(application?.cover_letter ?? aiGenerated?.coverLetter ?? "");
     setIsEditing(false);
   };
 
+  /**
+   * Dipanggil tepat sebelum pengajuan: bila ada editan yang belum disimpan, simpan dulu ke database dan antrean, supaya
+   * yang diajukan adalah surat yang terlihat di layar. Tidak melakukan apa pun bila surat tidak berubah atau kosong.
+   * Catatan: hasil sinkron ke antrean di sini tidak dicek (tidak ada toast peringatan seperti di handleSaveEdit);
+   * requestApprovalForDraft menyelaraskan surat sekali lagi saat mengajukan.
+   * Kalau diubah: bila fungsi ini tidak dipanggil di handleRequestApproval, surat yang diajukan tetap editedCoverLetter,
+   * tetapi baris draf di ai_applications masih berisi surat lama, sehingga isi draf dan isi persetujuan berbeda.
+   */
   const persistPendingEdit = async () => {
+    // Tiga syarat sekaligus: ada draf, surat di layar tidak kosong, dan berbeda dari surat tersimpan.
     if (application && editedCoverLetter && editedCoverLetter !== application.cover_letter) {
       await aiApplicationService.updateCoverLetter(application.id, editedCoverLetter);
       await syncPendingApprovalCoverLetter(approvalId, editedCoverLetter);
@@ -385,17 +836,42 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   };
 
+  /**
+   * Gerbang human-in-the-loop: draf yang sudah ditinjau diajukan ke antrean persetujuan. Ini BUKAN pengiriman lamaran.
+   * Hanya persetujuan pengguna di halaman /approvals (POST /api/approvals/:id/approve) yang membuat agen boleh mengirim.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>.
+   *
+   * Langkah kerja:
+   *   1. Perlu draf; tolak klik ganda lewat inFlight.request.
+   *   2. persistPendingEdit(): simpan editan surat yang tertinggal.
+   *   3. requestApprovalForDraft(...): cek dulu apakah sudah ada persetujuan pending untuk draf ini. Ada -> kembalikan
+   *      itu (created = false). Tidak ada -> POST /api/approvals (created = true).
+   *   4. Simpan id persetujuan dan jawaban formulir yang disiapkan backend; hitung berapa yang perlu dicek.
+   *   5. Toast: sudah ada di antrean / masuk antrean dengan N jawaban perlu dicek / masuk antrean biasa.
+   *   6. onSuccess() agar induk memuat ulang daftar dan kuota.
+   *
+   * Kasus tepi / galat: galat ditampilkan di footer (approvalError) dan toast, ditambah kalimat bahwa draf tetap tersimpan.
+   * Kalau diubah: menghapus pengecekan "pending" di requestApprovalForDraft berisiko membuat dua persetujuan untuk draf
+   * yang sama. Komentar di lib/draftApproval.ts menyebut POST /api/approvals tidak menolak duplikat per draf, jadi klien
+   * memeriksa daftar pending dulu; komentar di approvalService menyebut POST-nya idempoten per (user_id, job_id).
+   * Keduanya ditangani dengan memeriksa dulu.
+   */
   // Human-in-the-loop gate: the reviewed draft goes to the approval queue. Only an approval
   // (Approvals page -> POST /api/approvals/:id/approve) lets the agent submit it.
   const handleRequestApproval = async () => {
     if (!application) return;
+    // Penjaga klik ganda untuk pengajuan.
     if (inFlight.current.request) return; // klik ganda: satu persetujuan saja
     inFlight.current.request = true;
     try {
       setRequesting(true);
       setError("");
       setApprovalError("");
+      // Surat yang diajukan = surat yang dilihat pengguna di layar.
       await persistPendingEdit();
+      // Objek argumen berisi data yang dibutuhkan backend untuk membuat baris persetujuan. `created` = apakah baris baru
+      // dibuat (false bila yang dikembalikan persetujuan lama).
       // Same call as the "Ajukan ke Persetujuan" button on Lamaran Saya. A draft that already waits for approval
       // is not queued twice: that approval comes back with created = false.
       const { approval, created } = await requestApprovalForDraft({
@@ -403,13 +879,21 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
         jobId,
         jobTitle,
         company,
+        // Sumber lowongan (mis. "dealls", "greenhouse"); null bila tidak diketahui.
         platform: jobData?.platform_source ?? null,
+        // `||` memakai surat di layar; bila kosong, jatuh ke surat tersimpan.
         coverLetter: editedCoverLetter || application.cover_letter,
       });
+      // Bila server tidak mengembalikan id, dipakai teks "pending" agar layar tetap tahu bahwa draf sudah diajukan.
+      // syncPendingApprovalCoverLetter menganggap "pending" sebagai tanpa id dan tidak mengirim sinkron.
       setApprovalId(approval?.id ?? "pending");
+      // `answers` dari backend (jsonb) bisa berupa array, string JSON, atau null; normalizeAnswers merapikannya.
       const answers = normalizeAnswers(approval?.answers);
       setPreparedAnswers(answers);
+      // Jumlah jawaban yang keyakinannya tidak tinggi atau perlu ditinjau; ditampilkan di toast.
       const check = countNeedingAttention(answers);
+      // Rantai ternary: (1) bukan baru -> "sudah ada di antrean"; (2) baru dan ada jawaban perlu dicek -> sebut jumlahnya;
+      // (3) selain itu -> kalimat biasa.
       toast.success(
         !created
           ? "Draf ini sudah ada di antrean persetujuan. Setujui di halaman Persetujuan."
@@ -419,22 +903,37 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       );
       onSuccess();
     } catch (err: any) {
+      // Pesan galat ditulis sekali lalu dipakai dua tempat (footer dan toast), supaya tidak hilang bila pengguna menggulir.
       const message = `${describeApprovalError(err, "Draf belum bisa diajukan.")} Draf tetap tersimpan di menu Lamaran.`;
       setApprovalError(message);
       toast.error(message);
     } finally {
+      // Buka kembali penjaga pengajuan.
       inFlight.current.request = false;
       setRequesting(false);
     }
   };
 
+  /**
+   * Tombol kecil "Isi Formulir Saja". Mengantre tugas agar worker membuka formulir lowongan di server dan mengisinya,
+   * lalu BERHENTI sebelum tombol kirim (tanpa persetujuan, hanya untuk melihat hasil isian). Modal ditutup sesudahnya;
+   * statusnya dipantau di menu Lamaran, bagian Antrean Agen.
+   *
+   * Langkah kerja: tolak klik ganda; automationQueue.enqueueAutoApply(jobId) -> POST /api/queue/apply di backend; toast
+   * sukses; onSuccess() dan onClose(). Galat masuk ke state `error`.
+   * Kalau diubah: tombol ini hanya ditampilkan bila lowongan punya external_url, bukan manualOnly, dan bukan kasus
+   * ekstensi (lihat footer); mengubah syarat itu bisa menawarkan fitur yang tidak jalan untuk portal berlogin.
+   */
   // Fill-only run: the worker fills the external form and stops before Submit (no approval yet).
   const handleAutoApply = async () => {
+    // Penjaga klik ganda untuk antrean formulir.
     if (inFlight.current.enqueue) return; // klik ganda: satu tugas antrean saja
     inFlight.current.enqueue = true;
     try {
       setEnqueuing(true);
       setError("");
+      // Backend memasukkan satu baris ke tabel antrean agen (automation_queue) berstatus pending; worker mengambilnya
+      // (polling) dan mengerjakannya.
       await automationQueue.enqueueAutoApply(jobId);
       toast.success("Tugas masuk antrean. Agen akan mengisi formulir tanpa menekan kirim. Pantau di menu Lamaran, bagian Antrean Agen.");
       onSuccess();
@@ -447,12 +946,76 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     }
   };
 
+  // Definisi tab. `as const` membuat array menjadi tuple baca-saja dengan nilai literal: `key` bertipe tepat "cover" |
+  // "cv" | "strategy", cocok dengan tipe state activeTab. `icon` menyimpan KOMPONEN ikon (bukan elemen); di JSX dirender
+  // sebagai `<tab.icon />`. Tabnya sendiri digambar dengan tabs.map(...) di tampilan, mirip @foreach di Blade.
   const tabs = [
     { key: "cover", label: "Surat Lamaran", icon: FileText },
     { key: "cv", label: "Saran Skill CV", icon: Eye },
     { key: "strategy", label: "Strategi AI", icon: Zap },
   ] as const;
 
+  // ATURAN TAMPIL YANG SERING DITANYA (kondisi di JSX di bawah)
+  // - Tombol "Buat draf dengan AI": aktif hanya bila `canApply`. Labelnya berganti menurut prioritas: sudah dilamar
+  //   (appliedInfo.applyLabel), lalu kuota habis, lalu profil belum lengkap, lalu teks normal "(pakai 1 kuota)".
+  // - Banner "Kamu sudah punya draf": tampil bila existing.state === "found". Tombol "Buat draf baru" hanya muncul bila
+  //   canApply dan canStartNewDraft(status) (status lamaran lama "closed"). Klik pertama membuka konfirmasi
+  //   (confirmNewDraft); klik "Ya, buat draf baru" memanggil generate. Bila lamaran lama masih aktif, yang tampil hanya
+  //   teks ACTIVE_APPLICATION_HINT.
+  // - HitlTrack (garis lintasan) selalu menunjuk tahap "gate" (Persetujuanmu); yang berubah hanya teks caption: draf tidak
+  //   bisa diajukan lagi (status sudah terkirim dan seterusnya), draf menunggu persetujuan (berlaku APPROVAL_VALID_TEXT),
+  //   atau draf siap diajukan.
+  // - Kotak "Jalur lamaran": kuning bila channelInfo.manualOnly, biru selain itu. Bila needsExtension, tampil tombol
+  //   "Sambungkan ekstensi" (tautan ke /settings dengan hash "ekstensi"). Untuk ATS rawan CAPTCHA (bukan portal login) dan
+  //   external_url yang aman (safeExternalHref), ada juga tautan "Buka lowongan di situsnya" sebagai jalan tanpa ekstensi.
+  // - Jawaban formulir siapan agen: hanya bila approvalId ada DAN preparedAnswers tidak kosong. Baris yang needsAttention
+  //   berwarna oranye; keyakinannya ditulis persen dan tingkat (Tinggi / Sedang / Rendah).
+  // - Empat kartu skor: "Skill disorot AI" = shownSkills.length; "Skor Kecocokan" = matchScore (tanda "—" bila null) plus
+  //   matchCaption; kartu paket = modelName dan tier; kartu "Siap" hanya teks tetap.
+  // - Tab dirender dengan `activeTab === "..." && ...`: hanya isi tab aktif yang ada di DOM. role dan aria-* mengikuti pola
+  //   WAI-ARIA tabs (aksesibilitas pembaca layar).
+  //     * Surat: tombol Sunting / Batal (membalik isEditing), "Tulis ulang (gratis)" (regenerate), kotak konfirmasi
+  //       confirmRewrite, lalu textarea (saat isEditing) atau teks surat `editedCoverLetter || application.cover_letter`.
+  //     * Saran Skill CV: hanya daftar shownSkills. Ini saran kata kunci untuk CV, bukan berkas PDF baru.
+  //     * Strategi AI: nama model, catatan aiNotes (teks apa adanya di <pre>), dan kotak "skill kurang" bila
+  //       shownSkillGaps tidak null.
+  // - Footer: bila approvalId ada -> tautan "Periksa sekarang" ke /approvals dengan parameter periksa=<id>. Bila belum dan
+  //   `editable` -> tombol ajukan. Labelnya: "Mengajukan..." (requesting), "Coba ajukan lagi" (ada approvalError),
+  //   "Ajukan lagi ke Persetujuan" (status "ready"), atau "Ajukan ke Persetujuan". Tombol kecil "Isi Formulir Saja" hanya bila
+  //   jobData.external_url ada, bukan manualOnly, dan bukan needsExtension.
+  //
+  // CONTOH PERUBAHAN CEPAT (untuk live coding)
+  // - Ganti nada surat: ubah "professional" di generate().
+  // - Ganti jumlah skill yang disorot: argumen `max` (bawaan 8) pada highlightedSkills di src/lib/matchScore.ts.
+  // - Ganti teks tombol utama: cari "Buat draf dengan AI (pakai 1 kuota)" di cabang layar awal.
+  // - Sembunyikan "Isi Formulir Saja": ubah syarat `jobData?.external_url && ...` di footer.
+  // - Bila `canApply` dipaksa true saat profil kosong: tombol aktif, tetapi generate() tetap berhenti di penjaga
+  //   `if (!profileOk) return`. Bila kuota sebenarnya habis, yang menolak adalah Edge Function di server.
+  // PETA TAMPILAN (JSX di bawah). JSX = tulisan mirip HTML di dalam JavaScript. Penanda yang dipakai:
+  // - `{ ... }` menyisipkan ekspresi JavaScript (~ {{ }} di Blade). `className` = atribut class HTML. `htmlFor` = for.
+  // - `kondisi && <X />` = tampilkan X hanya bila kondisi benar (~ @if). `a ? <A /> : <B />` = pilih salah satu.
+  // - `daftar.map((item) => <li key={...}>...</li>)` = ulang per elemen (~ @foreach). `key` wajib unik: React memakainya
+  //   untuk mencocokkan elemen antar render.
+  // - `<>...</>` = Fragment, pembungkus tanpa elemen HTML. `onClick={fn}` memasang pengendali klik.
+  // - Kelas seperti `min-h-11`, `rounded-xl`, `text-sm` adalah utilitas Tailwind CSS (gaya). `aria-*` dan `role` = aksesibilitas
+  //   untuk pembaca layar; `data-testid` = penanda untuk tes otomatis.
+  //
+  // Struktur:
+  //   Dialog (open selalu true selama komponen ada; onOpenChange(false) dari Esc / klik di luar / tombol X memanggil onClose)
+  //    +- DialogHeader: ikon bot, judul "Lamar dengan AI", "{company} · {jobTitle}", lencana nama model
+  //    +- Banner kuota habis (hanya bila `quota` diketahui dan `quotaExhausted`)
+  //    +- Area isi yang bisa digulir. Hanya SATU dari enam cabang tampil, dicek berurutan:
+  //    |     1. generating                -> spinner, "{planLabel} sedang menulis lamaranmu...", hitung detik
+  //    |     2. error && !application     -> kotak galat + tombol "Coba lagi" (generate)
+  //    |     3. existing "checking"       -> "Memeriksa draf yang sudah ada..."
+  //    |     4. existing "error"          -> galat + "Coba lagi" (loadExistingDraft); draf baru diblokir
+  //    |     5. !application || !aiGenerated -> layar awal: penanda sudah dilamar, status profil, sisa kuota, tombol "Buat draf"
+  //    |     6. selain itu (draf ada)     -> banner "sudah punya draf", HitlTrack, kotak jalur lamaran, galat, jawaban formulir
+  //    |                                     siapan agen, info model dan kuota, empat kartu skor, tab Surat / Saran Skill CV /
+  //    |                                     Strategi AI
+  //    +- Footer: galat, galat pengajuan, tombol Tutup, tombol Ajukan ke Persetujuan (atau tautan "Periksa sekarang" bila
+  //       sudah diajukan), teks bantu dan tombol kecil "Isi Formulir Saja"
+  // Kalau diubah: urutan cabang menentukan prioritas, mis. `generating` harus di atas supaya spinner menang saat membuat draf.
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="flex w-full max-w-3xl max-h-[90vh] flex-col gap-0 overflow-hidden p-0">

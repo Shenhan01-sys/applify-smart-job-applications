@@ -1,40 +1,160 @@
+/**
+ * src/routes/linkedin-session.tsx : halaman "Sesi LinkedIn (Lanjutan)" (URL /linkedin-session).
+ *
+ * PERAN FILE
+ * Halaman untuk menempelkan cookie LinkedIn milik pengguna (terutama cookie `li_at`) supaya agen dapat membuka
+ * LinkedIn atas nama pengguna, lalu melihat status sesi dan memeriksa apakah sesi masih berlaku. Komponen ini
+ * lengkap (formulir tempel, status sesi, panduan, kartu keamanan), TETAPI PADA KODE SAAT INI HALAMAN INI
+ * TIDAK PERNAH TAMPIL: `beforeLoad` pada rute selalu melempar pengalihan ke /settings. Menurut komentar lama di
+ * dalam file, rute disembunyikan sejak 23 November 2026 dan kodenya sengaja dibiarkan supaya mudah dihidupkan
+ * lagi bila kebijakan berubah.
+ *
+ * ROUTING BERBASIS FILE (TanStack Router)
+ * Nama file linkedin-session.tsx otomatis menjadi URL /linkedin-session (plugin TanStackRouterVite menulis daftar
+ * rutenya ke src/routeTree.gen.ts). Di Laravel padanannya satu Route::get('/linkedin-session', ...) yang
+ * langsung di-redirect oleh middleware sebelum controller sempat berjalan.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari: tidak ada tautan menu yang mengarah ke sini lagi (komentar lama: tautan dari Pengaturan sudah
+ * dihapus); satu-satunya jalan ke sini adalah mengetik alamatnya, dan hasilnya langsung dialihkan ke /settings
+ * (src/routes/settings.tsx).
+ * Bila rute dihidupkan lagi, halaman ini memanggil:
+ *   - src/hooks/useAutomation.ts `useLinkedInSession()` (status, impor, verifikasi, galat),
+ *   - src/lib/linkedinCookies.ts `parseCookieInput` (menyeragamkan teks cookie yang ditempel),
+ *   - src/services/automationApi.ts, yang memanggil backend Fastify: GET /api/linkedin/status,
+ *     POST /api/linkedin/import, POST /api/linkedin/verify (backend/api/routes/linkedin-session.ts). Backend
+ *     menyimpan cookie terenkripsi (AES-256-GCM, lihat backend/services/session-crypto.ts) ke tabel
+ *     platform_sessions lewat rute /api/sessions/linkedin.
+ *   - src/mocks/mockData.ts `mockLinkedInStatus` (data palsu untuk mode demo).
+ * Tes terkait: tests/linkedinSession.test.ts (pengurai cookie dan wiring).
+ *
+ * DAFTAR ISI
+ *   - Route                  : rute /linkedin-session dengan beforeLoad yang selalu mengalihkan ke /settings.
+ *   - Tab                    : tipe gabungan nama tab ("manual" atau "guide").
+ *   - LinkedInSessionPage    : komponen halaman (state, efek, handler, JSX).
+ *       handleImport / handleVerify / getSessionConfig : tiga fungsi pembantu di dalam komponen.
+ *       infoCards / tabs     : data statis untuk kartu keamanan dan tombol tab.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Kenapa halaman selengkap ini tidak bisa dibuka?
+ *   J: Karena `beforeLoad` melempar `redirect({ to: "/settings" })` tanpa syarat. Komentar lama menyebut alasannya:
+ *      cookie li_at tidak dipakai pencarian maupun pengisian formulir, dan memakainya dari server berisiko akun
+ *      LinkedIn pengguna dibatasi. Kode dibiarkan supaya mudah diaktifkan lagi.
+ *   T: Bagaimana cookie diamankan?
+ *   J: Browser mengirim cookie ke backend lewat permintaan HTTP yang membawa token login; backend mengenkripsinya
+ *      (AES-256-GCM) sebelum disimpan di Postgres. Teks isian dikosongkan sesudah impor berhasil, dan nilai cookie
+ *      tidak pernah dimasukkan ke pesan galat (dijaga linkedinCookies.ts).
+ *   T: Apa yang terjadi bila beforeLoad dihapus?
+ *   J: Halaman ini langsung tampil untuk siapa pun yang membuka alamatnya (tanpa pemeriksaan login di sisi
+ *      tampilan; data tetap dijaga token di backend karena semua panggilan memakai header Authorization).
+ */
+
+// createFileRoute = pembuat definisi rute untuk file ini; redirect = pembuat objek pengalihan yang dilempar
+// (throw) dari beforeLoad; Link = tautan internal SPA tanpa muat ulang halaman penuh.
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+// useState = "variabel" komponen yang kalau diganti lewat setter membuat layar digambar ulang.
+// useEffect = kode yang jalan SESUDAH layar digambar dan dijalankan ulang bila dependensinya berubah.
 import { useState, useEffect } from "react";
+// Klien Supabase. CATATAN: diimpor tetapi tidak dipakai di file ini (tidak ada pemanggilan `supabase.` di
+// bawah). Tidak berbahaya; hanya sisa kode lama.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman aplikasi (menu navigasi + area isi). Mirip layout Blade yang di-@extends.
 import AppShell from "@/components/app/AppShell";
+// Hook data sesi LinkedIn: sessionStatus, sessionError, dan fungsi checkSession / importSession / verifySession
+// yang memanggil backend Fastify lewat src/services/automationApi.ts.
 import { useLinkedInSession } from "@/hooks/useAutomation";
+// Data status palsu untuk mode demo: sesi ada, valid, terakhir dipakai hari ini, berlaku 30 hari lagi.
 import { mockLinkedInStatus } from "@/mocks/mockData";
+// Pengurai teks cookie yang ditempel pengguna (JSON ekstensi cookie, peta JSON, atau teks header Cookie).
 import { parseCookieInput } from "@/lib/linkedinCookies";
+// Pembaca flag VITE_MOCK_MODE dari src/lib/appConfig.ts (mode demo tanpa backend).
 import { isMockMode } from "@/lib/appConfig";
+// lucide-react = pustaka ikon SVG berupa komponen React. Ikon dipakai pada status sesi (Shield*), tombol
+// periksa (RefreshCw), kartu keamanan, tab, dan peringatan.
 import {
   Shield, ShieldCheck, ShieldAlert, RefreshCw, Clock,
   CheckCircle2, AlertCircle, AlertTriangle, Loader2, Linkedin, BookOpen,
   Lock, KeyRound, LogOut, ArrowLeft,
 } from "lucide-react";
+// toast dari pustaka sonner: notifikasi kecil di pojok layar (komponen <Toaster /> dipasang di src/routes/__root.tsx).
 import { toast } from "sonner";
 
+/**
+ * Route : definisi rute /linkedin-session.
+ *
+ * `createFileRoute("/linkedin-session")` : string path harus sama dengan nama file. Opsi yang dipakai:
+ *   - beforeLoad : selalu melempar pengalihan ke /settings (halaman disembunyikan; lihat komentar lama di bawah).
+ *   - head       : judul tab browser. (Tidak pernah terlihat selama beforeLoad mengalihkan.)
+ *   - component  : LinkedInSessionPage (tidak pernah dirender selama pengalihan aktif).
+ * Efek samping: tidak ada saat modul dimuat.
+ * Kalau diubah: menghapus beforeLoad (atau menggantinya dengan pemeriksaan yang tidak melempar) menghidupkan
+ * kembali seluruh halaman; kebijakan yang menyebabkan penyembunyian harus ditinjau dulu karena risiko pembatasan
+ * akun LinkedIn pengguna.
+ */
 export const Route = createFileRoute("/linkedin-session")({
+  // beforeLoad (versi sekarang): fungsi async tanpa argumen. `throw redirect({ to: "/settings" })` membatalkan
+  // pemuatan halaman dan memindahkan browser ke /settings sebelum komponen digambar. Tidak ada percabangan,
+  // jadi pengalihan terjadi untuk semua pengguna (login atau tidak) dan semua mode (termasuk mode demo).
   // Disembunyikan sejak 23 November 2026: cookie li_at tidak dipakai pencarian maupun pengisian formulir, dan
   // memakainya dari server berisiko akun LinkedIn pengguna dibatasi. Tautan dari Pengaturan sudah dihapus; alamat
   // langsung dialihkan ke Pengaturan. Kodenya dibiarkan agar mudah diaktifkan lagi bila kebijakan berubah.
   beforeLoad: async () => {
     throw redirect({ to: "/settings" });
   },
+  // head: judul tab; kembalian berupa objek yang dibaca TanStack Router.
   head: () => ({ meta: [{ title: "Sesi LinkedIn (Lanjutan) — Applify" }] }),
+  // component: fungsi yang menggambar halaman (tidak pernah tercapai selama beforeLoad mengalihkan).
   component: LinkedInSessionPage,
 });
 
+/**
+ * Tab : tipe gabungan literal (union): nilainya HANYA boleh teks "manual" atau "guide". Dipakai sebagai kunci
+ * tab yang aktif. TypeScript menolak nilai lain saat kompilasi (mirip enum kecil).
+ */
 type Tab = "manual" | "guide";
 
+/**
+ * LinkedInSessionPage : komponen halaman Sesi LinkedIn.
+ *
+ * Tidak menerima props. Mengembalikan JSX: AppShell berisi judul, kotak peringatan risiko, kolom kiri
+ * (status sesi, tab Tempel cookie / Panduan) dan kolom kanan (informasi keamanan, tips).
+ *
+ * Langkah kerja:
+ *   1. Ambil data dan aksi dari hook useLinkedInSession.
+ *   2. Siapkan state lokal (isi kotak cookie, penanda sedang mengimpor/memeriksa, tab aktif, salinan status,
+ *      galat formulir).
+ *   3. Dua useEffect: menyalin status dari hook ke state lokal, dan membaca status sesi sekali saat halaman dibuka.
+ *   4. Handler tombol: handleImport (simpan cookie) dan handleVerify (periksa sesi).
+ *   5. Hitung tampilan status (getSessionConfig) lalu gambar JSX.
+ *
+ * Efek samping: memanggil backend (status, impor, verifikasi), menampilkan toast. Tidak menyentuh Supabase
+ * langsung dari file ini.
+ * Kalau diubah: menghapus useEffect pertama membuat status di layar tidak mengikuti hasil dari hook.
+ */
 function LinkedInSessionPage() {
+  // Menarik nilai dari hook. Sintaks `{ a, b }` = destructuring: ambil properti bernama sama dari objek yang
+  // dikembalikan hook.
   const { sessionStatus, sessionError, checkSession, importSession, verifySession } = useLinkedInSession();
+  // Isi kotak teks cookie. Dikosongkan sesudah impor berhasil.
   const [cookiesText, setCookiesText] = useState("");
+  // Penanda "sedang mengimpor" untuk mematikan tombol Simpan dan mengganti ikonnya dengan spinner.
   const [importing, setImporting] = useState(false);
+  // Penanda "sedang memeriksa sesi" untuk tombol "Periksa sesi".
   const [verifying, setVerifying] = useState(false);
+  // Tab aktif. Tipe generik `useState<Tab>` memastikan nilainya hanya "manual" atau "guide"; awalnya "manual".
   const [activeTab, setActiveTab] = useState<Tab>("manual");
+  // Salinan lokal status sesi. Sengaja disalin dari hook karena mode demo perlu menimpanya dengan data palsu dan
+  // handleImport mode demo mengisinya sendiri. Nilai awalnya `sessionStatus` (null sampai backend menjawab).
   const [status, setStatus] = useState(sessionStatus);
+  // Pesan galat validasi cookie (dari parseCookieInput), kosong bila tidak ada galat.
   const [formError, setFormError] = useState("");
 
+  /*
+   * Efek sinkronisasi status. Dependensi `[sessionStatus]`: jalan sesudah render pertama dan setiap kali
+   * `sessionStatus` dari hook berubah (misalnya sesudah checkSession atau sesudah impor berhasil).
+   * Langkah: 1. mode demo -> pakai mockLinkedInStatus lalu berhenti; 2. selain itu salin sessionStatus ke state lokal.
+   * Kalau diubah: bila `[sessionStatus]` dikosongkan, status di layar tidak ikut diperbarui sesudah impor.
+   */
   useEffect(() => {
     if (isMockMode()) {
       setStatus(mockLinkedInStatus);
@@ -43,12 +163,39 @@ function LinkedInSessionPage() {
     setStatus(sessionStatus);
   }, [sessionStatus]);
 
+  /*
+   * Efek pemuatan awal. Dependensi `[]` (array kosong) = jalan SEKALI saja saat halaman muncul. Di luar mode
+   * demo memanggil checkSession() untuk membaca status sesi dari backend (GET /api/linkedin/status).
+   * `void checkSession()` berarti "jalankan Promise-nya tetapi abaikan hasilnya" (tidak ditunggu).
+   * Catatan: komentar pematikan aturan lint di bawah adalah komentar lama; ia ada karena `checkSession` tidak
+   * dimasukkan ke dependensi dengan sengaja, supaya efek tidak berulang tiap fungsi dibuat ulang saat render.
+   * Kalau diubah: memasukkan checkSession ke dependensi membuat efek berulang terus (fungsinya dibuat ulang tiap
+   * render) dan backend dipanggil berulang.
+   */
   // Status sesi hanya dibaca sekali saat halaman dibuka.
   useEffect(() => {
     if (!isMockMode()) void checkSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * handleImport : dipanggil tombol "Simpan sesi". Mengimpor cookie yang ditempel pengguna.
+   *
+   * Tidak menerima parameter (membaca state `cookiesText`). Tidak mengembalikan nilai (Promise<void>).
+   * Langkah:
+   *   1. Kosongkan galat formulir lama.
+   *   2. parseCookieInput(cookiesText): bila gagal (`ok` false), tampilkan pesan dan berhenti, tanpa panggilan
+   *      jaringan. Bila sukses, `parsed.cookies` berisi peta { nama: nilai } dan li_at dipastikan ada.
+   *   3. Tandai sedang mengimpor.
+   *   4. Mode demo: set status palsu "ada sesi, valid" (berlaku 30 hari ke depan), tampilkan toast, kosongkan kotak.
+   *      Mode nyata: `await importSession(parsed.cookies)` (POST /api/linkedin/import). Bila berhasil (hasil
+   *      tidak null), kosongkan kotak; bila gagal kotak dibiarkan supaya tidak perlu menempel ulang.
+   *   5. `finally` selalu mematikan penanda mengimpor, berhasil atau gagal.
+   * Catatan: importSession menangkap galatnya sendiri (toast + sessionError) dan mengembalikan null, jadi blok
+   * try di sini tidak punya `catch`; hanya `finally` untuk membersihkan penanda.
+   * 30 * 24 * 60 * 60 * 1000 = 30 hari dalam milidetik (hari * jam * menit * detik * 1000).
+   * Kalau diubah: mengosongkan kotak cookie sebelum impor selesai membuat pengguna harus menempel ulang saat gagal.
+   */
   const handleImport = async () => {
     setFormError("");
     const parsed = parseCookieInput(cookiesText);
@@ -72,6 +219,18 @@ function LinkedInSessionPage() {
     }
   };
 
+  /**
+   * handleVerify : dipanggil tombol "Periksa sesi". Meminta backend memeriksa apakah sesi masih berlaku.
+   *
+   * Tidak menerima parameter dan tidak mengembalikan nilai.
+   * Langkah: 1. tandai sedang memeriksa; 2. mode demo menunggu 1,5 detik palsu (`new Promise` + setTimeout) lalu
+   * toast "Sesi valid"; mode nyata `await verifySession()` (POST /api/linkedin/verify, toast ditampilkan oleh hook);
+   * 3. `catch` menampilkan toast galat umum; 4. `finally` mematikan penanda.
+   * Catatan jujur: handleVerify tidak memanggil checkSession sesudahnya, jadi badge status di layar TIDAK
+   * berubah oleh pemeriksaan ini; hasilnya hanya lewat toast. Selain itu verifySession di hook menangkap
+   * galatnya sendiri, sehingga `catch` di sini jarang tercapai.
+   * Kalau diubah: menambah `await checkSession()` sesudah verifySession akan memperbarui badge status.
+   */
   const handleVerify = async () => {
     setVerifying(true);
     try {
@@ -88,6 +247,16 @@ function LinkedInSessionPage() {
     }
   };
 
+  /**
+   * getSessionConfig : memilih tampilan (ikon, warna, label) menurut status sesi.
+   *
+   * Tidak menerima parameter (membaca state `status`). Mengembalikan objek { icon, color, bg, border, badge, text }
+   * berisi kelas Tailwind dan komponen ikon. `?.` (optional chaining) mencegah galat saat `status` masih null.
+   * Tiga cabang: tidak ada sesi (merah, "Belum ada sesi"), ada dan valid (hijau, "Aktif"), ada tetapi tidak valid
+   * (kuning, "Kedaluwarsa").
+   * Kalau diubah: urutan cabang penting; memindah cabang `isValid` ke atas membuat status tanpa sesi salah
+   * tampil sebagai kedaluwarsa.
+   */
   const getSessionConfig = () => {
     if (!status?.hasSession) {
       return { icon: ShieldAlert, color: "text-red-600", bg: "bg-red-50", border: "border-red-200", badge: "bg-red-100 text-red-800 border-red-200", text: "Belum ada sesi" };
@@ -98,20 +267,45 @@ function LinkedInSessionPage() {
     return { icon: Shield, color: "text-amber-700", bg: "bg-amber-50", border: "border-amber-200", badge: "bg-amber-100 text-amber-800 border-amber-200", text: "Kedaluwarsa" };
   };
 
+  // Hitung tampilan sekali per render. `StatusIcon` memakai huruf besar karena komponen React harus berawalan
+  // huruf besar agar bisa dipakai sebagai tag <StatusIcon />.
   const config = getSessionConfig();
   const StatusIcon = config.icon;
 
+  /**
+   * infoCards : data statis tiga kartu "Informasi keamanan" (ikon, warna, judul, deskripsi). Digambar dengan
+   * `.map()` di kolom kanan. Isinya klaim yang harus cocok dengan kode: enkripsi AES-256-GCM (benar, lihat
+   * backend/services/session-crypto.ts), masa berlaku 30 hari (bawaan `expiresDays = 30` di backend), dan
+   * pernyataan bahwa halaman belum punya tombol hapus sesi (benar: tidak ada handler hapus di file ini).
+   */
   const infoCards = [
     { icon: CheckCircle2, color: "text-green-700", title: "Disimpan terenkripsi", desc: "Cookie dienkripsi dengan AES-256-GCM sebelum disimpan di server Applify." },
     { icon: Clock, color: "text-amber-700", title: "Masa berlaku", desc: "Sesi berlaku 30 hari sejak diimpor, lalu harus diimpor ulang." },
     { icon: LogOut, color: "text-red-700", title: "Mengakhiri akses", desc: "Keluar (logout) dari LinkedIn di browsermu. Halaman ini belum punya tombol hapus sesi." },
   ];
 
+  // Daftar tab. Anotasi tipe `{ key: Tab; label: string; icon: typeof KeyRound }[]` = array objek dengan kunci
+  // bertipe Tab, label teks, dan ikon (`typeof KeyRound` = tipe komponen ikon lucide mana pun).
   const tabs: { key: Tab; label: string; icon: typeof KeyRound }[] = [
     { key: "manual", label: "Tempel cookie", icon: KeyRound },
     { key: "guide", label: "Panduan", icon: BookOpen },
   ];
 
+  // Susunan tampilan (JSX) di bawah. Komentar tidak boleh ditaruh di dalam JSX, jadi strukturnya dijelaskan di sini:
+  //   1. <AppShell>            : kerangka navigasi aplikasi.
+  //   2. <header>              : tautan "Kembali ke Pengaturan", judul "Sesi LinkedIn" dengan lencana "Lanjutan,
+  //                              opsional", dan penjelasan singkat.
+  //   3. Kotak role="note"     : peringatan risiko (cookie = kunci masuk akun; otomasi bisa melanggar ketentuan LinkedIn).
+  //   4. Grid dua kolom (lg:grid-cols-[1fr_1fr]):
+  //        KIRI  : kartu status sesi (ikon, badge, tombol "Periksa sesi" bila ada sesi, rincian "Terakhir dipakai" dan
+  //                "Berlaku sampai" memakai toLocaleDateString("id-ID") atau pesan "belum ada sesi"), lalu panel
+  //                berisi tab (role="tablist"), kotak galat dari backend (`sessionError`), panel "Tempel cookie"
+  //                (textarea + tombol "Simpan sesi", tombol mati bila sedang mengimpor atau kotak kosong), dan panel
+  //                "Panduan" (langkah mengambil cookie).
+  //        KANAN : kartu "Informasi keamanan" (hasil infoCards.map) dan kartu "Tips".
+  // Pola `{kondisi && <elemen />}` = gambar elemen hanya bila kondisi benar. `tabs.map(...)` dan `infoCards.map(...)`
+  // membuat satu elemen per item (setiap elemen butuh prop `key` unik agar React bisa melacaknya). Atribut
+  // aria-* dan role dipakai agar pembaca layar memahami tab dan pesan galat.
   return (
     <AppShell>
       <header className="mb-6">

@@ -1,11 +1,76 @@
+/*
+ * helpContent.ts - semua teks halaman Bantuan (/bantuan) disimpan di sini sebagai data, bukan ditulis di JSX.
+ *
+ * PERAN
+ * Berkas ini hanya berisi konstanta: daftar langkah cara kerja, teks bagian Ekstensi Browser, langkah pasang
+ * ekstensi uji, glosarium, dan tanya jawab (FAQ). Tidak ada logika tampilan. Komponen lain membacanya lalu
+ * menggambar teks itu. Satu-satunya logika adalah satu cabang kecil pada FAQ kuota draf (lihat HELP_EXTRA_FAQ).
+ *
+ * ANALOGI LARAVEL
+ * Mirip berkas bahasa `lang/id/bantuan.php` atau seeder berisi array konten: teks dipisahkan dari tampilan, jadi
+ * mengubah kalimat cukup di sini tanpa menyentuh file Blade/komponen.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Dibaca oleh: src/routes/bantuan.tsx (HELP_EXTENSION, HELP_EXTENSION_STEPS, HELP_EXTENSION_NOTES),
+ *   src/components/help/HelpSteps.tsx (HELP_STEPS), src/components/help/HelpGlossary.tsx (HELP_GLOSSARY dan
+ *   HELP_EXTRA_GLOSSARY), src/components/help/HelpFaq.tsx (HELP_FAQ dan HELP_EXTRA_FAQ).
+ * - Memanggil: hanya isByokUiEnabled dari src/lib/appConfig.ts.
+ * - Tidak ada panggilan jaringan dan tidak ada akses database.
+ *
+ * DAFTAR ISI FILE
+ * - HelpStep, HelpExtensionStep, HelpTerm : bentuk (interface) data.
+ * - HELP_STEPS            : lima langkah dari profil sampai menekan Setujui.
+ * - HELP_EXTENSION        : judul dan paragraf bagian Ekstensi Browser.
+ * - HELP_EXTENSION_STEPS  : enam langkah memasang ekstensi uji dari berkas zip.
+ * - HELP_EXTENSION_NOTES  : catatan penting pemasangan.
+ * - HELP_GLOSSARY / HELP_EXTRA_GLOSSARY : istilah dan artinya.
+ * - HELP_FAQ / HELP_EXTRA_FAQ           : pertanyaan dan jawaban.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa teks tidak ditulis langsung di komponen?"
+ *    Jawab: supaya kalimat bisa diubah tanpa menyentuh tampilan, dan supaya tes bisa membaca array ini langsung
+ *    (tests/bantuan.test.ts memeriksa jumlah langkah, jumlah istilah, dan janji bahwa tidak ada lamaran dikirim
+ *    sebelum Setujui).
+ * 2. "Kenapa ada HELP_FAQ dan HELP_EXTRA_FAQ, glosarium juga dobel?"
+ *    Jawab: alasan pastinya tidak tercatat di kode; kemungkinan daftar awal dijaga tes jumlah butirnya sehingga
+ *    butir baru ditaruh di daftar tambahan. Di layar keduanya digabung (HelpFaq dan HelpGlossary memakai spread
+ *    array) jadi pengguna melihat satu daftar.
+ * 3. "Apa yang terjadi bila VITE_ENABLE_BYOK_UI diubah?"
+ *    Jawab: jawaban FAQ kuota draf berganti antara versi dengan dan tanpa kalimat soal API key sendiri. Nilainya
+ *    dihitung sekali saat modul ini pertama dimuat, bukan tiap render.
+ * 4. "Kenapa teks token ekstensi menulis 8 jam?"
+ *    Jawab: angka itu diketik manual di teks; nilai sebenarnya ada di EXTENSION_TOKEN_TTL_SECONDS (8 * 60 * 60)
+ *    di src/lib/extensionConnect.ts. Bila TTL diubah, teks di sini harus diubah juga secara manual.
+ *
+ * CATATAN GAYA: tes menolak em dash dan tanda seru di berkas teks Bantuan, jadi kalimat ditulis tanpa keduanya.
+ */
+
+// isByokUiEnabled() = membaca flag build VITE_ENABLE_BYOK_UI (true/false) lewat import.meta.env Vite. Dipakai satu kali, di HELP_EXTRA_FAQ,
+// untuk memutuskan apakah FAQ boleh menyebut fitur memakai API key sendiri (BYOK = bring your own key). `.ts` ditulis eksplisit di path impor
+// karena berkas ini juga dibaca langsung oleh tes Node (node --test), yang mewajibkan ekstensi.
 import { isByokUiEnabled } from "../../lib/appConfig.ts";
 /** Teks halaman Bantuan. Tanpa em dash dan tanpa tanda seru, supaya nada tetap tenang. */
 
+/**
+ * Bentuk satu langkah cara kerja.
+ * `interface` = deskripsi bentuk objek di TypeScript (hanya ada saat kompilasi; mirip anotasi tipe/DTO di PHP).
+ * - title  : judul pendek langkah.
+ * - detail : penjelasan satu atau dua kalimat.
+ */
 export interface HelpStep {
   title: string;
   detail: string;
 }
 
+/**
+ * Lima langkah cara kerja Applify, ditampilkan sebagai daftar bernomor di bagian "Cara kerja" halaman Bantuan.
+ *
+ * Tipe `readonly HelpStep[]` = array yang tidak boleh dimodifikasi (push/sort ditolak saat kompilasi).
+ * Dipakai oleh HelpSteps.tsx (`HELP_STEPS.map(...)`) dengan `title` sebagai key React, jadi judul antar langkah harus unik.
+ * Jumlahnya dijaga tes (tests/bantuan.test.ts: tepat 5 langkah), dan langkah terakhir wajib menyatakan bahwa tidak ada lamaran
+ * terkirim sebelum pengguna menekan Setujui di halaman Persetujuan (janji human-in-the-loop).
+ * Kalau diubah: menambah atau mengurangi langkah membuat tes jumlah gagal; menukar urutan mengubah nomor yang dilihat pengguna.
+ */
 export const HELP_STEPS: readonly HelpStep[] = [
   {
     title: "Lengkapi profil",
@@ -29,6 +94,16 @@ export const HELP_STEPS: readonly HelpStep[] = [
   },
 ];
 
+/**
+ * Teks bagian "Ekstensi Browser" di halaman Bantuan: judul, tiga paragraf penjelasan (intro, use, stop), dan judul untuk sub-bagian
+ * pasang ekstensi serta catatan penting.
+ *
+ * `as const` di akhir objek = TypeScript memperlakukan setiap nilai sebagai teks literal yang tidak bisa diubah (bukan sekadar `string`),
+ * dan semua properti menjadi `readonly`. Dibaca oleh bantuan.tsx lewat `HELP_EXTENSION.title`, `.intro`, `.use`, `.stop`,
+ * `.installTitle`, `.installIntro`, dan `.notesTitle`.
+ * Penting: bagian `stop` menerangkan bahwa ekstensi berhenti bila ada CAPTCHA atau kolom wajib yang belum terjawab, lalu pengguna
+ * menekan Kirim Sekarang di panel ekstensi; ini selaras dengan perilaku ekstensi yang berhenti sebelum kirim pada kasus itu.
+ */
 export const HELP_EXTENSION = {
   title: "Ekstensi Browser",
   intro: "Ekstensi Browser hanya dipakai di Chrome atau Edge di laptop. Ekstensi tidak bisa dipasang di HP.",
@@ -40,6 +115,13 @@ export const HELP_EXTENSION = {
   notesTitle: "Catatan penting",
 } as const;
 
+/**
+ * Bentuk satu langkah pasang ekstensi.
+ * - title  : judul langkah.
+ * - detail : isi langkah.
+ * - link   : opsional (tanda `?`). Bila "download", bantuan.tsx menambah tombol unduh zip di akhir langkah; bila "settings", menambah tautan ke
+ *            bagian Ekstensi Browser di halaman Pengaturan. Tipenya union literal: hanya dua nilai itu yang diterima kompilator.
+ */
 export interface HelpExtensionStep {
   title: string;
   detail: string;
@@ -47,6 +129,14 @@ export interface HelpExtensionStep {
   link?: "download" | "settings";
 }
 
+/**
+ * Enam langkah memasang ekstensi uji dari berkas zip (mode pengembang di Chrome/Edge).
+ *
+ * Dibaca oleh bantuan.tsx (`HELP_EXTENSION_STEPS.map`). Jumlahnya dijaga tes (tepat 6) dan `HELP_EXTENSION.installIntro` menyebut "enam langkah".
+ * Nama berkas zip ada di EXTENSION_DOWNLOAD_HREF (src/lib/extensionConnect.ts). Langkah ke-3 menulis ID ekstensi tetap sebagai cara
+ * pengguna memastikan folder yang dimuat benar; bila ID paket berubah, teks ini harus diperbarui manual.
+ * Kalau diubah: menambah/mengurangi langkah tanpa mengubah kata "enam langkah" di installIntro membuat teks tidak cocok dengan daftar.
+ */
 /** Langkah pasang paket UAT dari zip. Berkasnya: `EXTENSION_DOWNLOAD_HREF` di `src/lib/extensionConnect.ts`. */
 export const HELP_EXTENSION_STEPS: readonly HelpExtensionStep[] = [
   {
@@ -80,6 +170,10 @@ export const HELP_EXTENSION_STEPS: readonly HelpExtensionStep[] = [
   },
 ];
 
+/**
+ * Catatan penting pemasangan ekstensi (lima butir): jangan hapus folder hasil ekstrak, peringatan mode pengembang itu wajar, arti galat manifest,
+ * ekstensi hanya untuk laptop, dan cara memperbarui versi. Ditampilkan sebagai daftar di bawah langkah pasang oleh bantuan.tsx.
+ */
 export const HELP_EXTENSION_NOTES: readonly string[] = [
   "Jangan hapus atau pindahkan folder hasil ekstrak. Chrome membaca ekstensi langsung dari folder itu, jadi ekstensi berhenti bekerja bila folder hilang.",
   "Chrome atau Edge mungkin menampilkan peringatan tentang mode pengembang. Itu wajar untuk versi uji.",
@@ -88,11 +182,18 @@ export const HELP_EXTENSION_NOTES: readonly string[] = [
   "Untuk versi baru, hapus ekstensi lama di halaman ekstensi, ekstrak zip baru ke folder baru, lalu ulangi langkah 3.",
 ];
 
+/**
+ * Bentuk satu entri glosarium: `term` = istilah, `meaning` = artinya dalam bahasa awam.
+ */
 export interface HelpTerm {
   term: string;
   meaning: string;
 }
 
+/**
+ * Enam istilah inti glosarium (ATS, Ekstensi Browser, Antrean, Kuota draf, Persetujuan, Token ekstensi). Digabung dengan HELP_EXTRA_GLOSSARY oleh HelpGlossary.tsx.
+ * Jumlahnya dijaga tes (tepat 6). Teks "berlaku 8 jam" untuk token ekstensi harus sama dengan EXTENSION_TOKEN_TTL_SECONDS di src/lib/extensionConnect.ts.
+ */
 export const HELP_GLOSSARY: readonly HelpTerm[] = [
   {
     term: "ATS atau situs karier perusahaan",
@@ -120,6 +221,14 @@ export const HELP_GLOSSARY: readonly HelpTerm[] = [
   },
 ];
 
+/**
+ * Lima butir tanya jawab dasar, berbentuk "kenapa lamaran belum terkirim": belum menekan Setujui, menunggu giliran antrean, agen sedang mengisi
+ * situs karier, menunggu Ekstensi Browser, dan jalur email belum siap.
+ *
+ * Tipe `readonly { question: string; answer: string }[]` = array objek dengan bentuk ditulis langsung (tanpa interface). Digabung dengan
+ * HELP_EXTRA_FAQ oleh HelpFaq.tsx. Jumlahnya dijaga tes (tepat 5). Daftar situs yang diisi ekstensi di jawaban ke-4 harus selaras dengan
+ * pembagian jalur kirim di src/lib/applyChannel.ts (tes extensionFirstAts memeriksa teks ini).
+ */
 export const HELP_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "Kamu belum menekan Setujui",
@@ -143,6 +252,10 @@ export const HELP_FAQ: readonly { question: string; answer: string }[] = [
   },
 ];
 
+/**
+ * Istilah tambahan (Agen, Draf lamaran). Ditampilkan sesudah HELP_GLOSSARY pada daftar yang sama; pemisahan dua array ini hanya soal urutan penulisan,
+ * bukan dua daftar berbeda di layar.
+ */
 export const HELP_EXTRA_GLOSSARY: readonly HelpTerm[] = [
   {
     term: "Agen",
@@ -154,6 +267,15 @@ export const HELP_EXTRA_GLOSSARY: readonly HelpTerm[] = [
   },
 ];
 
+/**
+ * Enam butir tanya jawab tambahan (kuota draf, ekstensi belum tersambung, label Eksperimental, token kedaluwarsa, kartu tidak bisa dipindah ke Terkirim,
+ * lowongan tanpa tautan pendaftaran). Digabung dengan HELP_FAQ oleh HelpFaq.tsx.
+ *
+ * Hal yang perlu dipahami: butir pertama memakai ekspresi kondisional `isByokUiEnabled() ? "...A..." : "...B..."` (ternary, seperti `@if/@else` satu baris).
+ * Ekspresi itu dievaluasi SEKALI saat modul dimuat, jadi jawaban FAQ ditentukan flag build saat itu juga.
+ * Kalau diubah: mengganti `isByokUiEnabled()` dengan nilai tetap menghilangkan penyembunyian BYOK; tes byokHidden memeriksa bahwa jawaban tidak menyebut
+ * API key ketika flag mati. Butir "Eksperimental" disebut tes jobsPagePolish (harus memuat kata Workday).
+ */
 export const HELP_EXTRA_FAQ: readonly { question: string; answer: string }[] = [
   {
     question: "Kuota draf bulanan sudah habis",

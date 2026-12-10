@@ -1,4 +1,66 @@
+/**
+ * OffPortalImportModal.tsx: jendela (modal) "Impor Lowongan dari Poster, Caption, atau Link" di halaman /jobs.
+ *
+ * PERAN FILE
+ * "Off-portal" berarti lowongan yang tidak berasal dari portal kerja yang dipindai Applify (JobStreet, Dealls, dan
+ * sebagainya), melainkan dari poster, caption media sosial, atau tautan yang ditempel pengguna. Modal ini mengurus
+ * alurnya di sisi layar, dalam lima langkah:
+ *  1. Pengguna mengisi tautan, caption, dan/atau mengunggah gambar poster (PNG, JPG, WebP, maksimal 5 MB).
+ *  2. Tombol "Analisis & Pratinjau" mengirim isian itu ke backend untuk diurai menjadi kandidat lowongan. Langkah ini
+ *     TIDAK menyimpan apa pun ke database.
+ *  3. Pengguna mencentang kandidat yang benar, sambil melihat kanal lamaran dan indikasi penipuan tiap kandidat.
+ *  4. Tombol "Simpan N Lowongan Pribadi" menyimpan kandidat terpilih sebagai lowongan pribadi milik pengguna.
+ *  5. Tombol "Buat Draf & Persetujuan" menutup modal dan menyerahkan lowongan itu ke halaman induk untuk membuka
+ *     AIApplyModal. Modal ini sendiri tidak membuat draf dan tidak mengirim lamaran.
+ *
+ * POSISI DI ALUR APPLIFY
+ *  - Dipanggil oleh src/routes/jobs.tsx: `<OffPortalImportModal open onOpenChange onSaved onApplySavedJob />`. Tombol
+ *    pembukanya di jobs.tsx mengubah state showOffPortalModal. onSaved memuat ulang daftar lowongan (kecuali mode
+ *    demo), dan onApplySavedJob adalah handleApply milik jobs.tsx yang membuka AIApplyModal.
+ *  - Memanggil src/services/automationApi.ts, yang meneruskan ke backend Fastify: POST /api/jobs/off-portal/parse
+ *    (stateless, tanpa menulis DB) dan POST /api/jobs/off-portal/save (menulis lowongan privat ke tabel `jobs`, lihat
+ *    backend/services/off-portal-save.service.ts).
+ *  - Memakai src/lib/offPortal.ts (validasi poster, label kanal, tipe respons), src/lib/apiErrors.ts (pesan galat),
+ *    src/lib/jobCardData.ts (tautan aman), dan src/components/ui/dialog.tsx (kerangka modal).
+ *  - Tipe JobData diimpor dari src/components/JobCard.tsx.
+ *
+ * ANALOGI LARAVEL
+ *  - Modal ini seperti form dua langkah: `parse` mirip action `preview()` yang menghitung dan menampilkan hasil tanpa
+ *    menyimpan, `save` mirip `store()` yang baru menulis ke database.
+ *  - State (useState) mirip properti publik komponen Livewire; input yang nilainya diikat ke state (`value=` dan
+ *    `onChange=`) mirip `wire:model`.
+ *  - Komponen React adalah fungsi yang mengembalikan JSX, mirip Blade component. Bedanya, komponen digambar ulang di
+ *    browser setiap kali state atau props-nya berubah, tanpa memuat ulang halaman.
+ *
+ * DAFTAR ISI
+ *  - OffPortalImportModalProps   tipe props (open, onOpenChange, onSaved, onApplySavedJob).
+ *  - fileToBase64DataUrl         membaca File gambar menjadi teks data URL base64.
+ *  - detectBrowserQrUrls         membaca kode QR di gambar memakai BarcodeDetector bawaan browser (bila ada).
+ *  - OffPortalImportModal        komponen utama, berisi:
+ *      state, resetPreview, handleFileChange, clearPoster, handleOpenChange, handleAnalyze, toggleIndex,
+ *      handleSavePrivate, pillClass, dan JSX modal.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *  1. "Kenapa ada `runId`?" Untuk membuang jawaban server yang terlambat. Tiap proses async mencatat `runId.current`
+ *     saat mulai; menutup modal menaikkannya. Bila jawaban datang sesudah modal ditutup, nomornya tidak sama lagi,
+ *     sehingga hasilnya diabaikan dan tidak muncul di modal yang dibuka berikutnya.
+ *  2. "Apakah tombol Analisis menyimpan ke database?" Tidak. Endpoint parse bersifat stateless. Penulisan baru terjadi
+ *     saat tombol "Simpan N Lowongan Pribadi" ditekan.
+ *  3. "Mengapa poster dicek di browser padahal server juga mengecek?" Pengecekan di browser (ukuran dan 'magic bytes'
+ *     di awal berkas) hanya untuk memberi tahu pengguna lebih cepat. Server tetap membatasi ukuran isi permintaan dan
+ *     memvalidasi tautan sendiri; kode di sini tidak bisa dijadikan satu-satunya pengaman.
+ *  4. "Apa yang terjadi bila `handleOpenChange` diganti langsung dengan `onOpenChange`?" Isian dan hasil pratinjau lama
+ *     tidak dibersihkan, dan jawaban server yang terlambat bisa muncul di modal berikutnya.
+ */
+
+// ---- IMPOR -----------------------------------------------------------------------------------------------------
+// react: pustaka UI. `useState` menyimpan data yang bila berubah menggambar ulang komponen; `useRef` membuat kotak
+// `{ current: ... }` yang bertahan antar render tanpa memicu gambar ulang, dan di file ini dipakai untuk menunjuk
+// elemen DOM asli (input berkas, textarea) serta untuk penghitung `runId`. Keduanya adalah "hook": fungsi berawalan
+// `use` yang hanya boleh dipanggil di tubuh komponen, tidak di dalam if atau loop.
 import { useRef, useState } from "react";
+// lucide-react: pustaka ikon. Tiap ikon adalah komponen React yang menggambar SVG, mis. `<Info className="h-4 w-4" />`
+// (className berisi kelas Tailwind CSS untuk ukuran). Semua ikon yang diimpor di sini dipakai di JSX di bawah.
 import {
   AlertTriangle,
   BookmarkPlus,
@@ -16,10 +78,29 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+// components/ui/dialog.tsx: pembungkus komponen modal dari shadcn/ui yang dibangun di atas Radix UI Dialog (pustaka
+// modal yang menangani fokus, tombol Escape, dan atribut aksesibilitas). Dialog = pengendali buka/tutup;
+// DialogContent = kotak modal beserta latar gelap dan tombol X; DialogHeader, DialogTitle, DialogDescription =
+// judul dan penjelasan yang dibaca pembaca layar.
+// Awalan "@/" adalah alias folder src/ (diatur di tsconfig.json dan vite.config.ts).
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+// automationApi: objek berisi fungsi pemanggil backend Fastify (mirip kelas Service yang membungkus Http::post()).
+// Di file ini: parseOffPortal (pratinjau) dan saveOffPortalJobs (simpan).
 import { automationApi } from "@/services/automationApi";
+// describeApiError: mengubah galat dari API (kode status, kode galat dari server) menjadi kalimat bahasa Indonesia
+// untuk pengguna. Parameter kedua adalah kalimat cadangan bila galatnya tidak dikenali.
 import { describeApiError } from "@/lib/apiErrors";
+// safeExternalHref: hanya meloloskan tautan http/https (selain itu null), supaya `javascript:` atau `data:` dari
+// teks yang ditempel pengguna tidak menjadi tautan yang bisa diklik.
 import { safeExternalHref } from "@/lib/jobCardData";
+// lib/offPortal.ts: fungsi murni untuk alur off-portal.
+//   OFF_PORTAL_SOCIAL_CAPTION_HINT(label) : kalimat ajakan menempel caption untuk tautan media sosial.
+//   describeOffPortalChannel(job)         : label, warna, dan keterangan kanal lamaran satu kandidat.
+//   describeUnreadFields(fields)          : kalimat tentang bidang yang tidak terbaca (posisi, perusahaan, lokasi).
+//   detectSocialPostUrl(url)              : mengenali tautan postingan Instagram, X, Facebook, Threads, TikTok, LinkedIn.
+//   savedRowToJobData(row)                : mengubah baris lowongan hasil simpan menjadi bentuk JobData.
+//   validatePosterUpload({ size, headBytes }) : cek ukuran dan 'magic bytes' PNG/JPEG/WebP.
+//   type OffPortalParseResponse, type SaveOffPortalResponse : bentuk jawaban server.
 import {
   OFF_PORTAL_SOCIAL_CAPTION_HINT,
   describeOffPortalChannel,
@@ -30,10 +111,19 @@ import {
   type OffPortalParseResponse,
   type SaveOffPortalResponse,
 } from "@/lib/offPortal";
+// Impor tipe saja (`import type`): dihapus saat build, tidak ada di JavaScript hasil akhir. JobData = bentuk satu
+// baris lowongan yang dipakai kartu dan jendela Lamar dengan AI.
 import type { JobData } from "@/components/JobCard";
 
+// Props = data yang dilempar induk (jobs.tsx) ke komponen ini, mirip atribut Blade component. `interface` hanya
+// kontrak bentuk di TypeScript (dicek `tsc`, tidak ada saat program berjalan). Tipe `(open: boolean) => void`
+// berarti "fungsi yang menerima satu boolean dan tidak mengembalikan apa pun".
 interface OffPortalImportModalProps {
+  // open: apakah modal tampil. Dikendalikan induk (state showOffPortalModal), bukan oleh modal sendiri
+  // (pola "controlled component").
   open: boolean;
+  // onOpenChange: dipanggil dengan true atau false setiap kali modal minta dibuka atau ditutup. Induk meneruskan setter
+  // state-nya, sehingga induk tetap pemegang kendali.
   onOpenChange: (open: boolean) => void;
   /** Dipanggil setelah lowongan pribadi berhasil disimpan agar daftar halaman Lowongan ikut dimuat ulang. */
   onSaved: () => void;
@@ -41,6 +131,23 @@ interface OffPortalImportModalProps {
   onApplySavedJob: (job: JobData) => void;
 }
 
+/**
+ * fileToBase64DataUrl: membaca sebuah File gambar menjadi teks "data URL", mis. `data:image/png;base64,iVBOR...`.
+ *
+ * @param file  Berkas yang dipilih pengguna lewat input file.
+ * @returns Promise berisi teks data URL; ditolak (reject) dengan Error bila berkas tidak terbaca.
+ *
+ * Langkah:
+ *  1. `FileReader` adalah API browser berbasis callback. Dibungkus `new Promise((resolve, reject) => ...)` agar bisa
+ *     dipakai dengan `await`.
+ *  2. `onload` memanggil resolve dengan `String(reader.result ?? "")`. `??` memakai "" bila result null.
+ *  3. `onerror` memanggil reject dengan pesan Indonesia.
+ *  4. `readAsDataURL(file)` memulai pembacaan.
+ * Efek samping: tidak ada selain membaca berkas ke memori.
+ * Kalau diubah: server menerima base64 polos ataupun data URL berawalan `data:image/...;base64,` (lihat
+ * decodePosterImageBase64 di backend/services/poster-ocr.service.ts), jadi awalan itu boleh dibuang tanpa merusak
+ * alurnya, tetapi ukuran teks tetap sekitar 1,33 kali ukuran berkas.
+ */
 async function fileToBase64DataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -50,17 +157,45 @@ async function fileToBase64DataUrl(file: File): Promise<string> {
   });
 }
 
+/**
+ * detectBrowserQrUrls (lanjutan penjelasan): mencoba membaca kode QR pada gambar poster langsung di browser.
+ *
+ * @param file  Berkas gambar poster.
+ * @returns Daftar tautan http/https dari QR; array kosong bila browser tidak mendukung atau terjadi galat apa pun.
+ *
+ * Langkah:
+ *  1. `BarcodeDetector` adalah API bawaan sebagian browser (tidak semua browser memilikinya) dan belum ada di tipe
+ *     bawaan TypeScript. Maka `globalThis as { BarcodeDetector?: new (...) => {...} }` adalah type assertion yang
+ *     memberi tahu TypeScript bentuk konstruktornya. Bila browser tidak punya, nilainya undefined.
+ *  2. Bila tidak ada Detector atau `createImageBitmap` tidak tersedia, langsung mengembalikan [].
+ *  3. `createImageBitmap(file)` mendekode gambar menjadi bitmap di memori.
+ *  4. Detector dibuat khusus format "qr_code", lalu `detect(bitmap)` mengembalikan daftar kode beserta `rawValue`.
+ *  5. Hasil dirapikan: ambil rawValue yang berupa teks (di-trim), lalu `.filter` hanya yang berawalan http:// atau https://.
+ *  6. Blok `finally` selalu menutup bitmap (`close?.()`, tanda `?.` karena metode ini belum tentu ada) supaya
+ *     memori dilepas walau deteksi gagal.
+ *  7. `catch` terluar menelan semua galat dan mengembalikan [] (sifatnya "best-effort", usaha terbaik).
+ * Efek samping: tidak ada pemanggilan jaringan; hanya membaca gambar di memori browser.
+ * Kalau diubah: tautan dari sini hanya "bantuan". Server mendekode QR sendiri dan memvalidasi semua URL (lihat
+ * komentar asli di bawah). Menghapus filter http(s) berarti isi QR non-web (mis. teks Wi-Fi) ikut dikirim ke server.
+ */
 /** Bantu baca kode QR di browser bila BarcodeDetector tersedia (best-effort; server tetap memvalidasi semua URL). */
 async function detectBrowserQrUrls(file: File): Promise<string[]> {
   try {
+    // Bentuk tipe di dalam `as { ... }`: `new (opts?) => { detect: (src) => Promise<Array<{ rawValue?: string }>> }`
+    // artinya "sesuatu yang bisa dipanggil dengan `new` dan menghasilkan objek yang punya metode detect". `?` = opsional.
     const Detector = (globalThis as { BarcodeDetector?: new (opts?: { formats?: string[] }) => { detect: (src: unknown) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector;
     if (!Detector || typeof createImageBitmap !== "function") return [];
     const bitmap = await createImageBitmap(file);
+    // try/finally bersarang di dalam try/catch: `finally` menjamin bitmap ditutup, sedangkan `catch` di bawah menangkap
+    // semua galat (termasuk dari createImageBitmap) agar fungsi ini tidak pernah melempar.
     try {
       const detector = new Detector({ formats: ["qr_code"] });
       const codes = await detector.detect(bitmap);
+      // Rantai metode: `.map` mengubah tiap kode menjadi teks (atau "" bila rawValue bukan teks), lalu `.filter` menyaring.
       return codes
         .map((c) => (typeof c.rawValue === "string" ? c.rawValue.trim() : ""))
+        // Regex `/^https?:\/\//i`: `^` awal teks, `http`, `s?` (s opsional), `:`, lalu `\/\/` (dua garis miring yang di-escape);
+        // flag `i` = abaikan huruf besar-kecil. Yang tidak berawalan http:// atau https:// (termasuk teks kosong) dibuang.
         .filter((v) => /^https?:\/\//i.test(v));
     } finally {
       bitmap.close?.();
@@ -70,11 +205,61 @@ async function detectBrowserQrUrls(file: File): Promise<string[]> {
   }
 }
 
+/**
+ * OffPortalImportModal: komponen modal impor lowongan off-portal.
+ *
+ * @param open             Apakah modal tampil (dikendalikan induk).
+ * @param onOpenChange     Dipanggil dengan true/false saat modal minta dibuka atau ditutup.
+ * @param onSaved          Dipanggil setelah server menyatakan ada lowongan yang tersimpan, agar induk memuat ulang daftar.
+ * @param onApplySavedJob  Dipanggil dengan JobData satu lowongan pribadi yang baru disimpan; induk membuka AIApplyModal.
+ * @returns JSX berisi Dialog (judul, area isian, area pratinjau, tombol Tutup).
+ *
+ * Alur data (urut):
+ *  1. Input url/caption/poster -> state (sourceUrl, rawText, posterBase64, clientQrUrls).
+ *  2. handleAnalyze -> POST /api/jobs/off-portal/parse -> state `preview` (kandidat lowongan, peringatan, OCR/QR).
+ *  3. Pengguna mencentang kandidat -> state `selectedIndexes` (himpunan indeks kandidat terpilih).
+ *  4. handleSavePrivate -> POST /api/jobs/off-portal/save -> state `saveResult` (daftar baris tersimpan atau pemberitahuan
+ *     migrasi database belum aktif).
+ *  5. Tombol "Buat Draf & Persetujuan" -> handleOpenChange(false) lalu onApplySavedJob(savedRowToJobData(saved)).
+ * Kasus tepi: poster tidak sah (ukuran 0, lebih dari 5 MB, bukan PNG/JPEG/WebP) ditolak di browser; tautan media sosial
+ * tanpa caption memunculkan petunjuk menempel caption; pratinjau kosong menampilkan pesan, bukan tombol simpan; modal
+ * ditutup saat permintaan berjalan -> jawaban diabaikan (runId).
+ * Efek samping: dua panggilan jaringan ke backend (parse dan save), pemanggilan callback induk, dan mengubah nilai
+ * elemen input berkas (reset) lewat ref. Penulisan database hanya terjadi di langkah simpan, dan dilakukan server.
+ * Kalau diubah: (a) tombol Analisis hanya boleh aktif bila salah satu masukan terisi (lihat `disabled` dan penjaga di
+ * handleAnalyze, dua tempat yang harus sama); (b) menghapus penjaga `runId` membuat jawaban lama bisa muncul di modal baru;
+ * (c) menghapus `resetPreview()` pada onChange input membuat pratinjau lama tetap tampil walau isian sudah diganti.
+ */
 export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySavedJob }: OffPortalImportModalProps) {
+  // useRef<HTMLInputElement | null>(null): kotak yang kelak menunjuk elemen <input type="file"> asli di halaman (diisi React
+  // lewat atribut `ref={fileInputRef}` di JSX). Perlu untuk mengosongkan pilihan berkas lewat `fileInputRef.current.value = ""`,
+  // karena input berkas tidak bisa dikendalikan lewat state. Tipe `X | null` karena sebelum tampil isinya null.
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Sama, untuk <textarea> caption: dipakai memindahkan fokus keyboard ke sana (`captionRef.current?.focus()`).
   const captionRef = useRef<HTMLTextAreaElement | null>(null);
+  // Pola "run id" (nomor putaran): lihat penjelasan di handleAnalyze dan handleSavePrivate. Dipakai sebagai ref, bukan
+  // state, karena mengubahnya tidak perlu menggambar ulang modal.
   // Naik tiap modal ditutup, supaya jawaban pratinjau atau simpan yang terlambat tidak muncul di modal yang dibuka berikutnya.
   const runId = useRef(0);
+  // ---- STATE -----------------------------------------------------------------------------------------------------
+  // useState(nilaiAwal) mengembalikan [nilai, fungsiPengubah]. Memanggil fungsiPengubah menyimpan nilai baru lalu meminta
+  // React memanggil ulang fungsi komponen ("render ulang") sehingga tampilan ikut berubah. Mengubah variabel biasa tidak
+  // memicu apa pun. Padanan: properti publik Livewire.
+  //   sourceUrl        : isi kolom "Tautan lowongan".
+  //   rawText          : isi kolom caption.
+  //   posterName       : nama berkas poster terpilih (untuk label "Siap dibaca: ...").
+  //   posterBase64     : isi poster sebagai data URL base64, dikirim ke server.
+  //   clientQrUrls     : tautan QR yang sudah terbaca di browser. `useState<string[]>([])` memakai generic untuk memberi tahu
+  //                      TypeScript bahwa isinya array string (tanpa itu, [] disimpulkan sebagai never[] sehingga tidak
+  //                      bisa diisi string).
+  //   fileError        : pesan galat unggah poster.
+  //   parsing          : true selama menunggu jawaban parse (tombol Analisis dinonaktifkan).
+  //   parseError       : pesan galat analisis.
+  //   preview          : jawaban parse (OffPortalParseResponse) atau null sebelum ada. `X | null` = "bisa kosong".
+  //   selectedIndexes  : Set<number> berisi indeks kandidat yang dicentang. `Set` = himpunan nilai unik.
+  //   saving           : true selama menyimpan.
+  //   saveError        : pesan galat simpan.
+  //   saveResult       : jawaban simpan (SaveOffPortalResponse) atau null.
   const [sourceUrl, setSourceUrl] = useState("");
   const [rawText, setRawText] = useState("");
   const [posterName, setPosterName] = useState("");
@@ -89,6 +274,12 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
   const [saveError, setSaveError] = useState("");
   const [saveResult, setSaveResult] = useState<SaveOffPortalResponse | null>(null);
 
+  /**
+   * resetPreview: mengosongkan hasil pratinjau dan semua pesan galat atau hasil simpan, TANPA menyentuh isian pengguna.
+   * Dipanggil setiap isian berubah (tautan, caption, poster) supaya pratinjau lama yang sudah tidak sesuai tidak tertinggal.
+   * Efek samping: lima pemanggilan setter state, jadi komponen digambar ulang. Tidak mengambil parameter.
+   * Kalau diubah: bila `setSelectedIndexes(new Set())` dihapus, centangan lama bisa terbawa ke pratinjau berikutnya.
+   */
   const resetPreview = () => {
     setPreview(null);
     setSelectedIndexes(new Set());
@@ -97,6 +288,30 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     setParseError("");
   };
 
+  /**
+   * handleFileChange: dipasang pada onChange input berkas; memvalidasi poster yang dipilih lalu menyiapkannya untuk dikirim.
+   *
+   * @param e  Event perubahan input. `React.ChangeEvent<HTMLInputElement>` hanya dipakai sebagai tipe (namespace React
+   *           dari @types/react), bukan nilai yang diimpor.
+   * @returns Promise<void> (fungsi `async`).
+   *
+   * Langkah:
+   *  1. Bersihkan fileError dan pratinjau lama.
+   *  2. `e.target.files?.[0]` mengambil berkas pertama (daftar bisa null; `?.[0]` aman untuk itu). Bila tidak ada
+   *     (pengguna membatalkan), kosongkan semua state poster lalu selesai.
+   *  3. Baca 12 byte pertama: `file.slice(0, 12).arrayBuffer()`, ubah ke `Uint8Array`, lalu panggil validatePosterUpload
+   *     yang memeriksa ukuran (lebih dari 0 dan paling banyak 5 MB) dan 'magic bytes' PNG/JPEG/WebP. Magic bytes = tanda
+   *     pengenal di awal isi berkas, jadi berkas yang hanya diganti ekstensinya tetap ditolak.
+   *  4. Bila tidak sah: tampilkan pesan, kosongkan state poster, dan kosongkan nilai input berkas agar memilih berkas
+   *     yang sama lagi tetap memicu onChange.
+   *  5. Bila sah: `Promise.all([...])` menjalankan pembacaan base64 dan deteksi QR bersamaan lalu menunggu keduanya;
+   *     `const [dataUrl, qrUrls] = ...` adalah destructuring array.
+   *  6. Simpan nama berkas, base64, dan tautan QR ke state.
+   *  7. `catch`: galat tak terduga menjadi pesan "Berkas gambar belum bisa dibaca..." dan state poster dikosongkan.
+   * Efek samping: mengubah beberapa state, membaca berkas ke memori, mengosongkan elemen input lewat ref.
+   * Kalau diubah: melewati validatePosterUpload berarti berkas besar atau bukan gambar baru ditolak oleh server, bukan oleh
+   * browser (pengguna menunggu lebih lama).
+   */
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError("");
     resetPreview();
@@ -130,6 +345,10 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     }
   };
 
+  /**
+   * clearPoster: dipasang pada tombol "Hapus gambar". Mengosongkan semua state poster (nama, base64, tautan QR, galat),
+   * mengosongkan input berkas, dan menghapus pratinjau. Isian tautan dan caption dibiarkan.
+   */
   const clearPoster = () => {
     setPosterName("");
     setPosterBase64("");
@@ -139,6 +358,20 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     resetPreview();
   };
 
+  /**
+   * handleOpenChange: satu-satunya pintu buka/tutup modal. Dipasang pada `<Dialog onOpenChange=...>`, pada tombol "Tutup",
+   * dan dipanggil juga sebelum membuka AIApplyModal.
+   *
+   * @param next  true bila modal diminta dibuka, false bila diminta ditutup.
+   *
+   * Langkah bila `next` false: (1) naikkan `runId.current` supaya jawaban server yang sedang berjalan menjadi basi,
+   * (2) kosongkan semua isian, state poster, dan pratinjau, (3) set parsing dan saving ke false, (4) kosongkan input
+   * berkas. Apa pun nilai `next`, terakhir meneruskan ke `onOpenChange(next)` milik induk, sehingga induk yang mengubah
+   * state `open`.
+   * Catatan: `runId.current += 1` tidak menggambar ulang (ini ref, bukan state).
+   * Kalau diubah: bila penutupan tidak lewat fungsi ini (mis. induk langsung menutup lewat prop), isian lama akan muncul
+   * lagi saat modal dibuka berikutnya.
+   */
   // Ditutup lewat tombol X, Escape, tombol Tutup, atau klik di luar: semua jalur lewat sini, dan isian lama dibuang
   // supaya modal yang dibuka lagi tidak menampilkan hasil simpan sebelumnya.
   const handleOpenChange = (next: boolean) => {
@@ -158,9 +391,34 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     onOpenChange(next);
   };
 
+  // Bukan state: dihitung ulang tiap render dari sourceUrl. Berisi `{ label }` bila tautan adalah postingan media sosial
+  // (Instagram, X, Facebook, Threads, TikTok, atau postingan LinkedIn), selain itu null. Dipakai menampilkan petunjuk
+  // "tempel caption", karena isi postingan media sosial tidak bisa dibaca server (butuh login).
   const socialHint = detectSocialPostUrl(sourceUrl);
 
+  /**
+   * handleAnalyze: dipasang pada tombol "Analisis & Pratinjau". Mengirim isian ke backend untuk diurai menjadi kandidat
+   * lowongan, lalu menyimpan hasilnya sebagai pratinjau. TIDAK menulis database.
+   *
+   * Langkah:
+   *  1. Penjaga: bila caption, tautan, dan poster kosong semua, tampilkan pesan dan berhenti.
+   *  2. `const myRun = runId.current` mencatat nomor putaran saat ini.
+   *  3. Set parsing true dan bersihkan pesan lama.
+   *  4. `await automationApi.parseOffPortal({...})` -> POST /api/jobs/off-portal/parse. Isian kosong dikirim sebagai
+   *     `undefined` (`teks.trim() || undefined`) sehingga kuncinya hilang saat diubah ke JSON. `sourceType` dipilih dengan
+   *     prioritas: ada poster -> "off_portal_poster", else ada caption -> "off_portal_caption", else "off_portal_link".
+   *  5. Bila `myRun !== runId.current`, modal sempat ditutup selama menunggu: jawaban dibuang.
+   *  6. Simpan pratinjau, lalu centang SEMUA kandidat secara bawaan: `new Set(res.jobs.map((_, idx) => idx))` membuat
+   *     himpunan indeks 0..n-1 (parameter pertama `_` berarti "tidak dipakai").
+   *  7. Bila `res.needsCaption` (hanya ada tautan media sosial), pindahkan fokus ke kolom caption.
+   *  8. `catch`: ubah galat menjadi pesan lewat describeApiError, kecuali jawabannya sudah basi.
+   *  9. `finally`: parsing kembali false, kecuali jawabannya sudah basi (handleOpenChange sudah mengaturnya).
+   * Kalau diubah: bila dua pengecekan `myRun` dihapus, jawaban yang terlambat bisa mengisi pratinjau di modal yang dibuka
+   * berikutnya. Server memberi 401 bila belum login dan 429 bila terlalu sering memanggil; keduanya ditampilkan lewat
+   * describeApiError.
+   */
   const handleAnalyze = async () => {
+    // Penjaga yang sama dipakai di atribut `disabled` tombol Analisis (di JSX); keduanya harus tetap sejalan.
     if (!rawText.trim() && !sourceUrl.trim() && !posterBase64) {
       setParseError("Tempel caption, isi tautan lowongan, atau unggah gambar poster terlebih dahulu.");
       return;
@@ -171,26 +429,47 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     setSaveError("");
     setSaveResult(null);
     try {
+      // `await` menunggu Promise selesai tanpa membekukan halaman. Bila server membalas status non-2xx, apiFetch melempar
+      // galat dan eksekusi loncat ke `catch`. Isi payload dijelaskan per baris di bawah.
       const res = await automationApi.parseOffPortal({
+        // `x.trim() || undefined`: bila hasil trim "" (kosong, dianggap false), pakai undefined. `JSON.stringify` membuang
+        // kunci yang bernilai undefined, jadi server tidak menerima kunci itu sama sekali.
         rawText: rawText.trim() || undefined,
         sourceUrl: sourceUrl.trim() || undefined,
         imageBase64: posterBase64 || undefined,
+        // Tautan QR hanya dikirim bila ada (array tidak kosong).
         qrUrls: clientQrUrls.length > 0 ? clientQrUrls : undefined,
         sourceType: posterBase64 ? "off_portal_poster" : rawText.trim() ? "off_portal_caption" : "off_portal_link",
       });
       if (myRun !== runId.current) return;
       setPreview(res);
+      // `new Set(res.jobs.map((_, idx) => idx))`: `map` di sini hanya mengambil indeks; hasilnya himpunan {0, 1, ..., n-1}
+      // sehingga semua kandidat tercentang. Pengguna menghilangkan centang yang tidak diinginkan.
       setSelectedIndexes(new Set(res.jobs.map((_, idx) => idx)));
+      // `setTimeout(fn, 0)` menunda fn sampai kode yang sedang berjalan selesai. Alasan pastinya tidak tercatat di kode;
+      // kemungkinan agar fokus dipindahkan sesudah React selesai memperbarui tampilan. `?.focus()` aman bila ref masih null.
       // Hanya link postingan sosial: arahkan pengguna langsung ke kolom caption.
       if (res.needsCaption) setTimeout(() => captionRef.current?.focus(), 0);
     } catch (err) {
+      // Cek basi yang sama: galat dari putaran lama tidak boleh memunculkan pesan di modal yang sudah ditutup atau dibuka ulang.
       if (myRun !== runId.current) return;
       setParseError(describeApiError(err, "Lowongan belum bisa dibaca saat ini. Periksa isi masukan lalu coba lagi."));
     } finally {
+      // `finally` selalu jalan, baik berhasil maupun galat. Jawaban basi tidak menyentuh state (state sudah direset saat ditutup).
       if (myRun === runId.current) setParsing(false);
     }
   };
 
+  /**
+   * toggleIndex: mencentang atau menghilangkan centang satu kandidat (dipasang pada onChange kotak centang).
+   *
+   * @param idx  Indeks kandidat di `preview.jobs`.
+   *
+   * Memakai bentuk fungsi `setSelectedIndexes((prev) => ...)` (updater): `prev` adalah himpunan terkini. Isinya disalin
+   * dulu (`new Set(prev)`) lalu diubah, bukan mengubah himpunan lama. React membandingkan state berdasarkan referensi;
+   * bila himpunan yang sama dimutasi lalu dikembalikan, React menganggap tidak ada perubahan dan tidak menggambar ulang.
+   * Kalau diubah: mengubah `prev` langsung (`prev.add(idx)`) membuat centangan tidak ikut berubah di layar.
+   */
   const toggleIndex = (idx: number) => {
     setSelectedIndexes((prev) => {
       const next = new Set(prev);
@@ -200,6 +479,24 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     });
   };
 
+  /**
+   * handleSavePrivate: dipasang pada tombol "Simpan N Lowongan Pribadi". Menyimpan kandidat yang dicentang sebagai
+   * lowongan pribadi milik pengguna.
+   *
+   * Langkah:
+   *  1. Tanpa pratinjau, berhenti.
+   *  2. `preview.jobs.filter((_, idx) => selectedIndexes.has(idx))` memilih kandidat yang indeksnya ada di himpunan.
+   *  3. Bila tidak ada yang terpilih, tampilkan pesan dan berhenti.
+   *  4. Catat `myRun`, set saving true, bersihkan pesan lama.
+   *  5. `await automationApi.saveOffPortalJobs(chosen)` -> POST /api/jobs/off-portal/save. Server menulis baris ke tabel
+   *     `jobs` sebagai lowongan privat milik pengguna dan melaporkan hasilnya (`saved`, `jobs`, `migrationRequired`).
+   *  6. Bila `res.saved`, panggil `onSaved()` SEBELUM pengecekan basi: lowongan sudah tersimpan di server walau modal
+   *     sempat ditutup, jadi daftar di induk tetap harus dimuat ulang.
+   *  7. Bila putaran basi, berhenti tanpa menyentuh state; selain itu simpan jawaban ke saveResult.
+   *  8. `catch` dan `finally` bekerja sama seperti di handleAnalyze.
+   * Kalau diubah: memindahkan `onSaved()` ke bawah pengecekan basi berarti daftar tidak dimuat ulang bila modal ditutup
+   * saat penyimpanan berjalan.
+   */
   const handleSavePrivate = async () => {
     if (!preview) return;
     const chosen = preview.jobs.filter((_, idx) => selectedIndexes.has(idx));
@@ -225,6 +522,9 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
     }
   };
 
+  // pillClass: memetakan nama kanal ke kelas warna Tailwind lencana (ats hijau, email biru, extension biru muda,
+  // selain itu kuning). Isinya setara dengan `channelPillClass` di JobCard.tsx, hanya urutan cabangnya berbeda: kode
+  // serupa ada di dua file.
   const pillClass = (tone: "ats" | "email" | "extension" | "manual") =>
     tone === "ats"
       ? "bg-emerald-50 text-emerald-800 border-emerald-200"
@@ -234,6 +534,30 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
           ? "bg-[#EEF4FF] text-[#0A5BE0] border-[#0A5BE0]/20"
           : "bg-amber-50 text-amber-900 border-amber-200";
 
+  // ---- JSX (TAMPILAN) -------------------------------------------------------------------------------------------
+  // Cara membaca JSX (padanan Blade): `{ekspresi}` seperti `{{ $x }}`; `{kondisi && (<X/>)}` seperti `@if`;
+  // `{a ? <A/> : <B/>}` seperti `@if ... @else`; `{daftar.map((item) => <li key={...}/>)}` seperti `@foreach`, dan `key`
+  // wajib unik per elemen. `className` = atribut class (kelas Tailwind CSS). `htmlFor` = atribut `for` pada label.
+  // `data-testid` menandai elemen untuk tes otomatis; `role` dan `aria-*` untuk pembaca layar.
+  // Input "controlled": `value={state}` + `onChange` yang memanggil setter, jadi isi input selalu sama dengan state
+  // (mirip `wire:model`).
+  // Struktur modal:
+  //  1. `<Dialog open onOpenChange={handleOpenChange}>` -> `<DialogContent>` (kotak maksimal 90% tinggi layar, kolom flex).
+  //  2. Header: ikon, judul "Impor Lowongan dari Poster, Caption, atau Link", dan keterangan.
+  //  3. Area gulir berisi dua bagian:
+  //     a. Isian: kolom tautan (dengan petunjuk media sosial bila socialHint), kolom caption (ref captionRef), unggah
+  //        poster (ref fileInputRef, accept PNG/JPEG/WebP) dengan tombol "Hapus gambar", info "Siap dibaca", dan galat
+  //        berkas; lalu tombol "Analisis & Pratinjau" (mati saat parsing atau semua masukan kosong) dan pesan parseError.
+  //     b. Pratinjau, hanya bila `preview` ada: jumlah kandidat, lencana OCR dan jumlah URL QR, peringatan, jumlah
+  //        tautan ditolak, lalu salah satu dari tiga keadaan: (i) tidak ada kandidat dan needsCaption -> ajakan menempel
+  //        caption; (ii) tidak ada kandidat -> pesan kosong; (iii) daftar kandidat bercentang. Sesudahnya: tombol simpan
+  //        (hanya bila ada kandidat dan belum tersimpan), saveError, pemberitahuan migrasi database belum aktif, dan panel
+  //        "tersimpan" berisi tombol "Buat Draf & Persetujuan" per lowongan.
+  //  4. Footer: tombol "Tutup" (data-testid "offportal-close") yang memanggil handleOpenChange(false).
+  // Penghubung handler: kolom tautan dan caption memanggil setter state lalu resetPreview(); input poster -> handleFileChange;
+  // "Hapus gambar" -> clearPoster; "Analisis & Pratinjau" -> handleAnalyze; kotak centang -> toggleIndex(idx); tombol simpan
+  // -> handleSavePrivate; "Buat Draf & Persetujuan" -> handleOpenChange(false) lalu onApplySavedJob(savedRowToJobData(saved)).
+  // Tanda `&amp;` di teks JSX adalah karakter "&" (entitas HTML).
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col overflow-hidden p-0">
@@ -418,16 +742,33 @@ export function OffPortalImportModal({ open, onOpenChange, onSaved, onApplySaved
               ) : (
                 <ul className="space-y-3">
                   {preview.jobs.map((job, idx) => {
+                    // Isi fungsi panah di `.map` ini adalah JavaScript biasa, jadi nilai turunan per kandidat dihitung dulu sebelum `return`.
+                    // ch: { label, tone, detail } kanal lamaran kandidat (mis. LinkedIn -> manual) dari lib/offPortal.ts.
                     const ch = describeOffPortalChannel(job);
+                    // safeUrl: `a ? b : c` (ternary). Tautan postingan media sosial bukan tautan lamaran sehingga disembunyikan (null).
+                    // Selain itu hanya http/https yang lolos safeExternalHref.
                     // Tautan postingan sosial bukan tautan lamaran (jaga-jaga bila server lama masih mengirimnya).
                     const safeUrl = detectSocialPostUrl(job.applyUrl) ? null : safeExternalHref(job.applyUrl);
+                    // unreadNote: kalimat tentang bidang (posisi, perusahaan, lokasi) yang tidak terbaca dan memakai nilai bawaan; string
+                    // kosong bila semuanya terbaca. String kosong bernilai false, sehingga `unreadNote && (...)` di JSX tidak menggambar apa pun.
                     const unreadNote = describeUnreadFields(job.unreadFields);
+                    // `job.warnings ?? []`: bila peringatan tidak dikirim (undefined), pakai array kosong agar `.length` dan `.map` aman.
                     const jobWarnings = job.warnings ?? [];
+                    // safeWa: tautan WhatsApp yang sudah disaring (hanya http/https), atau null.
                     const safeWa = safeExternalHref(job.whatsappUrl);
+                    // Laporan anti-scam dari server (`job.safety.flags`) dipisah menurut tingkat: high (merah) dan caution (kuning).
+                    // Flag bertingkat "info" tidak ditampilkan di sini.
                     const highFlags = job.safety.flags.filter((f) => f.severity === "high");
                     const cautionFlags = job.safety.flags.filter((f) => f.severity === "caution");
+                    // checked: apakah indeks kandidat ini ada di himpunan selectedIndexes (kotak centang tercentang).
                     const checked = selectedIndexes.has(idx);
 
+                    // Struktur JSX satu kandidat (`<li key={`${fingerprint}-${idx}`}>`): baris atas berisi kotak centang, judul sebagai
+                    // label yang bisa diklik (htmlFor/id berpasangan), "perusahaan · lokasi", lencana kanal (pillClass(ch.tone), tooltip
+                    // ch.detail) dan lencana risiko tiga keadaan (high merah dengan jumlah flag, caution kuning, atau "Tidak ada indikasi
+                    // scam" hijau). Baris tautan: "Buka tautan lamaran" (bila safeUrl), email (bila applyEmail), "Buka WhatsApp" (bila
+                    // safeWa). Lalu catatan bidang tidak terbaca, daftar peringatan, dan rincian flag (`[...highFlags, ...cautionFlags]`:
+                    // operator spread menggabungkan dua array, high lebih dulu).
                     return (
                       <li key={`${job.publicationFingerprint}-${idx}`} className="rounded-xl border-2 border-[#E0E0E0] p-4 space-y-2.5 bg-white">
                         <div className="flex items-start gap-3">

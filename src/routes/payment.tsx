@@ -1,11 +1,81 @@
+/**
+ * src/routes/payment.tsx : halaman PEMBAYARAN SIMULASI untuk paket Pro (URL: /payment).
+ *
+ * PERAN FILE
+ * Menampilkan alur bayar dua langkah untuk paket berbayar: (1) pengguna memilih metode (GoPay, OVO, DANA, atau QRIS),
+ * (2) layar "Selesaikan pembayaran" lengkap dengan ringkasan pesanan, lalu tombol "Konfirmasi & Bayar". PENTING: ini
+ * SIMULASI. Tidak ada payment gateway sungguhan dan tidak ada uang yang bergerak. Tombol konfirmasi hanya menunggu
+ * 1,4 detik buatan, lalu menulis "struk demo" ke localStorage browser (fungsi `activateSimulatedCheckout`) dan
+ * berpindah ke /payment/success. Paket pengguna di basis data TIDAK berubah. Kotak "Mode demo" di layar menegaskan
+ * hal ini, dan kode kuncinya (src/lib/subscriptionStore.ts) memuat catatan yang sama.
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `payment.tsx` menjadi URL `/payment`. Saudaranya `payment.success.tsx` menjadi `/payment/success` (titik di
+ * nama file = garis miring di URL). Daftar rute dibuat otomatis oleh plugin TanStackRouterVite ke
+ * src/routeTree.gen.ts, bukan routes/web.php manual. Rute ini punya tiga lapis penjaga di `beforeLoad` (lihat `Route`).
+ *
+ * POSISI DI ALUR APPLIFY
+ * Alur penagihan: /subscription (pilih paket) -> /payment (file ini) -> /payment/success (struk).
+ * Dipanggil dari: src/routes/subscription.tsx (tombol pilih paket Pro memanggil navigate ke /payment dengan `?plan=pro`).
+ * Memanggil / membaca:
+ *   - src/lib/subscriptionStore.ts : `PLAN_PRICE` (harga), `parsePlanSearch` (menyaring `?plan=`),
+ *     `activateSimulatedCheckout` (menulis struk demo), tipe `PlanTier` dan `PaymentMethod`.
+ *   - src/lib/appConfig.ts `isBillingEnabled` (saklar fitur penagihan, env `VITE_ENABLE_BILLING`).
+ *   - src/contexts/AuthContext.tsx `useAuth` (menampilkan email pengguna di ringkasan).
+ *   - src/lib/supabase.ts (hanya untuk memeriksa sesi login di `beforeLoad`).
+ *   - Tujuan: /payment/success (src/routes/payment.success.tsx), /subscription, /dashboard, /login.
+ *
+ * ANALOGI LARAVEL
+ * Mirip halaman checkout di toko Laravel (CheckoutController dengan view pilih metode), tetapi tanpa Midtrans/Xendit/
+ * Cashier: "bayar" di sini hanya menyimpan data demo di browser. Penjaga `beforeLoad` setara tiga middleware berantai
+ * (fitur menyala, mode demo, wajib login).
+ *
+ * DAFTAR ISI
+ *   - isMockMode        : pembantu mode demo (env VITE_MOCK_MODE).
+ *   - PaymentSearch     : tipe query string (hanya `plan`).
+ *   - Route             : definisi rute dan penjaga akses.
+ *   - MethodInfo        : bentuk data satu metode pembayaran.
+ *   - METHODS           : daftar empat metode pembayaran dan warna mereknya.
+ *   - formatRupiah      : mengubah angka menjadi teks "Rp 69.000".
+ *   - PaymentPage       : komponen halaman (state, efek pengalihan, onConfirm, tampilan dua langkah).
+ *   - PaymentInstructions : tampilan langkah 2 (QR atau tautan dompet digital, tombol konfirmasi).
+ *   - QrPattern         : gambar SVG kotak-kotak yang MENYERUPAI kode QR (hiasan, tidak bisa dipindai).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Apakah pembayaran ini sungguhan? Apa yang berubah di database setelah klik bayar?
+ *   J: Bukan sungguhan. `activateSimulatedCheckout` hanya menulis `applify_subscription_v1` ke localStorage browser
+ *      dan memicu peristiwa agar halaman struk membacanya. Tabel `subscriptions` di Postgres tidak disentuh. Paket
+ *      sebenarnya (Free atau Pro, yang menentukan model AI dan kuota) dibaca dari basis data, bukan dari struk ini.
+ *   T: Kenapa halaman ini bisa tidak terbuka sama sekali?
+ *   J: `beforeLoad` pertama memeriksa `isBillingEnabled()`. Bila env `VITE_ENABLE_BILLING` tidak bernilai "true",
+ *      pengguna dialihkan ke /dashboard. Tujuannya: langganan dan pembayaran disembunyikan dari uji coba (komentar di kode).
+ *   T: Mengapa paket "kampus" tidak boleh dibayar di sini?
+ *   J: Paket Kampus tidak punya harga tetap (lihat komentar `PLAN_PRICE.kampus`); efek di PaymentPage mengalihkan
+ *      `plan === "kampus"` atau tanpa `plan` kembali ke /subscription.
+ *   T: Dari mana nomor/tagihan "virtual account"?
+ *   J: Tidak dari mana pun yang nyata. Variabel `vaNumber` di PaymentInstructions dibuat dengan Math.random, tetapi tidak
+ *      dipakai di tampilan.
+ */
+
+// createFileRoute = pembuat rute berbasis file. redirect = pengalih halaman yang di-`throw` di `beforeLoad` (mirip
+// `return redirect()` di middleware Laravel). useNavigate = hook untuk berpindah halaman lewat kode. Link = tautan internal
+// tanpa muat ulang halaman.
 import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+// Saklar fitur penagihan: `isBillingEnabled()` benar hanya bila env VITE_ENABLE_BILLING bernilai "true" (src/lib/appConfig.ts).
 import { isBillingEnabled } from "@/lib/appConfig";
+// useEffect = kode yang jalan setelah layar tergambar dan saat dependensinya berubah. useState = variabel yang bila
+// berubah menggambar ulang layar.
 import { useEffect, useState } from "react";
+// lucide-react = pustaka ikon SVG berbentuk komponen React. Catatan: ikon `X` diimpor tetapi tidak dipakai di file ini.
 import {
   ArrowLeft, Wallet, Smartphone, QrCode, ShieldCheck, Lock,
   CheckCircle2, Loader2, Copy, AlertCircle, Sparkles, X,
 } from "lucide-react";
+// Hook akses status login (src/contexts/AuthContext.tsx); di sini hanya dipakai untuk menampilkan `user.email`.
 import { useAuth } from "@/contexts/AuthContext";
+// Dari src/lib/subscriptionStore.ts: PLAN_PRICE = tabel harga per paket; activateSimulatedCheckout = menyimpan struk demo di
+// localStorage; parsePlanSearch = menyaring nilai `?plan=` (hanya free/pro/kampus yang lolos); `type PlanTier` dan
+// `type PaymentMethod` = tipe saja (`type` di depan nama berarti hanya dipakai saat kompilasi, tidak ada di hasil JavaScript).
 import {
   PLAN_PRICE,
   activateSimulatedCheckout,
@@ -14,20 +84,53 @@ import {
   type PaymentMethod,
 } from "@/lib/subscriptionStore";
 
+/**
+ * isMockMode : benar bila env `VITE_MOCK_MODE` bernilai persis "true" (mode demo). `import.meta.env` = cara Vite membaca
+ * variabel env saat build. Di mode demo penjaga login dilewati.
+ * Kalau diubah: mode demo menyala lebih longgar bila pembandingan diganti, sehingga halaman terbuka tanpa login.
+ */
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * PaymentSearch : bentuk query string halaman ini. `plan?` = paket yang dibeli (opsional; `?` berarti boleh tidak ada).
+ * Dipakai sebagai tipe hasil `validateSearch`, sehingga `Route.useSearch()` bertipe `{ plan?: PlanTier }`.
+ */
 type PaymentSearch = {
   plan?: PlanTier;
 };
 
+/**
+ * Route : definisi rute `/payment`.
+ *
+ * Opsi yang dipakai:
+ *   - validateSearch : menyaring `?plan=...`. `parsePlanSearch` mengembalikan "free", "pro", "kampus", atau undefined bila
+ *                      nilainya asing (nilai asing dibuang, tidak menimbulkan galat).
+ *   - beforeLoad     : penjaga yang jalan sebelum halaman tampil, tiga lapis berurutan:
+ *                      1. billing mati  -> redirect /dashboard,
+ *                      2. mode demo     -> lanjut tanpa cek login,
+ *                      3. tanpa sesi    -> redirect /login (tanpa parameter `redirect`, jadi setelah login pengguna tidak
+ *                         otomatis kembali ke sini).
+ *   - head           : judul tab "Pembayaran". Catatan: tidak ditemukan `<HeadContent />` atau `document.title` di src yang
+ *                      membaca opsi ini, jadi kemungkinan belum berpengaruh (dugaan dari pencarian kode).
+ *   - component      : komponen halaman `PaymentPage`.
+ *
+ * Kalau diubah: menghapus baris pertama `beforeLoad` membuat halaman pembayaran simulasi terbuka di produksi walau fitur
+ * penagihan dimatikan. Menukar urutan lapisan 1 dan 3 mengubah ke mana pengguna tak login dialihkan.
+ */
 export const Route = createFileRoute("/payment")({
+    // `(input: Record<string, unknown>): PaymentSearch => ({ ... })` = fungsi panah yang mengembalikan objek; tanda kurung
+    // di sekeliling `{ ... }` wajib agar JavaScript menganggapnya objek, bukan blok kode.
   validateSearch: (input: Record<string, unknown>): PaymentSearch => ({
     plan: parsePlanSearch(input.plan),
   }),
+    // `async` karena menunggu pembacaan sesi. Melempar `redirect(...)` menghentikan pemuatan halaman dan berpindah.
   beforeLoad: async () => {
     // Langganan dan pembayaran disembunyikan dari uji coba kecuali VITE_ENABLE_BILLING=true.
+        // Lapis 1: fitur penagihan mati (bawaan) -> kembali ke dashboard. Efek: URL /payment tidak bisa dibuka tanpa env aktif.
     if (!isBillingEnabled()) throw redirect({ to: "/dashboard" });
+        // Lapis 2: mode demo tidak butuh login.
     if (isMockMode()) return;
+        // Destructuring bersarang `{ data: { session } }` dari hasil `getSession()`; `session` null bila belum login.
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw redirect({ to: "/login" });
   },
@@ -35,8 +138,19 @@ export const Route = createFileRoute("/payment")({
   component: PaymentPage,
 });
 
+// Catatan: import ini ada di tengah file (setelah `Route`). Itu sah: `import` di JavaScript "diangkat" (hoisting) dan
+// dijalankan lebih dulu daripada kode lain, sehingga `supabase` sudah tersedia saat `beforeLoad` dipanggil. Gaya
+// penulisannya tidak lazim; alasan pastinya tidak tercatat di kode.
 import { supabase } from "@/lib/supabase";
 
+/**
+ * MethodInfo : bentuk data satu metode pembayaran.
+ *   - id          : kunci metode (tipe `PaymentMethod`: "gopay", "ovo", "dana", "qris").
+ *   - name        : nama tampilan. tagline : keterangan satu baris.
+ *   - icon        : komponen ikon (`typeof Wallet` = "tipe sama dengan komponen Wallet").
+ *   - badge?      : teks lencana opsional (misalnya "Populer"). recommended? : bila benar, lencana tampil.
+ *   - brand       : kelas warna Tailwind (latar dan teks) dan teks logo sederhana untuk kotak merek.
+ */
 interface MethodInfo {
   id: PaymentMethod;
   name: string;
@@ -47,6 +161,13 @@ interface MethodInfo {
   brand: { bg: string; text: string; logo: string };
 }
 
+/**
+ * METHODS : daftar empat metode pembayaran yang ditawarkan (GoPay, OVO, DANA, QRIS), berurutan seperti tampil.
+ *
+ * Hanya data tampilan: logo adalah teks di kotak berwarna, bukan logo resmi, dan tidak ada integrasi API.
+ * Kalau diubah: menambah satu objek menambah satu kartu pilihan; id baru harus ditambahkan juga ke tipe `PaymentMethod`
+ * di src/lib/subscriptionStore.ts, dan ke cabang tampilan di `PaymentInstructions` (kalau tidak, panel instruksi kosong).
+ */
 const METHODS: MethodInfo[] = [
   {
     id: "gopay",
@@ -80,21 +201,50 @@ const METHODS: MethodInfo[] = [
   },
 ];
 
+/**
+ * formatRupiah : mengubah angka menjadi teks mata uang rupiah, misalnya 69000 -> "Rp 69.000".
+ *
+ * Parameter: `amount` = jumlah dalam rupiah. Nilai kembali: string.
+ * `Intl.NumberFormat("id-ID", ...)` = pemformat angka bawaan browser menurut lokal Indonesia (titik sebagai pemisah ribuan).
+ * `maximumFractionDigits: 0` = tanpa sen. Kalau diubah: mengganti "id-ID" ke "en-US" mengubah pemisah dan posisi simbol.
+ */
 function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
 }
 
+/**
+ * PaymentPage : komponen halaman pembayaran (dua langkah: "choose" lalu "instruct").
+ *
+ * Props: tidak ada; data dari query string (`plan`) dan state. Nilai kembali: JSX.
+ * Langkah kerja:
+ *   1. Ambil `plan` dari URL; tentukan `tier` (bawaan "pro") dan `price` dari `PLAN_PRICE`.
+ *   2. Efek: bila tidak ada `plan` atau plan = "kampus", pindah ke /subscription.
+ *   3. Langkah "choose": pengguna menekan salah satu kartu metode (menyimpan `selected`), lalu "Lanjut ke Pembayaran".
+ *   4. Langkah "instruct": tampil `PaymentInstructions` (QR atau tautan dompet digital).
+ *   5. `onConfirm`: simulasi bayar, simpan struk demo, pindah ke /payment/success.
+ * Efek samping: menulis localStorage (lewat `activateSimulatedCheckout`) dan berpindah halaman.
+ * Kalau diubah: bila efek pengalihan dihapus, pengguna yang membuka /payment tanpa `?plan=` tetap melihat tagihan paket Pro
+ * (karena `tier` bawaan "pro") dan paket Kampus tampil dengan harga 0.
+ */
 function PaymentPage() {
+    // Dari query string yang sudah disaring `validateSearch` (undefined bila tidak ada atau tidak sah).
   const { plan } = Route.useSearch();
   const navigate = useNavigate();
+    // Hanya `user` yang dipakai (email di ringkasan pesanan).
   const { user } = useAuth();
+    // State: `selected` = metode yang dipilih (null = belum), tipe generic `<PaymentMethod | null>`; `processing` = sedang
+    // "memproses" (tombol nonaktif); `step` = langkah aktif, hanya "choose" atau "instruct".
   const [selected, setSelected] = useState<PaymentMethod | null>(null);
   const [processing, setProcessing] = useState(false);
   const [step, setStep] = useState<"choose" | "instruct">("choose");
 
+    // `plan ?? "pro"`: operator nullish; pakai "pro" bila `plan` undefined atau null. `PLAN_PRICE[tier]` mengambil harga
+    // dari tabel (Pro = 69000 rupiah per bulan).
   const tier: PlanTier = plan ?? "pro";
   const price = PLAN_PRICE[tier];
 
+    // useEffect dengan dependensi `[plan, navigate]`: dijalankan setelah render pertama dan setiap `plan` berubah.
+    // Layar sempat tergambar satu kali sebelum pengalihan terjadi (efek jalan sesudah render).
   useEffect(() => {
     // Paket Kampus tidak punya harga tetap dan tidak dibayar mandiri: kembali ke halaman paket.
     if (!plan || plan === "kampus") {
@@ -102,6 +252,22 @@ function PaymentPage() {
     }
   }, [plan, navigate]);
 
+    /**
+     * onConfirm : "membayar" secara simulasi lalu menuju halaman sukses.
+     *
+     * Parameter: tidak ada. Nilai kembali: Promise<void>.
+     * Langkah kerja:
+     *   1. Keluar bila belum ada metode terpilih.
+     *   2. Nyalakan `processing` (tombol menampilkan "Memproses...").
+     *   3. Tunggu 1400 ms buatan (`new Promise((r) => setTimeout(r, 1400))`): hanya agar terasa seperti ada proses.
+     *   4. `activateSimulatedCheckout(tier, selected)`: menulis struk (id transaksi `TRX-...`, tanggal aktif, tanggal
+     *      habis) ke localStorage, lalu mengembalikan struk itu.
+     *   5. Matikan `processing` dan `navigate` ke /payment/success dengan query `?txn=<id transaksi>`.
+     * Efek samping: tulis localStorage `applify_subscription_v1`. TIDAK memanggil server dan tidak mengubah paket di database.
+     * Kalau diubah: bila baris ke-3 dihapus, tombol langsung berpindah (tanpa jeda); bila `activateSimulatedCheckout`
+     * dihapus, halaman sukses kehilangan struknya. `as any` pada argumen navigate mematikan pemeriksaan tipe path rute
+     * (tipe `search` tidak cocok persis dengan definisi rute /payment/success).
+     */
   const onConfirm = async () => {
     if (!selected) return;
     setProcessing(true);
@@ -114,8 +280,23 @@ function PaymentPage() {
     } as any);
   };
 
+    // `find` mengembalikan elemen pertama yang cocok atau undefined; `?? null` mengubahnya menjadi null supaya tipenya
+    // `MethodInfo | null`.
   const currentMethod = METHODS.find((m) => m.id === selected) ?? null;
 
+    // STRUKTUR TAMPILAN (JSX, tidak boleh dikomentari di dalam markup):
+    //   - Header lengket (`sticky top-0`): logo Applify (tautan ke /subscription) dan teks "Pembayaran aman & terenkripsi"
+    //     (teks statis, bukan hasil pemeriksaan keamanan sungguhan).
+    //   - Stepper tiga bulatan "Pilih Paket", "Pembayaran", "Konfirmasi": bulatan pertama selalu hijau (selesai),
+    //     kedua biru (aktif). Posisi aktif ditulis tetap (`i === 1`), tidak mengikuti state `step`.
+    //   - Kolom kiri: tombol kembali (teksnya berganti menurut `step`), lalu bila `step === "choose"` daftar kartu metode
+    //     (`METHODS.map(...)`, kartu terpilih diberi cincin biru) dan tombol "Lanjut ke Pembayaran" (nonaktif sampai ada pilihan);
+    //     bila `step === "instruct"` dan metode terpilih ada, komponen <PaymentInstructions />.
+    //   - Kolom kanan (<aside>): "Ringkasan Pesanan" berisi paket, periode, metode, email login (atau demo@applify.id
+    //     bila tidak ada), dan total dalam rupiah. Lencana "PCI-DSS" dan "TLS 1.3" adalah teks statis, bukan sertifikasi
+    //     yang diperiksa kode ini.
+    // Pola JSX: `{kondisi && (<elemen/>)}` = tampil bila benar (seperti @if di Blade); `{cond ? A : B}` = pilih salah satu;
+    // `(step === "instruct" ? A : B)` di `onClick` = tombol kembali punya dua perilaku menurut langkah.
   return (
     <div className="min-h-screen bg-[#F4F1E8]">
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
@@ -295,6 +476,20 @@ function PaymentPage() {
   );
 }
 
+/**
+ * PaymentInstructions : tampilan langkah 2, instruksi pembayaran menurut metode.
+ *
+ * Props (diterima sebagai objek yang langsung di-destructure; tipenya ditulis di blok bawah):
+ *   - method     : metode terpilih (`MethodInfo`).
+ *   - amount     : jumlah rupiah tagihan. tierName : teks harga untuk paket (mis. "Rp 69.000").
+ *   - processing : benar saat simulasi sedang "memproses" (tombol nonaktif).
+ *   - onConfirm  : fungsi yang dipanggil tombol "Konfirmasi & Bayar" (isinya `onConfirm` milik PaymentPage).
+ *   - onCancel   : fungsi tombol "Ganti Metode" (kembali ke langkah memilih).
+ * Nilai kembali: JSX. Cabang tampilan menurut metode: QRIS menampilkan gambar kotak mirip QR; GoPay/OVO/DANA menampilkan
+ * tautan `applify://pay?...` dengan tombol salin dan empat langkah; kotak biru "Mode demo" selalu tampil.
+ * Efek samping: menyalin teks ke clipboard saat tombol Salin ditekan.
+ * Kalau diubah: bila cabang metode baru tidak ditambahkan di rantai `? :`, panel isi kosong (`null`).
+ */
 function PaymentInstructions({
   method,
   amount,
@@ -310,11 +505,23 @@ function PaymentInstructions({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+    // State kecil: `copied` = tombol Salin sedang menampilkan "Tersalin".
   const [copied, setCopied] = useState(false);
+    // Nomor virtual account tiruan: "8808" + angka acak 8 digit (`Math.random()` menghasilkan 0 sampai kurang dari 1).
+    // Catatan: variabel ini tidak dipakai di tampilan mana pun, dan nilainya berubah tiap render karena dihitung ulang.
   const vaNumber = "8808" + Math.floor(10000000 + Math.random() * 89999999);
+    // Tautan "deep link" tiruan ke aplikasi dompet digital; skema `applify://` tidak terdaftar di perangkat mana pun, jadi
+    // tidak akan membuka aplikasi apa-apa. Template literal (tanda petik terbalik) menyisipkan nilai lewat `${...}`.
   const deeplink = `applify://pay?method=${method.id}&amount=${amount}`;
   const formatted = formatRupiah(amount);
 
+    /**
+     * copy : menyalin teks ke clipboard dan menampilkan "Tersalin" selama 1,5 detik.
+     * Parameter: `text` = teks yang disalin. Nilai kembali: Promise<void>.
+     * `navigator.clipboard.writeText` = API browser yang butuh izin dan koneksi aman (HTTPS atau localhost); bila gagal,
+     * galat sengaja ditelan oleh `catch {}` kosong, jadi pengguna tidak diberi tahu kegagalannya.
+     * Kalau diubah: menghapus `setTimeout` membuat tulisan "Tersalin" menetap selamanya.
+     */
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -323,6 +530,11 @@ function PaymentInstructions({
     } catch {}
   };
 
+    // STRUKTUR TAMPILAN (JSX): judul "Selesaikan pembayaran via <metode>"; kalimat total tagihan dan "jatuh tempo dalam
+    // 15 menit" (teks statis: tidak ada pewaktu atau masa berlaku sungguhan); kartu isi dengan rantai ternary tiga cabang:
+    // QRIS -> gambar <QrPattern/>, GoPay/OVO/DANA -> tautan dan langkah bernomor, lainnya -> null; kotak "Mode demo: tidak ada
+    // transaksi nyata"; lalu dua tombol: "Ganti Metode" (memanggil onCancel) dan "Konfirmasi & Bayar <jumlah>" (memanggil
+    // onConfirm; berubah menjadi "Memproses..." dengan pemutar saat `processing`).
   return (
     <div>
       <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight">
@@ -410,9 +622,25 @@ function PaymentInstructions({
   );
 }
 
+/**
+ * QrPattern : gambar SVG pola kotak-kotak yang MENYERUPAI kode QR. HANYA hiasan, tidak bisa dipindai (komentar asli di
+ * dalam fungsi: "Decorative mock QR pattern, not scannable").
+ *
+ * Props: tidak ada. Nilai kembali: elemen <svg> dengan `viewBox` 21x21 satuan (ukuran kisi QR versi 1).
+ * Cara kerja:
+ *   1. `filled(i, j)` menentukan sel (baris i, kolom j) terisi bila `(i*31 + j*17 + 7) % 7 < 3`, rumus deterministik
+ *      buatan sehingga polanya tetap sama tiap render (bukan data nyata).
+ *   2. Dua `Array.from({ length: 21 }).map` bersarang menggambar 21 x 21 sel. Sel di tiga sudut 7x7 dilewati (`return null`)
+ *      karena sudut itu diisi pola "mata" QR.
+ *   3. Blok terakhir menggambar tiga "mata" (kotak 7x7 gelap, kotak 5x5 terang, kotak 3x3 gelap) di sudut kiri atas, kanan
+ *      atas, dan kiri bawah.
+ * Kalau diubah: mengganti rumus `filled` hanya mengubah gambar; kode ini tidak menghasilkan QR sungguhan.
+ */
 function QrPattern() {
   // Decorative mock QR pattern — not scannable
+    // Ukuran kisi: 21 x 21 sel.
   const cells = 21;
+    // Fungsi panah: sel (i, j) terisi atau tidak, berdasarkan sisa bagi (`%` = modulo) rumus tetap; `seed < 3` terisi sekitar 3 dari 7.
   const filled = (i: number, j: number) => {
     const seed = (i * 31 + j * 17 + 7) % 7;
     return seed < 3;

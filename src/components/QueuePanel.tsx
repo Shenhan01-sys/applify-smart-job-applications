@@ -1,12 +1,82 @@
+/*
+ * QueuePanel.tsx - panel "Antrean Agen" di halaman Lamaran: daftar 10 tugas agen terbaru milik pengguna beserta statusnya.
+ *
+ * PERAN
+ * Membaca tabel `automation_queue` (tugas yang menunggu atau sudah dijalankan worker/ekstensi) dan menampilkan tiap tugas sebagai
+ * kartu: jenis tugas, judul lowongan, lencana status berwarna, waktu relatif, dan petunjuk. Selama masih ada tugas pending atau
+ * processing, daftar dimuat ulang tiap 15 detik. Panel menyembunyikan diri bila belum ada tugas sama sekali.
+ *
+ * ANALOGI LARAVEL
+ * Seperti widget dashboard yang menampilkan `Job::where('user_id', auth()->id())->latest()->limit(10)->get()` (antrean queue
+ * Laravel) dan di-refresh lewat polling AJAX, dengan label status yang dibedakan warna.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Dipanggil oleh: src/routes/applications.tsx (`<QueuePanel onApplyFinished=... fieldsFilledByQueue=... sentByQueue=... />`).
+ * - Memanggil: automationQueue.getQueue(10) (src/services/automationQueue.ts), yang membaca Supabase langsung (browser -> Supabase,
+ *   bukan lewat backend Fastify); fungsi pelabelan di src/lib/statusLabels.ts; relativeTime di src/lib/dashboardStats.ts.
+ * - Panel ini hanya MEMBACA antrean. Tugas dibuat saat pengguna menyetujui lamaran di /approvals, dikerjakan worker atau ekstensi.
+ *
+ * DAFTAR ISI FILE
+ * - POLL_MS     : jeda muat ulang 15 detik.
+ * - TONE        : peta status tampilan -> kelas warna lencana.
+ * - StatusIcon  : ikon kecil sesuai status.
+ * - QueuePanel  : komponen utama (export bernama).
+ *   - load      : fungsi pemuat (useCallback).
+ *
+ * KONSEP REACT YANG MUNCUL DI FILE INI
+ * - useState    : state lokal (items, error, refreshing); mengubahnya memicu render ulang.
+ * - useRef      : kotak {current} yang bertahan antar render dan tidak memicu render ulang. Dipakai untuk `seen` dan `finishedRef`.
+ * - useCallback : menyimpan satu instance fungsi antar render selama dependensinya tidak berubah.
+ * - useEffect   : kode sesudah tampil; fungsi yang di-return = pembersih (cleanup) saat komponen dicopot atau dependensi berubah.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa polling hanya jalan bila ada tugas aktif?"
+ *    Jawab: `hasActive` dihitung dari items. Efek kedua hanya memasang timer bila hasActive true; begitu semua tugas selesai,
+ *    hasActive false, efek dijalankan ulang, tidak ada timer baru, dan timer lama dibersihkan oleh cleanup.
+ * 2. "Untuk apa `finishedRef` dan `seen`?"
+ *    Jawab: `seen` menyimpan status tiap tugas pada pemuatan sebelumnya. Saat ada tugas apply yang tadinya pending/processing dan kini
+ *    selesai atau gagal, load memanggil onApplyFinished supaya halaman Lamaran memuat ulang datanya. `finishedRef` menyimpan callback
+ *    terbaru tanpa membuat `load` berubah identitas (kalau onApplyFinished masuk ke dependensi useCallback, timer akan dibuat ulang tiap induk render).
+ * 3. "Kenapa status 'completed' tidak selalu hijau?"
+ *    Jawab: untuk tugas apply, completed hanya berarti agen selesai bekerja, belum tentu lamaran terkirim. Bila tidak ada log terkirim
+ *    (sentByQueue) maka lencana kuning "(belum terkirim)", dan bila tanpa isian terisi, kuning "perlu isi sendiri". Hijau hanya untuk yang sungguh selesai.
+ * 4. "Dari mana data antrean dibaca, lewat backend atau langsung?"
+ *    Jawab: langsung dari browser ke Supabase dengan sesi pengguna (query `.eq("user_id", user.id)` di automationQueue.getQueue). Filter di browser
+ *    hanya merapikan hasil; pemisahan data antar pengguna yang sebenarnya seharusnya dijaga aturan RLS di database (aturannya tidak terlihat
+ *    di file ini; periksa berkas migrasi di folder supabase/).
+ */
+
+// Hook bawaan React: useCallback (cache fungsi), useEffect (efek), useRef (kotak nilai), useState (state).
 import { useCallback, useEffect, useRef, useState } from "react";
+// lucide-react = pustaka ikon SVG; tiap nama adalah komponen. RefreshCw = ikon tombol "Muat ulang"; ikon status lain dipakai oleh StatusIcon.
 import { AlertCircle, Bot, CheckCircle2, Clock, Loader2, XCircle, RefreshCw } from "lucide-react";
+// automationQueue = objek layanan (src/services/automationQueue.ts), mirip kelas Repository: `getQueue(limit)` membaca tabel automation_queue lewat Supabase.
+// `type QueueItem` = tipe TypeScript untuk satu baris antrean (hilang saat dikompilasi).
 import { automationQueue, type QueueItem } from "@/services/automationQueue";
+// Mengubah objek galat apa pun (jaringan, Supabase) menjadi kalimat berbahasa Indonesia untuk pengguna; argumen kedua = kalimat cadangan.
 import { describeError } from "@/lib/authErrors";
+// Fungsi pelabelan di src/lib/statusLabels.ts (semuanya murni dan dites):
+// - applyJobFinished   : true bila ada tugas apply yang tadi masih berjalan dan kini selesai/gagal.
+// - isEmailTestMode    : tugas email yang selesai tetapi tidak benar-benar dikirim (mode uji).
+// - isQueueActive      : status pending atau processing.
+// - isQueueNeedsManual : tugas apply selesai tetapi tidak ada isian terisi (perlu diisi sendiri).
+// - queueDisplayLabel / queueStatusHint / queueTypeLabel : label status, petunjuk, dan nama jenis tugas.
 import { applyJobFinished, isEmailTestMode, isQueueActive, isQueueNeedsManual, queueDisplayLabel, queueStatusHint, queueTypeLabel } from "@/lib/statusLabels";
+// Mengubah tanggal ISO menjadi teks relatif ("baru saja", "5 mnt lalu", "2 hari lalu").
 import { relativeTime } from "@/lib/dashboardStats";
 
+/**
+ * Jeda muat ulang otomatis: 15.000 ms = 15 detik (`15_000` = pemisah angka agar terbaca). Hanya dipakai saat ada tugas aktif.
+ * Kalau diubah: angka kecil = status lebih cepat berubah tetapi lebih banyak query ke Supabase; angka besar = lebih hemat tetapi lambat terlihat.
+ */
 const POLL_MS = 15_000;
 
+/**
+ * Peta status tampilan -> kelas Tailwind warna lencana. `Record<string, string>` = objek dengan kunci string bebas.
+ * Kunci "pending/processing/completed/failed" berasal dari kolom status antrean; "needs_manual" dan "filled_only" adalah status TAMPILAN buatan komponen ini
+ * (bukan nilai di database): needs_manual = selesai tanpa isian/mode uji, filled_only = terisi tetapi belum terkirim.
+ * Kalau diubah: mengganti warna "completed" ke hijau untuk tugas apply akan menyesatkan pengguna (terlihat seperti sudah terkirim).
+ */
 const TONE: Record<string, string> = {
   pending: "bg-amber-100 text-amber-900 border-amber-300",
   processing: "bg-blue-100 text-blue-900 border-blue-300",
@@ -18,6 +88,10 @@ const TONE: Record<string, string> = {
   needs_manual: "bg-amber-100 text-amber-900 border-amber-300",
 };
 
+/**
+ * Ikon status. @param status status tampilan (kunci TONE). Urutan if: needs_manual/filled_only -> tanda seru; processing -> spinner;
+ * completed -> centang; failed -> silang; lainnya (pending) -> jam. `aria-hidden` menyembunyikan ikon dari pembaca layar karena teks status ada di sebelahnya.
+ */
 function StatusIcon({ status }: { status: string }) {
   if (status === "needs_manual" || status === "filled_only") return <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />;
   if (status === "processing") return <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />;
@@ -26,6 +100,25 @@ function StatusIcon({ status }: { status: string }) {
   return <Clock className="h-3.5 w-3.5" aria-hidden="true" />;
 }
 
+/**
+ * Panel antrean agen (komponen utama; penjelasan konteks ada di JSDoc di atasnya).
+ *
+ * @param onApplyFinished     opsional; dipanggil sekali saat sebuah tugas apply berpindah dari berjalan ke selesai/gagal.
+ * @param fieldsFilledByQueue opsional; peta id tugas -> jumlah isian yang terisi (dari log), null bila tidak diketahui.
+ * @param sentByQueue         opsional; peta id tugas -> true bila log menunjukkan lamaran sudah terkirim.
+ * @returns <section> daftar tugas, atau null saat pemuatan pertama / daftar kosong tanpa galat.
+ *
+ * Langkah kerja:
+ * 1. Efek pertama: `load()` sekali saat komponen terpasang.
+ * 2. `load`: set refreshing; ambil 10 tugas; bandingkan dengan status sebelumnya (`seen`) untuk mendeteksi tugas apply yang baru selesai; simpan items; bila ada yang baru selesai, panggil onApplyFinished.
+ * 3. Efek kedua: bila ada tugas aktif, jadwalkan load tiap POLL_MS; bersihkan saat tidak ada tugas aktif atau komponen dicopot.
+ * 4. Render: untuk tiap tugas hitung status tampilan (`shown`) lalu gambar kartunya.
+ *
+ * Kasus tepi: gagal memuat -> pesan galat + tombol "Coba lagi", daftar lama tetap bila ada; items null dan tidak ada galat -> null (tidak berkedip kosong).
+ * Efek samping: query Supabase (hanya baca), timer polling, pemanggilan callback induk. Tidak menulis data.
+ * Kalau diubah: menghapus `finishedRef` dan memanggil `onApplyFinished` langsung dari useCallback membuat `load` dibuat ulang saat induk render;
+ * menghapus pengecekan `items.length === 0` membuat panel kosong selalu tampil di halaman Lamaran.
+ */
 /**
  * Antrean tugas agen milik pengguna (tabel automation_queue). Tombol "Isi Formulir Saja" di jendela AI Apply
  * menjanjikan "Pantau di Applications"; panel ini yang memenuhi janji itu. Dimuat ulang tiap 15 detik selama
@@ -48,14 +141,28 @@ export function QueuePanel({
   /** Id tugas yang menurut log percobaan sudah terkirim: tidak pernah berlabel "belum terkirim". */
   sentByQueue?: Record<string, true>;
 }) {
+  // useState<QueueItem[] | null>: `null` = belum selesai dimuat pertama kali (beda dari `[]` = sudah dimuat dan memang kosong); `<...>` = generics TypeScript.
   const [items, setItems] = useState<QueueItem[] | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  // useRef(new Map()) = peta id tugas -> status pemuatan sebelumnya. Disimpan di ref (bukan state) karena mengubahnya tidak boleh memicu render ulang.
   // Status tiap tugas pada pemuatan sebelumnya, untuk mendeteksi tugas apply yang baru saja selesai.
   const seen = useRef(new Map<string, string>());
+  // Pola "ref terbaru": baris berikutnya menyalin prop onApplyFinished ke ref pada SETIAP render, sehingga `load` (yang dibuat sekali) selalu memanggil versi terbaru callback induk
+  // tanpa perlu menaruh callback itu di dependensi useCallback.
   const finishedRef = useRef(onApplyFinished);
   finishedRef.current = onApplyFinished;
 
+  /**
+   * Memuat antrean dari server dan memperbarui state.
+   *
+   * Langkah: (1) setRefreshing(true); (2) `await automationQueue.getQueue(10)` = SELECT id, job_type, status, error_message, created_at, completed_at, payload FROM automation_queue
+   * WHERE user_id = <pengguna> ORDER BY created_at DESC LIMIT 10 (lalu judul lowongan dari tabel jobs); (3) `applyJobFinished(seen.current, next)` = apakah ada tugas apply yang baru selesai;
+   * (4) perbarui `seen` dengan status terbaru (`new Map(next.map(i => [i.id, i.status]))` = membangun peta dari array pasangan); (5) setItems, hapus galat; (6) bila ada yang baru selesai,
+   * `finishedRef.current?.()` (`?.()` = panggil hanya bila fungsi ada).
+   * Galat: ditangkap, pesan manusiawi lewat describeError; `finally` selalu mematikan penanda refreshing.
+   * Dependensi `[]`: fungsi dibuat sekali dan tidak pernah berubah identitas, jadi efek yang memakainya tidak berjalan ulang karenanya.
+   */
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -72,20 +179,32 @@ export function QueuePanel({
     }
   }, []);
 
+  // Efek pemuatan pertama: jalan sekali saat terpasang (karena `load` stabil, [load] tidak berubah).
   useEffect(() => {
     load();
   }, [load]);
 
+  // True bila ada tugas yang masih pending/processing. `(items ?? [])` = bila items null, pakai array kosong agar `.some` aman; `.some` = true bila ada satu saja yang cocok.
   const hasActive = (items ?? []).some((i) => isQueueActive(i.status));
+  // Efek polling: tidak ada tugas aktif -> `return` lebih awal (tidak ada timer). Ada -> pasang timer yang memanggil load tiap POLL_MS; fungsi yang di-return membersihkan timer saat
+  // hasActive berubah atau komponen dicopot. Satu-satunya polling di file ini; pemuatan berkala inilah yang dipakai mendeteksi tugas apply yang baru selesai (tanpa polling tambahan).
   useEffect(() => {
     if (!hasActive) return;
     const t = window.setInterval(load, POLL_MS);
     return () => window.clearInterval(t);
   }, [hasActive, load]);
 
+  // Dua return awal: (1) pemuatan pertama berjalan dan belum ada galat -> jangan gambar apa pun (mencegah panel kosong berkedip); (2) berhasil dimuat tetapi kosong -> sembunyikan panel.
   if (items === null && !error) return null; // pemuatan pertama: jangan kedipkan panel kosong
   if (!error && items && items.length === 0) return null;
 
+  // Peta JSX: <section aria-labelledby="queue-heading"> (bagian halaman yang diberi nama oleh judul "Antrean Agen" untuk pembaca layar; `mt-6` jarak atas agar panel di bawah papan lamaran).
+  // 1. Baris judul + tombol "Muat ulang" (ikon berputar saat `refreshing`, tombol nonaktif selama itu).
+  // 2. Paragraf penjelasan.
+  // 3. Kotak galat (role="alert") + tombol "Coba lagi" bila `error` terisi.
+  // 4. <ul aria-live="polite">: satu <li> per tugas. Isi tiap kartu: jenis tugas, "judul · perusahaan" (bila ada), lencana status, waktu relatif + petunjuk,
+  //    dan bagi tugas gagal sebuah <details> "Detail teknis untuk pengelola" berisi error_message mentah (font-mono).
+  // Ekspresi `kondisi && <tag/>` = tampilkan hanya bila benar; `<>...</>` = Fragment pembungkus tanpa elemen.
   return (
     <section aria-labelledby="queue-heading" className="mt-6 rounded-2xl border-2 border-[#999999] bg-white p-4">
       <div className="flex items-center justify-between gap-3">
@@ -113,12 +232,20 @@ export function QueuePanel({
 
       <ul className="mt-3 space-y-2" aria-live="polite">
         {(items ?? []).map((q) => {
+          // Derivasi status tampilan per tugas (di dalam .map, sebelum `return` JSX):
+          // - fieldsFilled : jumlah isian terisi menurut log (undefined bila tidak diketahui).
+          // - testMode     : tugas email selesai tetapi tidak dikirim karena mode uji.
+          // - needsManual  : tugas apply selesai tetapi tidak ada isian terisi.
+          // - isSent       : tugas completed dan log menunjukkan lamaran terkirim.
+          // - isFilledBeforeSubmit : tugas apply/extension_apply completed, belum terbukti terkirim.
+          // - shown        : status tampilan akhir = "needs_manual" bila testMode/needsManual, "filled_only" bila isFilledBeforeSubmit, selain itu status asli (rantai ternary = if-elseif satu ekspresi).
           // Status yang tampil: "completed" milik tugas apply tanpa isian terisi tidak ditampilkan sebagai sukses,
           // dan tugas apply/extension_apply yang berhenti sebelum kirim memakai warna amber agar tidak dikira terkirim.
           const fieldsFilled = fieldsFilledByQueue?.[q.id];
           // Email yang tidak dikirim karena mode uji juga tidak tampil hijau.
           const testMode = isEmailTestMode(q.status, q.job_type, q.email_test_mode);
           const needsManual = isQueueNeedsManual(q.status, q.job_type, fieldsFilled);
+          // `=== true` (bukan sekadar truthy) sengaja: nilai di peta bertipe `true` dan hanya ada bila terkirim.
           const isSent = q.status === "completed" && sentByQueue?.[q.id] === true;
           const isFilledBeforeSubmit =
             q.status === "completed" && !needsManual && !isSent && (q.job_type === "apply" || q.job_type === "extension_apply");

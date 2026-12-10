@@ -1,3 +1,51 @@
+/**
+ * approvalsRefresh.ts : aturan murni untuk "menyegarkan sendiri" halaman Persetujuan (/approvals).
+ *
+ * PERAN
+ * Halaman /approvals perlu tahu bila ada kartu baru atau status agen berubah, tanpa pengguna menekan muat ulang.
+ * Karena fitur realtime Supabase tidak dipakai (tidak ada tabel di publikasi `supabase_realtime` production, lihat
+ * komentar lama di bawah), halaman memakai polling: membaca ulang data secara berkala. File ini berisi aturan
+ * polling itu: seberapa sering membaca, kapan membaca saat kembali ke tab, bagaimana membuang hasil bacaan yang
+ * kalah cepat, dan bagaimana mencegah gambar ulang kartu bila data tidak berubah.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Dipanggil oleh `src/routes/approvals.tsx` di dalam sebuah `useEffect` yang menjalankan `setTimeout` bergantian
+ *   (fungsi `nextRefreshDelayMs`), mendengarkan perpindahan tab (`shouldRefreshOnReturn`), memberi nomor urut bacaan
+ *   (`createLoadSequencer`), dan membandingkan daftar (`keepListIfSame`, `heldApprovalIds`).
+ * - Konstanta jeda diimpor dari `src/lib/securityCode.ts` (`AGENT_POLL_MS` = 15 detik, `CODE_POLL_MS` = 5 detik).
+ * - Tes: `tests/uat024ApprovalsRefresh.test.ts`, `tests/securityCode.test.ts`.
+ * - Tidak memakai React maupun Supabase di file ini; semuanya fungsi murni sehingga bisa diuji dengan `node --test`.
+ *
+ * ANALOGI LARAVEL / MYSQL
+ * Padanan paling dekat: halaman dengan JavaScript `setInterval` yang memanggil endpoint JSON (AJAX polling) dan memperbarui
+ * tabel. Bagian "penutur urutan" mirip memberi nomor versi pada tiap permintaan dan hanya menerima yang terbaru.
+ * Tidak ada padanan langsung di Laravel karena semua ini terjadi di sisi browser.
+ *
+ * DAFTAR ISI
+ * - `BURST_WINDOW_MS`, `RETURN_REFRESH_MIN_GAP_MS` : dua konstanta waktu.
+ * - `nextRefreshDelayMs`      : berapa lama menunggu sebelum bacaan berikutnya (5 atau 15 detik).
+ * - `shouldRefreshOnReturn`   : apakah perlu membaca ulang saat pengguna kembali ke tab.
+ * - `createLoadSequencer`     : pemberi nomor urut bacaan (membuang bacaan lama).
+ * - `approvalListSignature`, `keepListIfSame` : mendeteksi apakah daftar benar-benar berubah.
+ * - `heldApprovalIds`         : persetujuan yang disetujui tetapi status agennya belum terbaca (ditahan, belum ditempatkan di tab).
+ * - `STATUS_LOADING_NOTE`, `statusLoadingCountText` : teks penanda "Memuat status...".
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Kenapa polling dan bukan WebSocket/realtime?"
+ *    Jawab: sesuai komentar lama, tidak satu pun tabel ada di publikasi `supabase_realtime` production saat dicek, jadi
+ *    langganan realtime akan diam tanpa pesan galat. Polling berjalan tanpa perubahan di database.
+ * 2. "Apa fungsi `createLoadSequencer`?"
+ *    Jawab: dua bacaan bisa berjalan bersamaan dan yang lebih lama bisa selesai belakangan. Setiap bacaan mengambil nomor
+ *    (`begin()`); hasilnya hanya dipakai bila nomornya masih yang terbaru (`isCurrent(token)`). Ini mencegah data lama
+ *    menimpa kartu yang baru saja dipindah pengguna.
+ * 3. "Kenapa daftar dibandingkan lewat `JSON.stringify`?"
+ *    Jawab: cara paling sederhana membandingkan isi dua daftar dari server (sama isi tetapi beda objek). Bila sama,
+ *    daftar lama dipakai ulang, jadi React tidak menggambar ulang kartu tanpa alasan. Kekurangannya: mahal bila daftarnya
+ *    sangat besar, dan urutan kunci objek memengaruhi hasil.
+ */
+
+// Dua konstanta jeda dari `securityCode.ts`: `AGENT_POLL_MS` (15_000 ms = 15 detik, jeda biasa) dan `CODE_POLL_MS` (5_000 ms = 5 detik,
+// dipakai saat ada agen yang menunggu kode keamanan). Angka `15_000` memakai pemisah garis bawah agar mudah dibaca; nilainya 15000.
 import { AGENT_POLL_MS, CODE_POLL_MS } from "./securityCode.ts";
 
 // STATUS UAT-024: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/uat024ApprovalsRefresh.test.ts) | E2E BELUM
@@ -17,22 +65,47 @@ import { AGENT_POLL_MS, CODE_POLL_MS } from "./securityCode.ts";
  * yang lebih baru dibuang (penutur urutan), supaya data lama tidak menimpa kartu yang baru saja dipindah pengguna (UAT-012).
  */
 
+// 45_000 ms = 45 detik. Selama jendela ini polling dipercepat ke 5 detik (`CODE_POLL_MS`).
+// Kalau diubah: memperbesar menambah beban server karena lebih lama membaca tiap 5 detik; memperkecil membuat perubahan sesudah tindakan pengguna lebih lambat terlihat.
 /** Jendela cepat sesudah halaman dibuka atau sesudah tindakan pengguna, tempat perubahan paling mungkin terjadi. */
 export const BURST_WINDOW_MS = 45_000;
+// 3_000 ms = 3 detik. Mencegah bacaan beruntun saat pengguna cepat pindah-pindah tab atau jendela.
 /** Kembali ke tab atau jendela yang sudah segar kurang dari ini tidak memicu bacaan ulang. */
 export const RETURN_REFRESH_MIN_GAP_MS = 3_000;
 
+/**
+ * Menentukan jeda ke bacaan berikutnya.
+ * Parameter: objek `{ awaitingCode, burst }`; keduanya boolean. Nilai kembali: milidetik.
+ * Aturan: bila ada agen menunggu kode keamanan ATAU sedang di jendela cepat -> `CODE_POLL_MS` (5 detik); selain itu -> `AGENT_POLL_MS` (15 detik).
+ * Kalau diubah: menukar dua konstanta membuat polling lambat justru saat pengguna ditunggu memasukkan kode.
+ */
 /** Jeda ke bacaan berikutnya: 5 detik saat menunggu kode atau di jendela cepat, selain itu 15 detik. */
 export function nextRefreshDelayMs(input: { awaitingCode: boolean; burst: boolean }): number {
   return input.awaitingCode || input.burst ? CODE_POLL_MS : AGENT_POLL_MS;
 }
 
+/**
+ * Memutuskan perlu tidaknya membaca ulang saat pengguna kembali ke tab atau jendela.
+ * Parameter: `lastRefreshAt` = waktu bacaan terakhir (ms, boleh null/undefined), `now` = waktu sekarang.
+ * Nilai kembali: `true` bila belum pernah membaca, nilainya bukan angka berhingga, atau sudah lewat `RETURN_REFRESH_MIN_GAP_MS`.
+ */
 /** Kembali ke tab: baca ulang bila bacaan terakhir sudah lewat RETURN_REFRESH_MIN_GAP_MS (atau belum pernah ada). */
 export function shouldRefreshOnReturn(lastRefreshAt: number | null | undefined, now: number): boolean {
+  // Belum pernah ada bacaan (null/undefined/NaN): wajib membaca.
   if (typeof lastRefreshAt !== "number" || !Number.isFinite(lastRefreshAt)) return true;
   return now - lastRefreshAt >= RETURN_REFRESH_MIN_GAP_MS;
 }
 
+/**
+ * Membuat "penutur urutan" bacaan (pola penjaga balapan permintaan).
+ *
+ * Nilai kembali: objek `{ begin, isCurrent }`.
+ * - `begin()`           : dipanggil di awal sebuah bacaan; menaikkan pencacah dan mengembalikan nomor bacaan itu.
+ * - `isCurrent(token)`  : true bila `token` masih nomor terakhir yang dibagikan (belum ada bacaan yang lebih baru).
+ * Cara pakai di pemanggil: `const token = seq.begin(); ... await ...; if (!seq.isCurrent(token)) return;`.
+ * `latest` hidup di dalam closure (variabel yang "terkurung" di dalam fungsi pembuat), jadi tiap sequencer punya pencacahnya sendiri.
+ * Kalau diubah: mengganti `++latest` menjadi `latest++` membuat `begin()` mengembalikan nilai lama, dan `isCurrent` langsung salah.
+ */
 /**
  * Penutur urutan bacaan. Setiap bacaan memanggil `begin()` saat mulai; hasilnya hanya dipakai bila `isCurrent(token)` masih benar,
  * yaitu belum ada bacaan lain yang dimulai sesudahnya. Bacaan yang dimulai belakangan selalu dibaca sesudah penulisan yang
@@ -41,11 +114,15 @@ export function shouldRefreshOnReturn(lastRefreshAt: number | null | undefined, 
 export function createLoadSequencer(): { begin: () => number; isCurrent: (token: number) => boolean } {
   let latest = 0;
   return {
+    // `++latest` (pra-penambahan): naikkan dulu, lalu kembalikan nilai baru. Bacaan pertama mendapat 1, berikutnya 2, dan seterusnya.
     begin: () => ++latest,
+    // Hanya bacaan dengan nomor terbaru yang dianggap berlaku.
     isCurrent: (token: number) => token === latest,
   };
 }
 
+// Bentuk minimal sebuah persetujuan yang dibandingkan. Semua `unknown` karena file ini tidak peduli tipenya, hanya isinya
+// (dibandingkan sebagai JSON).
 interface ListedApproval {
   id?: unknown;
   status?: unknown;
@@ -56,6 +133,14 @@ interface ListedApproval {
   rejection_reason?: unknown;
 }
 
+/**
+ * Membuat "tanda tangan" daftar persetujuan: teks JSON dari tujuh kolom yang relevan (id, status, masa berlaku, waktu ditinjau,
+ * surat, jawaban, alasan penolakan). Dua daftar dengan tanda tangan sama dianggap tidak berubah.
+ * Parameter: daftar atau null/undefined. Nilai kembali: string ("" bila bukan array).
+ * `list.map(a => [a?.id, ...])` mengubah tiap persetujuan menjadi array nilai; `a?.id` aman bila `a` null.
+ * Kalau diubah: kolom yang tidak ikut di sini tidak memicu penggambaran ulang saat berubah. Menambah kolom baru yang ditampilkan
+ * di kartu tanpa memasukkannya ke sini membuat perubahan kolom itu tidak terlihat sampai ada kolom lain yang berubah.
+ */
 /** Tanda daftar: berubah bila ada persetujuan baru, hilang, atau berubah statusnya, masa berlakunya, suratnya, atau jawabannya. */
 export function approvalListSignature(list: readonly ListedApproval[] | null | undefined): string {
   if (!Array.isArray(list)) return "";
@@ -64,11 +149,23 @@ export function approvalListSignature(list: readonly ListedApproval[] | null | u
   );
 }
 
+/**
+ * Mengembalikan daftar lama bila isinya sama dengan daftar baru, supaya React tidak menggambar ulang.
+ * Generic `<T extends ListedApproval>`: `T` adalah tipe elemen apa pun asalkan punya (minimal) bentuk `ListedApproval`; hasilnya
+ * bertipe sama dengan masukan. Mengembalikan REFERENSI lama (`previous`) berarti `setState` menerima objek yang sama, dan
+ * React melewatkan render ulang.
+ */
 /** Daftar yang sama isinya: pakai yang lama supaya React tidak menggambar ulang kartu tanpa alasan. */
 export function keepListIfSame<T extends ListedApproval>(previous: readonly T[], next: readonly T[]): readonly T[] {
   return approvalListSignature(previous) === approvalListSignature(next) ? previous : next;
 }
 
+/**
+ * Mengumpulkan id persetujuan yang berstatus "approved" tetapi status agennya belum terbaca karena bacaan pertama masih berjalan.
+ * Parameter: `approvals` (daftar persetujuan), `data` (`{ agentLoading?, agent }`; `agent` = peta id -> status agen).
+ * Nilai kembali: `Set<string>`; kosong bila bacaan pertama sudah selesai (`agentLoading !== true`).
+ * Gunanya: kartu seperti ini sengaja belum ditaruh di tab mana pun supaya tidak "meloncat" tab begitu data tiba.
+ */
 /**
  * Persetujuan yang sudah disetujui tetapi status agennya belum terbaca karena bacaan pertama masih berjalan (BL-023). Kartu itu belum
  * boleh ditempatkan di tab mana pun: tebakan apa pun (Menunggu atau Riwayat, "Status belum terbaca", "Kedaluwarsa") berganti begitu
@@ -80,13 +177,17 @@ export function heldApprovalIds(
   data: { agentLoading?: boolean; agent: Record<string, unknown> },
 ): Set<string> {
   const held = new Set<string>();
+  // Bacaan pertama sudah selesai (atau tidak ada): tidak ada yang perlu ditahan.
   if (data.agentLoading !== true) return held;
   for (const a of approvals) {
+    // Tahan hanya persetujuan yang sudah disetujui dan belum punya status agen (`!data.agent[a.id]` = tidak ada entri untuk id itu).
     if (typeof a?.id === "string" && a.status === "approved" && !data.agent[a.id]) held.add(a.id);
   }
   return held;
 }
 
+// Teks penanda dan penghitung dipisah dua agar teks "Memuat status..." bisa diuji sendiri (lihat komentar lama tepat di bawah).
+// `statusLoadingCountText` adalah fungsi panah (arrow function) yang menyusun kalimat jumlah memakai template literal.
 /** Teks penanda bacaan pertama. Dua bagian terpisah: "Memuat status..." berdiri sendiri (dipakai tes), jumlahnya di sampingnya. */
 export const STATUS_LOADING_NOTE = "Memuat status...";
 export const statusLoadingCountText = (n: number): string => `${n} lamaran yang sudah disetujui sedang diperiksa.`;

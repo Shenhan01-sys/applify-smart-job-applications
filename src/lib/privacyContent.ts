@@ -1,3 +1,44 @@
+/*
+ * ===========================================================================
+ * privacyContent.ts : seluruh teks halaman Kebijakan Privasi (/privacy)
+ * ===========================================================================
+ *
+ * PERAN FILE
+ * File ini bukan logika, melainkan DATA: teks kebijakan privasi disimpan sebagai konstanta (judul, pengantar, dan daftar
+ * bagian). Halaman /privacy hanya menggambar teks itu. Teks dipisah dari komponen supaya bisa diuji tanpa DOM
+ * (tests/privacyPage.test.ts) dan supaya mengubah kalimat tidak menyentuh kode tampilan. Setiap pernyataan di dalamnya
+ * sudah dicocokkan dengan kode, seperti dicatat di komentar lama di bawah.
+ *
+ * POSISI DI ALUR APPLIFY
+ *   - src/routes/privacy.tsx : membaca PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_UPDATED dan menggambarnya. Halaman ini
+ *     publik (tanpa login) karena tautannya dibutuhkan layar persetujuan Google OAuth.
+ *   - src/routes/terms.tsx   : hanya memakai RESEARCHER_EMAIL (satu sumber kebenaran kontak peneliti).
+ *   - src/lib/approvalExpiry.ts : memberi APPROVAL_VALID_TEXT ("24 jam"), disisipkan ke kalimat masa berlaku persetujuan.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * Seperti file `resources/lang/id/privacy.php` yang berisi array teks, atau seeder berisi konten statis. Bukan tabel
+ * database: tidak ada query.
+ *
+ * DAFTAR ISI
+ *   PRIVACY_UPDATED   : tanggal pembaruan terakhir yang ditampilkan
+ *   RESEARCHER_EMAIL  : kontak peneliti untuk pertanyaan dan permintaan hapus data
+ *   PrivacySection    : bentuk satu bagian (id, title, paragraphs?, items?)
+ *   PRIVACY_INTRO     : paragraf pengantar
+ *   PRIVACY_SECTIONS  : daftar bagian (data dikumpulkan, penyimpanan, pihak ketiga, data Google, persetujuan,
+ *                       penelitian, hapus data, perubahan kebijakan)
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * T: Kenapa teks privasi ditaruh di file TypeScript, bukan langsung di komponen?
+ * J: Supaya isinya bisa diuji otomatis tanpa merender halaman, dan supaya halaman lain (terms) memakai konstanta yang sama
+ *    (RESEARCHER_EMAIL) tanpa salin-tempel.
+ * T: Apakah semua klaim di kebijakan ini bisa dibuktikan dari kode?
+ * J: Tidak semua, dan itu dinyatakan jujur di komentar lama: hal yang tidak bisa diverifikasi dari kode (lama penyimpanan
+ *    data, region Supabase, penyedia AI yang aktif di produksi) sengaja tidak ditulis di halaman.
+ * T: Bagaimana pengguna menghapus datanya?
+ * J: Aplikasi belum punya tombol hapus akun. Permintaan hapus diajukan ke peneliti lewat email; ini ditulis terus terang
+ *    di bagian "Mengubah dan menghapus datamu".
+ */
+
 // Isi halaman Kebijakan Privasi (src/routes/privacy.tsx). Dipisah dari komponen supaya bisa diuji tanpa DOM.
 // Setiap pernyataan sudah dicocokkan dengan kode:
 // - akun dan masuk: src/routes/login.tsx (supabase.auth.signInWithOAuth dengan provider google dan linkedin_oidc)
@@ -22,13 +63,26 @@
 // - tidak ada fitur hapus akun di aplikasi (pencarian deleteUser, hapus akun di src dan backend kosong); hapus data
 //   hanya lewat permintaan ke peneliti.
 
+// APPROVAL_VALID_TEXT (lib/approvalExpiry.ts) = teks masa berlaku persetujuan ("24 jam"), satu sumber dengan angka yang
+// ditegakkan server. Disisipkan ke kalimat di bagian "persetujuan" lewat template literal. Impor ".ts" eksplisit agar
+// `node --test` bisa menjalankan file ini langsung.
 import { APPROVAL_VALID_TEXT } from "./approvalExpiry.ts";
 
+// PRIVACY_UPDATED: tanggal pembaruan terakhir yang tampil di atas halaman ("Terakhir diperbarui: ...").
+// Kalau diubah: hanya teks tanggal; sebaiknya diperbarui setiap isi kebijakan berubah.
 export const PRIVACY_UPDATED = "25 November 2026";
 
+// RESEARCHER_EMAIL dipakai halaman /terms (tautan mailto) sebagai satu sumber kebenaran. Catatan: bagian "hapus-data" di
+// PRIVACY_SECTIONS menulis alamat email itu sebagai teks tetap, bukan lewat konstanta ini, jadi bila alamat berubah
+// kedua tempat harus diubah.
 /** Kontak peneliti untuk pertanyaan dan permintaan hapus data. */
 export const RESEARCHER_EMAIL = "hansgunawan775@gmail.com";
 
+/**
+ * Bentuk satu bagian kebijakan. `id` = jangkar URL (mis. /privacy#data-dikumpulkan) sekaligus kunci React;
+ * `title` = judul bagian; `paragraphs?` = deretan paragraf; `items?` = daftar butir. Tanda `?` = boleh tidak ada;
+ * sebuah bagian boleh memakai salah satu atau keduanya (halaman menggambar items dulu, lalu paragraphs).
+ */
 export interface PrivacySection {
   id: string;
   title: string;
@@ -36,11 +90,29 @@ export interface PrivacySection {
   items?: string[];
 }
 
+// PRIVACY_INTRO: paragraf pengantar di atas semua bagian. Beberapa string disambung dengan `+` agar baris kode tidak
+// terlalu panjang; hasilnya satu paragraf. Isinya menyatakan Applify adalah prototipe penelitian skripsi dan halaman ini
+// bukan dokumen hukum yang sudah ditinjau pengacara.
 export const PRIVACY_INTRO =
   "Applify adalah prototipe penelitian skripsi di Program Studi Sistem Informasi, Universitas Kristen Duta Wacana. " +
   "Kebijakan ini menjelaskan data apa yang dikumpulkan, di mana disimpan, siapa yang memprosesnya, dan cara meminta data dihapus. " +
   "Halaman ini ditulis apa adanya dan bukan dokumen hukum yang sudah ditinjau pengacara.";
 
+/*
+ * PRIVACY_SECTIONS : daftar bagian kebijakan, urutannya = urutan tampil di halaman. Tipe `PrivacySection[]` = array
+ * berisi objek PrivacySection. Ringkasan isi tiap bagian:
+ *   data-dikumpulkan : jenis data yang dikumpulkan (akun, profil, CV, lamaran, pengaturan agen, log, dll.).
+ *   penyimpanan      : di mana data disimpan (Supabase, bucket privat, RLS, Vercel, Railway).
+ *   pihak-ketiga     : layanan lain yang memproses data (Supabase, Google/LinkedIn, penyedia model AI, Langfuse, Kapso,
+ *                      Resend, Vercel, Railway, Telegram) dan pernyataan tidak menjual data.
+ *   data-google      : penggunaan data Google (login hanya nama dan email; izin Gmail hanya bila dihubungkan).
+ *   persetujuan      : lamaran hanya dikirim setelah pengguna menyetujui; masa berlaku persetujuan.
+ *   penelitian       : data pengujian dipakai untuk laporan skripsi.
+ *   hapus-data       : cara mengubah dan menghapus data (belum ada tombol hapus akun).
+ *   perubahan        : kebijakan dapat berubah selama penelitian.
+ * Kalau diubah: mengubah `id` memutus tautan jangkar lama (/privacy#id-lama). Tiap string dipakai sebagai `key` React,
+ * jadi dua butir dengan teks yang persis sama dalam satu bagian menimbulkan peringatan key kembar di halaman.
+ */
 export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     id: "data-dikumpulkan",
@@ -92,6 +164,10 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     id: "persetujuan",
     title: "Lamaran hanya dikirim setelah kamu menyetujui",
+    // Paragraf pertama memakai template literal (tanda kutip balik) agar `${APPROVAL_VALID_TEXT}` bisa disisipkan.
+    // Paragraf kedua menyebut situs yang diizinkan server saat ini ("Greenhouse dan Portal Uji Applify") sebagai teks
+    // tetap; daftar izin sebenarnya ada di konfigurasi server (variabel env SUBMIT_ALLOWED_HOSTS di worker), jadi
+    // kalimat ini perlu diperbarui manual bila daftar izin berubah.
     paragraphs: [
       `Agen tidak mengirim lamaran sebelum kamu menyetujuinya di halaman Persetujuan. Setiap persetujuan punya batas waktu ${APPROVAL_VALID_TEXT}.`,
       "Pengiriman sungguhan menyala lewat saklar di server (ALLOW_REAL_SUBMIT). Setelah kamu menekan Setujui, agen boleh menekan tombol kirim di situs lowongan yang diizinkan server, saat ini Greenhouse dan Portal Uji Applify, atau mengirim email lamaran lewat Gmail yang kamu hubungkan sendiri. Lamaran yang sudah terkirim tidak bisa ditarik. Tekan Tolak bila kamu tidak ingin lamaran terkirim.",

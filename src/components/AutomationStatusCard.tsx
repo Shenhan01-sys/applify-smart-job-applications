@@ -1,9 +1,57 @@
+/*
+ * AutomationStatusCard.tsx - kartu ringkasan "Automation Status": jumlah persetujuan menunggu, kuota harian, dan tombol pintas.
+ *
+ * PERAN
+ * Satu kartu kecil berisi: lencana "Active", jumlah persetujuan yang menunggu (tautan ke /approvals), bilah pemakaian kuota harian,
+ * daftar platform "Connected Platforms", serta tombol Configure dan Review. Datanya dibaca dari dua hook lalu digambar.
+ *
+ * PENTING UNTUK SIDANG
+ * - Saat file ini dibaca, tidak ada route atau komponen lain yang mengimpor AutomationStatusCard (pencarian di src/ hanya menemukan
+ *   sebutan di komentar src/hooks/useAutomation.ts dan src/routes/automation-settings.tsx). Jadi kartu ini belum tampil di aplikasi.
+ * - Lencana "Active" dan daftar "Connected Platforms" (LinkedIn, Greenhouse, Lever, Workable) adalah teks TETAP, bukan hasil pembacaan data.
+ *   Bila kartu ini dipasang, teks itu tidak mencerminkan keadaan nyata. Perlu diingat juga: melamar di LinkedIn di Applify tetap manual.
+ * - Teks tampilan berbahasa Inggris, berbeda dari komponen lain.
+ * Semua ini hanya dicatat; kodenya tidak diubah.
+ *
+ * ANALOGI LARAVEL
+ * Mirip widget dashboard Blade yang menerima dua variabel (`$pending`, `$limits`) dari controller, tetapi pengambilan datanya dilakukan
+ * di browser lewat hook yang memanggil endpoint backend Fastify.
+ *
+ * POSISI DI ALUR APPLIFY
+ * - Dipanggil oleh: belum ada.
+ * - Memanggil: useApprovalQueue (GET /api/approvals/pending) dan useRateLimits (GET /api/rate-limits/status) di src/hooks/useAutomation.ts.
+ * - Hanya membaca; tidak menyetujui atau mengirim apa pun.
+ *
+ * DAFTAR ISI FILE
+ * - AutomationStatusCard : satu-satunya komponen (named export).
+ *
+ * KONSEP REACT YANG MUNCUL DI FILE INI
+ * - Hook buatan proyek = fungsi use... yang membungkus state + pemanggilan API.
+ * - useEffect dengan `[]` = jalan sekali saat komponen terpasang.
+ * - Render bersyarat: `a ? <X/> : <Y/>` dan `kondisi && <X/>` (padanan @if di Blade).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ * 1. "Apakah angka kuota harian di sini selalu benar?"
+ *    Jawab: tidak selalu. `quota.daily_remaining || dailyLimit` memakai `||` sehingga sisa kuota 0 ikut dianggap kosong dan diganti batas harian
+ *    (10), jadi saat kuota habis tampil "10 applications remaining". `??` akan menanganinya dengan benar.
+ * 2. "Kenapa useEffect tanpa dependensi loadPending/loadLimits?"
+ *    Jawab: kedua fungsi dibuat ulang tiap render oleh hook, jadi memasukkannya akan memicu efek tiap render. Array kosong membuat pemuatan hanya sekali.
+ */
+
+// useEffect = hook React untuk kode yang jalan sesudah tampil (di sini memuat data sekali saat terpasang).
 import { useEffect } from 'react'
+// Dua hook buatan proyek (src/hooks/useAutomation.ts). useApprovalQueue memberi {pending, loading, loadPending}; useRateLimits memberi {limits, loading, loadLimits}.
+// Keduanya membungkus panggilan HTTP ke backend Fastify dan menyimpan hasilnya di state.
 import { useApprovalQueue, useRateLimits } from '@/hooks/useAutomation'
+// Card, CardHeader, CardTitle, CardContent = komponen kotak kartu shadcn/ui (hanya pembungkus gaya).
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+// Badge = lencana kecil; `variant` memilih gaya.
 import { Badge } from '@/components/ui/badge'
+// Button = tombol bergaya shadcn/ui; `variant` dan `size` memilih tampilan.
 import { Button } from '@/components/ui/button'
+// Progress = bilah kemajuan; `value` 0 sampai 100.
 import { Progress } from '@/components/ui/progress'
+// lucide-react = pustaka ikon SVG (tiap nama = satu komponen ikon).
 import {
   Bot,
   Clock,
@@ -14,22 +62,45 @@ import {
   TrendingUp,
   Loader2,
 } from 'lucide-react'
+// Link (TanStack Router) = tautan yang berpindah halaman tanpa memuat ulang browser.
 import { Link } from '@tanstack/react-router'
 
+/**
+ * Kartu ringkasan status otomasi (komponen utama).
+ *
+ * @returns <Card> berisi baris persetujuan menunggu, kuota harian, daftar platform, dan dua tombol pintas.
+ *
+ * Langkah kerja:
+ * 1. Ambil `pending` (daftar persetujuan menunggu) dan `limits` (status batas) dari hook; panggil loadPending() dan loadLimits() sekali saat terpasang.
+ * 2. Hitung angka kuota dari `limits.quota` (batas 10 bila kosong, terpakai 0, sisa).
+ * 3. Gambar kartu: lencana persetujuan menunggu (spinner saat loading), kuota (terpakai/batas + bilah), platform (teks tetap), tombol.
+ * Kasus tepi: sebelum data tiba `limits` null -> `limits?.quota || {}` memberi objek kosong, angka memakai nilai bawaan.
+ * Efek samping: dua panggilan GET ke backend. Tidak menulis data.
+ * Kalau diubah: memindahkan loadPending/loadLimits keluar dari useEffect membuat pemanggilan terjadi tiap render (perulangan tak berujung).
+ */
 export function AutomationStatusCard() {
+  // Destructuring dengan alias: `loading: approvalsLoading` mengambil properti `loading` tetapi menamainya approvalsLoading, supaya tidak bentrok dengan `loading` dari hook kedua.
   const { pending, loading: approvalsLoading, loadPending } = useApprovalQueue()
   const { limits, loading: limitsLoading, loadLimits } = useRateLimits()
 
+  // Dependensi `[]` = jalan sekali saat komponen terpasang; memanggil dua fungsi pemuat (tanpa await, hasilnya masuk ke state hook masing-masing).
   useEffect(() => {
     loadPending()
     loadLimits()
   }, [])
 
+  // `limits?.quota` = optional chaining (aman bila limits masih null). Tiga baris berikutnya memakai `||` untuk nilai bawaan: batas harian 10, terpakai 0, sisa = batas.
+  // Waspada: `||` menganggap 0 sebagai kosong (lihat pertanyaan penguji nomor 1 di header).
   const quota = limits?.quota || {}
   const dailyLimit = quota.daily_limit || 10
   const dailyUsed = quota.daily_used || 0
   const dailyRemaining = quota.daily_remaining || dailyLimit
 
+  // Peta JSX (<Card>): (1) header dengan ikon Bot, judul "Automation Status", dan lencana "Active" (teks tetap);
+  // (2) baris "Pending Approvals": lencana berisi jumlah (atau spinner saat loading) yang menjadi tautan ke /approvals;
+  // (3) kuota harian: label, angka `${dailyUsed}/${dailyLimit}` (template literal = string dengan sisipan), <Progress> berisi persentase (0 saat loading), dan teks sisa;
+  // (4) "Connected Platforms": empat lencana teks tetap;
+  // (5) dua tombol dalam <Link>: Configure ke /automation-settings, Review (n) ke /approvals (tombol berwarna biru bila ada yang menunggu).
   return (
     <Card>
       <CardHeader>

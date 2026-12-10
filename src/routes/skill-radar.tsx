@@ -1,12 +1,88 @@
+/**
+ * src/routes/skill-radar.tsx : halaman PETA SKILL (URL /skill-radar), grafik radar enam bidang teknologi.
+ *
+ * PERAN FILE
+ * Halaman membaca skill milik pengguna dari tabel `user_skills` di Supabase, mencocokkan nama skill ke enam bidang
+ * (Frontend, Backend, UI/UX, Cloud/DevOps, Data/AI, Agile/Soft), lalu menggambar grafik radar SVG: poligon biru =
+ * tingkat skill pengguna, poligon garis putus-putus abu-abu = "patokan perkiraan" yang angkanya TETAP di kode
+ * (bukan hasil hitung dari data lowongan atau survei, hal yang juga ditegaskan lewat teks di halaman). Di sisi
+ * kanan ditampilkan bidang yang selisihnya lebih dari 10 poin beserta saran singkat dan tautan ke /profile untuk
+ * menambah skill. Skill yang tidak cocok dengan enam bidang tetap ditampilkan di daftar terpisah.
+ *
+ * ROUTING BERBASIS FILE (TanStack Router)
+ * Nama file skill-radar.tsx otomatis menjadi URL /skill-radar (plugin TanStackRouterVite menulis daftar rute ke
+ * src/routeTree.gen.ts). Mirip satu baris di routes/web.php Laravel yang dilindungi middleware 'auth', tetapi daftar
+ * rutenya dibuat otomatis dari nama file.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari: menu samping "Peta Skill" (src/lib/navItems.ts, digambar oleh src/components/app/AppShell.tsx).
+ * Memanggil:
+ *   - src/lib/skillRadar.ts (logika murni pemetaan skill ke bidang: buildRadarData, findGaps, describeRadar, dll.;
+ *     dites oleh tests/skillRadar.test.ts),
+ *   - Supabase langsung dari browser: tabel `user_skills` (hanya SELECT; skill diisi lewat halaman /profile),
+ *   - src/contexts/AuthContext.tsx (hook useAuth untuk id pengguna) dan src/components/ErrorState.tsx.
+ * Tidak memanggil backend Fastify dan tidak menulis apa pun ke database.
+ * Analogi Laravel: satu controller method `index()` yang menjalankan `UserSkill::where('user_id', auth()->id())->get()`
+ * lalu mengirim hasilnya ke view Blade yang menggambar grafik.
+ *
+ * DAFTAR ISI
+ *   - Route                         : rute /skill-radar (beforeLoad penjaga login, head, component).
+ *   - SVG_SIZE, CENTER, MAX_RADIUS  : konstanta geometri kanvas SVG.
+ *   - coord(value, index, total)    : ubah (nilai 0-100, nomor sumbu) menjadi titik x,y di kanvas.
+ *   - polyPath(data, key, constant) : bentuk atribut `d` path SVG untuk satu poligon.
+ *   - SkillPage                     : komponen halaman (ambil data, pilih tampilan).
+ *   - UnmatchedSkills               : daftar skill di luar enam bidang.
+ *   - RadarScene                    : gambar radar SVG.
+ *   - RadarTable                    : tabel angka alternatif untuk pembaca layar.
+ *   - AXIS_GUIDANCE                 : saran teks per bidang.
+ *   - ActionableInsights            : kartu bidang yang perlu diperkuat.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Dari mana angka "patokan" (garis putus-putus)?
+ *   J: Konstanta tetap `market` pada daftar AXES di src/lib/skillRadar.ts (90, 80, 70, 65, 85, 75). Bukan hasil
+ *      hitungan dari lowongan atau survei; halaman sendiri menyebutnya "patokan perkiraan, gambaran kasar".
+ *   T: Bagaimana nama skill dicocokkan ke bidang?
+ *   J: Nama dan kategori skill dicari kata kuncinya per bidang (hasKeyword, kata utuh, bukan potongan kata), misalnya
+ *      "react" -> Frontend. Skill tanpa kata kunci yang cocok masuk daftar "Skill di luar enam bidang".
+ *   T: Kenapa titik pada grafik dihitung dengan sin dan cos?
+ *   J: Tiap bidang adalah satu sumbu yang dibagi rata di lingkaran (sudut = 2*PI*nomor/jumlah). Jarak dari pusat =
+ *      nilai/100 dikali jari-jari maksimum. x = pusat + jari*cos(sudut), y = pusat + jari*sin(sudut). Dikurangi
+ *      PI/2 supaya sumbu pertama mengarah ke atas (jam 12), bukan ke kanan.
+ *   T: Apakah akun asli bisa melihat data contoh?
+ *   J: Tidak. DEMO_SKILLS hanya dipakai bila VITE_MOCK_MODE=true (isMockMode()); akun asli yang belum punya skill
+ *      mendapat pesan kosong, bukan angka karangan.
+ */
+
+// createFileRoute = pembuat definisi rute untuk file ini; redirect = objek pengalihan yang dilempar dari
+// beforeLoad; Link = tautan internal SPA tanpa muat ulang halaman penuh.
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+// supabase = klien supabase-js (satu objek untuk Auth, query tabel, RPC). Dipakai membaca sesi di beforeLoad
+// dan menarik tabel user_skills.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman aplikasi (menu navigasi + area isi). Mirip layout Blade yang di-@extends.
 import AppShell from "@/components/app/AppShell";
+// lucide-react = pustaka ikon SVG berupa komponen React (Activity, BookOpen, ArrowRight, AlertTriangle, Loader2, Info).
 import { Activity, BookOpen, ArrowRight, AlertTriangle, Loader2, Info } from "lucide-react";
+// useState = "variabel" komponen (ganti nilainya lewat setter -> layar digambar ulang).
+// useEffect = kode yang jalan SESUDAH layar digambar dan dijalankan ulang bila dependensinya berubah.
+// useCallback = menyimpan sebuah fungsi supaya identitasnya sama antar render selama dependensinya tetap.
 import { useCallback, useEffect, useState } from "react";
+// useAuth = hook sesi login dari AuthContext (src/contexts/AuthContext.tsx); darinya diambil `user.id`.
 import { useAuth } from "@/contexts/AuthContext";
+// Kotak galat standar dengan tombol "Coba lagi".
 import { ErrorState } from "@/components/ErrorState";
+// describeError = mengubah galat mentah (jaringan, RLS, JWT kedaluwarsa, dst.) menjadi kalimat Indonesia yang ramah.
 import { describeError } from "@/lib/authErrors";
+// isMockMode = flag mode demo (VITE_MOCK_MODE=true) dari src/lib/appConfig.ts.
 import { isMockMode } from "@/lib/appConfig";
+// Logika murni dan konstanta dari src/lib/skillRadar.ts:
+//   buildRadarData        : skill pengguna -> {data, status, unmatched, ...}; status "empty" | "unmatched" | "ok";
+//   describeRadar         : ringkasan teks untuk pembaca layar;
+//   findGaps              : bidang yang tertinggal lebih dari 10 poin dari patokan, diurutkan terbesar dulu;
+//   unmatchedSkillLabels  : nama skill di luar enam bidang (tanpa duplikat);
+//   DEMO_SKILLS           : data contoh khusus mode demo;
+//   UNMATCHED_SECTION_*   : judul dan teks bagian "skill di luar enam bidang";
+//   SkillAxis, UserSkillRow : tipe (import `type` dihapus saat build; hanya untuk pemeriksaan TypeScript).
 import {
   buildRadarData,
   describeRadar,
@@ -18,25 +94,81 @@ import {
   type SkillAxis,
   type UserSkillRow,
 } from "@/lib/skillRadar";
+// loginSearchWithRedirect = bangun query ?redirect=<alamat sekarang> untuk /login, setelah divalidasi supaya tidak
+// bisa dipakai untuk open redirect.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 
+/**
+ * Route : definisi rute /skill-radar.
+ *
+ * Opsi: beforeLoad (penjaga login), head (judul tab), component (SkillPage). String path di `createFileRoute`
+ * harus sama dengan nama file. Efek samping saat modul dimuat: tidak ada.
+ * Kalau diubah: menghapus beforeLoad membuat halaman terbuka tanpa login (data tetap dijaga RLS Supabase sehingga
+ * pengguna anonim hanya mendapat daftar kosong atau galat).
+ */
 export const Route = createFileRoute("/skill-radar")({
+  // beforeLoad: jalan SEBELUM komponen dirender (mirip middleware 'auth' Laravel). `{ location }` = destructuring
+  // argumen: objek lokasi saat ini (path + query).
+  // 1) Mode demo -> lolos. 2) supabase.auth.getSession() membaca sesi tersimpan di browser; bentuk jawaban
+  // `{ data: { session } }`. 3) Tanpa sesi -> `throw redirect(...)` ke /login dengan ?redirect=<halaman ini> agar
+  // sesudah login pengguna kembali ke Peta Skill.
   beforeLoad: async ({ location }) => {
     if (isMockMode()) return;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
+  // head: judul tab browser untuk halaman ini.
   head: () => ({ meta: [{ title: "Peta Skill — Applify" }] }),
+  // component: fungsi SkillPage digambar saat URL cocok dengan /skill-radar.
   component: SkillPage,
 });
 
+/**
+ * Geometri radar. Kanvas SVG berukuran 400x400 satuan (viewBox), pusat radar di (200, 200), dan jari-jari maksimum
+ * 150 satuan, sehingga tersisa ruang 50 satuan di tiap sisi untuk label bidang. Nilai 100% berada tepat di
+ * jarak 150 dari pusat.
+ * Kalau diubah: memperbesar MAX_RADIUS tanpa menaikkan SVG_SIZE/CENTER membuat label terpotong di tepi.
+ */
 /* ── Geometri radar ── */
 const SVG_SIZE = 400, CENTER = 200, MAX_RADIUS = 150;
+/**
+ * coord : mengubah satu nilai pada satu sumbu menjadi titik koordinat di kanvas SVG.
+ *
+ * Parameter:
+ *   - value : nilai 0 sampai 100 (persen).
+ *   - index : nomor sumbu, 0 sampai total-1.
+ *   - total : jumlah sumbu (bidang) pada radar; di Applify enam.
+ * Mengembalikan { x, y, angle } (angle dalam radian).
+ * Langkah:
+ *   1. angle = 2*PI * index/total  - PI/2. Membagi lingkaran penuh (2*PI) menjadi `total` bagian sama besar;
+ *      mengurangi PI/2 (90 derajat) memutar titik awal dari "jam 3" ke "jam 12".
+ *   2. r = value/100 * MAX_RADIUS: jarak dari pusat, linear terhadap nilai.
+ *   3. x = CENTER + r*cos(angle), y = CENTER + r*sin(angle). Sumbu y SVG menghadap ke BAWAH, sehingga urutan sumbu
+ *      berputar searah jarum jam.
+ * Efek samping: tidak ada (fungsi murni).
+ * Kalau diubah: menghapus `- Math.PI / 2` memutar seluruh grafik 90 derajat (sumbu pertama ke kanan);
+ * mengganti MAX_RADIUS menskala grafik.
+ */
 const coord = (value: number, index: number, total: number) => {
   const angle = (Math.PI * 2 * index) / total - Math.PI / 2;
   const r = (value / 100) * MAX_RADIUS;
   return { x: CENTER + r * Math.cos(angle), y: CENTER + r * Math.sin(angle), angle };
 };
+/**
+ * polyPath : menyusun atribut `d` (data path) SVG untuk satu poligon yang menghubungkan semua sumbu.
+ *
+ * Parameter:
+ *   - data     : daftar bidang (SkillAxis[]).
+ *   - key      : "userLevel" (skill pengguna) atau "marketDemand" (patokan); null bila memakai `constant`.
+ *   - constant : (opsional, bawaan null) bila diisi, SEMUA sumbu memakai nilai ini; dipakai untuk menggambar
+ *                cincin jaring laba-laba pada level 20, 40, 60, 80, 100.
+ * Mengembalikan teks seperti "M x,y L x,y ... Z" (M = pindah ke titik pertama, L = garis ke titik berikutnya,
+ * Z = tutup poligon).
+ * Catatan sintaks: `item[key as "userLevel"] as number` hanyalah "bujukan" tipe TypeScript; saat berjalan nilainya
+ * `item.userLevel` atau `item.marketDemand` sesuai `key`. `constant !== null ? constant : ...` memilih nilai tetap
+ * bila ada.
+ * Kalau diubah: mengganti " Z" menjadi string kosong membuat poligon tidak tertutup (satu sisi hilang).
+ */
 const polyPath = (data: SkillAxis[], key: "userLevel" | "marketDemand" | null, constant: number | null = null) =>
   data.map((item, i) => {
     const val = constant !== null ? constant : (item[key as "userLevel"] as number);
@@ -44,12 +176,52 @@ const polyPath = (data: SkillAxis[], key: "userLevel" | "marketDemand" | null, c
     return `${i === 0 ? "M" : "L"} ${x},${y}`;
   }).join(" ") + " Z";
 
+/**
+ * SkillPage : komponen halaman /skill-radar.
+ *
+ * Tidak menerima props. Mengembalikan JSX: layar memuat, atau AppShell dengan salah satu dari tiga isi (galat,
+ * kosong/tidak cocok, grafik).
+ *
+ * Langkah kerja:
+ *   1. Ambil `user` dari useAuth, siapkan state skills, loading, error.
+ *   2. `load` (useCallback) membaca tabel user_skills milik pengguna; useEffect memanggilnya saat halaman muncul.
+ *   3. Setiap render menghitung `built = buildRadarData(skills)` (fungsi murni di skillRadar.ts).
+ *   4. Pilih data yang digambar: data contoh (hanya mode demo) atau hasil buildRadarData.
+ *   5. Tiga tampilan: loading -> spinner; error -> ErrorState; data kosong -> kartu pesan + tautan ke /profile;
+ *      selain itu grafik + tabel + kartu selisih + daftar skill di luar bidang.
+ *
+ * Efek samping: satu SELECT ke Supabase. Tidak menulis database.
+ * Kalau diubah: mengganti `[load]` di useEffect atau `[user?.id]` di useCallback menentukan kapan data dibaca
+ * ulang; bila `[user?.id]` dikosongkan, `load` terus memakai id pengguna yang lama sehingga data akun sebelumnya bisa tetap tampil setelah ganti akun.
+ */
 function SkillPage() {
+  // Ambil pengguna login dari AuthContext. `user` bisa null/undefined sesaat sebelum sesi terbaca.
   const { user } = useAuth();
+  // Daftar baris user_skills. Tipe generik `useState<UserSkillRow[]>([])`: array kosong di awal, isinya baris skill.
   const [skills, setSkills] = useState<UserSkillRow[]>([]);
+  // Awalnya true: halaman menampilkan spinner sampai bacaan pertama selesai (sukses atau gagal).
   const [loading, setLoading] = useState(true);
+  // Pesan galat siap tampil; string kosong = tidak ada galat.
   const [error, setError] = useState("");
 
+  /**
+   * load : membaca skill milik pengguna dari Supabase.
+   *
+   * `useCallback(fn, [user?.id])` membuat fungsi baru hanya bila id pengguna berubah. Itu penting karena `load`
+   * jadi dependensi useEffect di bawah dan juga dipakai sebagai onRetry; tanpa useCallback efeknya berulang tiap render.
+   * Langkah:
+   *   1. Belum ada user (sesi berakhir) -> kosongkan skill dan galat, matikan loading, berhenti (BS-07: jangan
+   *      menyisakan skill akun lama).
+   *   2. Nyalakan loading, hapus galat lama.
+   *   3. Mode demo: skills dikosongkan lalu `return` (DEMO_SKILLS yang akan dipakai di bawah).
+   *   4. Query Supabase (padanan SQL: SELECT name, category, proficiency_level FROM user_skills WHERE user_id = ?).
+   *      `{ data, error: dbError }` = destructuring dengan ganti nama supaya tidak bentrok dengan state `error`.
+   *   5. Ada galat -> `throw dbError` supaya ditangani blok catch yang sama dengan galat lain.
+   *   6. `(data as UserSkillRow[]) || []` : data dipaksa bertipe daftar baris; bila null dipakai array kosong.
+   * Galat: catch menerjemahkan dengan describeError (pesan Indonesia). `finally` selalu mematikan loading.
+   * Kalau diubah: menghapus `.eq("user_id", user.id)` tetap aman karena RLS membatasi baris ke pemiliknya, tetapi
+   * bergantung pada kebijakan database; menambah kolom pada select diperlukan bila logika pencocokan memakai kolom itu.
+   */
   const load = useCallback(async () => {
     if (!user?.id) {
       // BS-07: bersihkan skill akun lama saat sesi berakhir.
@@ -72,17 +244,38 @@ function SkillPage() {
     }
   }, [user?.id]);
 
+  // Efek pemuatan: dependensi `[load]` -> jalan saat halaman muncul dan saat `load` berubah (id pengguna berganti).
+  // Kurung kurawal membungkus pemanggilan supaya fungsi efek tidak mengembalikan Promise (efek hanya boleh
+  // mengembalikan fungsi pembersih atau tidak ada).
   useEffect(() => { load(); }, [load]);
 
+  // Hitung data radar dari skill yang sudah dimuat. Tidak di-memoize (tanpa useMemo) karena murah: enam bidang x
+  // beberapa puluh skill. Hasil `built`: { data: SkillAxis[], status: "empty" | "unmatched" | "ok", unmatched, ... }.
   const built = buildRadarData(skills);
+  // Penentu tampilan data contoh. Syaratnya dua-duanya: mode demo aktif DAN radar nyata belum "ok".
   // Data contoh hanya muncul di mode demo eksplisit; akun asli tidak pernah melihat angka karangan.
   const demo = isMockMode() && built.status !== "ok";
+  // Data yang benar-benar digambar: contoh (hanya mode demo) atau hasil nyata. `built.data` kosong bila status
+  // "empty" atau "unmatched", sehingga kartu pesan yang tampil.
   const data = demo ? DEMO_SKILLS : built.data;
 
+  // Selama membaca data: tampilkan spinner di dalam AppShell (role="status" memberi tahu pembaca layar).
   if (loading) {
     return <AppShell><div role="status" className="flex items-center justify-center h-[60vh]"><Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-label="Memuat" /></div></AppShell>;
   }
 
+  // Susunan tampilan (JSX) di bawah. Komentar tidak boleh ditaruh di dalam JSX, jadi strukturnya dijelaskan di sini:
+  //   1. <header>        : judul "Peta Skill" dan penjelasan bahwa peta hanya untuk enam bidang teknologi.
+  //   2. Ternary bersarang `error ? A : data.length === 0 ? B : C`:
+  //        A (error)       : <ErrorState> dengan tombol "Coba lagi" yang memanggil load.
+  //        B (data kosong) : kartu putus-putus oranye. Judul beda menurut status ("empty" = skill belum ada di profil;
+  //                          "unmatched" = ada skill tetapi tidak cocok). Tautan "Buka Profil Saya" ke /profile.
+  //                          Pada status "unmatched" ditambahkan <UnmatchedSkills> supaya skill tetap terlihat.
+  //        C (ada data)    : bila demo, catatan "Mode demo: angka ... contoh"; kotak info bahwa garis putus-putus
+  //                          hanya patokan perkiraan; grid dua kolom (kiri: RadarScene + RadarTable, kanan:
+  //                          ActionableInsights; `order-1/order-2` membalik urutan di ponsel supaya kartu insight
+  //                          tampil dulu); lalu UnmatchedSkills (tidak tampil di mode demo).
+  // `{kondisi && <elemen />}` = gambar elemen hanya bila kondisi benar.
   return (
     <AppShell>
       <header className="mb-6">
@@ -141,6 +334,18 @@ function SkillPage() {
   );
 }
 
+/**
+ * UnmatchedSkills : daftar skill di profil yang tidak cocok dengan satu pun dari enam bidang.
+ *
+ * Props: `skills` (baris user_skills yang tidak terpakai) dan `className` (opsional, bawaan string kosong, untuk
+ * jarak dari pemanggil).
+ * Mengembalikan: <section> berisi judul, penjelasan, dan "pil" nama skill (dengan tingkat "(n/5)" bila ada), atau
+ * null (tidak menggambar apa pun) bila setelah dibersihkan tidak ada nama yang tersisa.
+ * Langkah: unmatchedSkillLabels(skills) membuang nama kosong dan duplikat (huruf besar-kecil diabaikan) lalu
+ * menambah tingkat bila bilangan bulat 1-5.
+ * Efek samping: tidak ada.
+ * Kalau diubah: mengganti `return null` agar tetap menggambar section membuat kotak kosong muncul.
+ */
 /** Skill profil yang tidak masuk ke satu pun dari enam bidang: tidak ikut grafik, tetapi tetap ditampilkan. */
 function UnmatchedSkills({ skills, className = "" }: { skills: UserSkillRow[]; className?: string }) {
   const labels = unmatchedSkillLabels(skills);
@@ -158,13 +363,41 @@ function UnmatchedSkills({ skills, className = "" }: { skills: UserSkillRow[]; c
   );
 }
 
+/**
+ * RadarScene : menggambar grafik radar sebagai satu elemen <svg>.
+ *
+ * Props: `data` (SkillAxis[], enam bidang). Mengembalikan JSX berisi <svg> dengan lapisan, dari bawah ke atas:
+ *   1. jaring laba-laba: lima cincin poligon pada level 20, 40, 60, 80, 100 (garis putus-putus, kecuali 100);
+ *   2. jari-jari: garis dari pusat ke ujung tiap sumbu (nilai 100);
+ *   3. poligon patokan (abu-abu, garis putus-putus);
+ *   4. poligon skill pengguna (biru), baru muncul sesudah `isLoaded` supaya animasi menggambar jalan;
+ *   5. penanda selisih: garis oranye dari titik pengguna ke titik patokan pada bidang yang tertinggal lebih dari
+ *      10 poin (aturan yang sama dengan findGaps);
+ *   6. titik dan label tiap bidang: lingkaran kecil abu-abu (patokan), lingkaran biru (pengguna), nama bidang
+ *      dan teks "skill% / patokan%". Label diletakkan pada jarak 120% dari pusat (di luar cincin terluar).
+ * Aksesibilitas: <svg role="img" aria-label=...> dengan ringkasan dari describeRadar; tabel angka tersedia di
+ * RadarTable. Animasi (animate-srSlideUp, srFadeIn, srFloat, srPopNode, srUserPath) didefinisikan di src/styles.css.
+ * Efek samping: satu timer 100 milidetik.
+ * Kalau diubah: menghapus `isLoaded` membuat poligon pengguna dan penanda selisih langsung tampil tanpa animasi
+ * tertunda.
+ */
 function RadarScene({ data }: { data: SkillAxis[] }) {
+  // isLoaded: false saat awal; berubah true setelah 100 ms untuk memicu animasi poligon dan penanda selisih.
   const [isLoaded, setIsLoaded] = useState(false);
+  // useEffect dengan dependensi `[]` = jalan sekali saat komponen muncul: pasang timer 100 ms yang menyalakan isLoaded.
+  // Fungsi yang dikembalikan (`return () => clearTimeout(t)`) adalah pembersih: dijalankan saat komponen dilepas
+  // supaya timer tidak mengubah state komponen yang sudah tidak ada.
   useEffect(() => { const t = setTimeout(() => setIsLoaded(true), 100); return () => clearTimeout(t); }, []);
 
+  // Atribut `d` untuk poligon skill pengguna dan poligon patokan (lihat polyPath).
   const userPath = polyPath(data, "userLevel");
   const marketPath = polyPath(data, "marketDemand");
 
+  // Susunan tampilan (JSX): tiga <div> pembungkus untuk animasi (muncul geser naik, memudar, melayang pelan), lalu
+  // <svg viewBox="0 0 400 400"> dengan lima lapisan yang dijelaskan di komentar atas fungsi. Di dalam JSX, `.map()`
+  // membuat satu elemen per bidang. Rumus perataan label: bila titik label di kanan pusat (x > CENTER+10) teks
+  // rata kiri (anchor "start", geser +10); bila di kiri (x < CENTER-10) rata kanan ("end", geser -10); bila hampir
+  // di tengah (sumbu atas dan bawah) teks di tengah ("middle"). Titik kecil di tengah (<div> abu-abu) hanya hiasan.
   return (
     <div className="relative w-full max-w-xl aspect-square flex items-center justify-center opacity-0 animate-srSlideUp">
       <div className="relative w-full h-full max-w-[400px] max-h-[400px] opacity-0 animate-srFadeIn">
@@ -214,6 +447,16 @@ function RadarScene({ data }: { data: SkillAxis[] }) {
   );
 }
 
+/**
+ * RadarTable : tabel angka tiap bidang di dalam <details> (dapat dilipat), sebagai alternatif grafik bagi pembaca
+ * layar dan siapa pun yang sulit membaca grafik.
+ *
+ * Props: `data` (SkillAxis[]). Mengembalikan JSX: <details> dengan <summary> "Lihat angka tiap bidang" dan tabel
+ * tiga kolom (Bidang, Skill kamu, Patokan). Pada kolom Bidang ditampilkan "dari N skill: ..." bila bidang itu
+ * punya skill yang cocok, dengan peringatan bila baru satu skill. `<caption className="sr-only">` hanya terlihat
+ * oleh pembaca layar.
+ * Efek samping: tidak ada.
+ */
 /** Angka tiap bidang dalam bentuk tabel: dibaca pembaca layar dan membantu siapa pun yang sulit membaca grafik. */
 function RadarTable({ data }: { data: SkillAxis[] }) {
   return (
@@ -250,6 +493,14 @@ function RadarTable({ data }: { data: SkillAxis[] }) {
   );
 }
 
+/**
+ * AXIS_GUIDANCE : saran satu kalimat per bidang yang tertinggal. Kunci = nama bidang persis seperti di daftar AXES
+ * (src/lib/skillRadar.ts). Tipe `Record<string, string>` = objek dengan kunci teks bebas dan nilai teks, seperti
+ * array asosiatif PHP.
+ * Dipakai di ActionableInsights: `AXIS_GUIDANCE[gap.name] ?? "..."`; operator `??` memakai teks cadangan bila
+ * kunci tidak ada (misalnya nama bidang baru ditambahkan ke AXES tetapi lupa di sini).
+ * Kalau diubah: mengganti kunci (misalnya "UI/UX") tanpa mengganti nama di AXES membuat saran jatuh ke teks cadangan.
+ */
 const AXIS_GUIDANCE: Record<string, string> = {
   Frontend: "Perkuat React/TypeScript, aksesibilitas UI, atau manajemen state lewat proyek antarmuka nyata lalu tambahkan di profil.",
   Backend: "Latih perancangan API, autentikasi, serta basis data server lewat layanan kecil lalu catat skill-nya di profil.",
@@ -259,7 +510,21 @@ const AXIS_GUIDANCE: Record<string, string> = {
   "Agile/Soft": "Tonjolkan pengalaman kolaborasi tim, kepemimpinan proyek, atau presentasi kerja pada profil dan pencapaianmu.",
 };
 
+/**
+ * ActionableInsights : kartu "Selisih dengan patokan" di kolom kanan.
+ *
+ * Props: `data` (SkillAxis[]). Mengembalikan JSX: judul "N bidang perlu diperkuat" (atau "Skill-mu sudah di atas
+ * patokan"), lalu satu kartu per bidang tertinggal: nama, angka skill vs patokan, selisih (`diff = patokan - skill`),
+ * daftar skill yang terbaca, saran dari AXIS_GUIDANCE, dan tautan "Tambah skill di Profil" ke /profile.
+ * Langkah: findGaps(data) menyaring bidang dengan marketDemand > userLevel + 10 dan mengurutkannya dari selisih
+ * terbesar (`.sort` dengan pembanding selisih: hasil negatif menaruh `a` lebih dulu).
+ * `style={{ animationDelay: ... }}` membuat kartu muncul bergantian (500 ms + 200 ms per nomor kartu).
+ * Efek samping: tidak ada.
+ * Kalau diubah: mengganti angka 10 pada findGaps (src/lib/skillRadar.ts) mengubah bidang mana yang dianggap
+ * tertinggal; nilai itu juga dipakai di RadarScene (penanda selisih) sehingga keduanya harus diubah bersama.
+ */
 function ActionableInsights({ data }: { data: SkillAxis[] }) {
+  // Daftar bidang tertinggal, terurut dari selisih terbesar.
   const gaps = findGaps(data);
 
   return (

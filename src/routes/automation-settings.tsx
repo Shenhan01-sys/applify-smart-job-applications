@@ -1,40 +1,182 @@
+/**
+ * src/routes/automation-settings.tsx : halaman PENGATURAN AGEN (URL: /automation-settings).
+ *
+ * PERAN FILE
+ * Di sini pengguna mengisi data dan preferensi yang dipakai agen Applify saat mencari lowongan dan mengisi
+ * formulir lamaran: data pribadi (nama, telepon, kota, alamat), jawaban tetap formulir (pengalaman, visa, gaji,
+ * masa pemberitahuan, LinkedIn, surat lamaran bawaan), preferensi pencarian (kata kunci, lokasi, daftar hindar),
+ * perilaku agen (berhenti bila ada pertanyaan yang tak bisa dijawab), dan tampilan model AI menurut paket.
+ * Halaman terbagi menjadi LIMA TAB. Semua isian tersimpan SEKALI lewat tombol "Simpan Pengaturan" (kecuali tab
+ * Model AI yang hanya menampilkan informasi).
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `automation-settings.tsx` menjadi URL `/automation-settings` (daftar rute dibuat otomatis oleh plugin
+ * TanStackRouterVite ke src/routeTree.gen.ts, bukan routes/web.php manual). Rute ini dijaga `beforeLoad`: tanpa sesi
+ * login, pengguna dialihkan ke /login dengan parameter `redirect` supaya setelah login kembali ke sini.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari (tautan ke "/automation-settings"):
+ *   - menu samping "Pengaturan Agen" (src/lib/navItems.ts, digambar src/components/app/AppShell.tsx),
+ *   - src/routes/dashboard.tsx (pintasan), src/routes/applications.tsx (tautan "Pengaturan Agen"),
+ *   - src/components/ApprovalReviewModal.tsx (dari layar /approvals, membawa `?dari=persetujuan`),
+ *   - src/components/AutomationStatusCard.tsx dan src/components/AIJobScanner.tsx (tautan pengaturan lokasi).
+ * Memanggil:
+ *   - src/services/automationApi.ts `getSettings` dan `updateSettings`: GET dan PUT /api/automation/settings di
+ *     backend Fastify (backend/api/routes/automation.ts). Backend hanya menerima kolom daftar putih
+ *     (backend/services/automation-settings.ts) dan menulis ke tabel Postgres `user_automation_settings`
+ *     (satu baris per pengguna) dengan kunci service-role.
+ *   - Supabase langsung (`supabase.from("profiles")` dan `supabase.from("subscriptions")`) untuk membaca profil dan paket.
+ *   - Fungsi murni pembantu di src/lib: settingsForm.ts, settingsProfileFallback.ts, visaChoice.ts, returnTo.ts,
+ *     searchLocation.ts, planInfo.ts, authRedirect.ts, apiErrors.ts.
+ * Pembaca data ini sesudahnya: worker (pengisi formulir Playwright), ekstensi Chrome, dan backend, saat mengisi
+ * formulir lamaran dan membuat kartu persetujuan di /approvals.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * Setara halaman "Settings" dengan SettingsController@edit dan @update, form request, dan satu baris per pengguna di
+ * tabel `user_automation_settings` (relasi hasOne dari users). Bedanya, form ini dirender di browser (React), lalu
+ * mengirim JSON lewat PUT ke API, bukan POST form biasa ke controller Blade.
+ *
+ * DAFTAR ISI
+ *   - isMockMode          : pembantu "mode demo" (VITE_MOCK_MODE) agar halaman jalan tanpa server.
+ *   - Route               : definisi rute, penjaga login, dan penyaring `?dari=`.
+ *   - tabs                : daftar lima tab (id, label, ikon).
+ *   - AutomationSettingsPage : komponen halaman (state, handleTabChange, loadSettings, handleSave, updateField, tampilan).
+ *   - InputField          : kolom teks berlabel (dipakai hampir semua isian).
+ *   - CommaListField      : kolom daftar dipisah koma (kata kunci, daftar hindar).
+ *   - SelectField         : kolom pilihan (sponsor visa).
+ *   - ToggleField         : saklar hidup/mati.
+ *   - AITierDisplay       : isi tab Model AI (membaca paket lalu menampilkan urutan model).
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Di mana pengaturan ini disimpan, dan bagaimana mencegah pengguna lain menimpanya?
+ *   J: Di tabel `user_automation_settings` (satu baris per pengguna). Browser tidak menulis tabel langsung. Ia memanggil
+ *      PUT /api/automation/settings di backend dengan token login (JWT) di header. Backend mengambil `user_id` dari
+ *      token (bukan dari badan permintaan), lalu hanya menulis kolom yang masuk daftar putih.
+ *   T: Kenapa gaji disimpan sebagai teks di state lalu diubah ke angka saat Simpan?
+ *   J: Pengguna mengetik bentuk bebas ("5.000.000", "6,5 jt"). Kolom harus tetap bisa diketik setengah jalan, jadi
+ *      teks mentah disimpan di `salaryText`. Saat Simpan, `parseIndonesianSalary` mengubahnya jadi angka atau
+ *      menolak dengan pesan galat. Kolom kosong disimpan sebagai null, bukan 0.
+ *   T: Mengapa saat gagal memuat, halaman menampilkan galat dan bukan data contoh?
+ *   J: Komentar di kode: bila data contoh ditampilkan, pengguna bisa menyimpannya dan menimpa pengaturan aslinya.
+ *      Karena itu `loadError` menampilkan `ErrorState` dengan tombol "Coba lagi".
+ *   T: Mengapa tidak ada saklar "minta persetujuan sebelum kirim"?
+ *   J: Worker selalu meminta persetujuan sebelum mengirim lamaran (komentar di tab Perilaku Agen). Saklar yang bisa
+ *      dimatikan akan menyesatkan, jadi diganti catatan teks. Ini inti human-in-the-loop Applify.
+ *   T: Apa yang terjadi bila `key={tabKey}` dihapus?
+ *   J: Konten tab tidak dipasang ulang saat berganti tab, sehingga animasi geser tidak diputar ulang. Fungsi
+ *      halaman tetap benar; hanya efek animasinya yang hilang.
+ */
+
+// createFileRoute = pembuat rute berbasis file. Link = tautan internal tanpa muat ulang halaman. redirect = fungsi
+// untuk mengalihkan halaman; di `beforeLoad` ia di-`throw` (dilempar) supaya router berpindah, mirip `return redirect()`
+// di controller atau middleware Laravel.
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+// Hook React. useState = variabel yang bila berubah membuat layar digambar ulang. useEffect = kode yang jalan setelah
+// layar tergambar dan saat dependensinya berubah. useId = menghasilkan id unik stabil (untuk menghubungkan <label> dan
+// kolom isiannya).
 import { useState, useEffect, useId } from "react";
+// Klien Supabase tunggal (src/lib/supabase.ts): dipakai untuk membaca sesi login, tabel profiles, dan tabel subscriptions.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman (sidebar, header, tab ponsel) yang dipakai semua halaman sesudah login (src/components/app/AppShell.tsx).
+// Mirip layout Blade `@extends('layouts.app')`; isi halaman dibungkus <AppShell>...</AppShell>.
 import AppShell from "@/components/app/AppShell";
+// Service API ke backend Fastify (src/services/automationApi.ts): `automationApi.getSettings()` dan `updateSettings()`.
+// `AutomationSettings` = tipe (interface) bentuk objek pengaturan; kolomnya sama dengan tabel user_automation_settings.
 import { automationApi, AutomationSettings } from "@/services/automationApi";
+// Data contoh untuk mode demo (VITE_MOCK_MODE=true): dipakai agar halaman bisa dijalankan tanpa backend atau login.
 import { mockAutomationSettings, mockSubscription } from "@/mocks/mockData";
+// PLAN_MODELS = daftar model AI per paket ("free" atau "pro") untuk tab Model AI (src/lib/planInfo.ts).
 import { PLAN_MODELS } from "@/lib/planInfo";
+// lucide-react = pustaka ikon SVG berbentuk komponen React. Catatan: Briefcase, ToggleLeft, ChevronRight, dan Crown
+// diimpor tetapi tidak dipakai di file ini (dari pencarian nama di file).
 import { 
   Loader2, Save, User, FileText, Search, Settings, Brain,
   Briefcase, MapPin, DollarSign, Clock, CheckCircle2, ToggleLeft,
   AlertCircle, Sparkles, ChevronRight, Crown, Zap, Lock, BarChart3
 } from "lucide-react";
+// sonner = pustaka toast (notifikasi kecil di pojok layar). `toast.error(...)` menampilkan pesan merah; wadahnya
+// (<Toaster />) dipasang sekali di src/routes/__root.tsx.
 import { toast } from "sonner";
+// Menerjemahkan galat panggilan API (401, 429, 503, jaringan, dst.) menjadi pesan Indonesia (src/lib/apiErrors.ts).
 import { describeApiError } from "@/lib/apiErrors";
+// Kotak galat standar dengan tombol "Coba lagi" (src/components/ErrorState.tsx).
 import { ErrorState } from "@/components/ErrorState";
+// Pilihan sponsor visa: VISA_OPTIONS (Belum dipilih, Tidak, Ya), visaSelectValue (nilai tersimpan -> nilai tampil),
+// visaValueToStore (nilai pilihan -> nilai disimpan). Dijelaskan di src/lib/visaChoice.ts.
 import { VISA_OPTIONS, visaSelectValue, visaValueToStore } from "@/lib/visaChoice";
+// Fungsi murni pengolah isian (src/lib/settingsForm.ts): listToText/parseCommaList/sameList untuk daftar dipisah koma;
+// parseIndonesianSalary untuk gaji ("6,5 jt" -> 6500000); numberToText untuk angka -> isi kolom;
+// parseNoticePeriod/noticePeriodToText untuk masa pemberitahuan (0 sah).
 import { listToText, noticePeriodToText, numberToText, parseCommaList, parseIndonesianSalary, parseNoticePeriod, sameList } from "@/lib/settingsForm";
+// Melengkapi kolom identitas yang kosong (nama, telepon, kota, LinkedIn, situs) dari baris Profil (src/lib/settingsProfileFallback.ts).
 import { mergeIdentityFromProfile } from "@/lib/settingsProfileFallback";
+// Membuat parameter `redirect` untuk /login dari lokasi saat ini, agar setelah login pengguna kembali ke halaman ini
+// (src/lib/authRedirect.ts).
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
+// Teks placeholder dan petunjuk kolom "Lokasi pencarian" (src/lib/searchLocation.ts).
 import { SETTINGS_LOCATION_HINT, SETTINGS_LOCATION_PLACEHOLDER } from "@/lib/searchLocation";
+// validateReturnSearch = menyaring parameter `?dari=` agar hanya kunci yang diizinkan ("persetujuan") yang lolos
+// (src/lib/returnTo.ts); mencegah open redirect.
 import { validateReturnSearch } from "@/lib/returnTo";
+// Tautan "Kembali ke Persetujuan" yang hanya tampil bila halaman dibuka dengan `?dari=persetujuan`
+// (src/components/ReturnLink.tsx).
 import { ReturnLink } from "@/components/ReturnLink";
 
+/**
+ * isMockMode : benar bila variabel env `VITE_MOCK_MODE` bernilai persis "true" (mode demo).
+ *
+ * `import.meta.env` = cara Vite membaca variabel env saat build; hanya yang berawalan VITE_ yang sampai ke browser.
+ * Dalam mode demo, halaman tidak memanggil server dan tidak mengharuskan login (data contoh dari mocks/mockData).
+ * Catatan: fungsi dengan nama yang sama juga ada di src/lib/appConfig.ts; di file ini didefinisikan ulang secara lokal.
+ * Kalau diubah: mengubah pembandingan menjadi `!== "false"` membuat mode demo menyala bila env kosong, sehingga data
+ * contoh bisa tampil di produksi.
+ */
 const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
 
+/**
+ * Route : definisi rute `/automation-settings`.
+ *
+ * Opsi yang dipakai:
+ *   - beforeLoad     : penjaga login yang jalan SEBELUM halaman tampil (mirip middleware `auth` di Laravel).
+ *   - head           : judul tab "Pengaturan Agen". Catatan: tidak ditemukan `<HeadContent />` atau `document.title` di src yang
+ *                      membaca opsi ini, jadi kemungkinan belum berpengaruh pada judul tab (dugaan dari pencarian kode).
+ *   - validateSearch : menyaring query string `?dari=persetujuan` lewat `validateReturnSearch`. Hasilnya dibaca
+ *                      komponen dengan `Route.useSearch()`.
+ *   - component      : komponen halaman `AutomationSettingsPage`.
+ *
+ * Kalau diubah: menghapus `beforeLoad` membuat halaman bisa dibuka tanpa login (data tidak akan termuat karena API
+ * menolak tanpa token, tetapi layar tetap muncul). String "/automation-settings" harus sama dengan nama file.
+ */
 export const Route = createFileRoute("/automation-settings")({
+  // `beforeLoad` menerima konteks rute; `{ location }` (destructuring) mengambil alamat halaman saat ini. Fungsinya
+  // `async` karena menunggu pembacaan sesi.
   beforeLoad: async ({ location }) => {
+    // Mode demo: lewati pemeriksaan login.
     if (isMockMode()) return;
+    // Destructuring bersarang: hasil `getSession()` berbentuk `{ data: { session } }`; yang diambil hanya `session`
+    // (null bila belum login). Pembacaan ini dari localStorage browser, bukan permintaan jaringan baru.
     const { data: { session } } = await supabase.auth.getSession();
+    // Tidak ada sesi: lempar redirect ke /login. `loginSearchWithRedirect(location)` menaruh alamat halaman ini di
+    // parameter `redirect`, sehingga setelah login pengguna dikembalikan ke sini.
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
   head: () => ({ meta: [{ title: "Pengaturan Agen — Applify" }] }),
+  // `validateSearch` memakai fungsi `validateReturnSearch` langsung (bukan fungsi bungkus): router memanggilnya dengan
+  // objek query mentah, hasilnya `{ dari?: "persetujuan" }`. Komentar asli di bawah menyebut permintaan REQ-051.
   // REQ-051: ?dari=persetujuan menampilkan tautan kembali ke Persetujuan (lib/returnTo.ts).
   validateSearch: validateReturnSearch,
   component: AutomationSettingsPage,
 });
 
+/**
+ * tabs : daftar lima tab halaman, berurutan dari kiri ke kanan. Tiap anggota `{ id, label, icon }`.
+ *
+ * `id` = kunci yang dicocokkan dengan state `activeTab`; `label` = teks tombol; `icon` = KOMPONEN ikon (bukan elemen),
+ * jadi nanti ditulis `const Icon = tab.icon; <Icon />`. Urutan array juga dipakai `handleTabChange` untuk menentukan
+ * arah animasi geser (maju atau mundur).
+ * Kalau diubah: menambah satu tab di sini juga menuntut blok `{activeTab === '...' && (...)}` baru di tampilan; id yang
+ * tidak punya blok tampilan akan menghasilkan konten kosong.
+ */
 const tabs = [
   { id: 'personal', label: 'Data Pribadi', icon: User },
   { id: 'answers', label: 'Jawaban Lamaran', icon: FileText },
@@ -43,8 +185,37 @@ const tabs = [
   { id: 'ai', label: 'Model AI', icon: Brain },
 ];
 
+/**
+ * AutomationSettingsPage : komponen halaman pengaturan agen.
+ *
+ * Props: tidak ada (komponen halaman rute). Data datang dari `Route.useSearch()` dan dari API.
+ * Nilai kembali: JSX. Ada tiga keluaran bergantung state:
+ *   1. `loading` benar          : pemuat "Memuat pengaturan agen...".
+ *   2. `loadError` terisi       : kotak galat dengan tombol "Coba lagi" (memanggil `loadSettings` lagi).
+ *   3. selain itu               : header, tombol tab, isi tab aktif, dan tombol Simpan.
+ *
+ * Alur data: `loadSettings` mengisi `settings` saat halaman dibuka; setiap ketikan memanggil `updateField` (mengubah
+ * state saja, belum ke server); `handleSave` mengirim seluruh objek `settings` ke server.
+ *
+ * Efek samping: panggilan jaringan (API dan Supabase), `toast.error`, pewaktu 2 detik untuk pesan "tersimpan".
+ * Kalau diubah: urutan dan isi `tabs` menentukan tampilan; mengganti `handleSave` mengubah apa yang dikirim ke backend.
+ */
 function AutomationSettingsPage() {
+  // `Route.useSearch()` = hook yang mengembalikan query string yang SUDAH disaring `validateSearch`
+  // (bentuknya `{ dari?: "persetujuan" }`). Diteruskan ke <ReturnLink> yang memutuskan tampil atau tidak.
   const returnSearch = Route.useSearch();
+  // Penjelasan umum state (useState): `const [nilai, setNilai] = useState(awal)`. `setNilai(x)` mengganti nilai dan
+  // menggambar ulang komponen. Daftar state halaman ini:
+  //   savedOnce          : benar sesudah Simpan sukses (memunculkan tautan kembali di samping tombol Simpan).
+  //   settings           : objek pengaturan yang sedang diedit; tipe generic `<AutomationSettings>`, awalnya `{}`.
+  //   salaryText         : teks mentah dua kolom gaji (diurai saat Simpan).
+  //   salaryErrors       : pesan galat per kolom gaji; `Record<string, string>` = objek kunci string ke nilai string.
+  //   activeTab          : id tab yang sedang terbuka.
+  //   loading / saving   : sedang memuat / sedang menyimpan.
+  //   loadError          : pesan galat bila memuat gagal ("" = tidak ada galat).
+  //   profileSyncedCount : berapa kolom identitas yang diisi otomatis dari profil (untuk catatan di tab Data Pribadi).
+  //   showSaved          : tampilkan toast hijau "Pengaturan disimpan!" sementara.
+  //   tabKey / direction : pemicu dan arah animasi geser saat tab berganti.
   // REQ-051: sesudah tersimpan, tautan kembali juga muncul di samping tombol Simpan.
   const [savedOnce, setSavedOnce] = useState(false);
   const [settings, setSettings] = useState<AutomationSettings>({});
@@ -59,6 +230,19 @@ function AutomationSettingsPage() {
   const [tabKey, setTabKey] = useState(0);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
 
+  /**
+   * handleTabChange : berpindah tab dan menyiapkan animasi geser.
+   *
+   * Parameter: `tabId` = id tab tujuan. Nilai kembali: tidak ada.
+   * Langkah kerja:
+   *   1. Cari posisi tab sekarang dan tab tujuan di array `tabs` (`findIndex`).
+   *   2. Bila tujuan lebih ke kanan, arah "next" (geser dari kanan); bila ke kiri, "prev".
+   *   3. Ganti `activeTab`, lalu naikkan `tabKey` sebesar 1.
+   * `setTabKey(k => k + 1)` = bentuk fungsi ("ubah berdasarkan nilai sebelumnya"). `tabKey` dipakai sebagai atribut
+   * `key` pada pembungkus isi tab; saat key berubah, React membongkar dan memasang ulang elemen itu sehingga
+   * animasi CSS diputar ulang.
+   * Kalau diubah: bila `setTabKey` dihapus, animasi hanya berjalan sekali.
+   */
   const handleTabChange = (tabId: string) => {
     const currentIndex = tabs.findIndex(t => t.id === activeTab);
     const newIndex = tabs.findIndex(t => t.id === tabId);
@@ -67,80 +251,162 @@ function AutomationSettingsPage() {
     setTabKey(k => k + 1);
   };
 
+  // useEffect(fungsi, [] ): array dependensi kosong = jalankan SEKALI setelah halaman pertama tergambar. Di sinilah
+  // data dimuat. Kalau `[]` diganti dengan variabel (misalnya `[activeTab]`), data akan dimuat ulang setiap ganti tab
+  // dan isian yang belum disimpan tertimpa.
   useEffect(() => {
     loadSettings();
   }, []);
 
+  /**
+   * loadSettings : memuat pengaturan pengguna dari server (dan melengkapinya dari profil).
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>. Juga dipakai sebagai `onRetry` tombol "Coba lagi".
+   * Langkah kerja:
+   *   1. Nyalakan `loading`, kosongkan `loadError`.
+   *   2. Mode demo: isi dari data contoh lalu keluar (blok `finally` tetap mematikan `loading`).
+   *   3. `automationApi.getSettings()`: GET /api/automation/settings, padanan SQL
+   *      `SELECT * FROM user_automation_settings WHERE user_id = :pengguna LIMIT 1`.
+   *   4. Baca baris profil pengguna dari Supabase (nama lengkap, telepon, lokasi, LinkedIn, portofolio). Bila gagal,
+   *      lanjutkan tanpa profil (galat ini sengaja ditelan).
+   *   5. `mergeIdentityFromProfile`: kolom identitas yang KOSONG di pengaturan diisi dari profil; yang sudah terisi tidak
+   *      ditimpa. Jumlah kolom yang terisi disimpan di `profileSyncedCount`.
+   *   6. Simpan hasil ke state; ubah angka gaji menjadi teks untuk kolom.
+   *   7. Bila langkah 3 gagal: tampilkan pesan galat, BUKAN data contoh.
+   * Efek samping: dua panggilan jaringan; tidak menulis ke server.
+   * Kalau diubah: menghapus `setLoading(false)` di `finally` membuat halaman macet di pemuat; mengisi `settings` dengan
+   * data contoh saat galat berisiko menimpa data asli ketika pengguna menekan Simpan.
+   */
   const loadSettings = async () => {
+    // Mulai: tampilkan pemuat dan hapus galat lama (penting saat dipanggil ulang lewat "Coba lagi").
     setLoading(true);
     setLoadError("");
     try {
+      // Mode demo tidak memanggil server. `return` di dalam `try` tetap menjalankan `finally`.
       if (isMockMode()) {
         setSettings(mockAutomationSettings);
         setSalaryText({ desired_salary: numberToText(mockAutomationSettings.desired_salary), current_ctc: numberToText(mockAutomationSettings.current_ctc) });
         return;
       }
+      // `await` = tunggu respons selesai. `data` bertipe AutomationSettings.
       const data = await automationApi.getSettings();
+      // Profil dibaca terpisah dan toleran galat: bentuk `Record<string, unknown> | null` = objek bebas atau tidak ada.
       let profileRow: Record<string, unknown> | null = null;
       try {
+        // `supabase.auth.getUser()` mengambil pengguna dari sesi (destructuring bersarang `{ data: { user } }`).
         const { data: { user } } = await supabase.auth.getUser();
+        // `user?.id` = optional chaining: bila `user` null, hasilnya undefined (bukan galat).
         if (user?.id) {
+          // Padanan SQL: SELECT full_name, phone, location, linkedin_url, portfolio_url FROM profiles WHERE id = :uid
+          // LIMIT 1. `maybeSingle()` = ambil satu baris atau null bila tidak ada (tidak melempar galat bila kosong).
+          // Baris yang lolos RLS (aturan keamanan Postgres per baris) hanya milik pengguna sendiri.
           const { data: pRow } = await supabase
             .from("profiles")
             .select("full_name, phone, location, linkedin_url, portfolio_url")
             .eq("id", user.id)
             .maybeSingle();
+          // `as ... | null` = type assertion (memberi tahu TypeScript bentuk datanya). `?? null` = pakai null bila hasilnya
+          // undefined atau null.
           profileRow = (pRow as Record<string, unknown> | null) ?? null;
         }
       } catch {
+        // Galat membaca profil sengaja ditelan: profil hanya pelengkap, bukan syarat, jadi halaman tetap jalan tanpanya.
         profileRow = null;
       }
+      // Destructuring dengan ganti nama: `settings` dari hasil dinamai `mergedSettings`; `syncedFields` = daftar nama kolom
+      // yang diisi dari profil.
       const { settings: mergedSettings, syncedFields } = mergeIdentityFromProfile(data, profileRow);
       setSettings(mergedSettings);
       setProfileSyncedCount(syncedFields.length);
+      // Gaji disimpan sebagai angka di server, tetapi dikolom diketik sebagai teks bebas: ubah angka -> teks (kosong bila null/0).
       setSalaryText({ desired_salary: numberToText(data.desired_salary), current_ctc: numberToText(data.current_ctc) });
       setSalaryErrors({});
     } catch (error) {
+      // (komentar lama di bawah) Galat memuat (jaringan, 401, 5xx) diterjemahkan jadi pesan Indonesia untuk `ErrorState`.
       // Jangan tampilkan pengaturan contoh: pengguna bisa menyimpannya menimpa pengaturan aslinya.
       setLoadError(describeApiError(error, 'Pengaturan agen belum bisa dimuat.'));
     } finally {
+      // Selalu jalan, sukses ataupun gagal: pemuat dimatikan.
       setLoading(false);
     }
   };
 
+  /**
+   * handleSave : memvalidasi gaji lalu menyimpan SEMUA pengaturan ke server.
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>.
+   * Langkah kerja:
+   *   1. Ubah teks gaji menjadi angka dengan `parseIndonesianSalary` (hasil null bila format tak dikenal atau kosong).
+   *   2. Bila teks tidak kosong tetapi hasilnya null, catat pesan galat untuk kolom itu. Bila ada galat: tampilkan,
+   *      munculkan toast, dan BERHENTI (tidak menyimpan apa pun).
+   *   3. Gabungkan `settings` dengan dua angka gaji (`{ ...settings, desired_salary, current_ctc }`; spread menyalin
+   *      semua properti lalu dua properti terakhir menimpa).
+   *   4. `automationApi.updateSettings`: PUT /api/automation/settings. Di backend, hanya kolom daftar putih yang ditulis
+   *      ke `user_automation_settings` (kurang lebih `INSERT ... ON CONFLICT (user_id) DO UPDATE`, lihat backend).
+   *   5. Sukses: perbarui state, tampilkan toast hijau 2 detik, tandai `savedOnce`. Gagal: toast merah berisi pesan.
+   *   6. `finally`: matikan `saving`.
+   * Efek samping: menulis basis data lewat backend. Karena yang dikirim seluruh `settings`, kolom identitas yang diisi
+   * otomatis dari profil juga ikut tersimpan saat tombol ini ditekan.
+   * Mode demo: tidak memanggil server.
+   * Kalau diubah: bila validasi gaji dilewati, teks seperti "6,5" bisa terkirim sebagai nilai salah; kolom gaji yang
+   * dikosongkan tersimpan sebagai null (bukan 0), karena `parseIndonesianSalary("")` menghasilkan null.
+   */
   const handleSave = async () => {
+    // `null` berarti kosong atau format tidak dikenal. Dua pemanggilan terpisah untuk gaji yang diharapkan dan gaji sekarang (CTC).
     const desiredSalary = parseIndonesianSalary(salaryText.desired_salary);
     const currentCtc = parseIndonesianSalary(salaryText.current_ctc);
+    // Penampung galat per kolom (kunci = nama kolom).
     const nextSalaryErrors: Record<string, string> = {};
+    // Galat hanya bila ada teks (`.trim()` tidak kosong) tetapi hasil urai null. Kolom kosong boleh (berarti dikosongkan).
     if (salaryText.desired_salary.trim() && desiredSalary === null) nextSalaryErrors.desired_salary = "Format gaji belum dikenali. Contoh: 5.000.000 atau 6,5 jt.";
     if (salaryText.current_ctc.trim() && currentCtc === null) nextSalaryErrors.current_ctc = "Format gaji belum dikenali. Contoh: 5.000.000 atau 6,5 jt.";
+    // `Object.keys(x).length` = jumlah kunci; benar (tidak nol) berarti ada galat.
     if (Object.keys(nextSalaryErrors).length) {
       setSalaryErrors(nextSalaryErrors);
       toast.error("Periksa format gaji sebelum menyimpan.");
       return;
     }
     setSalaryErrors({});
+    // Spread `...settings` menyalin semua pengaturan; dua properti berikutnya menimpa gaji dengan angka hasil urai.
     const nextSettings = { ...settings, desired_salary: desiredSalary, current_ctc: currentCtc };
     setSaving(true);
     try {
+      // Mode demo tidak mengirim ke server.
       if (!isMockMode()) {
         await automationApi.updateSettings(nextSettings);
       }
+      // Perbarui state dengan nilai yang sudah tersimpan (gaji kini berupa angka).
       setSettings(nextSettings);
       setShowSaved(true);
       setSavedOnce(true);
+      // Sembunyikan toast hijau setelah 2000 ms.
       setTimeout(() => setShowSaved(false), 2000);
     } catch (error) {
+      // Galat jaringan atau server diterjemahkan `describeApiError` jadi pesan Indonesia dan ditampilkan sebagai toast merah.
       toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'));
     } finally {
+      // Selalu jalan: tombol Simpan aktif lagi.
       setSaving(false);
     }
   };
 
+  /**
+   * updateField : mengubah SATU kolom pada objek `settings` (dipanggil `onChange` tiap isian).
+   *
+   * Parameter: `field` = nama kolom yang valid (`keyof AutomationSettings` = gabungan semua nama properti interface itu,
+   * jadi salah ketik nama kolom ditolak TypeScript); `value` = nilai baru (`unknown` = tipe apa saja).
+   * Nilai kembali: tidak ada. Hanya mengubah state; belum ke server (server baru dikirimi saat `handleSave`).
+   * `setSettings((prev) => ({ ...prev, [field]: value }))`: bentuk fungsi menjamin memakai nilai terbaru; `[field]`
+   * = nama properti dihitung (computed key); spread menyalin properti lama lalu menimpa satu.
+   * Kalau diubah: bila memakai `setSettings({ ...settings, ... })`, dua perubahan beruntun dalam satu ketikan bisa
+   * saling menimpa karena memakai `settings` lama.
+   */
   const updateField = (field: keyof AutomationSettings, value: unknown) => {
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
+  // Keluaran 1: pemuat. `role="status"` dan `aria-live="polite"` memberi tahu pembaca layar. Dibungkus <AppShell>
+  // supaya sidebar tetap tampil selama memuat.
   if (loading) {
     return (
       <AppShell>
@@ -152,6 +418,8 @@ function AutomationSettingsPage() {
     );
   }
 
+  // Keluaran 2: memuat gagal. Bukan data contoh (lihat komentar di loadSettings). `onRetry={loadSettings}` meneruskan
+  // fungsi tanpa memanggilnya: tombol "Coba lagi" memanggilnya saat diklik.
   if (loadError) {
     return (
       <AppShell>
@@ -163,6 +431,30 @@ function AutomationSettingsPage() {
     );
   }
 
+  // STRUKTUR TAMPILAN (JSX utama; JSX tidak boleh dikomentari di dalam markup, jadi dijelaskan di sini):
+  //   1. <AppShell>: kerangka halaman (sidebar, header).
+  //   2. Toast "Pengaturan disimpan!" (hijau, melayang di kanan atas): tampil bila `showSaved` benar.
+  //   3. Header: tautan kembali (<ReturnLink>), judul, dan satu kalimat penjelasan.
+  //   4. Deretan tombol tab: `tabs.map(...)` menggambar satu tombol per tab. `const Icon = tab.icon` karena komponen JSX
+  //      harus berawalan huruf besar. `aria-selected` memberi tahu pembaca layar tab mana yang aktif.
+  //   5. Kartu isi. Pembungkus dalam memakai `key={tabKey}` (memicu animasi ulang) dan kelas `animate-slide-right` atau
+  //      `animate-slide-left` menurut `direction`. Di dalamnya hanya SATU blok yang tampil menurut `activeTab`
+  //      (pola `{kondisi && (...)}` = tampil bila benar, seperti @if di Blade):
+  //        - 'personal': delapan InputField identitas, plus catatan "N kolom identitas dilengkapi otomatis dari Profil Saya"
+  //          bila `profileSyncedCount > 0`.
+  //        - 'answers': pengalaman, SelectField visa, dua kolom gaji (teks bebas + pesan galat), masa pemberitahuan
+  //          (type number, 0 sah), LinkedIn, situs, dan textarea surat lamaran bawaan. Penanda STATUS UAT-051 (masa
+  //          pemberitahuan) dan UAT-040 (lokasi pencarian) di dalam JSX menandai perbaikan yang masih menunggu uji E2E;
+  //          komentar itu sengaja dibiarkan persis di atas elemennya.
+  //        - 'search': CommaListField kata kunci, InputField lokasi pencarian (dengan petunjuk), dua CommaListField daftar hindar.
+  //        - 'behavior': catatan tetap "Selalu minta persetujuan sebelum mengirim" (bukan saklar), satu ToggleField
+  //          `pause_at_failed_question` (bawaan hidup lewat `?? true`: bila nilainya undefined, dianggap true), dan
+  //          catatan tentang ekstensi browser untuk situs yang memerlukan login.
+  //        - 'ai': komponen <AITierDisplay /> (hanya tampilan).
+  //   6. Baris bawah: bila `savedOnce` dan bukan tab AI, tampil <ReturnLink>. Di tab AI muncul teks "Model AI dipilih otomatis
+  //      sesuai paketmu"; di tab lain muncul tombol "Simpan Pengaturan" (nonaktif saat `saving`, ikon pemutar saat menyimpan).
+  // Catatan: `settings.xxx || ''` memberi string kosong bila nilainya kosong/undefined, supaya kolom React tetap
+  // "terkontrol" (selalu punya nilai). `onChange={(v: string) => updateField(...)}` meneruskan teks baru ke state.
   return (
     <AppShell>
       {/* Save Toast */}
@@ -380,8 +672,28 @@ function AutomationSettingsPage() {
   );
 }
 
+/**
+ * InputField : kolom isian satu baris berlabel yang dipakai hampir semua isian halaman ini.
+ *
+ * Props (objek di-destructure; tipenya `any`, jadi TypeScript tidak memeriksanya):
+ *   - label       : teks label.
+ *   - value       : nilai yang tampil (string).
+ *   - onChange    : fungsi `(teksBaru: string) => void`, dipanggil tiap ketikan.
+ *   - onBlur      : opsional, dipanggil saat kolom ditinggalkan (dipakai CommaListField untuk merapikan teks).
+ *   - type        : jenis input HTML (bawaan 'text'; 'number' untuk masa pemberitahuan).
+ *   - inputMode   : petunjuk papan ketik ponsel; bila tidak diberikan dan type 'number', dipakai 'numeric'.
+ *   - placeholder : teks contoh.
+ *   - icon        : opsional, komponen ikon di sebelah label (`icon: Icon` = destructuring dengan ganti nama
+ *                   agar bisa ditulis <Icon /> karena komponen harus berawalan huruf besar).
+ *   - error       : opsional, pesan galat merah di bawah kolom; juga menyalakan `aria-invalid`.
+ *   - hint        : opsional, petunjuk abu-abu; disembunyikan bila ada galat.
+ * Nilai kembali: JSX label + input + pesan.
+ * Kalau diubah: `useId()` menghasilkan id unik per kolom supaya klik label memfokuskan kolom yang benar dan pembaca layar
+ * membacakan labelnya; mengganti id tetap membuat dua kolom berbagi id.
+ */
 // Komponen bantu. Setiap label terhubung ke kolomnya lewat htmlFor/id (useId), dan sakelar memakai role="switch".
 function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, placeholder = '', icon: Icon, error, hint }: any) {
+  // useId = hook React yang menghasilkan id unik dan stabil (mis. ":r1:"), dipakai untuk pasangan htmlFor/id.
   const id = useId();
   return (
     <div>
@@ -406,15 +718,29 @@ function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, 
   );
 }
 
+// Catatan tambahan untuk CommaListField. Props: `label` (teks label), `value` (daftar string dari state pengaturan; bisa
+// kosong atau null), `onChange(list)` (menerima daftar hasil urai), `placeholder` (opsional). Tipe props ditulis
+// langsung sebagai tipe objek di parameter. Nilai kembali: <InputField> dengan teks gabungan.
+// Alur: teks mentah disimpan di state lokal `text`; setiap ketikan memperbarui `text` dan memanggil `onChange` dengan
+// hasil `parseCommaList` (misalnya "React, Node ,, Go" -> ["React", "Node", "Go"]). Saat kolom ditinggalkan (onBlur),
+// teks dirapikan menjadi "React, Node, Go". Server menerima daftar string, bukan teks.
+// Kalau diubah: bila teks mentah tidak disimpan lokal (langsung dari `value`), koma dan spasi yang baru diketik
+// langsung hilang karena daftar disusun ulang tiap ketikan.
 /**
  * Kolom daftar dipisah koma. Teks mentah disimpan di kolom ini sendiri, jadi spasi dan koma yang baru diketik
  * tidak hilang. Daftar hasil urai dikirim ke pengaturan setiap ketikan (Simpan selalu membawa isi terbaru), dan
  * teks dirapikan ("a, b") saat kolom ditinggalkan.
  */
 function CommaListField({ label, value, onChange, placeholder }: { label: string; value?: string[] | null; onChange: (list: string[]) => void; placeholder?: string }) {
+  // Lazy initializer: `useState(() => ...)` menjalankan fungsinya sekali saat render pertama. Isi awal = daftar dari
+  // pengaturan digabung jadi teks "a, b".
   const [text, setText] = useState(() => listToText(value));
+  // useEffect dengan dependensi `[value]`: jalan setiap `value` (daftar dari luar) berubah, misalnya setelah data selesai
+  // dimuat dari server. Tanpa efek ini, kolom tetap kosong karena nilai awal `useState` hanya dipakai sekali.
   useEffect(() => {
     // Isi dari luar (data baru dimuat) menimpa kolom hanya bila berbeda dari yang sedang diketik.
+    // Bentuk fungsi `setText((current) => ...)`: bila daftar dari teks yang sedang diketik SAMA dengan `value`, biarkan
+    // teks (supaya koma dan spasi pengguna tidak hilang); bila beda, ganti dengan teks dari `value`.
     setText((current) => (sameList(parseCommaList(current), value) ? current : listToText(value)));
   }, [value]);
   return (
@@ -428,6 +754,14 @@ function CommaListField({ label, value, onChange, placeholder }: { label: string
   );
 }
 
+/**
+ * SelectField : kolom pilihan (dropdown) berlabel. Dipakai untuk "Butuh sponsor visa kerja?".
+ *
+ * Props (tipe `any`): `label`, `value` (nilai terpilih), `options` (array `{ value, label }`), `onChange(nilaiBaru)`.
+ * Nilai kembali: JSX <label> + <select> dengan satu <option> per anggota `options` (`options.map(...)`, `key` unik
+ * wajib untuk daftar di React).
+ * Kalau diubah: nilai yang disimpan ke database ditentukan pemanggil (`visaValueToStore`), bukan komponen ini.
+ */
 function SelectField({ label, value, options, onChange }: any) {
   const id = useId();
   return (
@@ -447,6 +781,16 @@ function SelectField({ label, value, options, onChange }: any) {
   );
 }
 
+/**
+ * ToggleField : saklar hidup/mati dengan judul dan keterangan.
+ *
+ * Props (tipe `any`): `label`, `description`, `checked` (boolean), `onChange(boolean baru)`.
+ * Nilai kembali: baris berisi teks di kiri dan tombol saklar di kanan. Tombol memakai `role="switch"` dan `aria-checked`
+ * agar pembaca layar mengenalinya sebagai saklar. Klik memanggil `onChange(!checked)` (kebalikan nilai sekarang).
+ * `aria-labelledby` dan `aria-describedby` menunjuk ke teks lewat `useId`. Bulatan putih bergeser lewat kelas `left-*`.
+ * Kalau diubah: komponen ini tidak menyimpan state sendiri (nilai milik pemanggil); mengganti `!checked` dengan nilai tetap
+ * membuat saklar tidak bisa dibalik.
+ */
 function ToggleField({ label, description, checked, onChange }: any) {
   const labelId = useId();
   const descId = useId();
@@ -474,19 +818,44 @@ function ToggleField({ label, description, checked, onChange }: any) {
   );
 }
 
+/**
+ * AITierDisplay : isi tab "Model AI". Hanya tampilan (tidak ada yang disimpan di tab ini).
+ *
+ * Props: tidak ada. Nilai kembali: lencana paket (Gratis atau Pro), daftar model berurutan, dan catatan.
+ * Langkah kerja:
+ *   1. State `tier` bernilai awal 'free' (atau 'pro' bila mode demo dan paket contoh pro).
+ *   2. Efek sekali jalan membaca paket pengguna dari Supabase, padanan SQL:
+ *      `SELECT ai_model_tier FROM subscriptions WHERE user_id = :uid LIMIT 1`. Hasil 'pro' menjadi 'pro'; selain itu 'free'.
+ *   3. `tierConfig[tier]` memilih gaya lencana; `PLAN_MODELS[tier]` memilih daftar model dari src/lib/planInfo.ts.
+ *   4. Daftar model digambar berurutan (nomor 1, 2, 3 = urutan percobaan, termasuk model cadangan bila yang utama gagal).
+ * Catatan: daftar ini penjelasan untuk pengguna; urutan model yang dijalankan sebenarnya ada di Edge Function
+ * generate-application, worker, dan backend (lihat komentar src/lib/planInfo.ts).
+ * Kalau diubah: kolom `subscriptions.ai_model_tier` adalah sumber kebenaran paket; mengubah nilai default 'free'
+ * membuat pengguna tampak Pro selama data belum selesai dimuat.
+ */
 function AITierDisplay() {
+  // useState dengan generic `<'free' | 'pro'>`: hanya dua nilai yang boleh. Ekspresi awal: `a && b ? 'pro' : 'free'`.
   // The plan that picks the AI model is subscriptions.ai_model_tier (Edge Function and worker read the same column).
   const [tier, setTier] = useState<'free' | 'pro'>(isMockMode() && mockSubscription.ai_model_tier === 'pro' ? 'pro' : 'free');
+  // Efek sekali jalan (`[]` di akhir): baca paket setelah tampil. Di mode demo langsung keluar.
   useEffect(() => {
     if (isMockMode()) return;
+    // IIFE async: fungsi async yang langsung dijalankan `(async () => { ... })()`. Perlu dibungkus karena fungsi efek tidak
+    // boleh `async`.
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
+      // Tanpa pengguna login, biarkan paket bawaan 'free'.
       if (!user) return;
+      // Padanan SQL: SELECT ai_model_tier FROM subscriptions WHERE user_id = :uid LIMIT 1; `maybeSingle()` = satu baris
+      // atau null. Hanya baris milik pengguna yang lolos RLS. Galat query tidak diperiksa di sini (galat dianggap
+      // tidak ada baris, sehingga hasil akhirnya 'free').
       const { data: sub } = await supabase.from('subscriptions').select('ai_model_tier').eq('user_id', user.id).maybeSingle();
       setTier(sub?.ai_model_tier === 'pro' ? 'pro' : 'free');
     })();
   }, []);
   
+  // Peta gaya per paket. Tipe `Record<string, {...}>` = objek kunci string ke objek bergaya (label, kelas warna Tailwind,
+  // dan komponen ikon `icon: any`). Dua entri: free (gembok, abu-abu) dan pro (petir, biru).
   const tierConfig: Record<string, { label: string; color: string; bg: string; border: string; badge: string; icon: any }> = {
     free: { 
       label: 'Gratis', 
@@ -506,11 +875,17 @@ function AITierDisplay() {
     },
   };
   
+  // Ambil konfigurasi paket aktif; `TierIcon` berawalan huruf besar supaya bisa dipakai sebagai komponen <TierIcon />.
   const config = tierConfig[tier];
   const TierIcon = config.icon;
   
+  // `PLAN_MODELS[tier]` = `{ models: [...], note: "..." }` untuk paket aktif.
   const currentModels = PLAN_MODELS[tier];
   
+  // STRUKTUR TAMPILAN: judul "Model AI"; lencana paket (ikon + "Model Gratis/Pro" + tulisan "Aktif"); daftar model (satu
+  // kartu per anggota `currentModels.models` lewat `.map((m, i) => ...)`, dengan nomor `i + 1`, nama, deskripsi, dan peran
+  // Utama/Cadangan; animasi muncul bertahap lewat `style={{ animation: ... ${i * 0.1}s }}` = tiap kartu tertunda 0,1 detik
+  // lebih lama dari sebelumnya); dan kotak catatan kuning berisi `currentModels.note`.
   return (
     <div className="space-y-5">
       <h2 className="text-lg font-bold flex items-center gap-2">
@@ -572,4 +947,5 @@ function AITierDisplay() {
   );
 }
 
+// Ekspor default selain ekspor bernama `Route`; alasan pastinya tidak tercatat di kode.
 export default AutomationSettingsPage;

@@ -1,20 +1,140 @@
+/**
+ * src/routes/jobs.tsx : halaman LOWONGAN (URL: /jobs). Tempat pengguna mencari lowongan, menyaringnya, menyimpannya,
+ * dan menekan "Lamar dengan AI".
+ *
+ * PERAN FILE
+ * Halaman ini memuat daftar lowongan dari tabel `jobs` di Supabase, menyaringnya (kotak cari, penyaring tempat kerja,
+ * jenjang karier, kecocokan 80%, tersimpan, situs sumber), mengurutkannya menurut kecocokan skill pengguna, lalu
+ * menggambar satu kartu <JobCard> per lowongan. Halaman ini juga menampung tiga pintu masuk lowongan: tombol "Cari
+ * lowongan baru dari banyak situs" (pemindai AIJobScanner), tombol "Impor Poster / Link Off-Portal", dan tombol "Lamar
+ * dengan AI" di setiap kartu. Halaman ini TIDAK PERNAH mengirim lamaran. Ia hanya membuka jendela draf; pengiriman
+ * baru terjadi sesudah pengguna menekan Setujui di /approvals (human-in-the-loop).
+ *
+ * ROUTING
+ * Nama file `jobs.tsx` otomatis menjadi URL `/jobs` (routing berbasis file TanStack Router, lihat
+ * src/routes/__root.tsx). `validateSearch` memvalidasi query string `?cari=...`, dan `beforeLoad` bertindak seperti
+ * middleware `auth` Laravel: tanpa sesi login, pengguna dialihkan ke /login.
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari: menu "Lowongan" di AppShell (src/lib/navItems.ts), ajakan "Cari lowongan" di dashboard.tsx,
+ * profile.tsx, applications.tsx, approvals.tsx, green-career.tsx, dan langkah ketiga checklist onboarding
+ * (src/lib/onboardingChecklist.ts).
+ * Data lowongan: dibaca LANGSUNG dari tabel `jobs` Supabase oleh browser (supabase-js, fungsi fetchJobs). Tabel itu
+ * diisi backend Fastify ketika pengguna menjalankan "Cari lowongan baru" atau mengimpor lowongan off-portal.
+ * Memanggil:
+ *   - src/components/JobCard.tsx : kartu satu lowongan. Tombol "Lamar dengan AI" di kartu memanggil prop `onApply`.
+ *   - src/components/AIApplyModal.tsx : dibuka oleh handleApply. Modal ini memanggil
+ *     src/services/aiApplicationService.ts, yang menjalankan `supabase.functions.invoke("generate-application")`, yaitu
+ *     Supabase Edge Function (supabase/functions/generate-application/index.ts) yang memeriksa kuota bulanan, memanggil
+ *     model AI, dan menyimpan draf ke tabel `ai_applications`. Sesudah draf jadi, modal mengajukannya ke antrean
+ *     persetujuan lewat src/services/approvalService.ts (backend Fastify) dan pengguna menyetujuinya di /approvals.
+ *   - src/components/AIJobScanner.tsx : panel "Cari lowongan baru"; memanggil backend lewat
+ *     src/hooks/useAutomation.ts (useJobSearch, POST /api/automation/search) dan melaporkan hasilnya lewat `onComplete`.
+ *   - src/components/OffPortalImportModal.tsx : impor lowongan dari poster, caption, atau tautan milik pengguna.
+ *   - src/services/automationApi.ts (getAppliedStatus): penanda "sudah dilamar" per lowongan ke backend.
+ *   - src/services/profileService.ts (getSkillSource): skill pengguna untuk skor kecocokan.
+ *   - src/hooks/useSubscription.ts : sisa kuota draf AI bulan ini (lencana di kepala halaman).
+ *   - Fungsi murni tanpa React: src/lib/jobFilters.ts (penyaring, pencarian, keadaan kosong), src/lib/matchScore.ts
+ *     (skor kecocokan dan pengurutan), src/lib/appliedStatus.ts, src/lib/savedJob.ts, src/lib/jobSafety.ts,
+ *     src/lib/applyChannel.ts. Kerangka tampilan: src/components/app/AppShell.tsx.
+ *
+ * ANALOGI LARAVEL/MYSQL
+ * File ini gabungan `JobController@index` dan view Blade-nya, dengan satu perbedaan besar: query dijalankan di BROWSER
+ * lewat supabase-js, bukan di server PHP. Keamanan datanya dipegang RLS (Row Level Security) di Postgres, mirip global
+ * scope Eloquent yang dipaksa oleh database sendiri. `supabase.from("jobs").select("*").eq("status", "active")` setara
+ * `Job::where('status', 'active')->get()`. "Lamar dengan AI" setara memanggil route API yang berisi satu aksi
+ * controller, bedanya aksi itu hidup di Supabase Edge Function (server Deno milik Supabase), bukan di server Fastify.
+ *
+ * DAFTAR ISI
+ *   - Route      : definisi rute /jobs (validasi query ?cari=, penjaga login, judul tab, komponen halaman).
+ *   - FILTERS    : daftar tombol penyaring (Semua, Remote, Hybrid, ... Tersimpan).
+ *   - JobsPage   : komponen halaman. Isinya (urut kemunculan):
+ *       * state dan ref (useState, useRef, useMemo)
+ *       * efek pemuatan: profil dan tersimpan (sekali), lowongan (tiap pencarian atau penyaring berubah), penanda
+ *         "sudah dilamar" (tiap daftar lowongan berubah)
+ *       * loadApplied, reloadApplied, loadProfileSkills, fetchJobs, fetchSavedJobs
+ *       * toggleSaveJob, handleApply, handleJobUpdated
+ *       * nilai turunan: matches, preSourceJobs, filteredJobs, shownJobs, emptyState, listView, strongMatches
+ *       * JSX: kepala halaman, pemindai dan impor, kotak cari, tombol penyaring, banner ekstensi, daftar kartu, dua modal.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Bagaimana tombol "Lamar dengan AI" sampai ke Edge Function?
+ *   J: JobCard memanggil `onApply` -> handleApply di file ini mengisi `selectedJob` dan menyalakan `showApplyModal` ->
+ *      <AIApplyModal> dirender -> saat pengguna menekan buat draf, aiApplicationService.createDraftWithAnalysis memanggil
+ *      `supabase.functions.invoke("generate-application", { body: { jobId, mode: "generate", tone } })`. Token login
+ *      pengguna ikut otomatis, jadi Edge Function tahu siapa pemanggilnya. Kunci model AI tidak pernah ada di browser.
+ *   T: Kenapa pencarian dijalankan di server (query Supabase) padahal ada juga pencarian di klien?
+ *   J: Browser hanya memuat 200 lowongan terbaru (JOBS_PAGE_LIMIT). Kalau pencarian hanya di klien, kata kunci yang
+ *      lowongannya ada di luar 200 itu tidak akan pernah ketemu. Maka kata kunci dan penyaring tempat kerja dikirim ke
+ *      database. Pemeriksaan di klien tetap ada sebagai pemeriksa akhir, dan untuk penyaring yang bergantung pada
+ *      pengguna (kecocokan 80%, Tersimpan).
+ *   T: Untuk apa `fetchSeq`?
+ *   J: Mencegah jawaban lama menimpa jawaban baru (race condition). Setiap permintaan baru menaikkan nomor urut; jawaban
+ *      yang nomornya sudah tertinggal dibuang. Tanpa itu, mengetik cepat bisa menampilkan hasil kata kunci yang lama.
+ *   T: Apa bedanya kotak cari dengan "Cari lowongan baru dari banyak situs"?
+ *   J: Kotak cari menyaring lowongan yang SUDAH ada di tabel `jobs`. "Cari lowongan baru" memerintahkan backend mencari
+ *      di portal karier, menyimpan hasilnya ke tabel `jobs`, lalu daftar hanya menampilkan hasil pencarian itu
+ *      (dicocokkan lewat `external_url`) sampai pengguna menekan "Tampilkan semua lowongan".
+ */
+
+// TanStack Router (pustaka routing React; peran mirip routes/web.php Laravel, tetapi petanya berupa file di src/routes):
+//  - createFileRoute : mendaftarkan file ini sebagai rute "/jobs".
+//  - redirect        : fungsi yang LEMPAR pengalihan halaman (dipakai di beforeLoad).
+//  - Link            : tautan pindah halaman tanpa memuat ulang browser (SPA), beda dengan <a href> biasa.
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+// Hook React (pustaka tampilan; komponen = fungsi yang mengembalikan JSX, yaitu HTML di dalam JavaScript):
+//  - useState : variabel yang kalau diubah lewat fungsi pengubahnya membuat layar digambar ulang.
+//  - useEffect: kode yang berjalan SETELAH layar tampil, dan diulang bila nilai di array dependensinya berubah.
+//  - useMemo  : menyimpan hasil hitungan agar tidak dihitung ulang selama dependensinya sama.
+//  - useRef   : kotak penyimpan { current } yang bertahan antar render dan TIDAK memicu gambar ulang saat diubah.
 import { useState, useEffect, useMemo, useRef } from "react";
+// sonner = pustaka notifikasi kecil (toast) di pojok layar; toast.success/toast.error. Toaster-nya dipasang di __root.tsx.
 import { toast } from "sonner";
+// Klien supabase-js tunggal (src/lib/supabase.ts): query tabel, cek sesi login. Berjalan di browser dengan kunci publik, jadi
+// RLS Postgres yang membatasi data.
 import { supabase } from "@/lib/supabase";
+// Kerangka halaman setelah login (sidebar, header, tab bawah ponsel). Isi halaman ini dipasang sebagai `children`.
 import AppShell from "@/components/app/AppShell";
+// AIJobScanner = panel "Cari lowongan baru" (memanggil backend untuk mencari di banyak portal). `ScanFound` = tipe hasilnya:
+// { urls, total, order?, outsideUrls?, hints? }. Impor `type` hanya tipe, hilang saat build.
 import { AIJobScanner, type ScanFound } from "@/components/AIJobScanner";
+// AIApplyModal = jendela "Lamar dengan AI": cek profil dan kuota, buat draf lewat Edge Function, sunting surat, ajukan persetujuan.
 import { AIApplyModal } from "@/components/AIApplyModal";
+// OffPortalImportModal = jendela untuk menyimpan lowongan dari poster, caption, atau tautan milik pengguna sendiri.
 import { OffPortalImportModal } from "@/components/OffPortalImportModal";
+// JobCard = kartu satu lowongan. `JobData` = tipe satu baris lowongan (bentuk baris tabel `jobs` beserta kolom turunan).
 import { JobCard, type JobData } from "@/components/JobCard";
+// ErrorState = kotak galat standar dengan tombol "Coba lagi".
 import { ErrorState } from "@/components/ErrorState";
+// lucide-react = pustaka ikon SVG; tiap nama (Search, Zap, Loader2 yang berputar, Brain, Target, BookmarkPlus) adalah komponen ikon.
 import { Search, Zap, Loader2, Brain, Target, BookmarkPlus } from "lucide-react";
+// describeError : mengubah galat teknis (Supabase, jaringan) menjadi kalimat Indonesia yang ramah (src/lib/authErrors.ts).
 import { describeError } from "@/lib/authErrors";
+// isMockMode : true bila VITE_MOCK_MODE="true" (mode demo dengan data contoh, tanpa server). Di production nilainya false.
 import { isMockMode } from "@/lib/appConfig";
+// buildSavedJobRow : membuat objek baris untuk tabel `saved_jobs` dari satu lowongan (isi kolom wajib company_name, role_title, platform).
 import { buildSavedJobRow } from "@/lib/savedJob";
+// Pengelompok kanal lamaran (src/lib/applyChannel.ts). classifyJobChannel menilai lowongan lewat portal login, formulir ATS, atau
+// email; needsBrowserExtension dan runsExtensionFirst menandai kanal yang dikerjakan Ekstensi Browser (dipakai untuk banner panduan).
 import { classifyJobChannel, needsBrowserExtension, runsExtensionFirst } from "@/lib/applyChannel";
+// isHighRiskJob : true bila lowongan punya sinyal risiko tinggi (mis. pungutan biaya). Dipakai tombol "Sembunyikan indikasi berisiko".
 import { isHighRiskJob } from "@/lib/jobSafety";
+// Alamat halaman panduan ekstensi ("/bantuan#ekstensi") untuk tautan di banner.
 import { EXTENSION_GUIDE_HREF } from "@/lib/extensionConnect";
+// Fungsi murni penyaring dan pembantu daftar lowongan (src/lib/jobFilters.ts). Ringkasan tiap nama:
+//  - visibleJobs / isVisibleJob : membuang baris uji (alamat localhost dan sejenisnya) dan sumber yang tidak didukung.
+//  - SUPPORTED_PORTAL_SOURCES, OFF_PORTAL_SOURCES : daftar nilai platform_source yang boleh tampil (portal didukung, dan off-portal).
+//  - jobSearchFilters : mengubah kata kunci menjadi filter `or` PostgREST (title/company/location ilike), satu filter per kata.
+//  - matchesJobSearch : pencocokan kata kunci yang sama di sisi klien.
+//  - matchesWorkplaceFilter, workplaceQueryFilter : penyaring Remote/Hybrid/Di kantor di klien dan versi server.
+//  - matchesCareerLevelFilter : penyaring Magang, Fresh Grad, SMA/SMK.
+//  - jobsEmptyState : teks dan tindakan untuk keadaan daftar kosong, menurut penyaring aktif.
+//  - freshJobsFilter : filter `or` "tayang dalam 30 hari terakhir atau tanpa tanggal tayang".
+//  - chunkList : memecah daftar menjadi potongan berukuran tetap. SCAN_URL_CHUNK = 40 URL per potongan.
+//  - dedupeJobs : membuang lowongan kembar. jobsListView : memilih isi area daftar. jobsPageSubtitle : teks bawah judul.
+//  - isExtensionBannerDismissed, dismissExtensionBanner : baca dan simpan "banner ekstensi sudah ditutup" di penyimpanan browser.
+//  - JOBS_PAGE_LIMIT (200) : batas baris per muatan. SCANNER_BUTTON_LABEL : tulisan tombol pemindai.
+//  - SOURCE_FILTER_ALL, jobSourceOptions, matchesSourceFilter, sourceFilterEmptyState : penyaring "Situs" (portal sumber).
 import {
   visibleJobs,
   SUPPORTED_PORTAL_SOURCES,
@@ -40,6 +160,13 @@ import {
   matchesSourceFilter,
   sourceFilterEmptyState,
 } from "@/lib/jobFilters";
+// Fungsi murni skor kecocokan (src/lib/matchScore.ts), dihitung di klien tanpa AI:
+//  - HIGH_MATCH_THRESHOLD (80) : batas "Kecocokan tinggi".
+//  - computeJobCardMatch : skor kartu = skill yang disebut lowongan DAN ada di profil / semua skill yang disebut lowongan.
+//  - computeJobOrderScore : skor urutan gabungan (skill 65%, judul 15%, lokasi 10%, kebaruan 10%).
+//  - hasUsableSkills, profileSkillList : merapikan daftar skill profil dan mengecek apakah ada yang bisa dipakai.
+//  - sortByMatch : urut skor tinggi dulu. sortByScanOrder : urut mengikuti jawaban backend sesudah pencarian baru.
+//  - JobMatch, ProfileRankContext : tipe hasil skor dan konteks profil (jabatan, lokasi) untuk pengurutan.
 import {
   HIGH_MATCH_THRESHOLD,
   computeJobCardMatch,
@@ -51,17 +178,45 @@ import {
   type JobMatch,
   type ProfileRankContext,
 } from "@/lib/matchScore";
+// profileService : layanan data profil (src/services/profileService.ts). Di sini memakai getSkillSource (skill dan pengalaman pengguna).
 import { profileService } from "@/services/profileService";
+// automationApi : pembungkus panggilan HTTP ke backend Fastify (src/services/automationApi.ts). Di sini memakai getAppliedStatus.
 import { automationApi } from "@/services/automationApi";
+// APPLIED_LOAD_ERROR = pesan bila penanda "sudah dilamar" gagal dimuat. AppliedStatusMap = peta { id lowongan -> keterangan sudah dilamar }.
 import { APPLIED_LOAD_ERROR, type AppliedStatusMap } from "@/lib/appliedStatus";
+// useSubscription : hook yang membaca paket dan sisa kuota draf AI bulan ini dari database (src/hooks/useSubscription.ts).
 import { useSubscription } from "@/hooks/useSubscription";
+// Data contoh untuk mode demo saja (kedua nama dipakai hanya di cabang mode demo di efek pemuatan). Akun nyata tidak pernah
+// menyentuhnya.
 // Lowongan contoh dan id tersimpan hanya untuk mode demo eksplisit (VITE_MOCK_MODE=true).
 import { mockJobs as mockJobsData, mockSavedJobIds } from "@/mocks/mockData";
+// loginSearchWithRedirect : menyusun query `?redirect=/jobs` untuk /login dan memvalidasinya agar tidak bisa dipakai membuka
+// situs lain (open redirect). Lihat src/lib/authRedirect.ts.
 import { loginSearchWithRedirect } from "@/lib/authRedirect";
 
+/**
+ * Route : definisi rute "/jobs" (string ini harus sama dengan nama file; dibuat otomatis oleh generator router).
+ *
+ * Opsi yang dipakai:
+ *   - validateSearch : memeriksa query string URL. Menerima `?cari=<teks>` dan mengembalikan objek `{ cari }` bila teksnya
+ *                      string tidak kosong; selain itu `{}`. Mirip `$request->validate()` untuk query. Hasilnya diambil
+ *                      halaman lewat `Route.useSearch()`. Tidak ditemukan tautan di src yang menyetel `cari`; kemungkinan
+ *                      untuk tautan langsung atau penanda halaman (alasan pastinya tidak tercatat di kode).
+ *   - beforeLoad     : penjaga login, jalan SEBELUM halaman digambar.
+ *   - head           : judul tab browser.
+ *   - component      : JobsPage.
+ *
+ * Kalau diubah: menghapus validateSearch membuat `?cari=` tidak dikenali (kotak cari tidak terisi dari URL); menghapus
+ * beforeLoad membuat halaman terbuka tanpa login (data tetap dilindungi RLS, tetapi layar kosong).
+ */
 export const Route = createFileRoute("/jobs")({
+  // Tipe kembalian `{ cari?: string }` : properti `cari` boleh tidak ada. `typeof x === "string" && x.trim()` : string yang
+  // setelah dipangkas spasinya tidak kosong. Bentuk `a ? b : c` mengembalikan objek berisi cari bila lolos, atau objek kosong.
   validateSearch: (search: Record<string, unknown>): { cari?: string } =>
     typeof search.cari === "string" && search.cari.trim() ? { cari: search.cari } : {},
+  // Async karena membaca sesi butuh `await`. Mode demo langsung lolos. Selain itu getSession() membaca sesi login yang tersimpan
+  // di browser; `{ data: { session } }` = destructuring bersarang untuk mengambil data.session. Tanpa sesi, `throw redirect(...)`
+  // memutus pemuatan dan membuka /login membawa `?redirect=` berisi alamat sekarang bila aman, supaya setelah login pengguna kembali.
   beforeLoad: async ({ location }) => {
     if (isMockMode()) return;
     const { data: { session } } = await supabase.auth.getSession();
@@ -71,6 +226,21 @@ export const Route = createFileRoute("/jobs")({
   component: JobsPage,
 });
 
+/**
+ * FILTERS : daftar tombol penyaring di bawah kotak cari. `key` = nilai yang disimpan di state activeFilter dan dibaca
+ * penyaring; `label` = tulisan di tombol. Penjelasan tiap kunci:
+ *   - all                        : tanpa penyaring tambahan.
+ *   - remote, hybrid, onsite     : tempat kerja. Dijalankan di server (workplaceQueryFilter) dan diperiksa lagi di klien.
+ *   - internship, fresh-grad, sma-smk : jenjang karier, dideteksi di klien (matchesCareerLevelFilter).
+ *   - high-match                 : kecocokan >= HIGH_MATCH_THRESHOLD (80), dihitung di klien karena skornya per pengguna.
+ *   - saved                      : hanya lowongan yang ada di tabel saved_jobs milik pengguna.
+ *
+ * `as const` membuat daftar ini dibaca-saja dan setiap string menjadi tipe literal (bukan sekadar string). Itu yang
+ * memungkinkan tipe `(typeof FILTERS)[number]["key"]` di bawah menjadi gabungan persis "all" | "remote" | ... | "saved".
+ *
+ * Kalau diubah: menambah tombol baru butuh kunci baru yang dipahami penyaring di preSourceJobs; kunci yang tidak dikenali
+ * penyaring tidak meloloskan satu pun lowongan.
+ */
 const FILTERS = [
   { key: "all", label: "Semua" },
   { key: "remote", label: "Remote" },
@@ -83,26 +253,73 @@ const FILTERS = [
   { key: "saved", label: "Tersimpan" },
 ] as const;
 
+/**
+ * JobsPage : komponen halaman /jobs.
+ *
+ * Tanpa props. Nilai kembali: elemen React (pohon tampilan) dibungkus <AppShell>.
+ *
+ * STATE (variabel useState dan useRef) dan artinya:
+ *   - jobs            : lowongan yang termuat dari server (maksimal 200), sesudah dibuang yang kembar dan yang baris uji.
+ *   - savedJobs       : Set id lowongan yang disimpan pengguna (dari tabel saved_jobs). savedLoadFailed = gagal membacanya.
+ *   - loading         : pemuatan awal. fetching: ada kueri yang sedang berjalan (pencarian atau penyaring berubah).
+ *   - searchQuery     : isi kotak cari. activeFilter: tombol penyaring aktif. hideRiskyJobs: tombol "Sembunyikan indikasi berisiko".
+ *   - sourceFilter    : pilihan "Situs". showScanner, scanning, scanResult: panel dan hasil "Cari lowongan baru".
+ *   - pageFull        : server mengembalikan satu halaman penuh (200), jadi mungkin masih ada lowongan lain.
+ *   - showOffPortalModal, showApplyModal, selectedJob : modal impor dan modal "Lamar dengan AI" beserta lowongannya.
+ *   - loadError, skillsError, appliedError : pesan galat tiga sumber data berbeda (daftar lowongan, skill profil, penanda dilamar).
+ *   - profileSkills, profileRankCtx : skill profil (null = belum dimuat atau gagal) dan jabatan serta lokasi untuk pengurutan.
+ *   - heldScores      : skor lama yang "menahan" urutan kartu agar tidak melompat saat detail lowongan melengkapi skornya.
+ *   - applied         : peta penanda "sudah dilamar" per lowongan dari backend.
+ *   - ref fetchSeq, appliedSeq : nomor urut permintaan (penjaga jawaban basi). ref detailAttempts: id lowongan yang detailnya sudah diminta.
+ *
+ * LANGKAH KERJA
+ *   1. Sekali saat halaman dibuka: muat skill profil dan daftar tersimpan (atau isi data contoh di mode demo).
+ *   2. Tiap searchQuery, activeFilter, atau scanResult berubah: tunda lalu fetchJobs (kueri ke tabel jobs di server).
+ *   3. Tiap daftar lowongan berubah: tanya backend penanda "sudah dilamar" untuk semua id sekaligus.
+ *   4. Setiap render: hitung skor, saring di klien, urutkan, pilih isi area daftar (jobsListView), lalu gambar.
+ *   5. Klik "Lamar dengan AI": buka modal; modal membuat draf dan mengajukan persetujuan; kartu diperbarui lewat callback.
+ *
+ * Kasus tepi: skill profil gagal dimuat -> skor tidak dihitung dan ada kotak galat "Coba lagi"; daftar lowongan gagal ->
+ * ErrorState; tidak ada hasil -> teks kosong khusus penyaring aktif.
+ * Efek samping: membaca tabel jobs, saved_jobs, profiles, user_skills, work_experiences; menulis (INSERT dan DELETE) ke
+ * saved_jobs saat pengguna menyimpan atau melepas lowongan; memanggil backend (applied-status); TIDAK mengirim lamaran.
+ *
+ * Kalau diubah: mengganti 350 ms (jeda ketik) mengubah seberapa cepat kueri dikirim; menghapus pengecekan `seq` membuat
+ * jawaban lama bisa menimpa jawaban baru; mengganti HIGH_MATCH_THRESHOLD mengubah isi penyaring "Kecocokan 80% ke atas"
+ * dan lencana "kecocokan tinggi".
+ */
 function JobsPage() {
+  // Route.useSearch() membaca hasil validateSearch di atas. Destructuring `{ cari }` mengambil properti cari (bisa undefined).
   const { cari } = Route.useSearch();
+  // `useState<JobData[]>([])` : <...> adalah tipe generik (daftar JobData), nilai awal daftar kosong.
   const [jobs, setJobs] = useState<JobData[]>([]);
+  // Set = kumpulan nilai unik; dipakai karena yang dicek hanya "id ini ada atau tidak" (`has`).
   const [savedJobs, setSavedJobs] = useState<Set<string>>(new Set());
   // Gagal memuat daftar tersimpan: filter "Tersimpan" yang kosong belum tentu berarti belum ada yang disimpan.
   const [savedLoadFailed, setSavedLoadFailed] = useState(false);
+  // loading = true sampai kueri lowongan pertama selesai (sukses atau gagal). Mengatur layar "Memuat lowongan...".
   const [loading, setLoading] = useState(true);
   // Ada kueri yang sedang berjalan (pencarian atau penyaring berubah). Hasil lama tidak boleh menimpa yang lebih baru.
   const [fetching, setFetching] = useState(false);
+  // fetchSeq : nomor urut permintaan lowongan. Berupa ref (bukan state) karena hanya dibandingkan di dalam fungsi async dan
+  // tidak perlu menggambar ulang layar.
   const fetchSeq = useRef(0);
+  // Nilai awal kotak cari diambil dari ?cari= bila ada. `cari ?? ""` : pakai cari, kecuali undefined atau null maka "".
   const [searchQuery, setSearchQuery] = useState(cari ?? "");
+  // Tipe `(typeof FILTERS)[number]["key"]` = gabungan literal semua kunci FILTERS; nilai awal "all".
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
   const [hideRiskyJobs, setHideRiskyJobs] = useState(false);
+  // sourceFilter menyimpan portal sumber yang dipilih ("all" = semua) dan tidak dikirim ke server: dijalankan di klien.
   // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Penyaring Situs (portal sumber), dijalankan di klien atas lowongan yang termuat: pilihan dan jumlahnya diambil dari data itu.
   const [sourceFilter, setSourceFilter] = useState<string>(SOURCE_FILTER_ALL);
 
+  // Efek penyelaras: bila ?cari= berubah (mis. pengguna berpindah ke /jobs?cari=qa saat halaman sudah terbuka), kotak cari ikut.
+  // Dependensi [cari]: jalan saat pertama dan tiap nilai cari berubah.
   useEffect(() => {
     if (cari !== undefined) setSearchQuery(cari);
   }, [cari]);
+  // showScanner : panel pemindai terlihat atau tersembunyi (tombol "Cari lowongan baru dari banyak situs").
   const [showScanner, setShowScanner] = useState(false);
   // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
   // "Cari lowongan baru" sedang berjalan. Selama itu kartu hasil pencarian sebelumnya disembunyikan (jobsListView).
@@ -111,8 +328,12 @@ function JobsPage() {
   const [pageFull, setPageFull] = useState(false);
   // Hasil "Cari Sekarang" terakhir. Selama terisi, daftar hanya memuat lowongan dengan external_url dari hasil itu.
   const [scanResult, setScanResult] = useState<ScanFound | null>(null);
+  // Modal "Impor Poster / Link Off-Portal" terbuka atau tidak.
   const [showOffPortalModal, setShowOffPortalModal] = useState(false);
+  // Inisialisasi malas: useState menerima FUNGSI `() => isExtensionBannerDismissed()` yang dipanggil sekali saat pertama dirender
+  // untuk membaca penyimpanan browser (true bila banner panduan ekstensi pernah ditutup).
   const [extensionBannerDismissed, setExtensionBannerDismissed] = useState<boolean>(() => isExtensionBannerDismissed());
+  // Modal AI Apply terbuka atau tidak, dan lowongan yang sedang dilamar. `JobData | null` = bisa kosong bila belum ada pilihan.
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [selectedJob, setSelectedJob] = useState<JobData | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -120,19 +341,27 @@ function JobsPage() {
   const [profileSkills, setProfileSkills] = useState<string[] | null>(null);
   const [profileRankCtx, setProfileRankCtx] = useState<ProfileRankContext>({});
   const [skillsError, setSkillsError] = useState("");
+  // useRef(new Set()) menyimpan himpunan yang sama di semua render; JobCard menambahinya tanpa memicu gambar ulang halaman.
   // Id lowongan yang detail lengkapnya sudah diminta ke server (satu kali per lowongan), dan skor lama yang menahan urutan.
   const detailAttempts = useRef(new Set<string>());
   const [heldScores, setHeldScores] = useState<Map<string, number | null>>(new Map());
+  // Hook useSubscription mengembalikan objek; destructuring `{ quota: draftQuota, reload: reloadQuota }` mengambil dua bagiannya
+  // dan menamainya ulang. reloadQuota dipanggil sesudah draf dibuat agar angka "draf AI tersisa" di kepala halaman segar.
   // Kuota draf AI bulan ini dibaca dari database (get_quota_status). null = belum diketahui, jadi tidak ditampilkan.
   const { quota: draftQuota, reload: reloadQuota } = useSubscription();
+  // `applied` : peta { id lowongan -> keterangan sudah dilamar }. Awalnya kosong. appliedSeq : nomor urut penjaga jawaban basi.
   // STATUS UAT-023: SELESAI | unit+integrasi LOLOS (tests/appliedStatus.test.ts, tests/e2e/jobs-applied.spec.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs: Dexa Group dan Metrodata bertanda sudah dilamar, 7 kartu Dexa lain bertanda perusahaan sama, bukti vault 51) | BEKU: jangan ubah
   // Penanda sudah dilamar per lowongan (POST /api/jobs/applied-status, satu panggilan untuk seluruh daftar). Kunci = daftar id,
   // jadi detail yang dilengkapi server (mengganti baris dengan id sama) tidak memicu panggilan ulang.
   const [applied, setApplied] = useState<AppliedStatusMap>({});
   const [appliedError, setAppliedError] = useState("");
   const appliedSeq = useRef(0);
+  // useMemo(fungsi, [jobs]) : menghitung "id1,id2,id3" sekali per perubahan `jobs`. String ini dipakai sebagai dependensi efek di
+  // bawah, karena membandingkan teks lebih murah dan lebih stabil daripada membandingkan seluruh daftar.
   const jobIdsKey = useMemo(() => jobs.map((j) => j.id).join(","), [jobs]);
 
+  // EFEK 1 (hanya sekali, dependensi `[]` = kosong): memuat skill profil, lalu di mode demo mengisi data contoh dan berhenti
+  // (return); di mode nyata memuat daftar tersimpan. Daftar lowongan sendiri dimuat oleh EFEK 2 di bawah, bukan di sini.
   useEffect(() => {
     loadProfileSkills();
     if (isMockMode()) {
@@ -144,11 +373,16 @@ function JobsPage() {
     fetchSavedJobs();
   }, []);
 
+  // EFEK 2 (komentar lama di bawah menjelaskan alasannya): memuat lowongan dari server. Dependensi [searchQuery, activeFilter,
+  // scanResult] : jalan saat pertama dibuka (itulah pemuatan awal) dan setiap kali salah satunya berubah. Isinya "debounce":
+  // menunggu 350 ms sesudah ketikan terakhir sebelum bertanya ke server, supaya mengetik "frontend" tidak menembakkan delapan
+  // kueri. Kembalian efek (clearTimeout) adalah fungsi pembersih: sebelum efek jalan lagi, jadwal lama dibatalkan.
   // Pencarian dan penyaring tempat kerja (Remote, Hybrid, Di kantor) dijalankan di server, bukan hanya pada lowongan
   // yang sudah termuat. Tanpa ini, mencari "frontend" kosong bila 100 lowongan terbaru kebetulan bidang lain
   // (uji klik 2026-11-19), dan Remote kosong karena hampir semua lowongan remote ada di luar 200 terbaru.
   // Penyaring 80% tetap di klien: skornya per pengguna.
   useEffect(() => {
+    // Mode demo memakai data contoh dari EFEK 1, jadi tidak ada kueri ke server.
     if (isMockMode()) return;
     // Pencarian atau penyaring berubah: daftar yang tampil sudah milik penyaring sebelumnya (mis. kosong karena Remote).
     // Tandai "memperbarui" sekarang juga, jangan menunggu jeda ketik 350 ms, supaya klik "Semua" tidak tampak gagal
@@ -156,13 +390,25 @@ function JobsPage() {
     setFetching(true);
     // Jawaban kueri sebelumnya yang masih di jalan tidak boleh menimpa daftar sebelum kueri baru dikirim.
     fetchSeq.current += 1;
+    // setTimeout(fungsi, ms) menjadwalkan fetchJobs. Kata kunci kosong tidak ditunda (0 ms): menekan penyaring terasa langsung.
     const t = setTimeout(() => fetchJobs(searchQuery), searchQuery ? 350 : 0);
+    // Pembersih: bila efek diulang atau halaman ditutup sebelum 350 ms, jadwal yang belum jalan dibatalkan.
     return () => clearTimeout(t);
   }, [searchQuery, activeFilter, scanResult]);
 
+  /**
+   * loadApplied : meminta ke backend penanda "sudah dilamar" untuk sekumpulan id lowongan.
+   * Parameter ids: id lowongan yang sedang tampil. Tanpa nilai kembali (hasilnya disimpan ke state applied).
+   * Panggilan jaringan: automationApi.getAppliedStatus (POST /api/jobs/applied-status, satu panggilan untuk seluruh daftar).
+   * Penjaga basi: nomor `seq` dibandingkan dengan appliedSeq.current setelah await; bila sudah ada permintaan lebih baru,
+   * jawaban ini dibuang. Gagal: penanda lama dipertahankan dan appliedError diisi supaya pengguna tahu daftar mungkin belum lengkap.
+   * Kalau diubah: menghapus pengecekan seq membuat jawaban lama bisa menimpa yang baru.
+   */
   const loadApplied = async (ids: string[]) => {
+    // `++appliedSeq.current` menaikkan angka dulu lalu memakai nilai barunya (awalan ++); seq tetap milik permintaan ini.
     const seq = ++appliedSeq.current;
     try {
+      // await = tunggu jawaban jaringan tanpa membekukan layar.
       const map = await automationApi.getAppliedStatus(ids);
       if (seq !== appliedSeq.current) return;
       setApplied(map);
@@ -174,10 +420,15 @@ function JobsPage() {
       setAppliedError(APPLIED_LOAD_ERROR);
     }
   };
+  // Dipanggil dari tombol "Coba lagi" di kotak galat dan dari callback modal. `void` membuang Promise secara sengaja (tidak ditunggu).
   const reloadApplied = () => {
+    // Mode demo atau daftar kosong: tidak ada yang perlu ditanyakan.
     if (isMockMode() || jobs.length === 0) return;
     void loadApplied(jobs.map((j) => j.id));
   };
+  // EFEK 3: penanda "sudah dilamar". Dependensi [jobIdsKey]: jalan saat kumpulan id lowongan berubah. Jeda 250 ms karena mengetik di
+  // kotak cari mengganti daftar berkali-kali. Bila daftar kosong, peta dikosongkan dan appliedSeq dinaikkan supaya jawaban yang
+  // masih di jalan dibuang.
   useEffect(() => {
     if (isMockMode() || jobs.length === 0) {
       appliedSeq.current += 1;
@@ -187,17 +438,32 @@ function JobsPage() {
     }
     // Jeda pendek: mengetik di kotak cari mengganti daftar berkali-kali, panggilan yang usang tidak perlu dikirim.
     const ids = jobs.map((j) => j.id);
+    // `void` di depan pemanggilan = sengaja tidak menunggu hasil Promise.
     const t = setTimeout(() => void loadApplied(ids), 250);
     return () => clearTimeout(t);
   }, [jobIdsKey]);
 
+  /**
+   * loadProfileSkills : memuat skill profil pengguna untuk skor kecocokan, plus jabatan dan lokasi untuk pengurutan.
+   *
+   * Tanpa parameter dan tanpa nilai kembali; hasilnya masuk ke state profileSkills dan profileRankCtx.
+   * Langkah: (1) kosongkan galat lama; (2) tentukan id pengguna (di mode demo "mock-user"; selain itu supabase.auth.getUser,
+   * yang menanyakan ke server Auth, dan melempar galat bila tidak login); (3) profileService.getSkillSource membaca skill
+   * dan pengalaman, lalu profileSkillList meratakannya menjadi daftar teks; (4) bukan mode demo: baca satu baris profil
+   * `SELECT current_title, location FROM profiles WHERE id = :uid LIMIT 1` untuk bobot judul dan lokasi.
+   * Kasus tepi: gagal membaca jabatan dan lokasi diabaikan (hanya mengurangi akurasi urutan). Gagal membaca skill ->
+   * profileSkills = null dan skillsError terisi; skor tidak dihitung (bukan dianggap "tanpa skill").
+   * Kalau diubah: mengganti null menjadi [] pada catch akan membuat profil yang gagal dibaca terlihat sebagai "tanpa skill".
+   */
   // Skill dari user_skills dan skills_used di pengalaman. Gagal memuat bukan berarti "tanpa skill": galatnya
   // ditampilkan dan skor tidak dihitung.
   const loadProfileSkills = async () => {
     try {
       setSkillsError("");
+      // Cadangan id untuk mode demo; di mode nyata ditimpa id pengguna sungguhan.
       let userId = "mock-user";
       if (!isMockMode()) {
+        // Destructuring bersarang: supabase.auth.getUser() mengembalikan { data: { user }, error }; hanya `user` yang diambil.
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error("Not authenticated");
         userId = user.id;
@@ -205,11 +471,13 @@ function JobsPage() {
       setProfileSkills(profileSkillList(await profileService.getSkillSource(userId)));
       if (!isMockMode()) {
         try {
+          // Padanan SQL: SELECT current_title, location FROM profiles WHERE id = :uid LIMIT 1. maybeSingle = nol atau satu baris.
           const { data } = await supabase
             .from("profiles")
             .select("current_title, location")
             .eq("id", userId)
             .maybeSingle();
+          // `?? null` : bila kolom undefined, jadikan null. Halaman tetap bisa mengurutkan lowongan tanpa data ini.
           if (data) setProfileRankCtx({ currentTitle: data.current_title ?? null, location: data.location ?? null });
         } catch {
           // Abaikan bila metadata profil opsional untuk ranking gagal dimuat
@@ -222,13 +490,47 @@ function JobsPage() {
     }
   };
 
+  /**
+   * fetchJobs : memuat daftar lowongan dari tabel `jobs` di Supabase sesuai kotak cari dan penyaring.
+   *
+   * Parameter: search (teks kotak cari, bawaan ""). Tanpa nilai kembali; hasilnya ke state jobs, pageFull, loadError.
+   *
+   * Dua jalur:
+   *   A. Jalur biasa (scanResult kosong): satu kueri, 200 lowongan terbaru yang masih segar.
+   *   B. Jalur hasil pencarian (scanResult terisi): hanya lowongan yang external_url-nya ada di hasil "Cari lowongan baru",
+   *      dalam potongan 40 URL per kueri supaya alamat permintaan tidak kepanjangan, digabung dan dibuang kembarnya.
+   * Padanan SQL jalur A:
+   *   SELECT * FROM jobs
+   *   WHERE status = 'active'
+   *     AND platform_source IN (portal yang didukung ..., 'off_portal_link', 'off_portal_poster', 'off_portal_caption')
+   *     AND (external_url IS NOT NULL OR platform_source IN (tiga sumber off-portal))
+   *     AND (judul/perusahaan/lokasi cocok kata 1) AND (cocok kata 2) ...   -- satu .or() per kata kunci
+   *     AND (filter tempat kerja)                                           -- bila Remote/Hybrid/Di kantor aktif
+   *     AND (posted_at >= tanggal 30 hari lalu OR posted_at IS NULL)
+   *   ORDER BY created_at DESC LIMIT 200;
+   * Jalur B memakai kueri yang sama tanpa filter kesegaran dan ORDER, ditambah `AND external_url IN (...)`.
+   *
+   * Penjaga basi: `seq` diambil di awal. Sesudah await, bila fetchSeq.current sudah berubah (kueri lebih baru berjalan),
+   * jawaban ini dibuang. Hal yang sama di catch dan di finally supaya yang basi tidak mematikan indikator "memuat" milik yang baru.
+   * Kasus tepi: galat satu potongan jalur B dilempar sebagai galat seluruhnya; galat apa pun mengosongkan daftar dan mengisi loadError.
+   * Efek samping: hanya membaca. Mengubah state jobs, pageFull, heldScores, loadError, loading, fetching.
+   *
+   * Kalau diubah: menghapus `visibleJobs` membuat baris uji (localhost dan sejenisnya) ikut tampil; menghapus dedupeJobs
+   * memunculkan kartu kembar; mengganti `.in("platform_source", ...)` mengubah portal mana yang boleh tampil.
+   */
   const fetchJobs = async (search = "") => {
+    // Naikkan nomor urut dan simpan nomor milik permintaan ini. Jawaban dari permintaan lain yang nomornya tertinggal akan dibuang.
     const seq = ++fetchSeq.current;
     setFetching(true);
     try {
       setLoadError("");
+      // `scanResult?.urls ?? null` : daftar alamat hasil pencarian terakhir bila ada, kalau tidak null (jalur biasa).
       const scanUrls = scanResult?.urls ?? null;
+      // buildQuery membangun kueri DASAR yang sama untuk kedua jalur. Dibuat sebagai fungsi supaya jalur B bisa memanggilnya
+      // berkali-kali (satu per potongan URL) dengan objek kueri yang segar.
       const buildQuery = () => {
+        // PostgREST (lapisan API Supabase) menerjemahkan rantai ini menjadi query SQL: from = FROM, select("*") = SELECT *, eq = WHERE
+        // kolom = nilai, in = IN (...), or("a,b") = (a OR b). Beberapa .or() dihubungkan DAN.
         let query = supabase
           .from("jobs")
           .select("*")
@@ -237,26 +539,37 @@ function JobsPage() {
           .in("platform_source", [...SUPPORTED_PORTAL_SOURCES, ...OFF_PORTAL_SOURCES])
           // Lowongan portal butuh alamat; lowongan pribadi off-portal boleh khusus email HR (external_url null).
           .or("external_url.not.is.null,platform_source.in.(off_portal_link,off_portal_poster,off_portal_caption)");
+        // Satu .or() per kata kunci; hasilnya DAN antar kata. `for ... of` meloop daftar filter, `query = query.or(...)` menambah syaratnya.
         for (const filter of jobSearchFilters(search)) query = query.or(filter);
         // Penyaring tempat kerja: saringan `or` tambahan, DAN dengan saringan lain (lib/jobFilters.ts).
         const workplaceFilter = workplaceQueryFilter(activeFilter);
         if (workplaceFilter) query = query.or(workplaceFilter);
         return query;
       };
+      // Dua variabel hasil. `JobData[] | null` = daftar atau null. `error` bertipe unknown karena bisa berupa objek galat Postgrest.
       let data: JobData[] | null;
       let error: unknown = null;
+      // Cabang: ada hasil pencarian terakhir (jalur B) atau tidak (jalur A, di bawah).
       if (scanUrls) {
+        // Promise.all menjalankan semua potongan SECARA PARALEL dan menunggu semuanya. chunkList memecah daftar URL menjadi
+        // potongan 40; tiap potongan menjadi satu kueri dengan syarat tambahan `external_url IN (potongan)`.
         // Hanya hasil "Cari Sekarang" terakhir, dicocokkan lewat external_url. Saringan umur tayang tidak dipakai:
         // lowongan itu baru saja ditemukan aktif di situs asal.
         const parts = await Promise.all(
           chunkList(scanUrls, SCAN_URL_CHUNK).map((urls) => buildQuery().in("external_url", urls).limit(JOBS_PAGE_LIMIT)),
         );
+        // Ambil galat dari potongan pertama yang gagal (`?.error` aman bila tidak ada, `?? null` bila kosong).
         error = parts.find((p) => p.error)?.error ?? null;
+        // Buang kembar: Set `seen` mencatat id yang sudah lewat. Dalam filter di bawah, `(seen.add(job.id), true)` memakai operator
+        // koma: jalankan add lalu hasilkan true, sehingga id pertama lolos dan id ulang (seen.has) ditolak. flatMap meratakan
+        // daftar-dalam-daftar dari semua potongan menjadi satu daftar.
         const seen = new Set<string>();
         data = parts
           .flatMap((p) => (p.data ?? []) as JobData[])
           .filter((job) => (seen.has(job.id) ? false : (seen.add(job.id), true)));
       } else {
+        // Jalur A. `.or(freshJobsFilter())` menambah syarat kesegaran, `.order("created_at", { ascending: false })` = ORDER BY
+        // created_at DESC (terbaru dulu), `.limit(JOBS_PAGE_LIMIT)` = LIMIT 200. Hasil disimpan ke data dan error.
         // Lowongan yang tayang lebih dari JOB_MAX_AGE_DAYS hari lalu kemungkinan besar sudah ditutup di situs asal.
         // Urutan akhir ditentukan skor per pengguna di klien (jobs.match_score hanya satu angka global untuk semua orang).
         const res = await buildQuery().or(freshJobsFilter()).order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);
@@ -264,9 +577,15 @@ function JobsPage() {
         error = res.error;
       }
 
+      // Pemeriksaan basi dipasang SEBELUM mengubah state apa pun. Sesudahnya, `if (error) throw error` meloncat ke catch di bawah
+      // (error di sini objek galat dari server, bukan hanya teks).
       // Kueri yang lebih baru sudah berjalan (pencarian atau penyaring berubah): jawaban ini sudah usang.
       if (seq !== fetchSeq.current) return;
       if (error) throw error;
+      // Langkah menyimpan hasil, urut: (1) pageFull = true bila ini jalur biasa dan jumlah baris sama dengan batas halaman;
+      // (2) setJobs: visibleJobs membuang baris uji dan sumber tak didukung, lalu dedupeJobs membuang kembar; (3) heldScores
+      // dikosongkan karena daftar baru berarti urutan baru. `(data ?? []) as JobData[]` : bila data null pakai daftar kosong;
+      // `as` hanya meyakinkan TypeScript tentang tipenya.
       // Akun asli tidak pernah diisi data contoh: tabel kosong berarti daftar kosong. Baris uji (localhost,
       // 127.0.0.1, httpbin, sumber e2e-mock) disaring di sini; datanya di database tidak diubah.
       // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
@@ -276,11 +595,13 @@ function JobsPage() {
       setJobs(dedupeJobs(visibleJobs((data ?? []) as JobData[])));
       setHeldScores(new Map());
     } catch (err) {
+      // Pengecekan basi juga di catch: galat dari permintaan yang sudah ditinggalkan tidak boleh mengosongkan daftar yang baru.
       if (seq !== fetchSeq.current) return;
       console.error("Error fetching jobs:", err);
       setJobs([]);
       setLoadError(describeError(err, "Lowongan belum bisa dimuat."));
     } finally {
+      // Indikator "memuat" hanya dimatikan oleh permintaan TERBARU. Bila ada permintaan lain yang masih berjalan, indikatornya tetap.
       if (seq === fetchSeq.current) {
         setLoading(false);
         setFetching(false);
@@ -288,6 +609,12 @@ function JobsPage() {
     }
   };
 
+  /**
+   * fetchSavedJobs : memuat id lowongan yang disimpan pengguna.
+   * Padanan SQL: SELECT job_id FROM saved_jobs WHERE user_id = :uid. Hasilnya diubah menjadi Set untuk pengecekan cepat.
+   * Gagal: Set dikosongkan, savedLoadFailed = true (supaya filter "Tersimpan" yang kosong tidak disalahartikan), dan toast galat.
+   * Dipanggil sekali oleh EFEK 1. Kalau diubah: `data?.map((j) => j.job_id) || []` memakai `?.` agar aman bila data null.
+   */
   const fetchSavedJobs = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -309,9 +636,22 @@ function JobsPage() {
     }
   };
 
+  /**
+   * toggleSaveJob : menyimpan atau melepas satu lowongan (tombol penanda di kartu).
+   *
+   * Parameter: job (lowongan). Tanpa nilai kembali.
+   * Langkah: (1) mode demo hanya membalik isi Set di memori; (2) ambil pengguna; tanpa sesi tampilkan toast dan berhenti;
+   * (3) bila sudah tersimpan: DELETE FROM saved_jobs WHERE user_id = :uid AND job_id = :id; bila belum: INSERT satu baris
+   * yang dibuat buildSavedJobRow; (4) baru setelah database berhasil, Set di layar diperbarui dan toast sukses tampil.
+   * Bukan pembaruan optimistis: gagal berarti layar tidak berubah, jadi tampilan selalu sama dengan database.
+   * Efek samping: menulis ke tabel saved_jobs. Kalau diubah: memindahkan setSavedJobs sebelum await membuat layar bisa
+   * menampilkan "tersimpan" padahal penyimpanan gagal.
+   */
   const toggleSaveJob = async (job: JobData) => {
     const jobId = job.id;
     if (isMockMode()) {
+      // Pembaruan fungsional: setSavedJobs((prev) => ...) menerima nilai terbaru sebagai prev. Set baru dibuat (new Set(prev))
+      // karena React hanya menggambar ulang bila objeknya berganti. Baris `has ? delete : add` = balik status.
       setSavedJobs((prev) => {
         const next = new Set(prev);
         next.has(jobId) ? next.delete(jobId) : next.add(jobId);
@@ -319,6 +659,7 @@ function JobsPage() {
       });
       return;
     }
+    // Status awal disimpan sekarang karena `savedJobs` bisa berubah selama await dan teks galat bergantung padanya.
     const wasSaved = savedJobs.has(jobId);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -328,6 +669,7 @@ function JobsPage() {
       }
 
       if (wasSaved) {
+        // `.delete().eq().eq()` = DELETE ... WHERE user_id = ? AND job_id = ?.
         const { error } = await supabase.from("saved_jobs").delete().eq("user_id", user.id).eq("job_id", jobId);
         if (error) throw error;
         setSavedJobs((prev) => {
@@ -337,6 +679,7 @@ function JobsPage() {
         });
         toast.success("Lowongan dihapus dari daftar tersimpan.");
       } else {
+        // INSERT satu baris ke saved_jobs. `new Set(prev).add(jobId)` : add mengembalikan Set itu sendiri, jadi langsung menjadi state baru.
         // Kolom company_name, role_title, dan platform wajib diisi di database; buildSavedJobRow mengisinya dari kartu.
         const { error } = await supabase.from("saved_jobs").insert(buildSavedJobRow(user.id, job));
         if (error) throw error;
@@ -350,39 +693,59 @@ function JobsPage() {
     }
   };
 
+  /**
+   * handleApply : dipanggil kartu lowongan saat tombol "Lamar dengan AI" ditekan (juga dari modal impor off-portal).
+   * Parameter: job. Tanpa nilai kembali. Hanya MENGISI state: selectedJob = job dan showApplyModal = true, sehingga <AIApplyModal>
+   * dirender di bagian bawah JSX. Belum ada panggilan jaringan di sini. Panggilan ke Edge Function terjadi di dalam modal.
+   */
   const handleApply = (job: JobData) => {
     setSelectedJob(job);
     setShowApplyModal(true);
   };
 
+  // handleJobUpdated dipanggil JobCard saat server melengkapi detail lowongan (deskripsi, requirements, gaji). Langkah: (1) catat
+  // skor SEBELUM diganti ke heldScores (hanya sekali per lowongan) supaya kartu tidak berpindah urutan; (2) ganti baris di
+  // daftar jobs dengan versi lengkap (`map` mengembalikan daftar baru dengan satu elemen diganti); (3) bila lowongan itu sedang
+  // dibuka di modal, ganti juga selectedJob.
   // Detail lengkap dari server (deskripsi, requirements, gaji) menggantikan baris lowongan di daftar, jadi skor
   // kecocokan dihitung ulang dari teks yang lengkap. Urutan kartu ditahan: kartu yang sedang dibuka tidak
   // berpindah tempat saat skornya berubah; urutan baru berlaku saat daftar dimuat ulang.
   const handleJobUpdated = (updated: JobData) => {
+    // `matches` dihitung di bawah, dan fungsi ini baru dipanggil setelah render selesai, jadi sudah terisi. `?.` mengamankan bila kosong.
     const before = matches?.get(updated.id)?.score ?? null;
     setHeldScores((prev) => (prev.has(updated.id) ? prev : new Map(prev).set(updated.id, before)));
     setJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
     setSelectedJob((prev) => (prev && prev.id === updated.id ? updated : prev));
   };
 
+  // `matches` : peta { id lowongan -> hasil skor } yang dihitung ulang hanya bila daftar lowongan atau skill profil berubah.
+  // `jobs.map((job) => [job.id, ...] as const)` menghasilkan pasangan [kunci, nilai]; `as const` menjadikannya tuple supaya
+  // `new Map(...)` memahami tipenya. computeJobCardMatch mengembalikan null bila skill profil belum dimuat.
   // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   // Skor kecocokan per pengguna, dengan penanda untuk ringkasan yang menunggu detail.
   const matches = useMemo(
     () => new Map(jobs.map((job) => [job.id, computeJobCardMatch(job, profileSkills)] as const)),
     [jobs, profileSkills],
   );
+  // matchOf = hasil skor lengkap satu lowongan (atau null); scoreOf = hanya angkanya. `?.` dan `??` : aman bila peta atau skor kosong.
   const matchOf = (job: JobData): JobMatch | null => matches?.get(job.id) ?? null;
   const scoreOf = (job: JobData): number | null => matchOf(job)?.score ?? null;
+  // skillsReady : skill profil sudah selesai dimuat. profileHasSkills : profil punya skill yang bisa dipakai (null bila belum dimuat).
   const skillsReady = profileSkills !== null;
   const profileHasSkills = skillsReady ? hasUsableSkills(profileSkills) : null;
 
+  // preSourceJobs : lowongan yang lolos SEMUA penyaring klien selain "Situs". Langkah per lowongan: (1) buang yang berisiko tinggi
+  // bila tombol itu aktif; (2) cocokkan kata kunci; (3) cocokkan penyaring tombol. Keduanya harus benar (&&).
   // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Lowongan yang lolos semua penyaring dan pencarian KECUALI penyaring Situs. Jumlah per situs dihitung dari sini,
   // jadi angka di pilihan Situs sama dengan jumlah kartu yang tampil sesudah memilihnya.
   const preSourceJobs = jobs.filter((job) => {
+    // Early return di dalam callback filter: false = lowongan dibuang.
     if (hideRiskyJobs && isHighRiskJob(job)) return false;
     const matchesSearch = matchesJobSearch(job, searchQuery);
 
+    // Penyaring aktif cocok bila: "all" ATAU tempat kerja cocok ATAU jenjang karier cocok ATAU (kecocokan tinggi: skor >= 80,
+    // skor kosong dianggap -1 sehingga tidak lolos) ATAU (tersimpan: id ada di savedJobs).
     const matchesFilter =
       activeFilter === "all" ||
       // Remote, Hybrid, Di kantor: dibaca dari workplace_type dengan normalisasi yang sama seperti label kartu.
@@ -393,14 +756,20 @@ function JobsPage() {
 
     return matchesSearch && matchesFilter;
   });
+  // Pilihan penyaring Situs beserta jumlahnya, dihitung dari preSourceJobs. Lalu daftar akhir = preSourceJobs yang cocok dengan situs yang dipilih.
   const sourceOptions = jobSourceOptions(preSourceJobs, sourceFilter);
   const filteredJobs = preSourceJobs.filter((job) => matchesSourceFilter(job, sourceFilter));
+  // heldScores : skor yang ditahan. Bila lowongan punya skor tertahan, dipakai itu agar urutan tidak melompat; selain itu skor sekarang.
+  // computeJobOrderScore menggabungkan skor skill, kecocokan judul, lokasi, dan kebaruan menjadi satu angka urutan.
   // Urutan kartu menggabungkan skor skill jujur dengan sinyal judul, lokasi, dan kebaruan (47.3 P1-04);
   // lencana persen di kartu tetap menampilkan rasio irisan skill murni dari computeMatch.
   const orderScoreOf = (job: JobData): number | null => {
     const base = heldScores.has(job.id) ? (heldScores.get(job.id) as number | null) : scoreOf(job);
     return computeJobOrderScore(job, base, profileRankCtx);
   };
+  // shownJobs : daftar akhir yang digambar. Bila ada hasil "Cari lowongan baru" beserta urutan jawaban backend (`scanOrder` peta
+  // alamat -> posisi), kartu mengikuti urutan itu; selain itu diurutkan menurut skor (sortByMatch). Operator `?.` pada
+  // scanResult?.order aman bila scanResult null.
   // STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah
   // Selama daftar memuat hasil "Cari lowongan baru", kartu mengikuti urutan jawaban backend (kecocokan kata kunci lebih dulu).
   // Dulu semuanya diurutkan ulang menurut skill profil sehingga "QA intern" menampilkan lowongan lain di atas. Daftar biasa
@@ -410,9 +779,13 @@ function JobsPage() {
     scanOrder && scanOrder.size > 0
       ? sortByScanOrder(filteredJobs, (job) => scanOrder.get(String(job.external_url ?? "")), orderScoreOf)
       : sortByMatch(filteredJobs, orderScoreOf);
+  // hasPortalJobs : true bila ada lowongan yang tampil yang dikerjakan Ekstensi Browser. Dipakai menentukan banner panduan ekstensi.
+  // `some` berhenti pada lowongan pertama yang cocok. Catatan: shownJobs dibuat ulang tiap render, jadi dependensi [shownJobs]
+  // praktis membuat hitungan ini jalan tiap render (useMemo di sini hampir tidak menghemat apa pun).
   const hasPortalJobs = useMemo(
     () =>
       shownJobs.some((job) => {
+        // Kanal lamaran lowongan ini: portal login, formulir ATS, atau email.
         const channel = classifyJobChannel(job);
         // REQ-061: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters) juga dikerjakan ekstensi, jadi banner panduannya ikut tampil.
         return needsBrowserExtension(channel) || runsExtensionFirst(channel);
@@ -420,6 +793,8 @@ function JobsPage() {
     [shownJobs],
   );
 
+  // Nilai turunan untuk daftar kosong. `filter((s): s is number => s !== null)` memakai type guard: membuang null dan memberi tahu
+  // TypeScript bahwa hasilnya daftar angka. `Math.max(...loadedScores)` meratakan daftar menjadi argumen untuk mencari skor tertinggi.
   // Keadaan kosong khusus tiap penyaring: menyebut berapa lowongan yang dimuat dan dicari, lalu apa yang bisa dicoba.
   const loadedScores = jobs.map(scoreOf).filter((s): s is number => s !== null);
   const baseEmptyState = jobsEmptyState({
@@ -435,6 +810,8 @@ function JobsPage() {
     scoredCount: loadedScores.length,
     topScore: loadedScores.length > 0 ? Math.max(...loadedScores) : null,
   });
+  // sourceEmpty : teks kosong khusus bila penyaring Situs-lah yang mengosongkan daftar. `{ ...baseEmptyState, ...sourceEmpty, action: null }`
+  // = spread: salin baseEmptyState, timpa dengan sourceEmpty, dan matikan tombol aksinya.
   // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Bila penyaring Situs yang mengosongkan daftar, teks kosongnya menyebut situs itu (bukan saran umum).
   const sourceEmpty = sourceFilterEmptyState({ source: sourceFilter, candidateCount: preSourceJobs.length, shownCount: shownJobs.length });
@@ -442,10 +819,38 @@ function JobsPage() {
   // Kartu hanya disembunyikan bila ada hasil pencarian sebelumnya (scanResult): daftar biasa tetap bisa dibaca selama
   // pencarian pertama berjalan, seperti sebelumnya.
   const hideStaleList = scanning && scanResult !== null;
+  // listView memilih satu dari lima isi area daftar: "scanning" (mencari lowongan baru), "loading", "error", "list", atau "empty".
+  // Bentuk JSX di bawah memilih cabang tampilan berdasarkan nilai ini.
   const listView = jobsListView({ loading, scanning: hideStaleList, fetching, hasError: Boolean(loadError), shownCount: shownJobs.length });
   // Lowongan dengan kecocokan tinggi untuk profilmu. Ini hanya hitungan, bukan fitur Golden Window.
   const strongMatches = jobs.filter((j) => (scoreOf(j) ?? -1) >= HIGH_MATCH_THRESHOLD).length;
 
+  // STRUKTUR TAMPILAN (JSX) JobsPage, dari atas ke bawah. (Komentar ditaruh di sini karena komentar di dalam markup JSX tidak
+  // diperbolehkan.) Seluruhnya dibungkus <AppShell>.
+  //  1. <header>:
+  //     a. judul "Lowongan", subjudul dari jobsPageSubtitle, dan tombol "Tampilkan semua lowongan" (hanya saat ada scanResult;
+  //        menekannya mengosongkan scanResult sehingga EFEK 2 memuat daftar biasa lagi);
+  //     b. lencana sisa kuota draf AI (dari useSubscription) dan lencana "N kecocokan tinggi" (strongMatches);
+  //     c. dua tombol: buka-tutup panel pemindai (SCANNER_BUTTON_LABEL, mati selama scanning) dan "Impor Poster / Link Off-Portal";
+  //     d. <AIJobScanner> bila showScanner. Prop onScanningChange = setScanning. Prop onComplete(found) dijalankan saat pencarian
+  //        selesai: daftar dikosongkan dan fetching dinyalakan agar kartu lama tidak sempat tampil; bila ada URL hasil atau
+  //        totalnya 0, scanResult diisi (EFEK 2 lalu memuat hanya hasil itu); bila tidak, scanResult dikosongkan dan fetchJobs dipanggil langsung;
+  //     e. kotak cari (input terhubung ke searchQuery lewat value dan onChange: komponen "terkontrol");
+  //     f. tombol penyaring dari FILTERS (aria-pressed menandai yang aktif), pilihan "Situs" (<select>, jumlah dari
+  //        preSourceJobs), dan tombol "Sembunyikan indikasi berisiko";
+  //     g. banner panduan ekstensi bila tidak loading, tidak sedang menyembunyikan daftar lama, ada lowongan portal, dan belum
+  //        ditutup. Tombol Tutup memanggil dismissExtensionBanner lalu setExtensionBannerDismissed(true).
+  //  2. Area daftar: rantai kondisional menurut listView.
+  //     "scanning" -> animasi "Mencari lowongan baru..."; "loading" -> "Memuat lowongan..."; "error" -> <ErrorState> dengan
+  //     tombol Coba lagi (memanggil fetchJobs); "list" -> catatan "Memperbarui daftar" (bila fetching), kotak galat penanda dilamar,
+  //     kotak galat skill, lalu <ul> dengan satu <JobCard> per lowongan di shownJobs; cabang terakhir "empty" -> ikon, judul dan teks dari
+  //     emptyState, petunjuk pencarian, dan tombol "Buka Profil" atau pemindai.
+  //     Sintaks JSX: `{kondisi && (<tag/>)}` = tampilkan tag hanya bila kondisi benar; `{daftar.map((x) => (<tag/>))}` = ulangi tag
+  //     untuk tiap elemen (mirip @foreach Blade) dan `key` wajib unik. Atribut `data-testid` hanya pegangan untuk tes otomatis (Playwright).
+  //     Animasi masuk kartu: `style={{ animation: ... }}` dengan jeda i * 0.05 detik, memakai @keyframes fadeInUp di src/styles.css.
+  //  3. <OffPortalImportModal>: onSaved memuat ulang daftar (bukan di mode demo); onApplySavedJob = handleApply.
+  //  4. <AIApplyModal> hanya dirender bila showApplyModal dan selectedJob terisi. Callback: onClose menutup dan menyegarkan penanda
+  //     dilamar; onSuccess memuat ulang daftar dan kuota; onDraftCreated menyegarkan kuota dan penanda dilamar.
   return (
     <AppShell>
       <header className="mb-6">

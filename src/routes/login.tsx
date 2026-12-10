@@ -1,20 +1,143 @@
+/**
+ * src/routes/login.tsx : halaman MASUK dan DAFTAR (URL: /login).
+ *
+ * PERAN FILE
+ * Satu halaman yang memegang dua formulir sekaligus: "Masuk" (email + kata sandi) dan "Daftar" (buat akun baru),
+ * ditambah dua tombol masuk lewat penyedia pihak ketiga (Google dan LinkedIn). Semua urusan akun diserahkan ke
+ * Supabase Auth lewat objek `supabase.auth` (signUp, signInWithPassword, signInWithOAuth, resend). Halaman ini
+ * TIDAK menyimpan atau meng-hash kata sandi sendiri: kata sandi dikirim lewat HTTPS ke Supabase, dan hash-nya
+ * disimpan Supabase di tabel milik layanan Auth. Setelah berhasil masuk, halaman ini memutuskan ke mana pengguna
+ * diantar (Profil untuk pengguna baru, atau tujuan semula, atau Dashboard).
+ *
+ * ROUTING BERBASIS FILE
+ * Nama file `login.tsx` otomatis menjadi URL `/login`. Daftar rute dibuat plugin TanStackRouterVite ke
+ * src/routeTree.gen.ts (bukan routes/web.php seperti di Laravel). Halaman ini menerima dua parameter query
+ * opsional: `?mode=daftar` (langsung buka formulir daftar) dan `?redirect=/jobs` (tujuan setelah login).
+ *
+ * POSISI DI ALUR APPLIFY
+ * Dipanggil dari (tautan atau pengalihan ke "/login"):
+ *   - src/routes/index.tsx (beranda): tombol "Masuk" dan "Daftar Gratis" (`?mode=daftar`).
+ *   - src/components/WaitinglistPopup.tsx: tombol yang mengarah ke `/login?mode=daftar`.
+ *   - Rute yang butuh login (jobs, dashboard, settings, skill-radar, green-career) memanggil `redirect({ to: "/login" })`
+ *     di `beforeLoad` bila tidak ada sesi, dengan parameter `redirect` berisi alamat asal (helper `loginSearchWithRedirect`
+ *     di src/lib/authRedirect.ts). Rute payment, subscription, dan blind-mode juga mengalihkan ke /login, tetapi
+ *     tanpa parameter `redirect`.
+ *   - src/routes/auth.callback.tsx dan src/routes/forgot-password.tsx: tombol "kembali ke halaman masuk".
+ * Memanggil:
+ *   - src/lib/supabase.ts (klien Supabase tunggal) untuk semua operasi akun.
+ *   - src/contexts/AuthContext.tsx lewat hook `useAuth` (status sesi: `user`, `loading`).
+ *   - src/services/profileService.ts `resolvePostLoginTarget` (menentukan Profil atau Dashboard; aturannya di
+ *     src/lib/onboarding.ts).
+ *   - src/lib/authErrors.ts, authMode.ts, authRedirect.ts, passwordPolicy.ts, inAppBrowser.ts (fungsi murni pembantu).
+ *   - Tujuan akhir: /profile?welcome=1, alamat dari parameter `redirect`, atau /dashboard. Tautan sampingan:
+ *     /forgot-password, /terms, /privacy. Jalur OAuth kembali lewat /auth/callback (src/routes/auth.callback.tsx).
+ *
+ * ALUR SESI SECARA RINGKAS
+ *   1. Pengguna mengisi formulir lalu `supabase.auth.signInWithPassword` dipanggil.
+ *   2. Klien Supabase menyimpan sesi (token JWT) di localStorage browser. Itu perilaku bawaan `createClient`
+ *      (lihat komentar src/lib/supabase.ts).
+ *   3. `AuthProvider` (src/contexts/AuthContext.tsx) mendengar peristiwa `onAuthStateChange`, lalu mengisi `user`.
+ *   4. Efek `useEffect` di halaman ini melihat `user` terisi dan memanggil `goAfterLogin`, yang mengantar
+ *      pengguna ke halaman tujuan. Pemanggilan langsung dari `handleSubmit` dan efek ini bisa terjadi hampir
+ *      bersamaan, karena itu ada penjaga `routing` (useRef) agar navigasi hanya terjadi sekali.
+ *   Jalur OAuth sama, tetapi browser pergi ke Google atau LinkedIn lebih dulu dan kembali ke /auth/callback.
+ *
+ * ANALOGI LARAVEL
+ * Gabungan halaman login.blade.php + AuthenticatedSessionController (Breeze) + Socialite untuk Google/LinkedIn.
+ * Parameter `redirect` setara `redirect()->intended()`. Verifikasi email setara `MustVerifyEmail`.
+ * Bedanya: tidak ada server PHP; browser bicara langsung ke Supabase, dan pengguna disimpan di skema `auth`
+ * milik Supabase, bukan di tabel `users` buatan sendiri.
+ *
+ * DAFTAR ISI
+ *   - Route          : definisi rute /login + `validateSearch` (menyaring `mode` dan `redirect`).
+ *   - GoogleIcon     : ikon SVG logo Google untuk tombol.
+ *   - LinkedInIcon   : ikon SVG logo LinkedIn untuk tombol.
+ *   - LoginPage      : komponen halaman. Di dalamnya:
+ *       handleResendVerification : kirim ulang email verifikasi.
+ *       goAfterLogin             : menentukan tujuan setelah masuk.
+ *       handleSubmit             : kirim formulir (daftar atau masuk).
+ *       handleGoogleAuth / handleLinkedInAuth : masuk lewat OAuth.
+ *
+ * PERTANYAAN PENGUJI YANG MUNGKIN MUNCUL
+ *   T: Di mana kata sandi disimpan dan di-hash?
+ *   J: Bukan di kode ini. Supabase Auth yang menyimpan hash kata sandi di basis datanya. Frontend hanya memanggil
+ *      `supabase.auth.signUp` atau `signInWithPassword`, lalu menerima sesi (JWT) bila cocok.
+ *   T: Kenapa aturan kata sandi (8 karakter, huruf dan angka) hanya dicek saat daftar, tidak saat masuk?
+ *   J: Pengguna lama masih punya sandi 6 karakter dan harus tetap bisa masuk (lihat komentar di
+ *      src/lib/passwordPolicy.ts). Server Supabase tetap penentu akhir untuk sandi baru.
+ *   T: Bagaimana mencegah "open redirect" lewat `?redirect=https://situs-jahat.com`?
+ *   J: Nilai `redirect` disaring dua kali oleh `safeRedirectPath` (di `validateSearch` dan lagi di
+ *      `navigateArgsForRedirect`). Hanya path internal yang diawali satu garis miring yang lolos; `//host`,
+ *      `/\host`, dan alamat /login atau /auth ditolak.
+ *   T: Apa yang terjadi bila baris `if (routing.current) return;` dihapus?
+ *   J: Efek `useEffect` dan `handleSubmit` bisa sama-sama memanggil `goAfterLogin`, sehingga navigasi dan query profil
+ *      berjalan dua kali. Hasil akhirnya biasanya tetap benar, tetapi ada kerja ganda dan kemungkinan kedipan halaman.
+ *   T: Kenapa tombol Google menyimpan data ke sessionStorage sebelum pindah?
+ *   J: Browser meninggalkan aplikasi lalu kembali ke /auth/callback sebagai pemuatan halaman baru, sehingga state
+ *      React hilang. Mode (masuk atau daftar), penyedia, dan tujuan `redirect` dititipkan ke sessionStorage supaya
+ *      halaman callback bisa memakainya.
+ */
+
+// createFileRoute = fungsi pembuat rute berbasis file (path-nya harus sama dengan nama file). Link = tautan
+// internal tanpa memuat ulang halaman (seperti <a href> yang tidak refresh; mirip helper route() di Blade).
+// useNavigate = hook yang mengembalikan fungsi untuk berpindah halaman lewat kode (mirip `return redirect()`
+// di controller).
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+// Hook bawaan React. useState = variabel yang bila diubah membuat layar digambar ulang. useEffect = kode yang
+// jalan SETELAH layar tergambar dan saat dependensinya berubah. useRef = kotak penyimpan nilai yang TIDAK
+// memicu gambar ulang saat diubah.
 import { useState, useEffect, useRef } from "react";
+// Klien Supabase tunggal milik frontend (src/lib/supabase.ts). Dipakai di sini lewat `supabase.auth.*`.
 import { supabase } from "@/lib/supabase";
+// Hook akses status login dari AuthProvider (src/contexts/AuthContext.tsx): mengembalikan `user`, `session`,
+// `loading`, dan `signOut`.
 import { useAuth } from "@/contexts/AuthContext";
+// Service profil (src/services/profileService.ts). Di sini hanya dipakai `resolvePostLoginTarget`, yang
+// membaca ringkasan profil dari Supabase lalu menentukan tujuan setelah login.
 import { profileService } from "@/services/profileService";
+// describeAuthError = mengubah galat Supabase (bahasa Inggris, teknis) menjadi pesan Indonesia untuk pengguna.
+// rememberAuthProvider = mencatat penyedia OAuth yang dipilih di sessionStorage (untuk halaman /auth/callback).
 import { describeAuthError, rememberAuthProvider } from "@/lib/authErrors";
+// rememberAuthMode = mencatat apakah pengguna sedang di tab "masuk" atau "daftar" sebelum pindah ke Google/LinkedIn.
 import { rememberAuthMode } from "@/lib/authMode";
+// detectInAppBrowser = mendeteksi peramban bawaan aplikasi (WhatsApp, Instagram, dll.) dari userAgent;
+// inAppBrowserWarning = teks peringatannya. Google menolak OAuth dari peramban seperti itu.
 import { detectInAppBrowser, inAppBrowserWarning } from "@/lib/inAppBrowser";
+// lucide-react = pustaka ikon SVG berbentuk komponen React. Mail dan Lock = ikon kolom email dan sandi,
+// Eye/EyeOff = tombol tampil/sembunyi sandi, Loader2 = ikon pemutar saat memuat.
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+// Pembantu pengalihan pasca-login (src/lib/authRedirect.ts): safeRedirectPath = menyaring tujuan agar hanya path
+// internal yang aman; navigateArgsForRedirect = mengubah path itu menjadi argumen `navigate`;
+// rememberPostLoginRedirect / clearPostLoginRedirect = menyimpan atau menghapus tujuan di sessionStorage.
 import { clearPostLoginRedirect, navigateArgsForRedirect, rememberPostLoginRedirect, safeRedirectPath } from "@/lib/authRedirect";
+// Aturan kata sandi baru (minimal 8 karakter, ada huruf dan angka). PASSWORD_POLICY_HINT = teks petunjuk di bawah kolom,
+// passwordPolicyError = mengembalikan pesan galat atau null bila sandi sudah memenuhi aturan.
 import { PASSWORD_POLICY_HINT, passwordPolicyError } from "@/lib/passwordPolicy";
 
+/**
+ * Route : definisi rute `/login`.
+ *
+ * Opsi yang dipakai:
+ *   - validateSearch : menyaring parameter query (`?mode=...&redirect=...`) sebelum halaman dirender. Mirip
+ *                      `$request->validate()` di Laravel, tetapi untuk query string. Hasilnya bertipe
+ *                      `{ mode?: "daftar"; redirect?: string }` dan dibaca halaman lewat `Route.useSearch()`.
+ *   - component      : komponen halaman (`LoginPage`).
+ *
+ * Kalau diubah: bila `validateSearch` dihapus, parameter `redirect` tidak disaring dan celah open redirect terbuka;
+ * `Route.useSearch()` pun kehilangan tipenya. String "/login" harus sama dengan nama file (generator routeTree
+ * mencocokkannya).
+ */
 export const Route = createFileRoute("/login")({
+  // `search` = objek mentah hasil urai query string (kuncinya string, nilainya tidak diketahui tipenya, makanya
+  // bertipe Record<string, unknown>). Tipe setelah titik dua adalah tipe HASIL fungsi ini.
   // `?mode=daftar` membuka formulir daftar (tombol "Daftar Gratis" di beranda); `?redirect=` mempertahankan rute tujuan UAT yang aman.
   validateSearch: (search: Record<string, unknown>): { mode?: "daftar"; redirect?: string } => {
+    // Saring `redirect`: bila bukan path internal yang aman, hasilnya undefined dan parameter dibuang.
     const redirect = safeRedirectPath(search.redirect);
     return {
+      // Spread bersyarat: `...(kondisi ? {a} : {})` menyalin properti `a` ke objek hanya bila kondisi benar,
+      // jadi kunci yang tidak valid tidak muncul sama sekali (bukan muncul dengan nilai undefined).
+      // `as const` mengunci "daftar" sebagai tipe literal "daftar", bukan string biasa.
       ...(search.mode === "daftar" ? { mode: "daftar" as const } : {}),
       ...(redirect ? { redirect } : {}),
     };
@@ -22,6 +145,13 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+/**
+ * GoogleIcon : logo Google berwarna (empat potongan path SVG: biru, hijau, kuning, merah).
+ *
+ * Tanpa props dan tanpa state; hanya menggambar. `aria-hidden="true"` menyembunyikannya dari pembaca layar
+ * karena teks tombolnya sudah menjelaskan. Warna hex mengikuti panduan merek Google.
+ * Kalau diubah: hanya mengubah gambar ikon, tidak memengaruhi logika masuk.
+ */
 function GoogleIcon() {
   return (
     <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -45,6 +175,10 @@ function GoogleIcon() {
   );
 }
 
+/**
+ * LinkedInIcon : logo "in" LinkedIn berwarna biru (satu path SVG). Tanpa props dan tanpa state.
+ * Kalau diubah: hanya mengubah gambar ikon.
+ */
 function LinkedInIcon() {
   return (
     <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -56,26 +190,67 @@ function LinkedInIcon() {
   );
 }
 
+/**
+ * LoginPage : komponen halaman /login. Memegang seluruh state formulir dan semua handler masuk/daftar.
+ *
+ * Props: tidak ada (komponen halaman rute; datanya dari `Route.useSearch()` dan `useAuth()`).
+ * Nilai kembali: JSX. Ada dua keluaran: (a) pemuat "Memuat..." selama `authLoading` benar, (b) halaman penuh
+ * berisi tab Masuk/Daftar, tombol Google dan LinkedIn, formulir email, dan tautan syarat.
+ *
+ * Langkah kerja:
+ *   1. Baca `mode` dan `redirect` dari URL, baca status login dari `useAuth`.
+ *   2. Siapkan state formulir dan penanda sibuk.
+ *   3. Efek pertama menyinkronkan tab dengan `?mode=`. Efek kedua mengantar pengguna yang SUDAH login langsung
+ *      ke tujuan (jadi membuka /login saat sudah masuk tidak menampilkan formulir terlalu lama).
+ *   4. Pengguna mengirim formulir (`handleSubmit`) atau menekan tombol OAuth; hasilnya ditangani handler masing-masing.
+ *
+ * Efek samping: memanggil Supabase Auth (jaringan), menulis sessionStorage (lewat remember*), dan berpindah halaman.
+ * Kalau diubah: urutan pengambilan keputusan tujuan ada di `goAfterLogin`; mengubahnya mengubah ke mana pengguna
+ * baru diarahkan.
+ */
 function LoginPage() {
+  // Fungsi untuk pindah halaman lewat kode: `navigate({ to: "/dashboard" })`.
   const navigate = useNavigate();
+  // Destructuring + ganti nama: ambil `mode` apa adanya dan `redirect` disimpan sebagai `redirectTo`. Nilainya
+  // sudah melewati `validateSearch` di atas. Tipenya otomatis `{ mode?: "daftar"; redirect?: string }`.
   const { mode, redirect: redirectTo } = Route.useSearch();
+  // `user` = pengguna yang sedang login (null bila belum). `loading` (dinamai ulang `authLoading`) = benar selama
+  // AuthProvider masih memeriksa sesi tersimpan saat aplikasi dibuka.
   const { user, loading: authLoading } = useAuth();
+  // useState(nilaiAwal) mengembalikan pasangan [nilai, fungsiPengubah]. `isSignUp` benar = formulir Daftar, salah =
+  // formulir Masuk. Nilai awalnya diambil dari `?mode=daftar`.
   const [isSignUp, setIsSignUp] = useState(mode === "daftar");
+  // Isian formulir (komponen "terkontrol": nilai input selalu berasal dari state ini) dan penanda `showPassword`
+  // untuk tombol mata (tampilkan sandi). `loading` = sedang mengirim formulir email.
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Penanda sibuk untuk tombol OAuth masing-masing, supaya tidak terklik dua kali dan untuk menampilkan pemutar.
   const [googleLoading, setGoogleLoading] = useState(false);
+  // Lazy initializer: `useState(() => ...)` menjalankan fungsinya SEKALI saja saat render pertama (bukan di tiap
+  // render). `typeof navigator === "undefined"` menjaga agar kode tidak error bila dijalankan di server tanpa
+  // browser. Hasilnya nama aplikasi (misalnya "WhatsApp") atau null untuk browser biasa; tanpa fungsi pengubah
+  // karena nilainya tidak perlu berubah.
   // Peramban bawaan WhatsApp/Instagram: Google menolak OAuth dari sana, jadi beri tahu sebelum tombol ditekan.
   const [inApp] = useState(() => (typeof navigator === "undefined" ? null : detectInAppBrowser(navigator.userAgent)));
   const [linkedInLoading, setLinkedInLoading] = useState(false);
+  // `error` = pesan galat merah di atas tombol kirim. `successMsg` = pesan hijau setelah daftar berhasil.
+  // `resendBusy` dan `resendNote` = status tombol "Kirim ulang email verifikasi" dan catatan hasilnya.
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [resendBusy, setResendBusy] = useState(false);
   const [resendNote, setResendNote] = useState("");
+  // useRef menyimpan objek `{ current: ... }` yang bertahan antar render dan, berbeda dengan useState, mengubah
+  // `current` TIDAK menggambar ulang layar. Cocok untuk bendera "sudah mulai berpindah halaman".
   // Mencegah dua navigasi sekaligus: efek "sudah masuk" dan hasil kirim formulir bisa terjadi hampir bersamaan.
   const routing = useRef(false);
 
+  // useEffect(fungsi, [mode]): fungsi dijalankan setelah render pertama dan setiap kali `mode` (dari URL) berubah.
+  // Efek ini menyamakan tab dan menghapus pesan lama.
+  // Kalau array dependensi `[mode]` diubah jadi `[]`, tab tidak akan mengikuti URL saat pengguna menekan tautan
+  // "Daftar Gratis" lagi di halaman yang sama; bila dihapus total, efek jalan di setiap render dan pesan galat
+  // langsung terhapus saat muncul.
   // Tombol "Daftar Gratis" membawa ?mode=daftar. Bila pengguna sudah di halaman ini lalu menekan tautan itu lagi,
   // formulir ikut berganti.
   useEffect(() => {
@@ -85,36 +260,82 @@ function LoginPage() {
     setResendNote("");
   }, [mode]);
 
+  /**
+   * handleResendVerification : minta Supabase mengirim ULANG email verifikasi pendaftaran.
+   *
+   * Parameter: tidak ada (membaca state `email`). Nilai kembali: Promise<void>.
+   * Langkah kerja:
+   *   1. Keluar bila sedang sibuk atau email kosong (pencegah klik ganda dan permintaan sia-sia).
+   *   2. Kosongkan catatan dan galat lama, tandai sibuk.
+   *   3. Panggil `supabase.auth.resend({ type: "signup", ... })`.
+   *   4. Sukses: tampilkan catatan hijau. Gagal: terjemahkan galat dengan `describeAuthError`.
+   *   5. Apa pun hasilnya, lepaskan penanda sibuk (blok `finally`).
+   * Efek samping: memanggil API Auth Supabase, yang mengirim email. Supabase membatasi laju kirim email, jadi
+   * klik berulang bisa menghasilkan pesan "terlalu banyak percobaan" (lihat MSG_RATE di src/lib/authErrors.ts).
+   * Kalau diubah: mengganti `type: "signup"` ke jenis lain mengirim email jenis lain; menghapus `emailRedirectTo`
+   * membuat tautan verifikasi kembali ke alamat bawaan proyek Supabase, bukan ke /auth/callback.
+   */
   const handleResendVerification = async () => {
+    // Penjaga: `||` berhenti di kondisi pertama yang benar. `.trim()` membuang spasi di ujung email.
     if (resendBusy || !email.trim()) return;
     setResendBusy(true);
     setResendNote("");
     setError("");
     try {
+      // `const { error: err } = ...` = destructuring dengan ganti nama (`error` menjadi `err`) agar tidak bentrok
+      // dengan state `error` di komponen. supabase-js TIDAK melempar galat; ia mengembalikan `{ data, error }`.
       const { error: err } = await supabase.auth.resend({
         type: "signup",
         email: email.trim(),
         options: { emailRedirectTo: window.location.origin + "/auth/callback" },
       });
+      // Karena supabase-js hanya mengembalikan galat, kita lempar sendiri agar ditangkap `catch` di bawah (satu
+      // tempat penanganan galat untuk semua kasus).
       if (err) throw err;
       setResendNote("Email verifikasi baru sudah dikirim. Cek inbox dan folder spam.");
     } catch (err: any) {
+      // `err: any` = tipe bebas, karena yang dilempar bisa objek Supabase, Error biasa, atau objek buatan.
       setError(describeAuthError(err, "Belum bisa mengirim ulang email verifikasi. Tunggu sebentar lalu coba lagi."));
     } finally {
+      // `finally` selalu jalan, baik sukses maupun gagal.
       setResendBusy(false);
     }
   };
 
+  /**
+   * goAfterLogin : memutuskan ke mana pengguna diantar SETELAH berhasil masuk atau daftar.
+   *
+   * Parameter: `userId` = id pengguna Supabase yang baru masuk. Nilai kembali: Promise<void>.
+   * Urutan keputusan:
+   *   1. Penjaga `routing`: bila sudah ada navigasi berjalan, hentikan (hanya satu navigasi per kunjungan halaman).
+   *   2. Hapus tujuan yang tersimpan di sessionStorage (sisa jalur OAuth) supaya tidak terpakai lagi.
+   *   3. Tanya `profileService.resolvePostLoginTarget`. Aturannya (src/lib/onboarding.ts): bila nama, jabatan, atau
+   *      skill kosong, atau pengalaman DAN pendidikan sama-sama kosong, tujuannya `/profile?welcome=1`.
+   *      Bila ringkasan profil gagal dibaca, hasilnya `/dashboard` (pengguna tidak boleh terkunci).
+   *   4. Pengguna baru ke /profile (parameter `redirect` sengaja diabaikan untuk mereka).
+   *   5. Selain itu, bila ada `?redirect=` yang aman, ke sana; kalau tidak ada, ke /dashboard.
+   * Efek samping: query ke Supabase (tabel profil dan terkait), navigasi, hapus sessionStorage.
+   * Catatan: `routing.current` tidak pernah dikembalikan ke false, jadi setelah dipanggil sekali halaman ini tidak
+   * akan menavigasi lagi sampai dimuat ulang.
+   * Kalau diubah: menukar urutan langkah 4 dan 5 membuat tujuan semula lebih diprioritaskan daripada onboarding
+   * profil; mengganti "/dashboard" mengubah halaman bawaan setelah login.
+   */
   // Setelah masuk: profil kosong ke /profile dengan banner sambutan, selain itu ke /dashboard.
   const goAfterLogin = async (userId: string) => {
+    // Penjaga anti-ganda: efek `useEffect` dan `handleSubmit` bisa memanggil fungsi ini hampir bersamaan.
     if (routing.current) return;
     routing.current = true;
+    // Tujuan di sessionStorage hanya dipakai jalur OAuth (lewat /auth/callback); di sini sudah tidak perlu.
     clearPostLoginRedirect();
+    // `await` = tunggu hasil query selesai dulu sebelum lanjut (fungsi harus `async`).
     const target = await profileService.resolvePostLoginTarget(userId);
     if (target.to === "/profile") {
       navigate({ to: "/profile", search: { welcome: 1 } });
       return;
     }
+    // Ubah string aman seperti "/jobs?q=abc" menjadi `{ to: "/jobs", search: { q: "abc" } }`; null bila tidak
+    // ada atau tidak aman. `as any` dipakai karena `to` berupa string biasa, bukan salah satu path yang dikenal
+    // tipe router, sehingga pemeriksaan tipe ketat router dilewati.
     const navArgs = navigateArgsForRedirect(redirectTo);
     if (navArgs) {
       navigate(navArgs as any);
@@ -123,15 +344,42 @@ function LoginPage() {
     navigate({ to: "/dashboard" });
   };
 
+  // Efek "sudah login": jalan setelah render pertama dan setiap `user` atau `authLoading` berubah. Bila `user` ada dan
+  // AuthProvider sudah selesai memeriksa sesi, antar pengguna ke tujuan. Ini yang membuat pengguna yang SUDAH
+  // login, lalu membuka /login, langsung dialihkan; juga yang bekerja setelah OAuth selesai dan sesi terbentuk.
+  // `goAfterLogin` sengaja tidak dimasukkan ke array dependensi (fungsi itu dibuat ulang tiap render; memasukkannya
+  // membuat efek jalan terus). Penjaga `routing` mencegah efek ini dan `handleSubmit` menavigasi dobel.
+  // Kalau `authLoading` dihapus dari kondisi, efek bisa jalan sebelum status login pasti.
   useEffect(() => {
     if (user && !authLoading) goAfterLogin(user.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, authLoading]);
 
+  /**
+   * handleSubmit : menangani kirim formulir email (daftar atau masuk, tergantung `isSignUp`).
+   *
+   * Parameter: `e` = peristiwa submit dari form. Nilai kembali: Promise<void>.
+   * Langkah kerja:
+   *   1. `e.preventDefault()`: cegah browser mengirim form dan memuat ulang halaman (perilaku bawaan <form>).
+   *   2. Bersihkan pesan lama. Khusus daftar: periksa aturan kata sandi di sisi klien; bila melanggar, berhenti.
+   *   3. DAFTAR: `supabase.auth.signUp`. Tiga kemungkinan hasil:
+   *        a. Email sudah terdaftar (Supabase mengembalikan pengguna tanpa `identities`): dilempar galat buatan
+   *           bergaris `user_already_exists`.
+   *        b. Sesi langsung ada (verifikasi email tidak diwajibkan di proyek): masuk dan `goAfterLogin`.
+   *        c. Sesi belum ada (menunggu verifikasi): tampilkan pesan "buka email dan klik tautan verifikasi".
+   *   4. MASUK: `supabase.auth.signInWithPassword`, lalu `goAfterLogin`.
+   *   5. Galat apa pun diterjemahkan `describeAuthError` (pesan cadangan bergantung mode). `finally` mematikan `loading`.
+   * Efek samping: memanggil Supabase Auth; pada daftar, Supabase mengirim email verifikasi; sesi disimpan di localStorage.
+   * Kalau diubah: menghapus pemeriksaan `identities` membuat email yang sudah terdaftar tampak "berhasil daftar"
+   * (pengguna menunggu email yang tidak pernah datang). Menghapus `preventDefault` membuat halaman refresh dan
+   * isian hilang.
+   */
   const handleSubmit = async (e: React.FormEvent) => {
+    // Wajib di handler form: tanpa ini browser melakukan submit biasa (muat ulang halaman).
     e.preventDefault();
     setError("");
     setSuccessMsg("");
+    // Aturan kata sandi: `passwordPolicyError` mengembalikan teks galat atau null (null = lolos).
     // Aturan sandi baru hanya untuk daftar. Masuk dengan sandi lama (6 karakter) tidak boleh diblokir di klien.
     if (isSignUp) {
       const policyError = passwordPolicyError(password);
@@ -140,10 +388,13 @@ function LoginPage() {
         return;
       }
     }
+    // Nyalakan penanda kirim: tombol dinonaktifkan dan muncul pemutar sampai `finally` mematikannya.
     setLoading(true);
 
     try {
       if (isSignUp) {
+        // `const { data, error } = await ...` mengambil dua properti hasil sekaligus (destructuring). Di blok ini
+        // `error` menutupi (shadow) state `error` milik komponen; itu hanya berlaku di dalam blok `if`.
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -153,35 +404,68 @@ function LoginPage() {
           },
         });
         if (error) throw error;
+        // Perilaku Supabase demi keamanan (mencegah orang menebak email mana yang sudah terdaftar): untuk email yang
+        // sudah ada, signUp tidak gagal, tetapi mengembalikan `user` dengan daftar `identities` kosong. `Array.isArray`
+        // memastikan itu benar-benar array sebelum membaca `.length`.
+        // Yang dilempar adalah objek biasa (bukan `new Error`) berbentuk `{ code, message }` supaya cocok dengan
+        // cabang `user_already_exists` di describeAuthError.
         // Supabase tidak melempar galat untuk email yang sudah terdaftar; ia mengembalikan akun tanpa identitas.
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           throw { code: "user_already_exists", message: "User already registered" };
         }
+        // `data.session` ada bila proyek tidak mewajibkan verifikasi email: pengguna langsung masuk. `return` di
+        // dalam `try` tetap menjalankan blok `finally` (loading dimatikan).
         if (data.session && data.user) {
           await goAfterLogin(data.user.id);
           return;
         }
+        // Verifikasi email diwajibkan: belum ada sesi. Tampilkan petunjuk dan tombol kirim ulang (lihat JSX).
         setSuccessMsg("Akun berhasil dibuat. Buka email dari Applify (cek juga folder spam) dan klik tautan verifikasi, lalu kamu akan langsung masuk.");
       } else {
+        // Mode MASUK. Tidak ada pengecekan aturan sandi di sini (lihat catatan di src/lib/passwordPolicy.ts).
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await goAfterLogin(data.user.id);
         return;
       }
     } catch (err: any) {
+      // Pesan cadangan (dipakai bila galatnya tidak dikenali) berbeda untuk daftar dan masuk.
       setError(describeAuthError(err, isSignUp ? "Akun belum bisa dibuat. Periksa isian, lalu coba lagi." : "Belum bisa masuk. Periksa email dan kata sandi, lalu coba lagi."));
     } finally {
+      // Selalu jalan: matikan penanda kirim agar tombol aktif lagi (pada kasus sukses masuk, halaman sudah berpindah).
       setLoading(false);
     }
   };
 
+  /**
+   * handleGoogleAuth : masuk atau daftar lewat akun Google (OAuth).
+   *
+   * Parameter: tidak ada. Nilai kembali: Promise<void>.
+   * Langkah kerja:
+   *   1. Nyalakan `googleLoading`, kosongkan galat.
+   *   2. Titipkan tiga hal ke sessionStorage sebelum browser pergi: penyedia (`google`), mode (masuk/daftar), dan
+   *      tujuan `redirect` yang aman. Penyebabnya: setelah dari Google, browser memuat /auth/callback sebagai halaman
+   *      BARU, sehingga semua state React di sini hilang.
+   *   3. `supabase.auth.signInWithOAuth`: Supabase membangun alamat otorisasi Google dan browser dialihkan ke sana.
+   *      Opsi `queryParams` diteruskan ke Google: `access_type: "offline"` meminta refresh token, `prompt: "consent"`
+   *      memaksa layar persetujuan selalu muncul.
+   *   4. Sukses: tidak ada navigasi manual (browser sudah berpindah); tombol tetap berpemutar sampai halaman ditutup.
+   *   5. Gagal (misalnya penyedia belum diaktifkan di Supabase): tampilkan pesan Indonesia dan matikan pemutar.
+   * Efek samping: tulis sessionStorage, ganti halaman ke Google.
+   * Catatan: alamat `redirectTo` harus diizinkan di pengaturan Supabase ("Redirect URLs"); bila tidak, Supabase tidak
+   * mengarahkan kembali ke alamat yang diminta (aturan sisi Supabase, bukan kode ini). Kalau diubah: mengganti `redirectTo` ke path lain membuat pengguna tidak kembali ke /auth/callback.
+   */
   const handleGoogleAuth = async () => {
     setGoogleLoading(true);
     setError("");
+    // Catatan untuk halaman /auth/callback: penyedia mana yang dipakai (untuk pesan galat yang tepat).
     rememberAuthProvider("google");
+    // Catat mode tab: bila OAuth gagal, tombol "kembali" di /auth/callback membuka tab yang sama.
     rememberAuthMode(isSignUp ? "daftar" : "masuk");
+    // Catat tujuan `redirect` agar tidak hilang saat berpindah ke Google.
     rememberPostLoginRedirect(redirectTo);
     try {
+      // OAuth = standar "masuk lewat akun lain". Supabase yang mengurus pertukaran token dengan Google.
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -192,6 +476,7 @@ function LoginPage() {
           },
         },
       });
+      // Supabase hanya mengembalikan galat; lempar agar masuk `catch` yang sama.
       if (error) throw error;
       // Browser akan pindah ke Google, tidak perlu navigasi di sini.
     } catch (err: any) {
@@ -200,6 +485,15 @@ function LoginPage() {
     }
   };
 
+  /**
+   * handleLinkedInAuth : masuk atau daftar lewat LinkedIn (OIDC).
+   *
+   * Sama seperti `handleGoogleAuth`, dengan dua perbedaan: penyedia `linkedin_oidc` (OpenID Connect) dan tidak ada
+   * `queryParams` tambahan. Komentar lama di bawah menegaskan batasannya: hanya nama, email, dan foto profil yang
+   * diterima; riwayat kerja dan skill tidak ikut (pengguna mengimpornya lewat PDF di halaman Profil).
+   * Kalau diubah: mengganti string provider ke nama yang tidak diaktifkan di Supabase menghasilkan galat
+   * `provider_disabled` (lihat describeAuthError).
+   */
   // LinkedIn lewat provider OpenID Connect Supabase (linkedin_oidc). Yang diterima hanya nama,
   // alamat email, dan foto profil; riwayat kerja dan skill tidak ikut.
   const handleLinkedInAuth = async () => {
@@ -223,6 +517,8 @@ function LoginPage() {
     }
   };
 
+  // Selama AuthProvider masih memeriksa sesi tersimpan, tampilkan pemuat penuh layar. Tanpa penjaga ini halaman
+  // formulir sempat berkedip, lalu hilang begitu sesi ditemukan dan pengguna dialihkan. (komentar asli di bawah)
   // Tampilkan pemuat selama status masuk ditentukan (mencegah halaman kosong)
   if (authLoading) {
     return (
@@ -233,6 +529,23 @@ function LoginPage() {
     );
   }
 
+  // STRUKTUR TAMPILAN (JSX, tidak boleh dikomentari di dalam markup). Dari atas ke bawah:
+  //   1. Kepala: logo "A", judul (berganti "Buat Akun" atau "Masuk ke Applify" menurut `isSignUp`), subjudul.
+  //   2. Kartu kaca (`glass`):
+  //      - Tab Masuk/Daftar (`role="tablist"`): tombol yang mengubah `isSignUp` dan membersihkan pesan.
+  //      - Peringatan peramban bawaan aplikasi: hanya tampil bila `inApp` tidak null.
+  //      - Tombol Google dan LinkedIn: dinonaktifkan selama masing-masing sibuk; teksnya mengikuti mode.
+  //      - Garis pemisah "atau dengan email".
+  //      - Formulir email: kolom email, kolom sandi (dengan tombol mata; tautan "Lupa kata sandi?" ke
+  //        /forgot-password hanya di mode Masuk; petunjuk aturan sandi hanya di mode Daftar), kotak galat,
+  //        lalu SALAH SATU dari: kotak sukses (pesan + tombol kirim ulang + "Ganti email") atau tombol kirim.
+  //      - Daftar tiga langkah setelah daftar: hanya di mode Daftar.
+  //      - Tombol ganti mode di bawah (teks "Sudah punya akun? Masuk" atau "Belum punya akun? Daftar").
+  //   3. Catatan di bawah kartu: tautan ke /terms dan /privacy.
+  // Pola JSX yang dipakai: `{kondisi && (<elemen/>)}` = tampilkan bila benar (seperti @if di Blade);
+  // `{a ? x : y}` = pilih salah satu; `className={`...${...}`}` = kelas CSS yang berubah menurut state (Tailwind CSS).
+  // `htmlFor` pada <label> = atribut `for` di HTML (nama berbeda karena `for` adalah kata kunci JavaScript).
+  // `onChange={(e) => setEmail(e.target.value)}` = tiap ketikan memperbarui state, sehingga layar selalu sinkron.
   return (
     <div className="app-ui min-h-screen grid-bg flex items-center justify-center px-4 py-12 sm:py-20">
       <div className="w-full max-w-md">
