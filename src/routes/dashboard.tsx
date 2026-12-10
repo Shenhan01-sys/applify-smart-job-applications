@@ -227,6 +227,7 @@ function CountUp({ to, duration = 1500 }: { to: number; duration?: number }) {
     raf = window.requestAnimationFrame(step);
     // Cleanup: batalkan frame yang masih tertunda agar tidak memanggil setVal pada komponen yang sudah hilang.
     return () => cancelAnimationFrame(raf);
+  // Dependensi [to, duration, remotion]: animasi angka diulang bila angka tujuan berubah; pembersih di atas membatalkan bingkai animasi yang masih berjalan.
   }, [to, duration, remotion]);
   // Tampilkan angka saat ini di dalam <span>.
   return <span>{val}</span>;
@@ -247,6 +248,7 @@ function CountUp({ to, duration = 1500 }: { to: number; duration?: number }) {
  * Kalau diubah: menambah status baru di DashStatus tanpa menambah `case` di sini membuatnya tampil abu-abu (jatuh ke default).
  */
 function statusStyle(status: DashStatus): { dot: string; bg: string } {
+  // switch = memilih satu cabang menurut nilai status, sama seperti switch di PHP.
   switch (status) {
     // Status terkirim: biru.
     case "submitted": return { dot: "bg-[#0A5BE0]", bg: "bg-blue-50 border-blue-200 text-blue-700" };
@@ -382,11 +384,14 @@ export function DashboardPage() {
         const [p, apps, q, summary, approvedRes] = await Promise.all([
           // p: SELECT full_name, resume_url FROM profiles WHERE id = :uid (maybeSingle: nol atau satu baris).
           // Padanan Eloquent: `Profile::where('id', $uid)->first(['full_name', 'resume_url'])`. Kalau diubah: bila `.eq("id", user.id)` dihapus, pembatasan baris sepenuhnya bergantung pada kebijakan RLS (kebijakannya tidak diperiksa di file ini); `maybeSingle` bisa gagal bila baris yang kembali lebih dari satu.
+          // Query 1. SQL: SELECT full_name, resume_url FROM profiles WHERE id = :uid LIMIT 1; Eloquent: Profile::find($uid, ['full_name','resume_url']).
           supabase.from("profiles").select("full_name, resume_url").eq("id", user.id).maybeSingle(),
           // Kueri lamaran (rantai pemanggilan di bawah): from = tabel, select = kolom yang diminta (`jobs(...)` = relasi ke
           // tabel lowongan), eq = filter WHERE, order = ORDER BY (terbaru dulu), limit(500) = LIMIT. Urutan terbaru dulu
           // penting karena limit memotong sisanya, jadi yang terbuang adalah lamaran paling lama.
           // Padanan Eloquent: `AiApplication::with('job:id,title,company')->where('user_id', $uid)->latest()->limit(500)->get()`. Cara lain: ambil semua lalu saring di JavaScript (boros, tidak dianjurkan). Kalau diubah: tanpa `.eq("user_id", ...)` pembatasan hanya dari RLS; tanpa `.limit(500)` semua lamaran ditarik (lambat bagi pengguna yang punya banyak); `ascending: true` membuat batas 500 membuang lamaran terbaru, bukan terlama.
+          // Query 2. SQL: SELECT a.id, a.status, a.submitted_at, a.created_at, j.title, j.company FROM ai_applications a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.user_id = :uid ORDER BY a.created_at DESC LIMIT 500;
+          // Eloquent: AiApplication::with('job:id,title,company')->where('user_id',$uid)->latest()->limit(500)->get();
           supabase
             // FROM ai_applications.
             .from("ai_applications")
@@ -400,6 +405,7 @@ export function DashboardPage() {
             .limit(500),
           // rpc("get_quota_status", { p_user_id }) : memanggil fungsi tersimpan di Postgres dengan argumen bernama.
           // Padanan Laravel: `DB::select('select * from get_quota_status(?)', [$uid])`. Kalau diubah: nama fungsi dan nama argumen (`p_user_id`) harus persis sama dengan fungsi di database; salah satu keliru membuat panggilan gagal.
+          // Query 3: memanggil fungsi di database (stored procedure). SQL: SELECT * FROM get_quota_status(:uid); di MySQL: CALL get_quota_status(?).
           supabase.rpc("get_quota_status", { p_user_id: user.id }),
           // Gagal membaca ringkasan profil tidak boleh memblokir dashboard: cukup tidak menampilkan ajakan.
           profileService.getSummary(user.id).then((x) => needsOnboarding(x), () => null),
@@ -407,6 +413,7 @@ export function DashboardPage() {
           // (SELECT COUNT(*) FROM approval_requests WHERE user_id = :uid AND status = 'approved'), tanpa mengunduh barisnya.
           // Langkah "Periksa dan setujui" di checklist: cukup jumlahnya. Galat = belum diketahui, bukan 0.
           // Padanan Eloquent: `ApprovalRequest::where('user_id', $uid)->where('status', 'approved')->count()`. Cara lain: `.select("*", { count: "exact" })` tanpa `head` (barisnya ikut diunduh, boros). Kalau diubah: mengganti 'approved' mengubah arti langkah checklist; menghapus `head: true` mengunduh seluruh baris hanya demi angka.
+          // Query 5. SQL: SELECT COUNT(*) FROM approval_requests WHERE user_id = :uid AND status = 'approved'; head: true berarti hanya jumlahnya, tanpa baris. Eloquent: ->where(...)->count().
           supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "approved"),
         ]);
         // Hanya galat kueri lamaran yang dianggap fatal. Kueri lain yang gagal cukup menghasilkan nilai "belum diketahui".
@@ -425,6 +432,7 @@ export function DashboardPage() {
         setApprovedCount(approvedRes.error ? null : approvedRes.count ?? 0);
         // parseQuotaStatus merapikan hasil fungsi database (aslinya larik berisi satu baris) menjadi objek QuotaSummary.
         setQuota(q.error ? null : parseQuotaStatus(q.data));
+      // Satu galat membuat seluruh blok masuk ke sini.
       } catch (err) {
         // Galat apa pun dari try: catat di konsol dan simpan pesan ramah untuk ditampilkan di kotak merah beserta tombol
         // "Coba lagi".
@@ -432,6 +440,7 @@ export function DashboardPage() {
         // Simpan pesan galat ramah pengguna.
         setLoadError(describeError(err, "Data belum bisa dimuat."));
       } finally {
+        // finally: layar memuat dimatikan apa pun hasilnya.
         // Selalu matikan layar "memuat", baik sukses maupun gagal.
         setLoading(false);
       }
@@ -439,6 +448,7 @@ export function DashboardPage() {
     // Panggil fungsi async di atas (hasilnya Promise yang sengaja tidak ditunggu).
     // Jalankan pemuatan (hasil Promise sengaja tidak ditunggu).
     loadData();
+  // Dependensi [user, reloadKey]: muat saat pengguna diketahui, dan muat ulang bila tombol Coba lagi menaikkan reloadKey. Kalau array dikosongkan, data tidak pernah termuat karena user masih kosong saat render pertama. Cara lain yang hasilnya sama: useQuery dengan kunci ['dashboard', user.id].
   }, [user, reloadKey]);
 
   // EFEK 2 (komentar lama di bawah menjelaskan alasannya): banner "Tindakan mendesak". Dependensi [userId, reloadKey]: jalan
@@ -462,6 +472,7 @@ export function DashboardPage() {
     let cancelled = false;
     // IIFE async: fungsi async tanpa nama yang langsung dipanggil `(async () => {...})()` agar bisa memakai await.
     (async () => {
+      // try: kegagalan di sini tidak boleh merusak halaman.
       try {
         // Dua pembacaan berjalan paralel. `.catch(() => [])` mengubah kegagalan menjadi daftar kosong, jadi satu
         // kegagalan tidak membatalkan yang lain.
@@ -486,6 +497,7 @@ export function DashboardPage() {
         // yang dihitung hanya draf yang menunggu keputusan.
         setUrgent(summarizeUrgentActions({ pendingApprovals, history, data }));
       } catch (err) {
+        // Galat hanya dicatat; kotak tindakan mendesak dikosongkan.
         // Galat tak terduga: tidak mengganggu Beranda; banner dikosongkan.
         // Banner hanya pelengkap: gagal dimuat berarti tidak tampil, bukan galat di Beranda.
         console.warn("Urgent actions load skipped:", err);
@@ -498,19 +510,28 @@ export function DashboardPage() {
       // Nyalakan bendera pembatal.
       cancelled = true;
     };
+  // Dependensi [userId, reloadKey]: dipakai id (teks), bukan objek user, supaya tidak dijalankan ulang hanya karena objeknya dibuat baru.
   }, [userId, reloadKey]);
 
   // CABANG PEMUATAN: selama loading true, tampilkan hanya layar tunggu (ikon agen berputar + teks) di dalam AppShell,
   // lalu berhenti (return) sebelum menghitung angka. role="status" membuat pembaca layar membacakan perubahannya.
   if (loading) {
+    // Selagi memuat, kembalikan tampilan tunggu lebih awal (early return).
     return (
+      // Tetap memakai kerangka halaman agar menu tidak hilang.
       <AppShell>
+        {/* Status memuat untuk pembaca layar. */}
         <div role="status" className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
+          {/* Wadah animasi. */}
           <div className="relative w-12 h-12 flex items-center justify-center" aria-hidden="true">
+            {/* Lingkaran dasar. */}
             <div className="absolute inset-0 border-2 border-neutral-200 rounded-full" />
+            {/* Lingkaran berputar. */}
             <div className="absolute inset-0 border-2 border-[#A3E635] rounded-full border-t-transparent animate-spin" />
+            {/* Ikon robot di tengah. */}
             <Bot className="w-5 h-5 text-neutral-400" />
           </div>
+          {/* Teks memuat. */}
           <p className="text-sm text-neutral-600">Memuat ringkasanmu...</p>
         </div>
       </AppShell>
@@ -527,10 +548,15 @@ export function DashboardPage() {
   // checklist : lima langkah onboarding. `profileComplete` dibalik dari profileIncomplete (null tetap null). Drafts diisi
   // stats.total (semua lamaran yang dikenali), sent dari stats.sent.
   const checklist = buildChecklist({
+    // Kelengkapan profil; null berarti belum diketahui.
     profileComplete: profileIncomplete === null ? null : !profileIncomplete,
+    // Apakah CV sudah diunggah.
     hasResume,
+    // Jumlah draf.
     drafts: stats.total,
+    // Jumlah persetujuan yang disetujui.
     approved: approvedCount,
+    // Jumlah lamaran terkirim.
     sent: stats.sent,
   });
   // Enam aktivitas terbaru (urut terbaru dulu) untuk kartu "Aktivitas terbaru".
@@ -571,9 +597,11 @@ export function DashboardPage() {
         {/* Top row: greeting + quota */}
         {/* Baris atas: sapaan di kiri dan cincin kuota di kanan. */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 opacity-0 animate-dbFadeUp">
+          {/* Kolom judul. */}
           <div>
             {/* Lencana "Tahap uji coba". */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-neutral-900 text-white text-xs font-bold shadow-sm">
+              {/* Label jujur bahwa aplikasi masih tahap uji coba. */}
               <Zap className="text-[#A3E635] w-3.5 h-3.5" aria-hidden="true" /> Tahap uji coba
             </div>
             {/* Sapaan dengan nama pengguna. */}
@@ -597,6 +625,7 @@ export function DashboardPage() {
               {/* Angka sisa kuota di tengah cincin (tanda minus bila tidak diketahui). */}
               <div className="absolute inset-0 flex items-center justify-center font-mono font-bold text-xs text-neutral-900">{quota ? quota.remaining : "-"}</div>
             </div>
+            {/* Kolom teks. */}
             <div>
               {/* Judul kartu kuota. */}
               <p className="font-display text-sm font-bold text-neutral-900">Sisa draf AI bulan ini</p>
@@ -610,6 +639,7 @@ export function DashboardPage() {
         {loadError && (
           // Kotak galat; role alert diumumkan pembaca layar.
           <div role="alert" className="rounded-2xl border-2 border-red-200 bg-red-50 p-4 text-sm text-red-700 flex flex-wrap items-center justify-between gap-3">
+            {/* Pesan galat memuat, dengan peringatan angka mungkin tidak lengkap. */}
             <span className="inline-flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" /> Data lamaran belum bisa dimuat. {loadError} Angka di bawah belum tentu benar.</span>
             {/* Tombol Coba lagi: onClick menyalakan loading dan menaikkan reloadKey sehingga efek pemuatan jalan lagi. */}
             <button type="button" onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }} className="min-h-11 px-4 rounded-lg bg-red-600 text-white text-sm font-semibold shrink-0">Coba lagi</button>
@@ -620,22 +650,29 @@ export function DashboardPage() {
         {!loadError && urgent.total > 0 && (
           // Banner Tindakan mendesak; data-testid untuk tes otomatis.
           <section
+            // Penanda untuk tes.
             data-testid="dashboard-urgent-actions"
+            // Nama bagian untuk pembaca layar.
             aria-label="Tindakan mendesak"
+            // Kelas tampilan.
             className="rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             {/* Kolom teks banner. */}
             <div className="space-y-1">
               {/* Judul banner dengan jumlah tindakan. */}
               <p className="font-display text-base font-bold text-amber-950 flex items-center gap-2">
+                {/* Ikon peringatan. */}
                 <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" aria-hidden="true" />
+                {/* Jumlah tindakan yang menunggu pengguna. */}
                 Ada {urgent.total} tindakan yang perlu segera dicek
               </p>
+              {/* Daftar rinciannya. */}
               <ul className="text-sm text-amber-900 space-y-0.5">
                 {/* .map menggambar satu baris per kelompok tindakan. */}
                 {urgentLines(urgent).map((line) => (
                   // Satu baris kelompok; data-testid memakai nama kolom.
                   <li key={line.field} data-testid={`urgent-${line.field}`}>
+                    {/* Teks satu tindakan. */}
                     {line.text}
                   </li>
                 ))}
@@ -643,9 +680,12 @@ export function DashboardPage() {
             </div>
             {/* Tautan ke halaman Persetujuan. */}
             <Link
+              // Menuju halaman Persetujuan.
               to="/approvals"
+              // Kelas tampilan.
               className="min-h-11 shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-[#16150F] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 transition"
             >
+              {/* Teks tautan. */}
               Tinjau di Persetujuan
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
@@ -663,6 +703,7 @@ export function DashboardPage() {
         {applications.length >= 500 && (
           // Teks catatan; role status untuk pembaca layar.
           <p role="status" className="text-xs text-neutral-600 text-right">
+            {/* Keterangan batas 500 baris, sama dengan limit pada query. */}
             Ringkasan menghitung hingga 500 lamaran terbaru. Buka menu Lamaran untuk melihat riwayat lengkap.
           </p>
         )}
@@ -692,7 +733,9 @@ export function DashboardPage() {
                     <div key={a.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl border-2 border-neutral-200 bg-neutral-50/50 hover:bg-white hover:shadow-md hover:scale-[1.01] transition-all duration-300 gap-4">
                       {/* Sisi kiri baris: ikon dan teks. */}
                       <div className="flex items-center gap-4">
+                        {/* Ikon robot. */}
                         <div className="w-10 h-10 bg-white border-2 border-neutral-300 rounded-xl flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true"><Bot className="w-5 h-5 text-neutral-600" /></div>
+                        {/* Kolom judul lowongan dan perusahaan. */}
                         <div>
                           {/* Judul lowongan. */}
                           <p className="font-display font-bold text-neutral-900 text-sm">{a.title}</p>
@@ -705,6 +748,7 @@ export function DashboardPage() {
                         {/* Titik warna status. */}
                         <div className={`w-1.5 h-1.5 rounded-full ${st.dot}`} aria-hidden="true" />
                         {/* Teks status. */}
+                        {/* Label status lamaran. */}
                         <span className="text-xs font-bold">{a.label}</span>
                       </div>
                     </div>
@@ -718,6 +762,7 @@ export function DashboardPage() {
                 {loadError ? "Aktivitas belum bisa dimuat." : (
                   // Fragmen: pembungkus tanpa elemen HTML tambahan.
                   <>
+                    {/* Keadaan kosong: belum ada lamaran. */}
                     <p>Belum ada lamaran di akunmu. Lamaran pertamamu akan muncul di sini setelah kamu membuat draf dengan AI.</p>
                   </>
                 )}
@@ -731,33 +776,49 @@ export function DashboardPage() {
             <h2 className="font-display text-lg font-bold text-neutral-900 mb-1">Pintasan</h2>
             {/* Pintasan ke halaman Lowongan. */}
             <Link to="/jobs" className="w-full min-h-11 flex items-center gap-4 p-5 bg-[#16150F] text-white rounded-2xl transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl group">
+              {/* Ikon cari. */}
               <div className="w-10 h-10 bg-[#A3E635] text-[#16150F] rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 shadow-sm" aria-hidden="true"><Search className="w-5 h-5" /></div>
+              {/* Kolom teks. */}
               <div className="text-left">
+                {/* Judul pintasan. */}
                 <p className="font-display font-bold text-base leading-tight group-hover:text-[#A3E635] transition-colors">Cari lowongan</p>
+                {/* Keterangan. */}
                 <p className="font-sans text-xs text-neutral-300 mt-1">Telusuri dan pilih lowongan sendiri</p>
               </div>
             </Link>
             {/* Pintasan ke halaman Persetujuan. */}
             <Link to="/approvals" className="w-full min-h-11 flex items-center gap-4 p-4 glass-solid rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-blue-300 group">
+              {/* Ikon perisai. */}
               <div className="w-10 h-10 bg-blue-50 border-2 border-blue-200 text-[#0A5BE0] rounded-xl flex items-center justify-center shrink-0" aria-hidden="true"><ShieldCheck className="w-5 h-5" /></div>
+              {/* Kolom teks. */}
               <div className="text-left">
+                {/* Judul pintasan. */}
                 <p className="font-display font-bold text-neutral-900 text-sm">Persetujuan</p>
+                {/* Keterangan. */}
                 <p className="font-sans text-xs text-neutral-600 mt-0.5">Periksa dan setujui draf sebelum dikirim</p>
               </div>
             </Link>
             {/* Pintasan ke halaman Karier Hijau. */}
             <Link to="/green-career" className="w-full min-h-11 flex items-center gap-4 p-4 glass-solid rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-emerald-300 group">
+              {/* Ikon daun. */}
               <div className="w-10 h-10 bg-emerald-50 border-2 border-emerald-200 text-emerald-700 rounded-xl flex items-center justify-center shrink-0" aria-hidden="true"><Leaf className="w-5 h-5" /></div>
+              {/* Kolom teks. */}
               <div className="text-left">
+                {/* Judul pintasan. */}
                 <p className="font-display font-bold text-neutral-900 text-sm">Karier Hijau</p>
+                {/* Keterangan. */}
                 <p className="font-sans text-xs text-neutral-600 mt-0.5">Lowongan di bidang lingkungan dan dampak sosial</p>
               </div>
             </Link>
             {/* Pintasan ke Pengaturan Agen. */}
             <Link to="/automation-settings" className="w-full min-h-11 flex items-center gap-4 p-4 glass-solid rounded-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-neutral-400 group">
+              {/* Ikon roda gigi. */}
               <div className="w-10 h-10 bg-neutral-50 border-2 border-neutral-300 text-neutral-600 rounded-xl flex items-center justify-center shrink-0" aria-hidden="true"><Settings className="w-5 h-5" /></div>
+              {/* Kolom teks. */}
               <div className="text-left">
+                {/* Judul pintasan. */}
                 <p className="font-display font-bold text-neutral-900 text-sm">Pengaturan Agen</p>
+                {/* Keterangan. */}
                 <p className="font-sans text-xs text-neutral-600 mt-0.5">Ubah data dan preferensi pencarian</p>
               </div>
             </Link>
@@ -825,14 +886,18 @@ function OnboardingChecklist({ checklist }: { checklist: Checklist }) {
             <li key={step.id} className={`flex items-start gap-3 rounded-2xl border-2 p-3 sm:p-4 ${isNext ? "border-[#0A5BE0] bg-[#0A5BE0]/[5%]" : "border-neutral-200"}`}>
               {/* Ikon centang bila selesai, lingkaran bila belum. */}
               {step.done === true ? (
+                // Centang hijau bila langkah selesai.
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-green-700" aria-hidden="true" />
+              // Bila belum:
               ) : (
+                // lingkaran kosong, biru untuk langkah berikutnya.
                 <Circle className={`mt-0.5 h-5 w-5 shrink-0 ${isNext ? "text-[#0A5BE0]" : "text-neutral-400"}`} aria-hidden="true" />
               )}
               {/* Kolom teks langkah. */}
               <div className="min-w-0 flex-1">
                 {/* Judul langkah; dicoret bila selesai. */}
                 <p className={`text-sm font-bold ${step.done === true ? "text-neutral-500 line-through decoration-neutral-400" : "text-neutral-900"}`}>
+                  {/* Nomor urut (i mulai 0) dan nama langkah. */}
                   {i + 1}. {step.title}
                   {/* Teks khusus pembaca layar: selesai, belum terbaca, atau belum. */}
                   <span className="sr-only">{step.done === true ? " (selesai)" : step.done === null ? " (status belum terbaca)" : " (belum)"}</span>
@@ -843,6 +908,7 @@ function OnboardingChecklist({ checklist }: { checklist: Checklist }) {
                 {isNext && (
                   // Tautan ajakan ke halaman langkahnya.
                   <Link to={step.to} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:opacity-90">
+                    {/* Teks ajakan pada tombol langkah. */}
                     {step.cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 )}
@@ -886,13 +952,19 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
       {/* Ilustrasi agen: dekoratif, tidak menunjukkan status agen yang sebenarnya */}
       {/* Ilustrasi robot agen. */}
       <div aria-hidden="true" className="relative z-20 flex flex-col items-center group">
+        {/* Robot hiasan yang bergerak. */}
         <div className="relative animate-dbBotIdle transition-transform duration-500 group-hover:-translate-y-2">
+          {/* Cincin hiasan dalam. */}
           <div className="absolute -inset-4 border border-[#A3E635]/30 rounded-full animate-dbSpinSlow" />
+          {/* Cincin hiasan luar. */}
           <div className="absolute -inset-8 border-2 border-neutral-300/80 rounded-full animate-dbSpinSlowRev" />
+          {/* Badan robot. */}
           <div className="w-20 h-20 bg-[#16150F] rounded-2xl border-2 border-neutral-800 shadow-[0_10px_30px_rgba(0,0,0,0.15)] flex items-center justify-center text-[#A3E635] relative z-10 transition-shadow duration-300 group-hover:shadow-[0_15px_40px_rgba(163,230,53,0.3)]">
+            {/* Ikon. */}
             <Bot className="w-8 h-8 transition-transform duration-300 group-hover:scale-110" />
           </div>
         </div>
+        {/* Nama di bawah robot. */}
         <div className="mt-8 px-4 py-1.5 bg-neutral-900 text-white rounded-full text-xs font-semibold shadow-md transition-colors duration-300 group-hover:bg-[#A3E635] group-hover:text-[#16150F]">Agen Applify</div>
       </div>
 
@@ -901,8 +973,11 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
       <div aria-hidden="true" className="w-full max-w-2xl h-24 relative z-10 -mt-2 opacity-70">
         {/* SVG tiga garis kabel. */}
         <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 50">
+          {/* Garis hiasan kiri. */}
           <path d="M 50,0 C 50,30 20,20 20,50" fill="none" stroke="#0A5BE0" strokeWidth="1.5" className="path-flow animate-dbDataFlow" />
+          {/* Garis hiasan tengah. */}
           <path d="M 50,0 L 50,50" fill="none" stroke="#A3E635" strokeWidth="2" className="path-flow animate-dbDataFlow" strokeDasharray="8 6" />
+          {/* Garis hiasan kanan. */}
           <path d="M 50,0 C 50,30 80,20 80,50" fill="none" stroke="#14B8A6" strokeWidth="1.5" className="path-flow animate-dbDataFlow" />
         </svg>
       </div>
@@ -921,6 +996,7 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
       {empty ? (
         // Teks keadaan kosong.
         <p className="relative z-30 mt-6 text-sm text-neutral-600 text-center max-w-md px-4">
+          {/* Penegasan angka berasal dari data nyata. */}
           Belum ada lamaran, jadi semua angka masih 0. Angka dihitung dari draf dan lamaran nyata di akunmu.
         </p>
       ) : (
@@ -931,11 +1007,16 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
           {ready > 0 && (
             // Tautan ke halaman Lamaran.
             <Link
+              // Menuju halaman Lamaran.
               to="/applications"
+              // Penanda tes.
               data-testid="dashboard-ready-chip"
+              // Penjelasan saat disorot kenapa angkanya bisa beda dengan halaman Persetujuan.
               title="Lamaran yang sudah diisi agen atau ditandai siap, tetapi belum terkirim. Angkanya bisa berbeda dari tab Menunggu di Persetujuan, karena tab itu menghitung persetujuan, bukan lamaran."
+              // Kelas tampilan.
               className="text-xs font-bold text-neutral-700 bg-neutral-100 border border-neutral-300 rounded-full px-3 py-1 hover:underline"
             >
+              {/* Jumlah lamaran yang belum terkirim. */}
               {ready} lamaran belum terkirim di kolom Siap dikirim
             </Link>
           )}
@@ -943,6 +1024,7 @@ function MissionControlStage({ drafts, ready, sent, responded, followUp, empty }
           {followUp > 0 && (
             // Tautan ke halaman Lamaran.
             <Link to="/applications" className="text-xs font-bold text-[#B45309] bg-amber-50 border border-amber-200 rounded-full px-3 py-1 hover:underline">
+              {/* Jumlah yang perlu ditindaklanjuti. */}
               {followUp} lamaran perlu ditindaklanjuti
             </Link>
           )}
@@ -975,7 +1057,9 @@ function Orb({ icon: Icon, value, label, accent, delay, prominent = false }: { i
     <div className={`flex flex-col items-center opacity-0 animate-dbPopIn group ${prominent ? "-mt-6" : ""}`} style={{ animationDelay: `${delay}ms` }}>
       {/* Bulatan putih; garis bawah berwarna sesuai accent. */}
       <div
+        // Kelas lingkaran angka; yang ditonjolkan lebih besar.
         className={`bg-white rounded-full glass-solid flex flex-col items-center justify-center relative transition-all duration-300 ease-out group-hover:-translate-y-3 ${prominent ? "w-28 h-28 sm:w-32 sm:h-32" : "w-24 h-24 sm:w-28 sm:h-28"}`}
+        // Warna garis bawah dan bayangan dari props accent.
         style={{ borderBottom: `4px solid ${accent}`, boxShadow: prominent ? `0 10px 25px ${accent}26` : undefined }}
       >
         {/* Ikon dari props (huruf besar agar dikenali sebagai komponen). */}

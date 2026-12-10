@@ -86,8 +86,11 @@ import { describePlanSummary } from "@/lib/planSummary";
 //   ExtensionConnectCard     : membuat token pendek untuk menyambungkan ekstensi Chrome/Edge;
 //   NotificationSettingsCard : kanal notifikasi WhatsApp (verifikasi OTP) dan email;
 //   LlmKeysCard              : kunci API LLM milik pengguna sendiri (Bring Your Own Key).
+// Komponen daftar jawaban formulir yang tersimpan.
 import SavedAnswers from "@/components/SavedAnswers";
+// Kartu untuk menghubungkan ekstensi browser.
 import { ExtensionConnectCard } from "@/components/ExtensionConnectCard";
+// Kartu pengaturan notifikasi.
 import { NotificationSettingsCard } from "@/components/NotificationSettingsCard";
 import LlmKeysCard from "@/components/LlmKeysCard";
 // Penerjemah hasil sambungan Gmail. validateGmailSearch = penyaring query ?gmail=...&reason=...;
@@ -204,10 +207,15 @@ function SoonButton({ icon: Icon, children }: { icon?: typeof Lock; children: Re
   return (
     // Tombol tanpa fungsi: disabled dan aria-disabled supaya jelas belum aktif; title jadi tooltip.
     <button
+      // Bukan tombol kirim.
       type="button"
+      // Selalu mati: fiturnya belum ada.
       disabled
+      // Status mati untuk pembaca layar.
       aria-disabled="true"
+      // Keterangan saat disorot.
       title="Fitur ini belum tersedia"
+      // Kelas tampilan.
       className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm opacity-70 cursor-not-allowed inline-flex items-center gap-2"
     >
       {/* Ikon di depan teks, bila diberikan. */}
@@ -286,6 +294,7 @@ function SettingsPage() {
     setGmail(gmailBanner(callback));
     // Ganti alamat menjadi /settings polos (hash dipertahankan, replace menimpa riwayat) supaya muat ulang tidak mengulang kabar.
     navigate({ to: "/settings", search: {}, hash: window.location.hash.replace(/^#/, "") || undefined, replace: true });
+  // Dependensi [search, navigate]: dijalankan bila query di alamat berubah. Setara membaca session('status') sesudah redirect di Laravel.
   }, [search, navigate]);
 
   // Susunan tampilan (JSX) di bawah. Komentar tidak boleh ditaruh di dalam JSX (mengubah AST), jadi struktur
@@ -329,8 +338,11 @@ function SettingsPage() {
         {gmail && (
           // Kotak banner; role alert untuk galat, role status untuk sukses.
           <div
+            // Galat dibacakan segera; selain itu sebagai status biasa.
             role={gmail.tone === "error" ? "alert" : "status"}
+            // Penanda tes.
             data-testid="gmail-banner"
+            // Hijau bila berhasil, warna lain menurut nada.
             className={`mb-6 flex items-start justify-between gap-3 rounded-xl border-2 p-3 text-sm ${gmail.tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}
           >
             {/* Teks banner. */}
@@ -345,6 +357,7 @@ function SettingsPage() {
             </span>
             {/* Tombol Tutup: onClick mengosongkan banner. */}
             <button type="button" onClick={() => setGmail(null)} aria-label="Tutup kabar Gmail" className="shrink-0 min-h-8 px-2 text-xs font-semibold underline">
+              {/* Teks tombol tutup. */}
               Tutup
             </button>
           </div>
@@ -352,6 +365,7 @@ function SettingsPage() {
         {/* Kuota: dibaca dari database, bukan dari penyimpanan browser */}
         {/* Kartu Kuota Draf AI. */}
         <Card icon={Gauge} title="Kuota Draf AI"
+          // Keterangan kartu kuota.
           desc="Berapa draf lamaran yang masih bisa dibuat AI bulan ini.">
           {/* Isi kartu; aria-live memberi tahu pembaca layar saat berubah. */}
           <div className="mt-4" aria-live="polite">
@@ -359,9 +373,12 @@ function SettingsPage() {
             {plan.loading ? (
               // Teks memuat.
               <p className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat kuota...</p>
+            // Bila gagal memuat:
             ) : plan.error ? (
               // ErrorState: onRetry memanggil plan.reload.
+              // kotak galat dengan tombol coba lagi.
               <ErrorState title="Kuota belum bisa dimuat" message={plan.error} onRetry={plan.reload} />
+            // Bila berhasil:
             ) : (
               // Isi kuota.
               <div className="space-y-2 text-sm">
@@ -369,7 +386,9 @@ function SettingsPage() {
                 <p>
                   {/* Teks kuota bila sudah dibaca, kalau tidak "belum diketahui". */}
                   {plan.quota
+                    // Angka terpakai, batas, dan sisa. Angkanya dari database; penegakan kuota juga di server.
                     ? <>Terpakai <b>{plan.quota.used}</b> dari <b>{plan.quota.quota}</b> draf bulan ini. Sisa <b>{plan.quota.remaining}</b>.</>
+                    // Bila data kuota kosong.
                     : "Kuota belum diketahui."}
                 </p>
                 {/* Catatan reset bulanan dan model yang dipakai (Pro atau gratis). */}
@@ -384,6 +403,7 @@ function SettingsPage() {
         {/* Disembunyikan kecuali flag kunci API sendiri hidup (REQ-049, lib/appConfig.ts); komponen dan backend tetap ada. */}
         {byok && (
           <Card icon={KeyRound} title="Kunci API Sendiri"
+            // Penjelasan kartu.
             desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
             {/* LlmKeysCard mengelola key LLM milik pengguna. */}
             <LlmKeysCard />
@@ -392,6 +412,7 @@ function SettingsPage() {
 
         {/* Kartu jawaban formulir tersimpan. */}
         <Card icon={ClipboardList} title="Jawaban formulir tersimpan"
+          // Keterangan kartu jawaban tersimpan.
           desc="Dipakai lagi oleh agen bila pertanyaan yang sama muncul di lowongan lain.">
           {/* SavedAnswers mengelola jawaban tersimpan. */}
           <SavedAnswers />
@@ -399,6 +420,7 @@ function SettingsPage() {
 
         {/* Kartu Ekstensi Browser; id ekstensi dipakai tautan #ekstensi. */}
         <Card id="ekstensi" icon={Chrome} title="Ekstensi Browser (Chrome & Edge)"
+          // Keterangan ekstensi: hanya laptop, mengirim sesudah disetujui.
           desc="Khusus laptop (Chrome atau Edge), tidak bisa dipasang di HP. Ekstensi mengisi formulir pada portal yang butuh masuk akunmu sendiri lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti dan kamu menekan Kirim Sekarang di panel ekstensi.">
           {/* ExtensionConnectCard membuat token untuk menyambungkan ekstensi. */}
           <ExtensionConnectCard />
@@ -411,6 +433,7 @@ function SettingsPage() {
 
         {/* Kartu notifikasi. */}
         <Card icon={Bell} title="Notifikasi WhatsApp"
+          // Keterangan kanal notifikasi.
           desc="Terima kabar status lamaran dan permintaan kode keamanan lewat WhatsApp terverifikasi atau email. Pengingat tindak lanjut ke akunmu belum aktif.">
           {/* NotificationSettingsCard mengelola kanal WhatsApp dan email. */}
           <NotificationSettingsCard />
@@ -425,9 +448,12 @@ function SettingsPage() {
               {plan.loading ? (
                 // Teks memuat.
                 <p className="inline-flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat paket...</p>
+              // Bila gagal memuat paket:
               ) : plan.error ? (
                 // Teks galat.
+                // teks pengganti.
                 <p className="text-muted-foreground">Status paket belum bisa dimuat saat ini. Muat ulang halaman untuk memeriksa paketmu.</p>
+              // Bila berhasil:
               ) : (
                 // Fragmen: pembungkus tanpa elemen HTML tambahan.
                 <>
@@ -444,6 +470,7 @@ function SettingsPage() {
         {/* Tagihan hanya tampil bila VITE_ENABLE_BILLING=true */}
         {billing && (
           <Card icon={CreditCard} title="Paket & Tagihan"
+            // Keterangan mengikuti keadaan paket.
             desc={plan.error ? "Status paket belum bisa dimuat saat ini. Muat ulang untuk memeriksa paketmu." : plan.tier === "free" ? "Kamu saat ini di paket Gratis." : `Paket ${TIER_LABEL[plan.tier]} · ${PLAN_PRICE[plan.tier].label}${PLAN_PRICE[plan.tier].period}`}>
             {/* Wadah tombol. */}
             <div className="mt-4 flex flex-wrap gap-2">
@@ -458,15 +485,18 @@ function SettingsPage() {
 
         {/* Kartu Privasi dan Keamanan. */}
         <Card icon={Lock} title="Privasi & Keamanan"
+          // Keterangan kartu privasi.
           desc="Lihat data apa yang disimpan dan siapa yang menerimanya.">
           {/* Wadah tautan. */}
           <div className="mt-4 flex flex-wrap gap-2">
             {/* Tautan ke /terms. */}
             <Link to="/terms" className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition">
+              {/* Teks tautan ketentuan. */}
               Baca Ketentuan &amp; Privasi <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             {/* Tautan ke /privacy. */}
             <Link to="/privacy" className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition">
+              {/* Teks tautan kebijakan privasi. */}
               Kebijakan Privasi <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             {/* Tombol mati Ekspor data (belum tersedia). */}
@@ -500,8 +530,11 @@ function Card({ id, icon: Icon, title, desc, children }: { id?: string; icon: ty
   return (
     // Bagian kartu; id untuk jangkar, aria-label dari judul.
     <section
+      // id dipakai tautan #ekstensi untuk menggulir ke kartu.
       id={id}
+      // Nama bagian untuk pembaca layar.
       aria-label={title}
+      // Kelas tampilan.
       className="scroll-mt-6 py-6 first:pt-0 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10 lg:py-8 xl:grid-cols-[18rem_minmax(0,1fr)]"
     >
       {/* Kolom kiri: ikon, judul, deskripsi. */}
