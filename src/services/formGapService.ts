@@ -77,12 +77,19 @@ export async function getApplyState(jobIds: string[]): Promise<ApplyState> {
 
   // Padanan SQL: SELECT job_id, status, created_at, details FROM application_logs WHERE user_id = :userId AND action = 'apply' AND job_id IN (:ids) ORDER BY created_at DESC LIMIT 500. Log percobaan melamar diolah di browser menjadi kekurangan isian, percobaan, dan fakta agen per lowongan.
   const { data, error } = await supabase
+    // `.from(tabel)`: memilih tabel application_logs, setara ApplicationLog::query() di Laravel.
     .from("application_logs")
+    // `.select(kolom)`: hanya kolom job_id, status, created_at, details. Padanan SQL: SELECT job_id, status, created_at, details FROM application_logs.
     .select("job_id,status,created_at,details")
+    // `.eq("user_id", user.id)`: hanya log milik pengguna yang login, padanan WHERE user_id = ?. Kalau diubah: log pengguna lain ikut terbaca di browser (RLS di Postgres tetap menjadi pagar kedua).
     .eq("user_id", user.id)
+    // `.eq("action", "apply")`: hanya log percobaan melamar, padanan WHERE action = 'apply'. Kalau diubah: log aksi lain ikut dihitung sebagai percobaan.
     .eq("action", "apply")
+    // `.in("job_id", ids)`: filter banyak lowongan sekaligus, padanan WHERE job_id IN (...), setara whereIn('job_id', $ids) di Laravel. Cara lain: satu kueri per lowongan (lebih banyak panggilan jaringan).
     .in("job_id", ids)
+    // `.order("created_at", { ascending: false })`: urutkan terbaru dulu, padanan ORDER BY created_at DESC.
     .order("created_at", { ascending: false })
+    // `.limit(500)`: batasi 500 baris, padanan LIMIT 500. Kalau diubah: batas hilang bisa menarik log yang sangat besar ke browser.
     .limit(500);
   if (error) throw error; // bila ada galat, lempar
 

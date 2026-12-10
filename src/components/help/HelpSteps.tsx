@@ -31,9 +31,11 @@ import { HELP_STEPS } from "./helpContent";
 export function HelpSteps() {
   // Komponen tanpa props dan tanpa keadaan: hanya menggambar daftar bernomor dari konstanta HELP_STEPS di helpContent.
   return (
+    // Wadah daftar bernomor (ol). Nomor 1, 2, 3 dibuat browser, bukan ditulis di teks.
     <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-foreground/90">
       {/* map = perulangan (setara @foreach): satu langkah per butir; key memakai judul langkah, yang harus unik. */}
       {HELP_STEPS.map((step) => (
+        // Satu item daftar per langkah. Key unik diambil dari judul langkah.
         <li key={step.title}>
           {/* Judul langkah ditebalkan, lalu uraian langkah di sampingnya. */}
           <span className="font-semibold">{step.title}.</span> {step.detail}

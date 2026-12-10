@@ -47,9 +47,11 @@ import { ChevronDown } from "lucide-react";
 export function HelpDisclosure({ items }: { items: readonly { title: string; body: string }[] }) {
   // Komponen tanpa keadaan sendiri: buka-tutup diurus elemen details bawaan HTML, jadi tidak perlu hook React. Cara lain: tombol dengan state dan aria-expanded, hasil sama tetapi kodenya lebih panjang.
   return (
+    // Wadah daftar: kotak dengan garis tipis dan pemisah antarbutir.
     <div className="mt-3 divide-y divide-black/[7%] rounded-xl border border-black/[8%] bg-white">
       {/* items.map = perulangan (setara @foreach): satu lipatan per butir; key harus unik dan stabil. */}
       {items.map((item) => (
+        // Satu lipatan per butir. Elemen details bawaan peramban mengurus buka-tutupnya.
         <details key={item.title} className="group">
           {/* Judul lipatan (bisa diklik). list-none menghilangkan segitiga bawaan browser; min-h-11 menjaga area sentuh minimal 44 px. */}
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-3 py-2 text-sm font-medium hover:bg-black/[2.5%] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A5BE0]/50 [&::-webkit-details-marker]:hidden">

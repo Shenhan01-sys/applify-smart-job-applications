@@ -43,10 +43,15 @@ import type { AgentRunRow } from "@/lib/agentRunCard";
 export async function loadLatestAgentRun(approvalId: string): Promise<AgentRunRow | null> {
   // Padanan SQL: SELECT id, status, outcome, reason, summary, ask_kind, ask_message, user_replied_at, input_tokens, output_tokens, token_budget, updated_at FROM extension_agent_runs WHERE approval_id = :approvalId ORDER BY created_at DESC LIMIT 1. Memakai .limit(1) lalu data[0] supaya nol baris menghasilkan null. Kalau diubah: tanpa .order() baris yang terambil bisa bukan run terbaru.
   const { data, error } = await supabase
+    // `.from(tabel)`: memilih tabel extension_agent_runs, setara ExtensionAgentRun::query() di Laravel. Belum ada data yang diambil di sini.
     .from("extension_agent_runs")
+    // `.select(kolom)`: hanya mengambil kolom yang dipakai kartu. Padanan SQL: SELECT id, status, ... FROM extension_agent_runs. Kalau diubah: menambah kolom sensitif di sini ikut terkirim ke browser.
     .select("id, status, outcome, reason, summary, ask_kind, ask_message, user_replied_at, input_tokens, output_tokens, token_budget, updated_at")
+    // `.eq(kolom, nilai)`: filter WHERE approval_id = nilai, setara ->where('approval_id', $id) di Laravel.
     .eq("approval_id", approvalId)
+    // `.order(kolom, { ascending: false })`: urutkan terbaru dulu, padanan ORDER BY created_at DESC.
     .order("created_at", { ascending: false })
+    // `.limit(1)`: ambil satu baris saja, padanan LIMIT 1. Cara lain yang hasilnya sama: .maybeSingle() (galat bila lebih dari satu baris). Kalau diubah: tanpa batas, data berisi banyak baris dan hanya data[0] yang dipakai.
     .limit(1);
   if (error || !Array.isArray(data) || data.length === 0) return null; // galat, bukan array, atau kosong: tidak ada run
   return data[0] as AgentRunRow; // kembalikan run terbaru

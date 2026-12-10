@@ -75,7 +75,9 @@ export async function loadSearchReadiness(): Promise<SearchReadiness> {
     const { data: { user } } = await supabase.auth.getUser(); // pengguna yang login
     if (!user) return unknown; // tanpa login: keadaan bawaan
     const [settings, profile] = await Promise.all([ // dua pembacaan paralel: pengaturan pencarian dan profil
+      // Baca pengaturan agen pengguna lewat backend Fastify (automationApi.getSettings), bukan langsung ke tabel. Hasilnya dibaca bersamaan dengan jabatan profil.
       automationApi.getSettings(),
+      // Baca jabatan profil langsung dari Supabase: padanan SQL SELECT current_title FROM profiles WHERE id = ? LIMIT 1. .maybeSingle() mengembalikan satu baris atau null, tanpa galat bila kosong. Cara lain: .single(), yang melempar galat bila baris tidak ada.
       supabase.from("profiles").select("current_title").eq("id", user.id).maybeSingle(),
     ]);
     const savedLocation = typeof settings?.search_location === "string" ? settings.search_location.trim() : ""; // lokasi tersimpan, dipangkas; "" bila tidak ada
@@ -84,12 +86,15 @@ export async function loadSearchReadiness(): Promise<SearchReadiness> {
     if (profile.error) return { inputMissing: false, savedLocation, savedKeywords }; // bila profil gagal dibaca, jangan menuduh input kurang
     return { // kembalikan hasil lengkap
       inputMissing: searchInputMissing({ // true bila kata kunci pencarian dan jabatan saat ini sama-sama kosong
+        // Kata kunci pencarian tersimpan dari pengaturan agen. Bisa undefined bila pengaturan belum ada.
         searchKeywords: settings?.search_keywords,
+        // Jabatan saat ini dari baris profil. Casting `as` memberi tahu TypeScript bentuk datanya; `?.` aman bila data null.
         currentTitle: (profile.data as { current_title?: string | null } | null)?.current_title,
       }),
       savedLocation, // lokasi tersimpan
       savedKeywords, // apakah ada kata kunci tersimpan
     };
+  // Galat tak terduga ditelan di sini. Hasilnya nilai netral, sehingga petunjuk tidak muncul dan pencarian tetap dicoba (backend yang memutuskan).
   } catch {
     return unknown; // keadaan bawaan
   }

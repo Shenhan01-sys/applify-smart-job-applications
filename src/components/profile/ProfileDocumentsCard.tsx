@@ -74,6 +74,7 @@ import {
   documentFileLabel, // mengambil nama berkas yang enak dibaca dari path penyimpanan
   type DocumentKind, // tipe: salah satu jenis dokumen
   type DocumentRef, // tipe: rujukan dokumen { path, fileName }
+// Akhir impor dari lib/profileDocuments: aturan jenis dan ukuran berkas.
 } from "@/lib/profileDocuments";
 // Dari src/services/profileDocumentService.ts (lapisan akses data, mirip kelas Service/Repository di Laravel):
 //  - DocumentsUnavailableError : kolom dokumen belum ada di database (migrasi belum dijalankan).
@@ -88,6 +89,7 @@ import {
   removeProfileDocument, // menghapus rujukan di profiles dan objek di storage
   uploadProfileDocument, // mengunggah berkas ke storage lalu menyimpan path ke profiles
   type ProfileDocuments, // tipe: peta jenis dokumen -> rujukan atau null
+// Akhir impor dari profileDocumentService: pembaca dan penyimpan dokumen.
 } from "@/services/profileDocumentService";
 
 // Dua tipe "union literal" (nilainya hanya boleh salah satu string; compiler menolak string lain), mirip enum:
@@ -181,13 +183,16 @@ export default function ProfileDocumentsCard({ userId }: { userId: string }) {
   // hanya bila kondisi benar (@if).
   // Kartu Dokumen tambahan (section dengan judul yang diacu aria-labelledby). Isinya satu slot per jenis dokumen.
   return (
+    // Pembungkus kartu dengan judul yang diacu aria-labelledby.
     <section aria-labelledby="docs-heading" className="glass rounded-2xl p-5 md:p-6">
       {/* Judul kartu dengan ikon folder. */}
       <h2 id="docs-heading" className="font-semibold flex items-center gap-2">
+        {/* Ikon folder dan judul kartu. */}
         <FolderOpen className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Dokumen tambahan (opsional)
       </h2>
       {/* Penjelasan: dokumen hanya dilampirkan agen bila formulir lowongan memintanya. */}
       <p id="docs-hint" className="mt-1 text-xs text-muted-foreground">
+        {/* Penjelasan bahwa dokumen tambahan bersifat opsional. */}
         Opsional. Agen hanya melampirkannya bila formulir lowongan memintanya.
       </p>
       {/* Batas jenis dan ukuran berkas. */}
@@ -197,23 +202,31 @@ export default function ProfileDocumentsCard({ userId }: { userId: string }) {
       <div className="mt-4" aria-busy={state === "loading"}>
         {/* Keadaan loading: spinner dan teks. */}
         {state === "loading" && (
+          // Keadaan memuat: paragraf status dengan spinner.
           <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+            {/* Spinner dan teks memuat. */}
             {spinner} Memuat dokumen...
           </p>
         )}
 
         {/* Keadaan unavailable: pesan kuning bahwa fitur belum tersedia. */}
         {state === "unavailable" && (
+          // Keadaan tidak tersedia: pesan kuning untuk fitur yang belum aktif.
           <p className="rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+            {/* Teks pesan tidak tersedia. */}
             {DOCUMENTS_UNAVAILABLE}
           </p>
         )}
 
         {/* Keadaan failed: pesan galat merah dan tombol Muat ulang (menaikkan reloadKey sehingga useEffect memuat lagi). */}
         {state === "failed" && (
+          // Keadaan gagal: wadah pesan galat dan tombol muat ulang.
           <div className="space-y-3">
+            {/* Pesan galat yang dibacakan pembaca layar sebagai alert. */}
             <p className="text-xs text-red-600" role="alert">{loadError}</p>
+            {/* Tombol Muat ulang: menaikkan reloadKey sehingga data dimuat lagi. */}
             <button type="button" onClick={() => setReloadKey((k) => k + 1)} className={actionBtn}>
+              {/* Ikon dan teks tombol Muat ulang. */}
               <RefreshCw className="h-4 w-4" aria-hidden="true" /> Muat ulang
             </button>
           </div>
@@ -221,9 +234,11 @@ export default function ProfileDocumentsCard({ userId }: { userId: string }) {
 
         {/* Keadaan ready: satu DocumentSlot per jenis dokumen. */}
         {state === "ready" && (
+          // Keadaan siap: kontainer untuk satu slot per jenis dokumen.
           <div className="space-y-4">
             {/* Satu slot per jenis (DOCUMENT_KINDS.map); value = dokumen yang sudah ada atau null; onChange memperbarui state induk. */}
             {DOCUMENT_KINDS.map((kind) => (
+              // Satu slot dokumen per jenis; onChange meneruskan perubahan ke induk.
               <DocumentSlot key={kind} userId={userId} kind={kind} value={docs[kind]} onChange={(v) => setOne(kind, v)} onUnavailable={markUnavailable} />
             ))}
           </div>
@@ -251,6 +266,7 @@ function DocumentSlot({ userId, kind, value, onChange, onUnavailable }: {
   value: DocumentRef | null; // dokumen yang sudah ada, atau null bila belum diunggah
   onChange: (value: DocumentRef | null) => void; // callback untuk memberi tahu induk bahwa dokumen berubah
   onUnavailable: () => void; // callback bila kolom dokumen ternyata belum tersedia
+// Akhir daftar properti komponen DocumentSlot.
 }) {
   // label : nama tampilan jenis ("Transkrip nilai" atau "Portofolio (berkas)"); lower : versi huruf kecil untuk kalimat label aksesibilitas ("Lihat transkrip nilai").
   const label = DOCUMENT_LABEL[kind];
@@ -381,6 +397,7 @@ function DocumentSlot({ userId, kind, value, onChange, onUnavailable }: {
   // kelas "peer sr-only" bila belum agar tetap bisa difokuskan keyboard), lalu dua cabang: `!value` -> <label htmlFor> bergaya tombol "Unggah" (klik label membuka dialog
   // pilih berkas); `value` -> nama berkas (dipotong) + tiga tombol Lihat/Ganti/Hapus (Ganti memicu fileInput.current?.click()). Terakhir paragraf galat role="alert".
   return (
+    // Grup slot dokumen dengan judul yang diacu aria-labelledby; aria-busy saat ada aksi berjalan.
     <div role="group" aria-labelledby={headingId} aria-busy={working} className="rounded-xl border border-black/[8%] bg-black/[2%] p-3">
       {/* Judul slot; ref heading dipakai memindahkan fokus; tabIndex -1 = bisa difokus lewat kode. */}
       <h3 id={headingId} ref={heading} tabIndex={-1} className="text-sm font-medium focus:outline-none">{label}</h3>
@@ -389,21 +406,33 @@ function DocumentSlot({ userId, kind, value, onChange, onUnavailable }: {
       <div className="mt-2">
         {/* Input file sungguhan. Bila dokumen sudah ada ia disembunyikan penuh dan dipicu tombol Ganti lewat ref; bila belum ada ia disembunyikan secara visual (sr-only) dan dipicu label. Mati saat ada aksi berjalan. */}
         <input
+          // ref: menyimpan referensi input untuk tombol Ganti.
           ref={fileInput}
+          // id: penghubung ke label dan pesan bantuan.
           id={inputId}
+          // type=file: input pemilih berkas.
           type="file"
+          // accept: membatasi jenis berkas yang boleh dipilih.
           accept={DOCUMENT_ACCEPT}
+          // onChange: memproses berkas yang dipilih.
           onChange={onPick}
+          // disabled: nonaktif saat ada aksi berjalan.
           disabled={working}
+          // aria-describedby: mengaitkan input dengan teks bantuan dan galat.
           aria-describedby={describedBy}
+          // aria-label: nama input untuk pembaca layar; berbeda bila sudah ada berkas.
           aria-label={value ? `Pilih berkas ${lower} pengganti` : `Pilih berkas ${lower}`}
+          // className: disembunyikan bila sudah ada berkas, selain itu hanya disembunyikan secara visual.
           className={value ? "hidden" : "peer sr-only"}
         />
 
         {/* Slot kosong: label bergaya tombol Unggah yang membuka dialog pilih berkas lewat htmlFor. */}
         {!value && (
+          // Slot kosong: label bergaya tombol Unggah.
           <label
+            // htmlFor: membuka dialog pilih berkas saat label diklik.
             htmlFor={inputId}
+            // className: gaya tombol; tidak bisa diklik saat sedang berjalan.
             className={`${btnBase} w-full sm:w-auto border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] hover:bg-[#0A5BE0]/10 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A5BE0] ${working ? "opacity-60 pointer-events-none" : "cursor-pointer"}`}
           >
             {/* Ikon: spinner saat mengunggah, selain itu ikon unggah. */}
@@ -415,6 +444,7 @@ function DocumentSlot({ userId, kind, value, onChange, onUnavailable }: {
 
         {/* Slot terisi: nama berkas dan tombol Lihat, Ganti, Hapus. */}
         {value && (
+          // Slot terisi: wadah nama berkas dan tombol aksi.
           <div className="space-y-3">
             {/* Baris nama berkas dengan ikon centang. */}
             <p className="flex min-w-0 items-center gap-2 text-sm font-medium">

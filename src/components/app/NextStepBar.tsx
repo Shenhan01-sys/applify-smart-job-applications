@@ -79,7 +79,9 @@ let lastStepTo: string | null = null; // tujuan langkah yang terakhir ditampilka
 function readHidden(): string | null {
   try { // try/catch karena sessionStorage bisa melempar galat (mode privat atau diblokir)
     return window.sessionStorage.getItem(HIDDEN_KEY); // id langkah yang disembunyikan di tab ini, atau null bila belum ada
+  // catch: sessionStorage bisa melempar galat; kembalikan null (tidak ada langkah yang disembunyikan).
   } catch {
+    // Tanpa galat, anggap tidak ada langkah yang disembunyikan.
     return null;
   }
 }
@@ -139,6 +141,7 @@ export function NextStepBar({ path }: { path: string }) {
   const hide = () => {
     try { // try/catch karena sessionStorage bisa diblokir
       window.sessionStorage.setItem(HIDDEN_KEY, state.step.id); // simpan id langkah yang disembunyikan; hilang saat tab ditutup (bukan localStorage)
+    // catch: penyimpanan diblokir; langkah tetap disembunyikan sampai halaman dimuat ulang.
     } catch {
       /* tanpa sessionStorage: cukup disembunyikan sampai muat ulang */
     }
@@ -148,10 +151,15 @@ export function NextStepBar({ path }: { path: string }) {
   // Struktur JSX di bawah: <div role="region"> > <p> "Langkah N dari M: judul" > tautan <Link to={state.step.to}> bertombol bila showButton >
   // tombol X menyembunyikan. `{x && (...)}` = render bersyarat (seperti @if). Elemen interaktif punya tinggi minimal 44 px (sasaran sentuh).
   return (
+    // Kontainer bilah: wilayah ARIA dengan data-testid untuk tes.
     <div
+      // role=region: penanda wilayah untuk teknologi bantu.
       role="region"
+      // aria-label: nama wilayah yang dibacakan pembaca layar.
       aria-label="Langkah berikutnya"
+      // data-testid: penanda untuk tes end-to-end.
       data-testid="next-step-bar"
+      // className: tata letak flex dan warna biru bilah (Tailwind).
       className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/[4%] px-3 py-2 text-sm"
     >
       {/* Teks bilah: nomor langkah dan judulnya. */}
@@ -163,8 +171,11 @@ export function NextStepBar({ path }: { path: string }) {
       </p>
       {/* Tombol menuju halaman langkah hanya tampil bila showButton benar (tidak tampil di halaman tujuan itu sendiri). */}
       {state.showButton && (
+        // Tautan ke halaman langkah; hanya dirender bila showButton benar.
         <Link
+          // to: alamat tujuan langkah (state.step.to).
           to={state.step.to}
+          // className: tombol biru dengan tinggi minimal 44 px (min-h-11) untuk sasaran sentuh.
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#0A5BE0] px-3 text-sm font-semibold text-white hover:bg-[#0256d3]"
         >
           {/* Teks ajakan (CTA) dan ikon panah. */}
@@ -173,9 +184,13 @@ export function NextStepBar({ path }: { path: string }) {
       )}
       {/* Tombol X menyembunyikan bilah untuk langkah ini selama tab terbuka; area sentuh 44 px. */}
       <button
+        // Tombol X: type=button supaya tidak mengirim form.
         type="button"
+        // onClick: sembunyikan langkah ini (fungsi hide di atas).
         onClick={hide}
+        // aria-label: nama tombol untuk pembaca layar.
         aria-label="Sembunyikan langkah berikutnya"
+        // className: area sentuh 44 px (h-11 w-11).
         className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-black/[5%]"
       >
         {/* Ikon X dekoratif. */}
