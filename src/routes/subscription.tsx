@@ -152,32 +152,51 @@ const TIERS: Array<{
   planned?: string[];
   // Teks lencana (opsional).
   highlight?: string;
+// Sesudah tanda sama dengan: isi array, satu objek per kartu paket. Setara PHP: array of array yang di-foreach di Blade.
 }> = [
+  // Objek pertama: kartu paket gratis.
   {
     // Paket Free: tanpa biaya, fitur dari `FREE_FEATURES`.
     id: "free",
+    // Nama yang tampil di kartu.
     name: "Free",
+    // Kalimat promosi singkat.
     blurb: "Mulai rasakan agen AI tanpa biaya.",
+    // Komponen ikon petir (disimpan sebagai nilai, dipakai sebagai tag nanti).
     icon: Zap,
+    // Daftar fitur diambil dari src/lib/planInfo.ts supaya sama di semua halaman.
     features: FREE_FEATURES,
   },
+  // Objek kedua: kartu paket Pro.
   {
     // Paket Pro: populer, fitur dari `PRO_FEATURES`, dan daftar rencana dari `PLANNED_FEATURES`.
     id: "pro",
+    // Nama tampil.
     name: "Pro",
+    // Kalimat promosi.
     blurb: "Untuk pencari kerja serius yang ingin hasil.",
+    // Ikon bintang.
     icon: Sparkles,
+    // true membuat kartu ini diperbesar dan diberi garis biru.
     popular: true,
+    // Teks lencana di atas kartu.
     highlight: "Paling Populer",
+    // Fitur Pro yang sudah ada.
     features: PRO_FEATURES,
+    // Fitur yang masih rencana, ditampilkan terpisah supaya tidak diklaim sudah tersedia.
     planned: PLANNED_FEATURES,
   },
+  // Objek ketiga: paket Kampus.
   {
     // Paket Kampus: tidak dibeli mandiri; satu butir yang mengarahkan menghubungi tim.
     id: "kampus",
+    // Nama tampil.
     name: "Kampus",
+    // Kalimat penjelas.
     blurb: "Untuk kampus yang ingin membahas kebutuhan kerja sama.",
+    // Ikon topi wisuda.
     icon: GraduationCap,
+    // Satu kalimat saja: paket ini tidak dijual langsung, hanya lewat kontak.
     features: ["Hubungi tim Applify untuk membahas kebutuhan kampus."],
   },
 ];
@@ -249,27 +268,35 @@ function SubscriptionPage() {
     // Paket yang diklik sama dengan paket aktif: tidak berbuat apa pun.
     if (tier === current.tier) return;
     // Paket Kampus tidak dibeli mandiri: buka dialog informasi lalu berhenti.
+    // Paket Kampus tidak punya pembayaran mandiri: buka dialog informasi.
     if (tier === "kampus") {
       setKampusOpen(true);
+      // Selesai di sini, tidak lanjut ke halaman bayar.
       return;
     }
     // Tandai paket yang sedang diproses.
     setBusyTier(tier);
     // Paket Free: tidak perlu bayar, langsung ke /dashboard.
     if (tier === "free") {
+      // Paket gratis tidak perlu bayar: pindah ke dashboard.
       navigate({ to: "/dashboard" });
+      // Selesai di sini.
       return;
     }
     // Paket berbayar: pindah ke /payment dengan `?plan=<paket>`; `as any` melewati pemeriksaan tipe router yang ketat untuk parameter pencarian.
     navigate({
+      // Hanya paket berbayar yang sampai di sini: pindah ke halaman pembayaran.
       to: "/payment",
+      // search = query string di URL (?plan=pro&from=/subscription). Setara di Laravel: redirect()->route('payment', ['plan' => 'pro']). `as const` memberi tahu TypeScript nilainya teks persis itu.
       search: { plan: tier, from: "/subscription" as const },
+    // `as any` mematikan pemeriksaan tipe untuk objek ini.
     } as any);
   };
 
     // Lihat JSDoc SubscriptionPage di atas untuk uraian lengkap susunan tampilan di bawah ini.
   return (
     // Pembungkus halaman penuh.
+    // Wadah halaman penuh dengan latar krem.
     <div className="min-h-screen bg-[#F4F1E8]">
       {/* Top bar */}
       {/* Kepala halaman yang menempel di atas. */}
@@ -278,21 +305,28 @@ function SubscriptionPage() {
         <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
           {/* Logo Applify yang menautkan ke beranda. */}
           <Link to="/" className="flex items-center gap-2">
+            {/* Kotak logo huruf A. */}
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold">A</div>
+            {/* Nama aplikasi; seluruh blok logo adalah tautan ke beranda. */}
             <span className="text-lg font-bold">Applify</span>
           </Link>
           {/* Kelompok kanan: email login dan tombol kembali. */}
           <div className="flex items-center gap-3">
             {/* Teks "Login sebagai" (disembunyikan di layar kecil). */}
             <span className="hidden sm:inline text-xs text-muted-foreground">
+              {/* Menampilkan email pengguna login; `??` memakai email contoh bila belum ada user (mode demo). */}
               Login sebagai <span className="font-semibold text-foreground">{user?.email ?? "demo@applify.id"}</span>
             </span>
             {/* Tautan kembali: ke /dashboard bila paket Free, selain itu ke /settings. */}
             <Link
+              // Tujuan tombol Kembali: pengguna gratis ke dashboard, pengguna berbayar ke pengaturan.
               to={current.tier === "free" ? "/dashboard" : "/settings"}
+              // Kelas tampilan tautan.
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition"
             >
+              {/* Ikon panah kiri. */}
               <ArrowLeft className="h-3.5 w-3.5" />
+              {/* Teks tautan. */}
               Kembali
             </Link>
           </div>
@@ -306,10 +340,12 @@ function SubscriptionPage() {
         <p className="text-xs uppercase tracking-[0.22em] text-[#0A5BE0] font-bold">Harga</p>
         {/* Judul halaman. */}
         <h1 className="mt-3 font-display text-3xl md:text-5xl font-extrabold tracking-tight">
+          {/* Judul besar; bagian kedua diberi warna gradasi. */}
           Mulai gratis, <span className="text-gradient-primary">upgrade saat siap.</span>
         </h1>
         {/* Kalimat pengantar. */}
         <p className="mt-4 text-muted-foreground max-w-2xl mx-auto">
+          {/* Kalimat pengantar di bawah judul. */}
           Pilih paket yang paling cocok. Langkah berikutnya akan ditampilkan setelah kamu memilih paket.
         </p>
 
@@ -317,13 +353,19 @@ function SubscriptionPage() {
         {current.tier !== "free" && (
           // Lencana hijau.
           <div className="mt-6 inline-flex items-center gap-2 rounded-full border-2 border-[#1C9656]/30 bg-[#1C9656]/5 px-4 py-1.5 text-sm">
+            {/* Ikon bintang pada lencana paket aktif. */}
             <Sparkles className="h-3.5 w-3.5 text-[#1C9656]" />
+            {/* Pembungkus teks lencana. */}
             <span>
+              {/* Nama paket aktif dari hook useSubscription; capitalize membuat huruf pertamanya besar. */}
               Paket aktif: <span className="font-bold capitalize">{current.tier}</span>
               {/* Tanggal berlaku hanya bila ada. */}
               {current.periodEnd && (
+                // Tanggal akhir masa aktif, hanya bila ada.
                 <span className="text-muted-foreground">
+                  {/* Teks pemisah. */}
                   {" · aktif sampai "}
+                  {/* Format tanggal Indonesia, misalnya 9 Des 2026. Setara PHP: Carbon->translatedFormat('j M Y'). */}
                   {new Date(current.periodEnd).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               )}
@@ -343,32 +385,45 @@ function SubscriptionPage() {
             const price = PLAN_PRICE[t.id];
             // Paket ini sama dengan paket aktif pengguna.
             const isCurrent = current.tier === t.id;
+            // Kembalikan satu kartu untuk paket ini.
             return (
               // Kartu paket; paket populer diperbesar sedikit, paket aktif diberi cincin hijau.
+              // Satu kartu per elemen TIERS. map = foreach yang menghasilkan elemen baru.
               <div
+                // key unik per kartu, wajib pada daftar React.
                 key={t.id}
+                // Kelas tampilan disusun dengan template string.
                 className={`relative glass rounded-3xl p-7 flex flex-col ${
+                  // Kartu populer diperbesar dan diberi cincin biru.
                   t.popular ? "md:scale-[1.04] ring-2 ring-[#0A5BE0]" : ""
+                // Kartu paket yang sedang dipakai diberi cincin hijau.
                 } ${isCurrent ? "ring-2 ring-[#1C9656]" : ""}`}
               >
                 {/* Lencana "Paling Populer" hanya bila bukan paket aktif. */}
                 {t.popular && !isCurrent && (
+                  // Lencana "Paling Populer" di tepi atas kartu.
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#0A5BE0] text-white text-xs font-bold px-3 py-1 rounded-full">
+                    {/* Teks lencana dari data kartu. */}
                     {t.highlight}
                   </span>
                 )}
                 {/* Lencana "PAKET AKTIF" bila ini paket aktif. */}
                 {isCurrent && (
+                  // Lencana hijau penanda paket aktif.
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#1C9656] text-white text-xs font-bold px-3 py-1 rounded-full">
+                    {/* Teks lencana. */}
                     PAKET AKTIF
                   </span>
                 )}
 
                 {/* Baris ikon dan nama paket. */}
                 <div className="flex items-center gap-2">
+                  {/* Kotak ikon; biru untuk paket populer, abu-abu untuk lainnya. */}
                   <div className={`h-9 w-9 rounded-lg grid place-items-center ${t.popular ? "bg-[#0A5BE0] text-white" : "bg-black/[5%] text-foreground"}`}>
+                    {/* Ikon paket dipakai sebagai komponen lewat t.icon. */}
                     <t.icon className="h-4 w-4" />
                   </div>
+                  {/* Nama paket. */}
                   <h3 className="font-display text-lg font-bold">{t.name}</h3>
                 </div>
 
@@ -377,7 +432,9 @@ function SubscriptionPage() {
 
                 {/* Harga dan periode. */}
                 <div className="mt-5 flex items-baseline gap-1">
+                  {/* Label harga dari PLAN_PRICE di src/lib/subscriptionService (misalnya teks rupiah atau "Gratis"). */}
                   <span className="font-display text-4xl font-extrabold">{price.label}</span>
+                  {/* Keterangan periode, misalnya per bulan. */}
                   <span className="text-sm text-muted-foreground">{price.period}</span>
                 </div>
 
@@ -385,8 +442,11 @@ function SubscriptionPage() {
                 <ul className="mt-6 space-y-3 flex-1">
                   {/* Satu <li> untuk tiap fitur. */}
                   {t.features.map((f) => (
+                    // Satu baris fitur; teks fitur sekaligus jadi key.
                     <li key={f} className="flex items-start gap-2 text-sm">
+                      {/* Ikon centang hijau. */}
                       <Check className="h-4 w-4 text-[#1C9656] mt-0.5 shrink-0" />
+                      {/* Teks fitur. */}
                       <span>{f}</span>
                     </li>
                   ))}
@@ -394,9 +454,13 @@ function SubscriptionPage() {
 
                 {/* Kotak "Rencana, belum tersedia" hanya bila ada fitur rencana. */}
                 {t.planned && t.planned.length > 0 && (
+                  // Kotak abu-abu khusus fitur rencana.
                   <div className="mt-5 rounded-xl bg-black/[3%] p-3 text-xs text-muted-foreground">
+                    {/* Judul yang jujur: belum tersedia. */}
                     <p className="font-semibold text-foreground">Rencana, belum tersedia:</p>
+                    {/* Daftar berbutir. */}
                     <ul className="mt-1 list-disc pl-4 space-y-1">
+                      {/* Satu butir per fitur rencana. */}
                       {t.planned.map((f) => <li key={f}>{f}</li>)}
                     </ul>
                   </div>
@@ -404,33 +468,56 @@ function SubscriptionPage() {
 
                 {/* Tombol pilih paket: memanggil `onSelect`; dinonaktifkan selama paket ini diproses. */}
                 <button
+                  // Klik memanggil onSelect dengan id paket kartu ini. Ditulis sebagai arrow function agar tidak langsung jalan saat digambar. Kalau diubah: onClick={onSelect(t.id)} tanpa arrow akan menjalankannya setiap render.
                   onClick={() => onSelect(t.id)}
+                  // Tombol dimatikan hanya pada kartu yang sedang diproses.
                   disabled={busyTier === t.id}
+                  // Awal kelas tampilan tombol.
                   className={`mt-7 inline-flex justify-center items-center h-11 rounded-xl text-sm font-semibold transition disabled:opacity-60 ${
+                    // Pilihan gaya bertingkat: paket aktif dulu.
                     isCurrent
+                      // Gaya garis tepi untuk paket aktif.
                       ? "border-2 border-[color:var(--border)] bg-white hover:bg-black/[3%]"
+                      // Kalau bukan aktif, cek apakah paket populer.
                       : t.popular
+                      // Gaya hitam untuk paket populer.
                       ? "bg-[#16150F] text-[#F4F1E8] hover:bg-black"
+                      // Gaya garis tepi untuk paket lainnya.
                       : "border-2 border-[color:var(--border)] bg-white hover:bg-black/[3%]"
+                  // Akhir template string kelas.
                   }`}
                 >
                   {/* Isi tombol: pemutar saat proses, "Paket Saat Ini" bila aktif, "Aktifkan Gratis" untuk Free, "Hubungi Kami" untuk Kampus, selain itu "Pilih Paket". */}
                   {busyTier === t.id ? (
+                    // Fragment kosong: membungkus dua elemen tanpa menambah div.
                     <>
+                      {/* Ikon spinner. */}
                       <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                      {/* Teks saat memproses. */}
                       Memuat…
                     </>
+                  // Bila bukan sedang memproses dan ini paket aktif:
                   ) : isCurrent ? (
+                    // label "Paket Saat Ini".
                     "Paket Saat Ini"
+                  // Bila kartu gratis:
                   ) : t.id === "free" ? (
+                    // label aktivasi gratis.
                     "Aktifkan Gratis"
+                  // Bila kartu Kampus:
                   ) : t.id === "kampus" ? (
+                    // dua elemen dibungkus fragment.
                     <>
+                      {/* Ikon gedung. */}
                       <Building2 className="h-3.5 w-3.5 mr-1.5" />
+                      {/* Teks tombol kontak. */}
                       Hubungi Kami
                     </>
+                  // Sisanya (paket Pro):
                   ) : (
+                    // fragment lagi.
                     <>
+                      {/* Teks pilih paket dengan panah. */}
                       Pilih Paket <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
                     </>
                   )}
@@ -442,6 +529,7 @@ function SubscriptionPage() {
 
         {/* Catatan di bawah kartu. */}
         <p className="mt-8 text-center text-xs text-muted-foreground max-w-2xl mx-auto">
+          {/* Catatan kecil di bawah deretan kartu. */}
           Detail paket dan langkah berikutnya ditampilkan sebelum kamu melanjutkan.
         </p>
       </section>
@@ -453,13 +541,17 @@ function SubscriptionPage() {
         <div className="glass rounded-2xl p-5 md:p-6 flex flex-col md:flex-row items-start md:items-center gap-4 md:gap-6">
           {/* Kolom teks. */}
           <div className="flex-1">
+            {/* Judul kecil blok Paket Kampus. */}
             <p className="text-xs uppercase tracking-[0.22em] text-[#1C9656] font-bold">Paket Kampus</p>
+            {/* Paragraf penjelas. */}
             <p className="mt-1 text-sm text-muted-foreground">
+              {/* Jujur bahwa belum ada pembayaran mandiri untuk kampus. */}
               Paket Kampus belum bisa dipilih melalui pembayaran mandiri. Kamu dapat mengisi formulir minat untuk memberi tahu tim Applify tentang kebutuhan kampus.
             </p>
           </div>
           {/* Tautan ke formulir minat (/waitinglist). */}
           <Link to="/waitinglist" className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-[color:var(--border)] bg-white px-4 text-sm font-semibold hover:bg-black/[3%] transition">
+            {/* Teks tautan menuju formulir daftar tunggu (/waitinglist). */}
             Isi formulir minat
           </Link>
         </div>
@@ -473,11 +565,14 @@ function SubscriptionPage() {
           <DialogHeader>
             {/* Judul dialog dengan ikon. */}
             <DialogTitle className="flex items-center gap-2">
+              {/* Ikon topi wisuda pada judul dialog. */}
               <GraduationCap className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" />
+              {/* Judul dialog. */}
               Informasi Paket Kampus
             </DialogTitle>
             {/* Penjelasan dialog. */}
             <DialogDescription>
+              {/* Penjelasan: formulir itu pencatatan minat, bukan pemesanan. */}
               Paket Kampus belum bisa diaktifkan melalui pembayaran mandiri. Formulir minat mencatat kebutuhan kampus dan bukan pesanan.
             </DialogDescription>
           </DialogHeader>
@@ -485,17 +580,24 @@ function SubscriptionPage() {
           <DialogFooter className="gap-2 sm:gap-2">
             {/* Tombol "Tutup". */}
             <button
+              // Bukan tombol kirim form.
               type="button"
+              // Menutup dialog dengan mengubah state kampusOpen menjadi false.
               onClick={() => setKampusOpen(false)}
+              // Kelas tampilan.
               className="min-h-11 rounded-xl border-2 border-[#999999] px-4 text-sm font-semibold hover:bg-black/[4%] transition"
             >
+              {/* Teks tombol. */}
               Tutup
             </button>
             {/* Tautan ke formulir minat. */}
             <Link
+              // Tautan menuju halaman daftar tunggu.
               to="/waitinglist"
+              // Kelas tampilan tautan.
               className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#16150F] px-5 text-sm font-semibold text-[#F4F1E8] hover:bg-black transition"
             >
+              {/* Teks tautan. */}
               Isi formulir minat
             </Link>
           </DialogFooter>

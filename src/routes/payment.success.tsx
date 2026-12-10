@@ -57,8 +57,11 @@ import { useEffect, useState } from "react";
 // lucide-react = pustaka ikon SVG; tiap ikon adalah komponen React. Dipakai untuk ikon sukses, salin, mahkota (paket),
 // kalender, dan ikon metode pembayaran.
 import {
+  // Ikon centang, panah, bintang, salin, spinner, dan mahkota.
   CheckCircle2, ArrowRight, Sparkles, Copy, Loader2, Crown,
+  // Ikon kalender, kartu kredit, dompet, ponsel, dan kode QR.
   Calendar, CreditCard, Wallet, Smartphone, QrCode,
+// Seluruh ikon dari pustaka lucide-react.
 } from "lucide-react";
 // useAuth = hook yang mengembalikan pengguna yang sedang login (dari AuthContext, dipasang di src/main.tsx).
 import { useAuth } from "@/contexts/AuthContext";
@@ -127,6 +130,7 @@ export const Route = createFileRoute("/payment/success")({
 // dijalankan lebih dulu, jadi `supabase` dan `redirect` sudah tersedia saat beforeLoad berjalan. supabase = klien
 // supabase-js yang sudah dikonfigurasi; redirect dari TanStack Router sudah dijelaskan di atas.
 import { supabase } from "@/lib/supabase";
+// `redirect` = fungsi pengalihan yang dipakai di beforeLoad di atas. Letak import di tengah file tetap sah karena JavaScript menaikkan semua import ke atas (hoisting).
 import { redirect } from "@tanstack/react-router";
 
 /**
@@ -223,6 +227,7 @@ function PaymentSuccessPage() {
     const t = setTimeout(() => setRevealed(true), 80);
     // Pembersih pewaktu.
     return () => clearTimeout(t);
+  // Dependensi [sub, navigate]: effect dijalankan ulang bila data struk berubah. `return () => clearTimeout(t)` adalah fungsi pembersih yang membatalkan timer bila halaman ditinggalkan. Kalau array dikosongkan, struk yang baru terbaca sesudah render pertama tidak ikut diperiksa.
   }, [sub, navigate]);
 
     // `(sub.tier as PlanTier) ?? "pro"`: `as PlanTier` hanya meyakinkan TypeScript; `?? "pro"` hanya terpakai bila tier
@@ -256,12 +261,13 @@ function PaymentSuccessPage() {
       setCopied(true);
       // Kembalikan ikon salin setelah 1,5 detik.
       setTimeout(() => setCopied(false), 1500);
-    } catch {}
+    } catch {}  // galat clipboard diabaikan; ikon cukup tidak berubah
   };
 
     // Lihat JSDoc PaymentSuccessPage di atas untuk uraian susunan tampilan di bawah ini.
   return (
     // Pembungkus halaman penuh.
+    // Wadah halaman penuh berlatar krem.
     <div className="min-h-screen bg-[#F4F1E8]">
       {/* Kepala halaman yang menempel di atas. */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
@@ -269,7 +275,9 @@ function PaymentSuccessPage() {
         <div className="max-w-3xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
           {/* Logo Applify yang menautkan ke beranda. */}
           <Link to="/" className="flex items-center gap-2">
+            {/* Kotak logo huruf A. */}
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold">A</div>
+            {/* Nama aplikasi; blok logo adalah tautan ke beranda. */}
             <span className="text-lg font-bold">Applify</span>
           </Link>
         </div>
@@ -280,22 +288,29 @@ function PaymentSuccessPage() {
         {/* Hero success */}
         {/* Blok hero sukses; animasi masuk mengikuti `revealed`. */}
         <div
+          // Kelas animasi muncul.
           className={`text-center transition-all duration-500 ${
+            // Sebelum revealed true bagian ini transparan dan sedikit turun; sesudahnya naik dan terlihat.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          // Akhir template string kelas.
           }`}
         >
           {/* Lingkaran hijau tempat ikon centang. */}
           <div className="mx-auto h-20 w-20 rounded-full bg-[#1C9656] grid place-items-center text-white shadow-lg shadow-[#1C9656]/30">
+            {/* Ikon centang besar tanda sukses. */}
             <CheckCircle2 className="h-10 w-10" />
           </div>
           {/* Label "Pembayaran Berhasil". */}
           <p className="mt-5 text-xs uppercase tracking-[0.22em] text-[#1C9656] font-bold">Pembayaran Berhasil</p>
           {/* Judul sapaan: bagian email sebelum tanda `@` (atau "kamu"). */}
           <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold tracking-tight">
+            {/* Sapaan memakai bagian email sebelum tanda @. `?.` aman bila user kosong, `??` memberi kata pengganti. Setara PHP: explode('@', $user->email ?? '')[0] ?: 'kamu'. */}
             Selamat, <span className="text-gradient-primary">{user?.email?.split("@")[0] ?? "kamu"}!</span>
           </h1>
           {/* Kalimat bahwa paket aktif. */}
           <p className="mt-2 text-muted-foreground max-w-md mx-auto">
+            {/* Kalimat konfirmasi paket aktif. */}
+            {/* CATATAN SIDANG: bagian akhir kalimat di bawah menjanjikan agen mengirim lamaran terus-menerus sendiri. Itu tidak sesuai alur sebenarnya, yang selalu menunggu persetujuan pengguna. Cara memperbaiki: ganti teksnya, dan jawab penguji bahwa pengiriman tetap lewat tombol setuju. */}
             Paket <span className="font-bold capitalize text-foreground">{tier}</span> sudah aktif. Agen Applify siap
             melamar otomatis 24/7 untukmu.
           </p>
@@ -304,15 +319,20 @@ function PaymentSuccessPage() {
         {/* Receipt card */}
         {/* Kartu bukti pembayaran. */}
         <div
+          // Kartu struk, muncul sedikit lebih lambat (delay-150).
           className={`mt-10 glass rounded-2xl p-6 md:p-8 transition-all duration-500 delay-150 ${
+            // Efek muncul yang sama.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          // Akhir template string.
           }`}
         >
           {/* Baris judul kartu dan lencana paket. */}
           <div className="flex items-center justify-between">
+            {/* Judul kartu struk. */}
             <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground font-bold">Bukti Pembayaran</p>
             {/* Lencana nama paket huruf kapital. */}
             <span className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-[#1C9656]/10 border border-[#1C9656]/30 text-xs font-bold text-[#1C9656] uppercase">
+              {/* Lencana mahkota dengan nama paket huruf besar. */}
               <Crown className="h-3 w-3" /> {tier.toUpperCase()}
             </span>
           </div>
@@ -323,45 +343,69 @@ function PaymentSuccessPage() {
             <Row label="ID Transaksi">
               {/* Tombol salin id: memanggil `copy`. */}
               <button
+                // Klik menyalin nomor transaksi (fungsi copy di atas).
                 onClick={copy}
+                // Kelas tampilan.
                 className="inline-flex items-center gap-1.5 font-mono text-xs hover:text-[#0A5BE0] transition"
               >
+                {/* Nomor transaksi. */}
                 {txnId}
+                {/* Ikon berubah menjadi centang sesaat sesudah disalin. */}
                 {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-[#1C9656]" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </Row>
             {/* Baris tanggal aktivasi (format Indonesia; strip bila tidak ada). */}
             <Row label="Tanggal Aktivasi">
+              {/* Bila ada waktu aktivasi: */}
               {sub.activatedAt
+                // ubah teks ISO menjadi tanggal dan jam gaya Indonesia.
                 ? new Date(sub.activatedAt).toLocaleString("id-ID", {
+                    // tanggal bentuk sedang
                     dateStyle: "medium",
+                    // jam bentuk pendek
                     timeStyle: "short",
                   })
+                // Bila kosong tampilkan strip.
                 : "—"}
             </Row>
             {/* Baris metode pembayaran (ikon dan nama; strip bila tidak ada). */}
             <Row label="Metode Pembayaran">
+              {/* Bila metode diketahui: */}
               {method ? (
+                // tampilkan ikon dan nama metode.
                 <span className="inline-flex items-center gap-1.5">
+                  {/* Ikon dari tabel METHOD_LABEL. */}
                   <method.icon className="h-3.5 w-3.5 text-[#0A5BE0]" />
+                  {/* Nama metode. */}
                   {method.name}
                 </span>
+              // Bila tidak ada:
               ) : (
+                // strip.
                 "—"
               )}
             </Row>
             {/* Baris masa aktif sampai tanggal tertentu. */}
             <Row label="Aktif Sampai">
+              {/* Bila ada tanggal habis: */}
               {sub.expiresAt ? (
+                // tampilkan dengan ikon kalender.
                 <span className="inline-flex items-center gap-1.5">
+                  {/* Ikon kalender. */}
                   <Calendar className="h-3.5 w-3.5 text-[#0A5BE0]" />
+                  {/* Format tanggal panjang, misalnya 9 Januari 2027. */}
                   {new Date(sub.expiresAt).toLocaleDateString("id-ID", {
+                    // angka tanggal
                     day: "numeric",
+                    // nama bulan lengkap
                     month: "long",
+                    // tahun empat angka
                     year: "numeric",
                   })}
                 </span>
+              // Bila tidak ada:
               ) : (
+                // strip.
                 "—"
               )}
             </Row>
@@ -369,11 +413,17 @@ function PaymentSuccessPage() {
             <Row label="Paket">{price.label} {price.period}</Row>
             {/* Baris total dibayar dalam rupiah. */}
             <Row label="Total Dibayar">
+              {/* Angka total dengan huruf besar. */}
               <span className="font-display text-base font-extrabold">
+                {/* Intl.NumberFormat = pemformat angka bawaan browser. Setara number_format ditambah "Rp" di PHP. Cara lain: toLocaleString("id-ID") lalu ditempel "Rp" manual. */}
                 {new Intl.NumberFormat("id-ID", {
+                  // gaya mata uang
                   style: "currency",
+                  // mata uang rupiah
                   currency: "IDR",
+                  // tanpa angka di belakang koma
                   maximumFractionDigits: 0,
+                // Terapkan format ke nominal paket.
                 }).format(price.amount)}
               </span>
             </Row>
@@ -383,24 +433,36 @@ function PaymentSuccessPage() {
         {/* What's next */}
         {/* Kartu langkah berikutnya. */}
         <div
+          // Kartu langkah selanjutnya, muncul paling akhir kedua.
           className={`mt-6 glass rounded-2xl p-6 md:p-7 transition-all duration-500 delay-300 ${
+            // Efek muncul.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          // Akhir template string.
           }`}
         >
           {/* Judul kartu. */}
           <p className="text-xs uppercase tracking-[0.22em] text-[#0A5BE0] font-bold">Apa selanjutnya?</p>
           {/* Daftar bernomor tiga langkah. */}
           <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">
+            {/* Langkah 1. */}
             <li className="flex items-start gap-2.5">
+              {/* Bulatan nomor. */}
               <span className="mt-0.5 h-5 w-5 rounded-full bg-[#0A5BE0] text-white text-xs font-bold grid place-items-center shrink-0">1</span>
+              {/* Ajakan melengkapi profil. */}
               <span>Lengkapi <span className="font-semibold text-foreground">profil singkat</span> supaya agen bisa matching ke lowongan yang relevan.</span>
             </li>
+            {/* Langkah 2. */}
             <li className="flex items-start gap-2.5">
+              {/* Bulatan nomor. */}
               <span className="mt-0.5 h-5 w-5 rounded-full bg-[#0A5BE0] text-white text-xs font-bold grid place-items-center shrink-0">2</span>
+              {/* Teks ini benar: agen mengisi, pengiriman menunggu persetujuan. */}
               <span>Ajukan draf lamaran dari <span className="font-semibold text-foreground">Lowongan</span>. Agen mengisi formulir, dan baru mengirim setelah kamu menyetujuinya.</span>
             </li>
+            {/* Langkah 3. */}
             <li className="flex items-start gap-2.5">
+              {/* Bulatan nomor. */}
               <span className="mt-0.5 h-5 w-5 rounded-full bg-[#0A5BE0] text-white text-xs font-bold grid place-items-center shrink-0">3</span>
+              {/* Dua tautan internal: daftar lamaran dan halaman persetujuan. */}
               <span>Pantau status lamaran di halaman <Link to="/applications" className="font-semibold text-[#0A5BE0] hover:underline">Lamaran Saya</Link> atau tinjau pengajuan kirim di <Link to="/approvals" className="font-semibold text-[#0A5BE0] hover:underline">Persetujuan</Link>.</span>
             </li>
           </ol>
@@ -409,28 +471,38 @@ function PaymentSuccessPage() {
         {/* CTAs */}
         {/* Baris tombol aksi. */}
         <div
+          // Baris tombol aksi.
           className={`mt-8 flex flex-col sm:flex-row gap-3 transition-all duration-500 delay-500 ${
+            // Efek muncul.
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+          // Akhir template string.
           }`}
         >
           {/* Tautan ke /dashboard. */}
           <Link
+            // Tombol utama menuju dashboard.
             to="/dashboard"
+            // Kelas tampilan.
             className="flex-1 h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center justify-center gap-2"
           >
+            {/* Teks dan ikon panah. */}
             Mulai Lamaran <ArrowRight className="h-4 w-4" />
           </Link>
           {/* Tautan ke /settings (tagihan). */}
           <Link
+            // Tombol kedua menuju pengaturan.
             to="/settings"
+            // Kelas tampilan.
             className="h-12 px-5 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition inline-flex items-center justify-center"
           >
+            {/* Teks tombol. */}
             Lihat Tagihan
           </Link>
         </div>
 
         {/* Catatan: mode simulasi, tidak ada transaksi atau email bukti yang dikirim. */}
         <p className="mt-6 text-center text-xs text-muted-foreground">
+          {/* CATATAN SIDANG: pengakuan jujur di layar bahwa ini simulasi. Tidak ada transaksi, tidak ada email, dan paket di database tidak berubah. Gateway (Midtrans atau Xendit) baru rencana. */}
           Mode simulasi: tidak ada transaksi atau email bukti pembayaran yang dikirim.
           Hubungi support@applify.id bila ada pertanyaan.
         </p>

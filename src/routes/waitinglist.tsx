@@ -44,8 +44,11 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 // Ikon dari pustaka lucide-react.
 import {
+  // Ikon bintang, panah kiri, panah kanan, centang, spinner, dan peringatan.
   Sparkles, ArrowLeft, ArrowRight, CheckCircle2, Loader2, AlertCircle,
+  // Ikon orang, topi wisuda, pagar, buku, tas kerja, pin lokasi, roket, dan perisai.
   User, GraduationCap, Hash, BookOpen, Briefcase, MapPin, Rocket, ShieldCheck,
+// Semua ikon dari pustaka lucide-react.
 } from "lucide-react";
 // Klien Supabase bersama (basis data, login, storage).
 import { supabase } from "@/lib/supabase";
@@ -80,6 +83,7 @@ const WORK_STATUS_OPTIONS = [
   "Menganggur",
   // Pilihan 7: lainnya.
   "Lainnya",
+// `as const` membuat daftar ini tetap dan tipenya persis teks-teks itu.
 ] as const;
 
 // FormState : bentuk semua isian formulir; semuanya string (umur diubah ke angka saat dikirim).
@@ -102,12 +106,20 @@ interface FormState {
 
 // INITIAL : nilai awal formulir (semua kosong).
 const INITIAL: FormState = {
+  // Nilai awal tiap isian: teks kosong.
+  // Setara di Blade: old('full_name', '').
   full_name: "",
+  // universitas
   university: "",
+  // umur (disimpan sebagai teks, diubah ke angka saat dikirim)
   age: "",
+  // program studi
   major: "",
+  // status kerja
   work_status: "",
+  // pekerjaan yang diincar
   job_goal: "",
+  // lokasi yang diinginkan
   location_goal: "",
 };
 
@@ -123,6 +135,7 @@ const INITIAL: FormState = {
 function WaitinglistPage() {
     // `user` bisa kosong (pengunjung belum login); dipakai untuk mengisi email dan user_id bila ada.
   const { user } = useAuth();
+  // navigate = fungsi untuk pindah halaman dari kode. Setara return redirect() di Laravel, tetapi terjadi di browser.
   const navigate = useNavigate();
   /**
    * Seluruh isian formulir dalam satu objek state; `useState<FormState>(INITIAL)` memberi nilai awal kosong dan tipe ketat.
@@ -141,6 +154,7 @@ function WaitinglistPage() {
 
     // update : mengubah satu isian tanpa mengubah yang lain. `keyof FormState` membatasi nama kolom ke yang ada di FormState;
     // `{ ...f, [k]: v }` menyalin objek lama lalu menimpa satu kunci (kunci dihitung dari variabel `k`).
+  // Cara lain yang hasilnya sama: satu useState terpisah untuk tiap isian. Kalau diubah: menulis setForm({ [k]: v }) tanpa `...f` akan menghapus isian lain setiap kali mengetik.
   const update = (k: keyof FormState, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
     // validateStep0 : memeriksa langkah 1. Mengembalikan pesan galat pertama yang ditemukan, atau null bila lolos
@@ -205,7 +219,7 @@ function WaitinglistPage() {
         // Berhenti.
         return;
       }
-    } catch {}
+    } catch {}  // bila localStorage diblokir, pembatas ini dilewati saja
     // Status kerja belum dipilih: pesan lalu berhenti.
     if (!form.work_status) { setError("Pilih status kerja saat ini."); return; }
     // Pekerjaan incaran kosong: pesan lalu berhenti.
@@ -216,6 +230,7 @@ function WaitinglistPage() {
     setError(null);
     // Nyalakan penanda kirim.
     setSubmitting(true);
+        // Validasi browser di atas bisa diakali; penjaga sebenarnya ada di database (constraint dan aturan RLS tabel waitinglist).
 
         // payload : data yang dikirim. Teks dipangkas (`trim`) dan dipotong (`slice`) agar tidak melebihi batas panjang kolom.
         // email dan user_id hanya terisi bila pengunjung login (`?.` dan `??` mengubah kosong menjadi null).
@@ -257,6 +272,11 @@ function WaitinglistPage() {
      * Cara lain yang hasilnya sama: `.insert(payload).then(({ error }) => ...)`; `await` membuat urutan kode turun ke bawah dan lebih mudah dibaca.
      * Kalau diubah: bila batas panjang (`slice`) dihapus, isian sangat panjang bisa disimpan; bila `user_id` diisi dari klien selain sesi, RLS harus menolaknya.
      */
+    // CATATAN SIDANG: di database/schema.sql, aturan RLS insert tabel ini hanya untuk pengguna yang sudah login, padahal halaman ini terbuka tanpa login. Aturan di production belum terverifikasi dari repo. Cara memperbaiki bila ditolak: tambah policy insert untuk role anon, atau kirim lewat backend.
+    // SQL: INSERT INTO waitinglist (full_name, university, age, major, work_status, job_goal, location_goal, email, user_id, user_agent, referrer) VALUES (...);
+    // Eloquent: Waitinglist::create($payload);
+    // Cara lain yang hasilnya sama: .insert([payload]) (berbentuk array), atau memanggil endpoint backend yang melakukan insert.
+    // Kalau diubah: menambah .select() akan meminta baris yang baru dibuat; pengunjung anonim tidak diizinkan membaca tabel ini, sehingga permintaan bisa gagal.
     const { error: dbErr } = await supabase.from("waitinglist").insert(payload);
     // Matikan penanda kirim.
     setSubmitting(false);
@@ -278,7 +298,7 @@ function WaitinglistPage() {
       localStorage.setItem("applify:waitinglist-joined", "1");
       // Simpan waktu kirim untuk jeda 60 detik berikutnya.
       localStorage.setItem("applify:waitinglist-last-submit", String(Date.now()));
-    } catch {}
+    } catch {}  // localStorage gagal tidak membatalkan pendaftaran yang sudah masuk database
     // Notifikasi sukses.
     toast.success("Terima kasih, kamu sudah terdaftar.");
     // Pindah ke halaman masuk.
@@ -295,6 +315,7 @@ function WaitinglistPage() {
     // Pesan galat tampil di kotak role="alert". Di bawah form ada tautan ke Ketentuan dan Kebijakan Privasi.
   return (
     // Pembungkus halaman penuh.
+    // Wadah halaman penuh.
     <div className="min-h-screen bg-[#F4F1E8]">
       {/* Kepala halaman yang menempel di atas. */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
@@ -302,12 +323,16 @@ function WaitinglistPage() {
         <div className="max-w-3xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
           {/* Logo Applify yang menautkan ke beranda. */}
           <Link to="/" className="flex items-center gap-2">
+            {/* Kotak logo huruf A. */}
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold">A</div>
+            {/* Nama aplikasi. */}
             <span className="text-lg font-bold">Applify</span>
           </Link>
           {/* Tautan teks "Kembali ke beranda". */}
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+            {/* Ikon panah kiri. */}
             <ArrowLeft className="h-3.5 w-3.5" />
+            {/* Teks tautan kembali. */}
             Kembali ke beranda
           </Link>
         </div>
@@ -318,13 +343,17 @@ function WaitinglistPage() {
         {/* Hero */}
         {/* Bagian hero: label, judul, penjelasan. */}
         <div className="text-center max-w-xl mx-auto">
+          {/* Lencana kecil di atas judul. */}
           <div className="inline-flex items-center gap-2 h-7 px-3 rounded-full bg-[#D2F801] text-[#16150F] text-xs font-bold tracking-wider">
+            {/* Ikon dan teks lencana. */}
             <Sparkles className="h-3 w-3" aria-hidden="true" /> Akses awal
           </div>
           <h1 className="mt-4 font-display text-3xl md:text-4xl font-extrabold tracking-tight">
+            {/* Judul halaman dengan kata bergradasi. */}
             Daftar <span className="text-gradient-primary">akses awal</span> Applify.
           </h1>
           <p className="mt-3 text-muted-foreground">
+            {/* Penjelasan tujuan formulir. */}
             Isi formulir singkat ini bila kamu ingin dihubungi saat Applify dibuka untuk lebih banyak pengguna. Hanya dua langkah.
           </p>
         </div>
@@ -334,14 +363,19 @@ function WaitinglistPage() {
         <div className="mt-8 mb-6">
           {/* Teks "Langkah n dari 2" dan persentase. */}
           <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
+            {/* Nomor langkah; step mulai dari 0 jadi ditambah 1. */}
             <span>Langkah {step + 1} dari 2</span>
+            {/* Persentase kemajuan. */}
             <span>{progress}%</span>
           </div>
           {/* Latar bilah (role progressbar untuk pembaca layar). */}
           <div role="progressbar" aria-label="Kemajuan formulir" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-1.5 w-full rounded-full bg-black/[8%] overflow-hidden">
             {/* Isi bilah: lebar mengikuti persen. */}
+            {/* Isi batang kemajuan. */}
             <div
+              // Kelas tampilan.
               className="h-full gradient-primary transition-all duration-500"
+              // Lebar mengikuti persentase; style menerima objek, bukan teks seperti di HTML.
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -350,81 +384,127 @@ function WaitinglistPage() {
         {/* Form card */}
         {/* Formulir: submit memanggil `onNext` di langkah 1 atau `onSubmit` di langkah 2. */}
         <form
+          // onSubmit form memilih fungsi menurut langkah: langkah 0 hanya lanjut, langkah 1 mengirim ke database. Setara dua action form berbeda di Laravel.
           onSubmit={step === 0 ? onNext : onSubmit}
+          // Kelas tampilan.
           className="glass rounded-3xl p-6 md:p-8 space-y-5"
         >
           {/* Kolom jebakan bot, disembunyikan dari manusia dan pembaca layar. */}
           <div className="sr-only" aria-hidden="true">
+            {/* Label jebakan. */}
             <label htmlFor="wl-hp-confirm">Jangan isi kolom ini</label>
             {/* Input jebakan; `tabIndex={-1}` mencegah fokus dengan Tab; atribut `data-lpignore` dan `data-1p-ignore` meminta pengelola sandi tidak mengisinya. */}
             <input
+              // id kolom jebakan (honeypot).
               id="wl-hp-confirm"
+              // Jenis teks supaya bot mengisinya.
               type="text"
+              // Nama kolom dari src/lib agar konsisten dengan pemeriksaannya.
               name={WAITLIST_HONEYPOT_NAME}
+              // Tidak bisa dicapai dengan tombol Tab oleh manusia.
               tabIndex={-1}
+              // Mencegah browser mengisi otomatis.
               autoComplete="new-password"
+              // Meminta pengelola sandi LastPass mengabaikan kolom ini.
               data-lpignore="true"
+              // Meminta 1Password mengabaikan kolom ini.
               data-1p-ignore="true"
+              // Isi kolom dari state honeypot.
               value={honeypot}
+              // Bila bot mengisi, nilainya masuk state dan pengiriman ditolak. Setara paket honeypot di Laravel.
               onChange={(e) => setHoneypot(e.target.value)}
             />
           </div>
           {/* Kotak galat hanya bila `error` terisi. */}
           {error && (
+            // Kotak pesan galat.
             <div role="alert" className="flex items-start gap-2 rounded-xl border border-[#C0341A]/30 bg-[#C0341A]/[6%] p-3 text-sm text-[#C0341A]">
+              {/* Ikon peringatan. */}
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+              {/* Teks galat dari state error. */}
               <span>{error}</span>
             </div>
           )}
 
           {/* Langkah 1: data diri. */}
           {step === 0 && (
+            // Fragment pembungkus isi langkah 1.
             <>
               {/* Judul bagian. */}
               <SectionHeader
+                // Ikon judul bagian.
                 icon={User}
+                // Judul bagian.
                 title="Biar kenalan dulu"
+                // Keterangan bagian.
                 subtitle="Supaya kami tahu siapa yang mendaftar."
               />
               {/* Kolom nama lengkap. */}
               <Field
+                // Label isian.
                 label="Nama lengkap"
+                // Wajib diisi (tampil tanda bintang dan atribut required).
                 required
+                // Ikon di dalam kotak.
                 icon={User}
+                // Nilai dari state form (controlled input).
                 value={form.full_name}
+                // Tiap ketikan memanggil update untuk menyimpan nilai ke state. Kalau diubah: tanpa onChange kotak tidak bisa diketik.
                 onChange={(v) => update("full_name", v)}
+                // Teks contoh.
                 placeholder="Citra Pratiwi"
               />
               {/* Kolom universitas. */}
               <Field
+                // Label.
                 label="Asal universitas / kampus"
+                // Wajib.
                 required
+                // Ikon.
                 icon={GraduationCap}
+                // Nilai universitas dari state.
                 value={form.university}
+                // Simpan ketikan ke field university.
                 onChange={(v) => update("university", v)}
+                // Teks contoh.
                 placeholder="Universitas Udayana"
               />
               {/* Baris dua kolom: umur dan program studi. */}
               <div className="grid sm:grid-cols-2 gap-4">
                 {/* Kolom umur (angka 14 sampai 100). */}
                 <Field
+                  // Label umur.
                   label="Umur"
+                  // Wajib.
                   required
+                  // Jenis angka: ponsel menampilkan papan angka.
                   type="number"
+                  // Ikon.
                   icon={Hash}
+                  // Nilai umur (teks).
                   value={form.age}
+                  // Simpan ke field age.
                   onChange={(v) => update("age", v)}
+                  // Contoh.
                   placeholder="22"
+                  // Batas bawah, sama dengan validateStep0.
                   min={14}
+                  // Batas atas.
                   max={100}
                 />
                 {/* Kolom program studi. */}
                 <Field
+                  // Label program studi.
                   label="Program studi"
+                  // Wajib.
                   required
+                  // Ikon.
                   icon={BookOpen}
+                  // Nilai major.
                   value={form.major}
+                  // Simpan ke field major.
                   onChange={(v) => update("major", v)}
+                  // Contoh.
                   placeholder="Teknik Informatika"
                 />
               </div>
@@ -433,9 +513,12 @@ function WaitinglistPage() {
               <div className="pt-2 flex justify-end">
                 {/* Tombol Lanjut: `type="submit"` memicu `onNext`. */}
                 <button
+                  // type submit: menekan tombol memicu onSubmit form, yang pada langkah ini menjalankan onNext.
                   type="submit"
+                  // Kelas tampilan.
                   className="h-11 px-6 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center gap-2"
                 >
+                  {/* Teks dan ikon panah. */}
                   Lanjut <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -444,17 +527,23 @@ function WaitinglistPage() {
 
           {/* Langkah 2: tujuan karier. */}
           {step === 1 && (
+            // Fragment isi langkah 2.
             <>
               {/* Judul bagian. */}
               <SectionHeader
+                // Ikon.
                 icon={Briefcase}
+                // Judul bagian kedua.
                 title="Tujuan kariermu"
+                // Keterangan.
                 subtitle="Supaya kami tahu jenis lowongan yang kamu cari."
               />
 
               {/* Pilihan status kerja. */}
               <div>
+                {/* Label kelompok pilihan status kerja. */}
                 <p id="label-status-kerja" className="block text-sm font-semibold mb-1.5">
+                  {/* Teks label dengan tanda wajib. */}
                   Status kerja saat ini <span className="text-[#C0341A]">*</span>
                 </p>
                 {/* Grup radio (`role="radiogroup"`). */}
@@ -463,26 +552,43 @@ function WaitinglistPage() {
                   {WORK_STATUS_OPTIONS.map((opt) => {
                     // Pilihan ini sedang terpilih bila sama dengan state.
                     const active = form.work_status === opt;
+                    // Kembalikan satu tombol pilihan.
                     return (
                       // Tombol pilihan; klik mengisi `work_status`.
                       <button
+                        // key unik.
                         key={opt}
+                        // Bukan tombol kirim; hanya memilih.
                         type="button"
+                        // Dibaca sebagai tombol radio oleh pembaca layar.
                         role="radio"
+                        // true untuk pilihan aktif.
                         aria-checked={active}
+                        // Klik menyimpan pilihan ke field work_status. Setara input radio di Blade.
                         onClick={() => update("work_status", opt)}
+                        // Awal kelas tampilan.
                         className={`min-h-11 text-left rounded-xl border-2 px-3.5 py-2.5 text-sm transition ${
+                          // Bila terpilih:
                           active
+                            // garis biru dan huruf tebal.
                             ? "border-[#0A5BE0] bg-[#0A5BE0]/[4%] font-semibold"
+                            // Bila tidak: garis biasa.
                             : "border-[color:var(--border)] bg-white hover:bg-black/[3%]"
+                        // Akhir template string.
                         }`}
                       >
+                        {/* Baris lingkaran radio dan teks. */}
                         <div className="flex items-center gap-2">
+                          {/* Lingkaran luar radio buatan sendiri. */}
                           <div className={`h-4 w-4 rounded-full border-2 grid place-items-center shrink-0 ${
+                            // Warna garis mengikuti pilihan.
                             active ? "border-[#0A5BE0]" : "border-[color:var(--border)]"
+                          // Akhir kelas.
                           }`}>
+                            {/* Titik tengah hanya tampil bila terpilih. */}
                             {active && <div className="h-2 w-2 rounded-full bg-[#0A5BE0]" />}
                           </div>
+                          {/* Teks pilihan. */}
                           <span>{opt}</span>
                         </div>
                       </button>
@@ -493,20 +599,32 @@ function WaitinglistPage() {
 
               {/* Kolom pekerjaan incaran. */}
               <Field
+                // Label isian.
                 label="Pekerjaan yang kamu incar"
+                // Wajib.
                 required
+                // Ikon.
                 icon={Briefcase}
+                // Nilai job_goal.
                 value={form.job_goal}
+                // Simpan ketikan.
                 onChange={(v) => update("job_goal", v)}
+                // Contoh.
                 placeholder="Product Manager di startup fintech / sustainability"
               />
               {/* Kolom lokasi kerja. */}
               <Field
+                // Label lokasi.
                 label="Lokasi kerja yang kamu inginkan"
+                // Wajib.
                 required
+                // Ikon.
                 icon={MapPin}
+                // Nilai location_goal.
                 value={form.location_goal}
+                // Simpan ketikan.
                 onChange={(v) => update("location_goal", v)}
+                // Contoh.
                 placeholder="Denpasar, Bali · atau remote untuk SEA"
               />
 
@@ -514,26 +632,39 @@ function WaitinglistPage() {
               <div className="pt-2 flex items-center justify-between gap-3">
                 {/* Tombol Kembali: bersihkan galat, kembali ke langkah 1, gulir ke atas. */}
                 <button
+                  // Bukan submit supaya tidak mengirim formulir.
                   type="button"
+                  // Tiga hal berurutan: hapus pesan galat, kembali ke langkah 0, gulir ke atas.
                   onClick={() => { setError(null); setStep(0); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition inline-flex items-center gap-2"
                 >
+                  {/* Ikon dan teks. */}
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Kembali
                 </button>
                 {/* Tombol Daftar: `type="submit"` memicu `onSubmit`; dinonaktifkan selama `submitting`. */}
                 <button
+                  // Tombol kirim: memicu onSubmit.
                   type="submit"
+                  // Mati selagi menyimpan agar tidak terkirim dua kali.
                   disabled={submitting}
+                  // Kelas tampilan.
                   className="min-h-11 px-6 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 inline-flex items-center gap-2"
                 >
                   {/* Saat mengirim tampilkan pemutar dan "Menyimpan", selain itu ikon roket dan "Daftar dan lanjut masuk". */}
                   {submitting ? (
+                    // Fragment saat menyimpan.
                     <>
+                      {/* Spinner. */}
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      {/* Teks proses. */}
                       Menyimpan…
                     </>
+                  // Bila tidak sedang menyimpan:
                   ) : (
+                    // fragment.
                     <>
+                      {/* Ikon roket dan teks tombol. */}
                       <Rocket className="h-4 w-4" aria-hidden="true" /> Daftar dan lanjut masuk
                     </>
                   )}
@@ -548,15 +679,22 @@ function WaitinglistPage() {
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-xs text-muted-foreground">
           {/* Pernyataan tempat data disimpan. */}
           <div className="inline-flex items-center gap-1.5">
+            {/* Ikon perisai. */}
             <ShieldCheck className="h-3.5 w-3.5 text-[#146B3D]" aria-hidden="true" />
+            {/* Keterangan tempat data disimpan. */}
             Data disimpan di database Supabase milik proyek ini
           </div>
+          {/* Titik pemisah, hanya di layar lebar. */}
           <span className="hidden sm:inline" aria-hidden="true">·</span>
           {/* Tautan ke Ketentuan dan Kebijakan Privasi. */}
           <div className="inline-flex items-center gap-1.5">
+            {/* Ikon centang. */}
             <CheckCircle2 className="h-3.5 w-3.5 text-[#146B3D]" aria-hidden="true" />
+            {/* Tautan ke ketentuan. */}
             <Link to="/terms" className="underline underline-offset-2">Baca Ketentuan dan Privasi</Link>
+            {/* Titik pemisah. */}
             <span aria-hidden="true"> · </span>
+            {/* Tautan ke kebijakan privasi. */}
             <Link to="/privacy" className="underline underline-offset-2">Kebijakan Privasi</Link>
           </div>
         </div>
@@ -574,11 +712,14 @@ function SectionHeader({ icon: Icon, title, subtitle }: { icon: typeof User; tit
     <div className="flex items-start gap-3 pb-2">
       {/* Kotak ikon. */}
       <div className="h-9 w-9 rounded-lg gradient-primary grid place-items-center text-white shrink-0">
+        {/* Ikon yang dikirim lewat props (diberi nama Icon agar bisa jadi tag). */}
         <Icon className="h-4 w-4" />
       </div>
       {/* Kolom judul dan subjudul. */}
       <div>
+        {/* Judul dari props. */}
         <h2 className="font-display text-lg font-extrabold tracking-tight">{title}</h2>
+        {/* Keterangan dari props. */}
         <p className="text-sm text-muted-foreground">{subtitle}</p>
       </div>
     </div>
@@ -607,39 +748,61 @@ function Field({
   // Nilai maksimum (untuk angka).
   max,
 }: {
+  // teks label
   label: string;
+  // penanda wajib, opsional (tanda ? pada tipe)
   required?: boolean;
+  // jenis input
   type?: string;
+  // komponen ikon
   icon: typeof User;
+  // nilai saat ini
   value: string;
+  // fungsi yang menerima teks baru
   onChange: (v: string) => void;
+  // teks contoh
   placeholder?: string;
+  // batas angka bawah
   min?: number;
+  // batas angka atas
   max?: number;
+// Akhir daftar tipe props.
 }) {
   // Id unik yang dibuat React untuk menghubungkan label dengan input.
   const id = useId();
+  // Kembalikan label dan kotak input.
   return (
     // Pembungkus satu kolom.
     <div>
       {/* Label; `htmlFor` menunjuk ke `id` input. */}
       <label htmlFor={id} className="block text-sm font-semibold mb-1.5">
+        {/* Teks label, ditambah bintang merah bila wajib. */}
         {label} {required && <span className="text-[#C0341A]">*</span>}
       </label>
       {/* Pembungkus relatif untuk ikon. */}
       <div className="relative">
         {/* Ikon di kiri kolom. */}
+        {/* Ikon di kiri kotak, dekoratif. */}
         <Icon className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" aria-hidden="true" />
         {/* Input terkontrol: nilai dari props, tiap ketikan memanggil `onChange`. */}
         <input
+          // id yang sama dengan htmlFor label.
           id={id}
+          // Validasi bawaan browser untuk isian wajib.
           required={required}
+          // Jenis input.
           type={type}
+          // value dikendalikan oleh state induk.
           value={value}
+          // e.target.value = teks yang ada di kotak sekarang; dikirim ke induk.
           onChange={(e) => onChange(e.target.value)}
+          // Teks contoh.
           placeholder={placeholder}
+          // Batas bawah.
           min={min}
+          // Batas atas.
           max={max}
+          // Kelas tampilan.
           className="w-full h-12 pl-10 pr-3 rounded-xl border-2 border-[color:var(--border)] bg-white text-base md:text-sm focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/30 focus:border-[#0A5BE0] transition"
         />
       </div>
