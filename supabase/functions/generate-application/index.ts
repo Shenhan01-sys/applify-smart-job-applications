@@ -32,7 +32,7 @@
  *     dari anggaran waktu server (34 detik), supaya galat dari server tiba lebih dulu.
  * Fungsi ini memanggil: tabel dan fungsi Postgres lewat klien service role (profiles, user_skills, work_experiences,
  * education, achievements, user_automation_settings, jobs, subscriptions, user_llm_keys, ai_applications,
- * application_logs, RPC get_quota_status dan consume_monthly_apply dan reserve_monthly_quota_slot), modul bersama di
+ * application_logs, RPC get_quota_status dan fungsi pemotong kuota bulanan dan reserve_monthly_quota_slot), modul bersama di
  * ../_shared/ (lihat daftar impor), dan API penyedia model (OpenRouter, Gemini, Anthropic, Numes, atau key BYOK pengguna).
  * Sesudah draf tersimpan, pengguna meninjau suratnya, lalu "Ajukan ke Persetujuan" membuat kartu di /approvals; itu
  * urusan backend Fastify dan worker, bukan file ini.
@@ -115,7 +115,7 @@
 // "2.49.0" mengunci versi supaya perilaku tidak berubah diam-diam. `supabase-js` = library resmi untuk memanggil
 // database (PostgREST), Auth, dan fungsi RPC Supabase. `createClient` membuat objek klien (mirip DB::connection()).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.0";
-// parseQuotaStatus: mengubah hasil RPC get_quota_status/consume_monthly_apply (array satu baris atau objek) menjadi objek
+// parseQuotaStatus: mengubah hasil RPC pembaca kuota dan RPC pemotong kuota (array satu baris atau objek) menjadi objek
 // rapi { quota, used, remaining, allowed } (_shared/quota.ts).
 import { parseQuotaStatus } from "../_shared/quota.ts";
 // Reservasi slot kuota (_shared/quota-reservation.ts): acquireMonthlyInflightSlot memesan slot sebelum memanggil model;
@@ -348,7 +348,7 @@ function clamp(n: unknown): number {
  *   7. Simpan draf ke ai_applications, baru potong kuota (7b). Balas 200.
  *
  * Efek samping: panggilan HTTP ke penyedia AI (berbayar bila key Anthropic/OpenAI), INSERT ke ai_applications,
- * UPDATE subscriptions lewat RPC consume_monthly_apply, INSERT/UPDATE application_logs (reservasi slot), dan UPDATE
+ * UPDATE subscriptions lewat RPC pemotong kuota bulanan, INSERT/UPDATE application_logs (reservasi slot), dan UPDATE
  * user_llm_keys bila key BYOK ditolak.
  *
  * Kalau diubah: memindahkan langkah 7b sebelum 7 membuat kuota terpotong walau draf gagal tersimpan; menghapus
@@ -357,10 +357,10 @@ function clamp(n: unknown): number {
 Deno.serve(async (req: Request) => {
   // Date.now() = waktu saat ini dalam milidetik sejak 1 Januari 1970 (epoch). Disimpan di awal supaya seluruh rantai
   // model bisa menghitung sisa anggaran waktu SEJAK permintaan masuk (lihat AI_TOTAL_BUDGET_MS di atas).
+  // CORS preflight (baris `if` sesudah penyimpanan waktu ini): sebelum POST lintas-asal, browser mengirim dulu permintaan
+  // OPTIONS untuk bertanya "boleh?". Jawaban "ok" dengan header `cors` membuat browser melanjutkan ke POST yang sebenarnya.
+  // Tanpa baris itu, panggilan dari aplikasi web (domain berbeda dari Supabase) akan diblokir browser.
   const requestStarted = Date.now();
-  // CORS preflight: sebelum POST lintas-asal, browser mengirim dulu permintaan OPTIONS untuk bertanya "boleh?".
-  // Jawaban "ok" dengan header `cors` membuat browser melanjutkan ke POST yang sebenarnya. Tanpa baris ini, panggilan dari
-  // aplikasi web (domain berbeda dari Supabase) akan diblokir browser.
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   // Hanya POST yang diterima (body berisi JSON). Method lain dijawab 405 Method Not Allowed.
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -884,8 +884,9 @@ Return JSON exactly in this shape:
         // Kalau diubah: menaikkan maxTokens memperbesar risiko timeout; menurunkan temperature membuat surat lebih seragam.
         // Numes memakai kolam kunci: kunci berikutnya hanya dicoba untuk 401/402/403/429. Batas waktu Numes melepas
         // modelnya (didinginkan 5 menit) dan rantai lanjut ke kandidat berikutnya, dalam jatah waktu Numes saja.
+        // Pada `timeoutMs` di bawah: fungsi anonim (arrow function) tanpa parameter; dipanggil postChat setiap kali butuh batas
+        // waktu terbaru.
         aiResp = await postChat(candidate, {
-          // Fungsi anonim (arrow function) tanpa parameter; dipanggil postChat setiap kali butuh batas waktu terbaru.
           timeoutMs: () => nextCallTimeoutMs({ perCallMs: AI_CALL_TIMEOUT_MS, totalBudgetMs: budgetMs, elapsedMs: Date.now() - requestStarted }),
           numesTimeoutMs: NUMES_TIMEOUT_MS,
           numesBudget,

@@ -3,7 +3,7 @@
  *
  * PERAN FILE
  * Halaman ini adalah "papan kartu" pengaturan akun pengguna. Isinya hanya menyusun kartu-kartu: kuota draf AI
- * bulan ini, kunci API sendiri (BYOK, disembunyikan secara bawaan), jawaban formulir tersimpan, sambungan
+ * bulan ini, kunci API sendiri (kunci LLM milik pengguna, disembunyikan secara bawaan), jawaban formulir tersimpan, sambungan
  * ekstensi browser, notifikasi WhatsApp/email, paket langganan, serta tautan privasi. Hampir semua logika berat
  * ada di komponen kartu masing-masing (src/components/*Card.tsx) dan di hook useSubscription; file ini hanya
  * (1) menjaga agar hanya pengguna yang sudah login yang bisa masuk, (2) membaca kuota/paket, dan
@@ -46,7 +46,7 @@
  *      redirect sebelum controller dipanggil. Perlu dicatat: ini perlindungan tampilan saja. Perlindungan data
  *      yang sebenarnya ada di sisi database (RLS) dan backend, bukan di sini.
  *   T: Angka kuota di kartu "Kuota Draf AI" bisa dipalsukan lewat browser?
- *   J: Angkanya hanya tampilan. Sumbernya RPC get_quota_status di Postgres (bukan localStorage), dan
+ *   J: Angkanya hanya tampilan. Sumbernya RPC get_quota_status di Postgres (bukan penyimpanan lokal peramban), dan
  *      pemaksaan batas sebenarnya dijalankan di sisi server (Edge Function generate-application), jadi
  *      mengubah tampilan di browser tidak menambah jatah.
  *   T: Kenapa alamat dibersihkan (navigate dengan search kosong) setelah kabar Gmail muncul?
@@ -54,7 +54,7 @@
  *      `replace: true` menimpa riwayat, bukan menambah entri baru.
  *   T: Kalau baris `{byok && ...}` diubah menjadi selalu tampil, apa yang terjadi?
  *   J: Kartu "Kunci API Sendiri" (LlmKeysCard) muncul untuk semua pengguna. Secara bawaan kartu itu
- *      disembunyikan oleh flag VITE_ENABLE_BYOK_UI (src/lib/appConfig.ts); komponen dan backend-nya tetap ada.
+ *      disembunyikan oleh flag UI kunci API sendiri (nama lengkapnya ada di src/lib/appConfig.ts); komponen dan backend-nya tetap ada.
  */
 
 // useEffect = kode yang jalan SESUDAH layar digambar dan dijalankan ulang bila dependensinya berubah.
@@ -75,7 +75,7 @@ import { ErrorState } from "@/components/ErrorState";
 // Hook data paket dan kuota: tier, quota {used, quota, remaining}, loading, error, reload.
 import { useSubscription } from "@/hooks/useSubscription";
 // Flag fitur dari variabel lingkungan Vite: pembayaran (VITE_ENABLE_BILLING) dan UI kunci API sendiri
-// (VITE_ENABLE_BYOK_UI). Dibaca saat fungsi dipanggil, bukan saat modul dimuat.
+// (nama variabelnya ada di src/lib/appConfig.ts). Dibaca saat fungsi dipanggil, bukan saat modul dimuat.
 import { isBillingEnabled, isByokUiEnabled } from "@/lib/appConfig";
 // Daftar harga per paket (label dan periode), dipakai pada kartu "Paket & Tagihan" bila pembayaran hidup.
 import { PLAN_PRICE } from "@/lib/subscriptionStore";
@@ -85,7 +85,7 @@ import { describePlanSummary } from "@/lib/planSummary";
 //   SavedAnswers             : daftar jawaban formulir tersimpan (tabel user_form_answers), bisa diubah/dihapus;
 //   ExtensionConnectCard     : membuat token pendek untuk menyambungkan ekstensi Chrome/Edge;
 //   NotificationSettingsCard : kanal notifikasi WhatsApp (verifikasi OTP) dan email;
-//   LlmKeysCard              : kunci API LLM milik pengguna sendiri (BYOK).
+//   LlmKeysCard              : kunci API LLM milik pengguna sendiri (Bring Your Own Key).
 import SavedAnswers from "@/components/SavedAnswers";
 import { ExtensionConnectCard } from "@/components/ExtensionConnectCard";
 import { NotificationSettingsCard } from "@/components/NotificationSettingsCard";

@@ -657,7 +657,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     if (!profileOk) return; // penjaga kedua: tombol sudah terkunci, tetapi kuota tidak boleh terpakai karena celah
     // Penjaga kedua: tolak bila generate lain masih berjalan. Pola `return` lebih awal (early return) memotong fungsi di sini.
     if (inFlight.current.generate) return; // klik ganda: satu permintaan saja, kuota tidak terpotong dua kali
-    // Nyalakan penjaga SEBELUM await pertama, supaya klik kedua yang datang beberapa milidetik kemudian sudah terblokir.
+    // Nyalakan penjaga SEBELUM pemanggilan asinkron pertama (kata kunci yang menunggu), supaya klik kedua yang datang beberapa milidetik kemudian sudah terblokir.
     inFlight.current.generate = true;
     try {
       setGenerating(true);
@@ -706,9 +706,9 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
     } catch (err: any) {
       // `catch (err: any)` memberi tipe any pada galat (secara bawaan unknown) agar bisa dibaca bebas. describeError mengubah
       // galat (kuota habis, jaringan, AI sibuk, batas waktu browser) menjadi kalimat yang jelas untuk pengguna.
+      // Blok `finally` di bawah jalan baik sukses maupun gagal: penjaga dibuka kembali dan spinner dimatikan supaya tombol tidak macet.
       setError(describeError(err, "Draf belum bisa dibuat. Coba lagi."));
     } finally {
-      // `finally` jalan baik sukses maupun gagal: buka kembali penjaga dan matikan spinner supaya tombol tidak macet.
       inFlight.current.generate = false;
       setGenerating(false);
     }
@@ -754,7 +754,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
       // Setara `UPDATE ai_applications SET cover_letter = ?, updated_at = now() WHERE id = ?` (Eloquent:
       // AIApplication::find($id)->update([...])).
       await aiApplicationService.updateCoverLetter(application.id, insights.coverLetter);
-      // Bila draf sudah di antrean persetujuan (approvalId ada), surat di sana juga diganti lewat PATCH ke backend. Hasilnya
+      // performRegenerate: bila draf sudah di antrean persetujuan (approvalId ada), surat di sana juga diganti lewat PATCH ke backend. Hasilnya
       // tidak melempar galat: "synced" / "skipped" / "failed", agar kegagalan sinkron tidak membuat penyimpanan draf tampak gagal.
       const synced = await syncPendingApprovalCoverLetter(approvalId, insights.coverLetter);
       // Spread `{ ...application, cover_letter: x }` = salin semua properti application lalu timpa cover_letter dengan nilai
@@ -810,11 +810,10 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
 
   /**
    * Membatalkan sunting: isi kolom dikembalikan ke surat tersimpan; bila tidak ada, ke surat hasil AI; bila tidak ada
-   * juga, string kosong (rantai `??`). Tidak memanggil server: hanya state yang berubah.
+   * juga, string kosong (rantai `a ?? b ?? c` mengambil nilai pertama yang bukan null / undefined). Tidak memanggil server: hanya state yang berubah.
    * Kalau diubah: bila `setIsEditing(false)` dihapus, kolom sunting tetap terbuka walau isinya sudah dikembalikan.
    */
   const handleCancelEdit = () => {
-    // Rantai `a ?? b ?? c` mengambil nilai pertama yang bukan null / undefined.
     setEditedCoverLetter(application?.cover_letter ?? aiGenerated?.coverLetter ?? "");
     setIsEditing(false);
   };
@@ -960,7 +959,7 @@ export function AIApplyModal({ jobId, jobTitle, company, jobData, match = null, 
   //   (appliedInfo.applyLabel), lalu kuota habis, lalu profil belum lengkap, lalu teks normal "(pakai 1 kuota)".
   // - Banner "Kamu sudah punya draf": tampil bila existing.state === "found". Tombol "Buat draf baru" hanya muncul bila
   //   canApply dan canStartNewDraft(status) (status lamaran lama "closed"). Klik pertama membuka konfirmasi
-  //   (confirmNewDraft); klik "Ya, buat draf baru" memanggil generate. Bila lamaran lama masih aktif, yang tampil hanya
+  //   (confirmNewDraft); klik tombol konfirmasinya memanggil generate. Bila lamaran lama masih aktif, yang tampil hanya
   //   teks ACTIVE_APPLICATION_HINT.
   // - HitlTrack (garis lintasan) selalu menunjuk tahap "gate" (Persetujuanmu); yang berubah hanya teks caption: draf tidak
   //   bisa diajukan lagi (status sudah terkirim dan seterusnya), draf menunggu persetujuan (berlaku APPROVAL_VALID_TEXT),

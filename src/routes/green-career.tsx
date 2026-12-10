@@ -5,7 +5,7 @@
  * Halaman ini menampilkan lowongan di bidang lingkungan/keberlanjutan, menunjukkan seberapa cocok tiap lowongan
  * dengan skill di profil pengguna, lalu menawarkan ASESMEN KESIAPAN: pengguna menjawab soal (pilihan ganda dan esai
  * singkat) yang dibuat AI untuk lowongan itu, jawabannya dinilai AI, dan hasilnya (skor 0-100, kekuatan, celah, saran
- * pengembangan) ditampilkan. Asesmen opsional dan TIDAK mengirim lamaran. Satu file memuat satu halaman dengan empat
+ * pengembangan) ditampilkan. Asesmen opsional dan TIDAK mengirim lamaran apa pun. Satu file memuat satu halaman dengan empat
  * "layar" yang bergantian lewat state `view`: list (daftar kartu), questions (soal), analyzing (menunggu AI), result.
  *
  * ROUTING BERBASIS FILE (TanStack Router)
@@ -49,7 +49,7 @@
  *      service role sehingga skor tidak bisa dipalsukan dari browser.
  *   T: Dari mana skor "Kecocokan dengan profilmu"?
  *   J: Dihitung di browser per pengguna: irisan skill di profil (user_skills dan work_experiences.skills_used) dengan
- *      skill yang disebut lowongan (greenMatchView -> computeMatch). Bukan kolom jobs.match_score karena kolom itu
+ *      skill yang disebut lowongan (greenMatchView -> computeMatch). Bukan kolom skor bawaan tabel jobs karena kolom itu
  *      satu angka global untuk semua pengguna.
  *   T: Apa arti status "ready"?
  *   J: Skor kesiapan minimal 70, ditentukan di Edge Function (READY_THRESHOLD). Di bawah itu statusnya

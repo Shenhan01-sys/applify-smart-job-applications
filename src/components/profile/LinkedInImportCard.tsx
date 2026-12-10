@@ -102,7 +102,7 @@ import { describeError } from "@/lib/authErrors";
 // automationApi (src/services/automationApi.ts) = klien HTTP ke backend Fastify. Di file ini dipakai untuk
 // importLinkedInPdf. Mirip kelas Service yang membungkus pemanggilan API.
 import { automationApi } from "@/services/automationApi";
-// commitLinkedInImport(userId, selection) (src/services/linkedinImportService.ts): menulis pilihan pengguna ke Supabase
+// commitLinkedInImport, dipanggil dengan userId dan selection (src/services/linkedinImportService.ts): menulis pilihan pengguna ke Supabase
 // (tabel profiles lewat upsert, dan pengalaman/pendidikan/sertifikasi/penghargaan/skill lewat profileService).
 import { commitLinkedInImport } from "@/services/linkedinImportService";
 // src/lib/linkedinImport.ts: fungsi MURNI (tanpa efek samping) dan teks untuk impor PDF. Tanpa akses jaringan
@@ -322,7 +322,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
    *   3. validateLinkedInPdfFile: nama/jenis PDF, tidak kosong, maksimal 5 MB.
    *   4. phase "reading" (dan toast loading untuk sumber "cv").
    *   5. Baca 5 byte pertama berkas dan pastikan diawali "%PDF" (ditolak di browser tanpa menunggu server).
-   *   6. automationApi.importLinkedInPdf(file, consented) -> ImportPreview.
+   *   6. automationApi.importLinkedInPdf dengan argumen file dan consented -> ImportPreview.
    *   7. buildImportPlan(preview, existingRef.current) -> plan; setSelected(defaultSelection(plan)); phase "review".
    * Kasus galat: semua kegagalan lewat giveUp (lepas kunci, kembali idle, tampilkan pesan; untuk "cv" diberi awalan "CV
    * tersimpan, tetapi ..."). Bagian finally selalu menutup toast loading.
@@ -442,10 +442,10 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
    * Langkah:
    *   1. Ambil item new/update yang tercentang (selectionFromPlan); bila kosong berhenti.
    *   2. phase "saving" (dialog tidak bisa ditutup, tombol nonaktif).
-   *   3. commitLinkedInImport(userId, selection) -> CommitResult. Bila melempar galat: toast galat, kembali ke "review".
+   *   3. Fungsi penulis dari linkedinImportService dipanggil dengan userId dan selection -> CommitResult. Bila melempar galat: toast galat, kembali ke "review".
    *   4. summarizeCommit(result): "failed" -> toast galat, dialog TETAP terbuka (tidak ada yang tersimpan).
    *      "partial" -> toast peringatan; "success" -> toast sukses.
-   *   5. Bila ada yang tertulis (addedTotal > 0) panggil onImported(result) agar halaman Profil menyegarkan datanya; galat di
+   *   5. Bila ada yang tertulis (addedTotal > 0) panggil callback induk dengan result agar halaman Profil menyegarkan datanya; galat di
    *      sini hanya memunculkan toast peringatan karena data sudah tersimpan.
    *   6. close().
    * Efek samping: menulis ke Supabase (profiles dan tabel profil lain), toast, memanggil callback induk.

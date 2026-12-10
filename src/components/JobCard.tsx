@@ -930,8 +930,8 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
         if (!res) {
           // Jalur a: jawaban kosong. Tidak ada pesan galat; kartu tampil seperti semula.
           setDetail({ phase: "idle" });
+          // Jalur b (cabang berikutnya): lowongan ditutup. `onJobUpdated?.(...)` memanggil prop hanya bila prop itu ada (tanda `?.` sebelum kurung).
         } else if (merged && isClosedJob(merged)) {
-          // Jalur b: lowongan ditutup. `onJobUpdated?.(...)` memanggil prop hanya bila prop itu ada (tanda `?.` sebelum kurung).
           onJobUpdated?.(merged);
           setDetail({ phase: "idle" });
         } else if (!showProgress) {

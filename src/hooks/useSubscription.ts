@@ -4,7 +4,7 @@
  * PERAN
  * Menjawab dua pertanyaan untuk layar mana pun yang butuh: "pengguna ini paket apa?" dan "sisa kuota draf AI
  * bulan ini berapa?". Jawabannya hanya dibaca dari database (tabel `subscriptions` dan fungsi Postgres
- * `get_quota_status`), tidak dari localStorage. Bila pembacaan gagal, hook mengisi `error`, bukan menebak paket.
+ * `get_quota_status`), tidak dari penyimpanan lokal peramban. Bila pembacaan gagal, hook mengisi `error`, bukan menebak paket.
  *
  * POSISI DI ALUR APPLIFY
  * - Dipanggil oleh `src/routes/jobs.tsx` (kartu sisa kuota draf di halaman Lowongan), `src/routes/settings.tsx`

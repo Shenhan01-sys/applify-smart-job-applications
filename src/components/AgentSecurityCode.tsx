@@ -474,7 +474,7 @@ function CodeForm({
   // <section> berlabel judul (aria-labelledby) berisi: baris atas (judul dengan ikon kunci + lencana hitung mundur role="timer"),
   // paragraf pengantar SECURITY_CODE_INTRO, lalu cabang `forwarded ? teks "diteruskan" : <form>`.
   // <form onSubmit={submit} noValidate>: noValidate mematikan validasi bawaan browser karena validasi dilakukan sendiri (validateCode).
-  // Di dalamnya: <label> + <input> (type text, autoComplete="one-time-code" agar browser/ponsel menawarkan kode dari email atau SMS,
+  // Di dalamnya: label + elemen input (type text, autoComplete="one-time-code" agar browser/ponsel menawarkan kode dari email atau SMS,
   // autoCorrect/autoCapitalize/spellCheck dimatikan karena kode bukan kata, maxLength 12, disabled saat busy), pesan validasi
   // (showCheck), kotak galat server (error), tombol submit (disabled bila busy atau tidak valid), dan petunjuk validasi
   // cadangan yang tampil bila pesan merah belum tampil tetapi kode belum valid.

@@ -14,7 +14,7 @@
  * POSISI DI ALUR APPLIFY
  *   - Dipakai oleh src/routes/approvals.tsx (tiap kartu, sesudah status agen terbaca) dan
  *     src/routes/applications.tsx (panel detail lamaran yang kirimnya belum terkonfirmasi atau "Perlu dicek").
- *   - Daftar tombol: cardActions() di src/lib/selfFillActions.ts, yang membungkus panelActions() di
+ *   - Daftar tombol: cardActions di src/lib/selfFillActions.ts, yang membungkus panelActions di
  *     src/lib/outcomeActions.ts (satu `switch` besar per tahap kartu, tipe ApprovalStage di src/lib/approvalTabs.ts).
  *   - Teks tombol dan pesan: ACTION_LABEL, OUTCOME_TOAST, CONFIRM_* di src/lib/outcomeActions.ts.
  *   - Panggilan API lewat src/services/automationApi.ts ke backend Fastify:
@@ -27,7 +27,7 @@
  *
  * ANALOGI LARAVEL
  *   Mirip satu partial Blade yang memuat tombol aksi sebuah baris tabel, di mana @can/@if (policy) menentukan tombol
- *   mana yang muncul: policy-nya adalah cardActions()/panelActions(), komponen ini hanya @foreach dan form POST-nya.
+ *   mana yang muncul: policy-nya adalah cardActions dan panelActions, komponen ini hanya @foreach dan form POST-nya.
  *   Browser tidak langsung menulis ke database karena tabel approval_requests, application_logs, dan ai_applications
  *   hanya boleh ditulis backend (seperti controller yang memegang semua `update()`), browser hanya membaca.
  *
@@ -47,7 +47,7 @@
  *      Di browser, `busy` mencegah klik ganda. Bila backend menjawab 409 already_resolved atau already_sent,
  *      describeOutcomeError menandainya alreadyDone dan komponen hanya memuat ulang (toast info), bukan menampilkan galat.
  *   3. "Siapa yang menentukan tombol apa yang tampil?"
- *      Bukan komponen ini. Fungsi murni panelActions() di src/lib/outcomeActions.ts, dan tes penjaganya
+ *      Bukan komponen ini. Fungsi murni panelActions di src/lib/outcomeActions.ts, dan tes penjaganya
  *      (tests/statusActions.test.ts) memastikan setiap tahap kartu punya minimal satu tindakan.
  *   4. "Kenapa `if (actions.length === 0) return null` ada SETELAH useSavedAnswers?"
  *      Aturan Hooks: hook harus dipanggil dalam urutan dan jumlah yang sama di tiap render, jadi return dini hanya boleh

@@ -458,9 +458,9 @@ function LoginPage() {
   const handleGoogleAuth = async () => {
     setGoogleLoading(true);
     setError("");
-    // Catatan untuk halaman /auth/callback: penyedia mana yang dipakai (untuk pesan galat yang tepat).
+    // Catatan untuk halaman /auth/callback: penyedia mana yang dipakai (untuk pesan galat yang tepat), lalu mode tab:
+    // bila OAuth gagal, tombol "kembali" di /auth/callback membuka tab yang sama.
     rememberAuthProvider("google");
-    // Catat mode tab: bila OAuth gagal, tombol "kembali" di /auth/callback membuka tab yang sama.
     rememberAuthMode(isSignUp ? "daftar" : "masuk");
     // Catat tujuan `redirect` agar tidak hilang saat berpindah ke Google.
     rememberPostLoginRedirect(redirectTo);

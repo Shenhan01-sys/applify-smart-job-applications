@@ -134,15 +134,16 @@ export const automationQueue = {
     if (!token) throw new Error("Not authenticated");
 
     // fetch = API bawaan browser untuk HTTP. Template string `${...}` menyusun URL: alamat backend + path route.
+    // Header Authorization memakai skema "Bearer": backend membaca JWT dari header ini untuk mengetahui siapa penggunanya
+    // (middleware auth di Fastify). Hanya job_id yang dikirim sebagai body (tanpa approval_request_id, jadi ini jalur "isi
+    // formulir saja"). Backend (guardQueuePayload) juga selalu membuang field `approved` kiriman klien, jadi persetujuan tidak
+    // bisa dipalsukan dari browser.
     const resp = await fetch(`${getApiBaseUrl()}/api/queue/apply`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        // Skema "Bearer": backend membaca JWT dari header ini untuk mengetahui siapa penggunanya (middleware auth di Fastify).
         Authorization: `Bearer ${token}`,
       },
-      // Hanya job_id yang dikirim (tanpa approval_request_id, jadi ini jalur "isi formulir saja"). Backend (guardQueuePayload)
-      // juga selalu membuang field `approved` kiriman klien, jadi persetujuan tidak bisa dipalsukan dari browser.
       body: JSON.stringify({ job_id: jobId }),
     });
     // resp.ok = status 200..299. Di luar itu backend mengirim JSON {"error": "...", "code": "..."}.

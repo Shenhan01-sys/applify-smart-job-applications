@@ -52,7 +52,7 @@
  *      menempel ulang kuncinya.
  *   T: Kenapa persetujuan harus dicentang setiap kali menyimpan?
  *   J: Data CV dan profil dikirim ke penyedia pilihan (bisa di luar negeri) dan tagihannya ditanggung pengguna.
- *      Persetujuan berlaku untuk satu penyimpanan: `setConsent(false)` dijalankan di setiap submit. Backend juga menolak
+ *      Persetujuan berlaku untuk satu penyimpanan: setConsent dengan nilai false dijalankan di setiap submit. Backend juga menolak
  *      tanpa persetujuan (kode consent_required).
  *   T: Apa yang terjadi bila kunci salah?
  *   J: Backend menghubungi penyedia sekali untuk memeriksa kunci. Bila ditolak, kunci TIDAK disimpan dan pengguna melihat
@@ -99,15 +99,15 @@ import {
   LLM_PROVIDER_SOON_TEXT,
   MODEL_MAX_LENGTH,
   // Fungsi:
-  //   byokUnavailable(data)      : true bila fitur mati DAN belum ada kunci tersimpan (kartu cukup berkata "Belum tersedia")
-  //   canSaveLlmKey(state)       : apakah tombol Simpan boleh aktif
+  //   byokUnavailable dengan argumen data : true bila fitur mati DAN belum ada kunci tersimpan (kartu cukup berkata "Belum tersedia")
+  //   canSaveLlmKey dengan argumen state : apakah tombol Simpan boleh aktif
   //   describeLlmKeyApiError(err): galat dari API -> kalimat Indonesia (teks mentah server tidak pernah ditampilkan)
   //   describeTestResult(result) : hasil Uji ulang -> { tone, text }
   //   formatKeyDate(iso)         : tanggal ISO -> "23 November 2026" (zona WIB)
   //   isByokUnavailableError(err): galat berarti fitur memang tidak ada di server (404, atau 403 byok_disabled)
   //   llmConsentText(label)      : kalimat persetujuan yang menyebut nama penyedia
   //   llmKeyView(row)            : baris kunci -> "valid", "invalid", atau "none"
-  //   llmModelLabel(requiresModel): "Model (wajib)" atau "Model (opsional)"
+  //   llmModelLabel dengan argumen requiresModel: label kolom model, bertuliskan wajib atau opsional
   //   maskLast4(last4)           : "abcd" -> "••••abcd"
   //   precheckLlmKey / precheckLlmModel : pemeriksaan bentuk kunci dan model sebelum dikirim
   //   removeKey / upsertKey      : mengembalikan daftar kunci baru sesudah hapus atau simpan (tanpa mengubah daftar lama)
@@ -131,7 +131,7 @@ import {
   //   LlmKeyRow       = satu kunci tersimpan { provider, last4, status, lastValidatedAt, updatedAt, model }
   //   LlmKeyView      = "valid" | "invalid" | "none"
   //   LlmKeysResponse = jawaban GET /api/llm-keys { enabled, providers, keys }
-  //   LlmProvider     = gabungan id penyedia yang diturunkan dari registri (`as const`), mis. "openai" | "anthropic" | ...
+  //   LlmProvider     = gabungan id penyedia yang diturunkan dari registri (`as const`), mis. openai | anthropic | ...
   //   LlmProviderInfo = data satu penyedia di registri (label, verified, keyUrl, requiresModel, ...)
   //   Notice          = { tone: "ok" | "warn" | "error", text }
   type LlmKeyRow,
@@ -528,16 +528,16 @@ function ProviderRow({
   //     bila ada `row`: "Kunci ••••abcd, terakhir diperiksa <tanggal>, model <nama>" (maskLast4 membuang selain 4 karakter terakhir)
   //     bila !showForm: teks "Penyedia ini belum tersedia"
   //     bila showForm: <form onSubmit={submit} noValidate> (noValidate mematikan validasi bawaan browser)
-  //        bila info.verified: label + <input type="password"> kunci, tautan "Dapatkan kunci di ..." (bila keyUrl ada, target
+  //        bila info.verified: label + kolom isian kunci bertipe password, tautan "Dapatkan kunci di ..." (bila keyUrl ada, target
   //           _blank dengan rel="noopener noreferrer" agar tab baru tidak bisa mengendalikan tab asal), label + isian model +
   //           petunjuk, dan kotak persetujuan dengan llmConsentText(info.label)
   //        baris tombol: `confirming ? (konfirmasi hapus: "Hapus kunci X?" + Ya, hapus + Batal) :
   //           (Simpan dan uji [bila verified] + bila ada row: Uji ulang [bila verified] + Hapus)`
   //     bila ada `notice`: <p> berwarna menurut tone; role="alert" untuk error, role="status" untuk lainnya
-  // Atribut isian kunci yang perlu dipahami: type="password" (teks disamarkan), autoComplete="new-password" serta
+  // Atribut isian kunci yang perlu dipahami: tipe password (teks disamarkan), autoComplete="new-password" serta
   // data-1p-ignore dan data-lpignore (petunjuk bagi pengelola kata sandi 1Password dan LastPass agar tidak menawarkan
   // menyimpan atau mengisi kolom ini), autoCorrect/autoCapitalize/spellCheck dimatikan agar kunci tidak diubah keyboard.
-  // `disabled={working || !usable}` mematikan kolom saat sibuk atau penyedia tidak bisa dipakai.
+  // Atribut `disabled` pada kolom mematikannya saat sibuk atau penyedia tidak bisa dipakai.
   // `aria-label` pada tombol Hapus memberi nama yang lebih spesifik untuk pembaca layar daripada tulisan "Hapus".
   return (
     <li className={`rounded-xl border-2 border-black/[8%] bg-white px-3 py-3 ${info.verified ? "" : "opacity-70"}`}>

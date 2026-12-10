@@ -355,9 +355,9 @@ export function AIJobScanner({
     const controller = new AbortController()
     abortRef.current = controller
 
-    // Reset tampilan untuk pencarian baru.
+    // Reset tampilan untuk pencarian baru. Pada `onScanningChange?.(true)`, bentuk `fn?.(...)` = panggil hanya bila prop
+    // opsional ini diberikan induk.
     setIsScanning(true)
-    // `fn?.(...)` = panggil hanya bila prop opsional ini diberikan induk.
     onScanningChange?.(true)
     setProgress(0)
     setStages([])
@@ -392,8 +392,8 @@ export function AIJobScanner({
           },
           { signal: controller.signal },
         )
+        // Blok finally di bawah selalu dijalankan (sukses, gagal, atau dibatalkan): teks "Sudah berjalan N detik" ikut hilang.
       } finally {
-        // Selalu dijalankan (sukses, gagal, atau dibatalkan) karena berada di finally: teks "Sudah berjalan N detik" ikut hilang.
         setWaitingSince(null)
       }
       // Dibatalkan pengguna: useJobSearch mengembalikan { cancelled: true } alih-alih melempar galat. Bilah kembali 0 persen.
@@ -404,9 +404,9 @@ export function AIJobScanner({
       }
       // Destructuring dengan ganti nama (`groups: searchResults` = ambil properti groups, namai searchResults). `groups` =
       // lowongan per situs; `jobs` = semua lowongan dalam URUTAN jawaban backend (sudah diurutkan menurut kata kunci); `stats` =
-      // ringkasan per situs (diambil, lolos saring, galat); `failed` = permintaan gagal.
+      // ringkasan per situs (diambil, lolos saring, galat); `failed` = permintaan gagal. Petunjuk dari backend (`hints`, kosong
+      // bila tidak ada) disimpan lewat setHints agar tampil di kotak kuning di bawah log.
       const { groups: searchResults, jobs: orderedJobs, hints: searchHints, total, stats, failed } = searched
-      // Petunjuk dari backend (kosong bila tidak ada) disimpan agar tampil di kotak kuning di bawah log.
       setHints(searchHints)
       // `searched.query` = { keywords, location, platforms } dari backend (kata kunci yang benar-benar dipakai). Asalnya ditebak
       // dari isian saat pencarian dimulai: `kw !== ''` (diketik), `savedKeywords` (ada di Pengaturan Agen), selain itu dari profil.
@@ -447,8 +447,7 @@ export function AIJobScanner({
         return
       }
 
-      // Pencarian jalan tetapi tidak ada lowongan yang cocok: berbeda dari `failed`. Bilah penuh (100 persen) karena pencarian
-      // selesai, dan induk diberi daftar kosong agar kartu lama tidak tertinggal.
+      // Tanpa lowongan cocok: bukan `failed`. Bilah penuh, induk diberi daftar kosong agar kartu lama tidak tertinggal.
       if (total === 0) {
         settleStage('Pencarian selesai, tetapi tidak ada lowongan yang cocok.' + locationTip, 'error')
         // Bilah ikut penuh: pencarian sudah selesai. Dulu tertahan di 60% (UAT-059).
@@ -486,9 +485,9 @@ export function AIJobScanner({
       addStage('Terjadi kesalahan saat mencari lowongan.', 'error')
       setProgress(finalScanProgress('error'))
       toast.error(describeApiError(error, 'Pencarian lowongan gagal. Coba lagi.'))
+      // Blok finally di bawah selalu jalan. Controller hanya dikosongkan bila masih milik pencarian ini (bila pengguna sudah
+      // memulai pencarian baru, abortRef sudah menunjuk controller yang lain dan tidak boleh dihapus).
     } finally {
-      // Blok finally selalu jalan. Controller hanya dikosongkan bila masih milik pencarian ini (bila pengguna sudah memulai
-      // pencarian baru, abortRef sudah menunjuk controller yang lain dan tidak boleh dihapus).
       if (abortRef.current === controller) abortRef.current = null
       setIsScanning(false)
       onScanningChange?.(false)
