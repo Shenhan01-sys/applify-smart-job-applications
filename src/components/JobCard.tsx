@@ -1278,6 +1278,7 @@ export function JobCard({ job, match, matchUnavailable, isSaved, onToggleSave, o
               {/* Teks: di luar Indonesia. */}
               {outsideIndonesia && (
                 <span data-testid="outside-indonesia-badge" className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                  {/* Teks lencana: di luar Indonesia. */}
                   Di luar Indonesia
                 </span>
               )}

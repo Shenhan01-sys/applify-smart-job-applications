@@ -436,6 +436,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
           <Paperclip className="h-3.5 w-3.5 mt-0.5 shrink-0" />
           {/* Teks lampiran terkirim dan tidak terlampir. */}
           <span>
+            {/* Pesan sukses: menyebut lampiran yang ikut terkirim bersama surat. */}
             Terkirim dengan lampiran: {sentText}.
             {/* Daftar yang tidak terlampir, hanya bila ada. */}
             {notSentText && <> Tidak terlampir: {notSentText}.</>}
@@ -513,6 +514,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
           <div>
             {/* Label kolom. */}
             <label htmlFor={`${uid}-to`} className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
+              {/* Label kolom alamat email tujuan rekruter. */}
               Email rekruter (tujuan)
             </label>
             {/* Input email: controlled input (value dari state email); onChange menyimpan ketikan, menutup konfirmasi, dan menghapus galat; list menghubungkan ke daftar saran. */}
@@ -596,7 +598,9 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
             <div className="rounded-lg border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/[4%] p-3 space-y-2">
               {/* Ringkasan yang akan dikirim. */}
               <p className="text-xs leading-relaxed">
+                {/* Peringatan: surat yang disetujui dikirim apa adanya dan tidak bisa ditarik kembali. */}
                 Masukkan ke antrean: surat yang disetujui akan dikirim apa adanya ke <b className="break-all">{email.trim()}</b> untuk lowongan
+                {/* Nama lowongan dan perusahaan dicetak tebal agar pengguna tahu surat untuk lowongan mana. */}
                 {" "}<b>{approval.job_title ?? "ini"}</b>{approval.company ? <> di <b>{approval.company}</b></> : null}. Email yang sudah terkirim tidak bisa ditarik kembali.
               </p>
               {/* Pengirim email (akun Gmail). */}
@@ -622,9 +626,11 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
               {lastFailedCvDownload && !planNoCv && (
                 // Paragraf (penanda tes email-confirm-cv-retry-note; kelas Tailwind).
                 <p data-testid="email-confirm-cv-retry-note" className="text-xs text-amber-800 bg-amber-50 border-2 border-amber-200 rounded-lg p-2">
+                  {/* Galat unduhan CV dan saran perbaikannya, bila percobaan sebelumnya gagal. */}
                   Percobaan sebelumnya gagal mengunduh berkas CV. {EMAIL_CV_RETRY_HINT} Kamu juga bisa mengunggah ulang CV di{" "}
                   {/* Tautan router (kelas Tailwind). */}
                   <Link to="/profile" className="font-semibold underline underline-offset-2">Profil</Link>{" "}
+                  {/* Lanjutan saran: unggah ulang CV, atau kirim tanpa CV dengan konfirmasi. */}
                   lalu mengajukan draf baru, atau centang di bawah untuk tetap mengirim tanpa CV.
                 </p>
               )}
@@ -641,6 +647,7 @@ export default function EmailApplyPanel({ approval, gmailConnected, gmailEmail, 
                     onChange={(e) => setConfirmNoCv(e.target.checked)}
                     className="h-4 w-4 shrink-0 accent-[#0A5BE0]"
                   />
+                  {/* Label konfirmasi: pengguna mengakui lamaran dikirim tanpa CV. */}
                   Saya sadar lamaran ini akan dikirim tanpa CV.
                 </label>
               )}

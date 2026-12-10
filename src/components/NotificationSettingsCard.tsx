@@ -263,6 +263,7 @@ export function NotificationSettingsCard() {
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
         {/* Komponen Loader2 (kelas Tailwind). */}
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        {/* Teks saat pengaturan notifikasi masih diambil dari server. */}
         Memuat pengaturan notifikasi...
       </div>
     );
@@ -369,6 +370,7 @@ export function NotificationSettingsCard() {
             disabled={saving || waUnavailable || !phoneInput.trim()}
             className="min-h-10 px-3 rounded-lg bg-[#0A5BE0] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
           >
+            {/* Label tombol: mengirim kode OTP ke nomor WhatsApp. */}
             Kirim OTP WhatsApp
           </button>
         </div>
@@ -396,6 +398,7 @@ export function NotificationSettingsCard() {
               disabled={saving || !otpInput.trim()}
               className="min-h-10 px-3 rounded-lg bg-[#16150F] text-white text-xs font-semibold disabled:opacity-60"
             >
+              {/* Label tombol: memeriksa kode OTP yang dimasukkan pengguna. */}
               Verifikasi OTP
             </button>
           </div>
@@ -414,6 +417,7 @@ export function NotificationSettingsCard() {
               onChange={(e) => setWaEnabled(e.target.checked)}
               className="h-4 w-4"
             />
+            {/* Label kotak centang: mengaktifkan notifikasi WhatsApp otomatis. */}
             Aktifkan notifikasi WhatsApp otomatis
           </label>
           {/* Tombol uji hanya muncul setelah nomor terverifikasi. */}
