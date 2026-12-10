@@ -99,11 +99,17 @@ export const Route = createFileRoute("/linkedin-session")({
   // memakainya dari server berisiko akun LinkedIn pengguna dibatasi. Tautan dari Pengaturan sudah dihapus; alamat
   // langsung dialihkan ke Pengaturan. Kodenya dibiarkan agar mudah diaktifkan lagi bila kebijakan berubah.
   beforeLoad: async () => {
+    /**
+     * Melempar pengalihan ke /settings tanpa syarat: halaman ini tidak pernah tampil (kode di bawahnya tidak terjangkau lewat URL).
+     * Kalau diubah: menghapus baris ini mengaktifkan lagi halaman impor cookie LinkedIn; fitur itu sengaja dimatikan karena memakai cookie pengguna dari server berisiko membuat akun LinkedIn dibatasi.
+     */
     throw redirect({ to: "/settings" });
   },
   // head: judul tab; kembalian berupa objek yang dibaca TanStack Router.
+  // Judul tab peramban (tidak pernah terlihat karena pengalihan di atas).
   head: () => ({ meta: [{ title: "Sesi LinkedIn (Lanjutan) — Applify" }] }),
   // component: fungsi yang menggambar halaman (tidak pernah tercapai selama beforeLoad mengalihkan).
+  // Komponen halaman (tidak tercapai selama `beforeLoad` mengalihkan).
   component: LinkedInSessionPage,
 });
 
@@ -134,19 +140,26 @@ type Tab = "manual" | "guide";
 function LinkedInSessionPage() {
   // Menarik nilai dari hook. Sintaks `{ a, b }` = destructuring: ambil properti bernama sama dari objek yang
   // dikembalikan hook.
+  // Ambil status sesi, galat, dan tiga fungsi aksi (periksa, impor, verifikasi) dari hook data sesi LinkedIn (hook memanggil backend Fastify).
   const { sessionStatus, sessionError, checkSession, importSession, verifySession } = useLinkedInSession();
   // Isi kotak teks cookie. Dikosongkan sesudah impor berhasil.
+  // Teks cookie yang ditempel pengguna.
   const [cookiesText, setCookiesText] = useState("");
   // Penanda "sedang mengimpor" untuk mematikan tombol Simpan dan mengganti ikonnya dengan spinner.
+  // `true` selama impor berjalan.
   const [importing, setImporting] = useState(false);
   // Penanda "sedang memeriksa sesi" untuk tombol "Periksa sesi".
+  // `true` selama pemeriksaan sesi berjalan.
   const [verifying, setVerifying] = useState(false);
   // Tab aktif. Tipe generik `useState<Tab>` memastikan nilainya hanya "manual" atau "guide"; awalnya "manual".
+  // Tab aktif: "manual" (tempel cookie) atau "guide" (panduan).
   const [activeTab, setActiveTab] = useState<Tab>("manual");
   // Salinan lokal status sesi. Sengaja disalin dari hook karena mode demo perlu menimpanya dengan data palsu dan
   // handleImport mode demo mengisinya sendiri. Nilai awalnya `sessionStatus` (null sampai backend menjawab).
+  // Salinan lokal status sesi agar mode demo bisa menimpanya dengan data contoh.
   const [status, setStatus] = useState(sessionStatus);
   // Pesan galat validasi cookie (dari parseCookieInput), kosong bila tidak ada galat.
+  // Pesan galat validasi isian cookie.
   const [formError, setFormError] = useState("");
 
   /*
@@ -156,10 +169,14 @@ function LinkedInSessionPage() {
    * Kalau diubah: bila `[sessionStatus]` dikosongkan, status di layar tidak ikut diperbarui sesudah impor.
    */
   useEffect(() => {
+    // Mode demo: pakai status sesi contoh.
     if (isMockMode()) {
+      // Pasang status contoh.
       setStatus(mockLinkedInStatus);
+      // Berhenti.
       return;
     }
+    // Mode asli: ikuti status dari hook.
     setStatus(sessionStatus);
   }, [sessionStatus]);
 
@@ -174,6 +191,7 @@ function LinkedInSessionPage() {
    */
   // Status sesi hanya dibaca sekali saat halaman dibuka.
   useEffect(() => {
+    // Periksa status sesi sekali saat halaman dibuka (kecuali mode demo).
     if (!isMockMode()) void checkSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -197,24 +215,37 @@ function LinkedInSessionPage() {
    * Kalau diubah: mengosongkan kotak cookie sebelum impor selesai membuat pengguna harus menempel ulang saat gagal.
    */
   const handleImport = async () => {
+    // Hapus galat validasi lama.
     setFormError("");
+    // Urai teks yang ditempel (JSON ekstensi cookie, peta JSON, atau teks header Cookie).
     const parsed = parseCookieInput(cookiesText);
+    // Isian tidak sah.
     if (!parsed.ok) {
+      // Tampilkan pesan galat validasi.
       setFormError(parsed.message);
+      // Berhenti.
       return;
     }
+    // Blok `try`: impor ke backend bisa gagal.
     try {
+      // Nyalakan penanda impor.
       setImporting(true);
+      // Mode demo: tidak ada panggilan ke backend.
       if (isMockMode()) {
+        // Pasang status sesi contoh (berlaku 30 hari).
         setStatus({ hasSession: true, isValid: true, lastUsed: new Date().toISOString(), expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() });
+        // Notifikasi sukses demo.
         toast.success("Sesi berhasil diimpor (mode demo).");
+        // Kosongkan kotak teks.
         setCookiesText("");
       } else {
         // Isian tetap ada bila impor gagal (konfigurasi server atau sesi), supaya tidak perlu menempel ulang.
+        // Kirim cookie ke backend lewat hook; hasilnya benar bila berhasil.
         const imported = await importSession(parsed.cookies);
         if (imported) setCookiesText("");
       }
     } finally {
+      // Matikan penanda impor.
       setImporting(false);
     }
   };
@@ -232,17 +263,25 @@ function LinkedInSessionPage() {
    * Kalau diubah: menambah `await checkSession()` sesudah verifySession akan memperbarui badge status.
    */
   const handleVerify = async () => {
+    // Nyalakan penanda pemeriksaan.
     setVerifying(true);
+    // Blok `try`: pemeriksaan bisa gagal.
     try {
+      // Mode demo: tunggu 1,5 detik lalu anggap valid.
       if (isMockMode()) {
+        // Jeda buatan 1,5 detik.
         await new Promise((r) => setTimeout(r, 1500));
+        // Notifikasi sukses demo.
         toast.success("Sesi valid (mode demo).");
       } else {
+        // Mode asli: minta backend memeriksa apakah sesi masih valid.
         await verifySession();
       }
     } catch {
+      // Gagal: notifikasi galat.
       toast.error("Sesi belum bisa diperiksa. Coba lagi.");
     } finally {
+      // Matikan penanda pemeriksaan.
       setVerifying(false);
     }
   };
@@ -258,18 +297,23 @@ function LinkedInSessionPage() {
    * tampil sebagai kedaluwarsa.
    */
   const getSessionConfig = () => {
+    // Belum ada sesi: tampilan merah.
     if (!status?.hasSession) {
       return { icon: ShieldAlert, color: "text-red-600", bg: "bg-red-50", border: "border-red-200", badge: "bg-red-100 text-red-800 border-red-200", text: "Belum ada sesi" };
     }
+    // Ada sesi dan valid: tampilan hijau.
     if (status?.isValid) {
       return { icon: ShieldCheck, color: "text-green-700", bg: "bg-green-50", border: "border-green-200", badge: "bg-green-100 text-green-800 border-green-200", text: "Aktif" };
     }
+    // Ada sesi tetapi tidak valid: tampilan kuning.
     return { icon: Shield, color: "text-amber-700", bg: "bg-amber-50", border: "border-amber-200", badge: "bg-amber-100 text-amber-800 border-amber-200", text: "Kedaluwarsa" };
   };
 
   // Hitung tampilan sekali per render. `StatusIcon` memakai huruf besar karena komponen React harus berawalan
   // huruf besar agar bisa dipakai sebagai tag <StatusIcon />.
+  // Hitung tampilan status sekali per render.
   const config = getSessionConfig();
+  // Komponen ikon status (huruf besar agar bisa dipakai sebagai tag JSX).
   const StatusIcon = config.icon;
 
   /**
@@ -278,6 +322,7 @@ function LinkedInSessionPage() {
    * backend/services/session-crypto.ts), masa berlaku 30 hari (bawaan `expiresDays = 30` di backend), dan
    * pernyataan bahwa halaman belum punya tombol hapus sesi (benar: tidak ada handler hapus di file ini).
    */
+  // Tiga kartu informasi keamanan.
   const infoCards = [
     { icon: CheckCircle2, color: "text-green-700", title: "Disimpan terenkripsi", desc: "Cookie dienkripsi dengan AES-256-GCM sebelum disimpan di server Applify." },
     { icon: Clock, color: "text-amber-700", title: "Masa berlaku", desc: "Sesi berlaku 30 hari sejak diimpor, lalu harus diimpor ulang." },
@@ -286,6 +331,7 @@ function LinkedInSessionPage() {
 
   // Daftar tab. Anotasi tipe `{ key: Tab; label: string; icon: typeof KeyRound }[]` = array objek dengan kunci
   // bertipe Tab, label teks, dan ikon (`typeof KeyRound` = tipe komponen ikon lucide mana pun).
+  // Daftar tab.
   const tabs: { key: Tab; label: string; icon: typeof KeyRound }[] = [
     { key: "manual", label: "Tempel cookie", icon: KeyRound },
     { key: "guide", label: "Panduan", icon: BookOpen },
@@ -308,19 +354,24 @@ function LinkedInSessionPage() {
   // aria-* dan role dipakai agar pembaca layar memahami tab dan pesan galat.
   return (
     <AppShell>
+      {/* Kepala halaman. */}
       <header className="mb-6">
+        {/* Tautan kembali ke Pengaturan. */}
         <Link to="/settings" className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke Pengaturan
         </Link>
+        {/* Judul dengan ikon LinkedIn. */}
         <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
           <Linkedin className="h-7 w-7 text-[#0A66C2]" aria-hidden="true" /> Sesi LinkedIn
           <span className="rounded-full border-2 border-neutral-300 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">Lanjutan, opsional</span>
         </h1>
+        {/* Penjelasan bahwa fitur ini opsional. */}
         <p className="text-muted-foreground text-sm mt-1">
           Hanya diperlukan bila kamu ingin agen membuka LinkedIn atas namamu. Aplikasi tetap bisa dipakai penuh tanpa ini.
         </p>
       </header>
 
+      {/* Kotak peringatan risiko (`role="note"`). */}
       <div role="note" className="mb-6 flex items-start gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
         <div className="text-sm text-amber-900">
@@ -333,10 +384,14 @@ function LinkedInSessionPage() {
         </div>
       </div>
 
+      {/* Grid dua kolom: kiri pengelolaan sesi, kanan keamanan. */}
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         {/* KIRI: pengelolaan sesi */}
+        {/* Kolom kiri. */}
         <div className="space-y-5">
+          {/* Kartu status sesi; warna mengikuti `config`. */}
           <div className={`rounded-2xl border-2 ${config.border} ${config.bg} p-5 transition-all duration-300`}>
+            {/* Baris ikon status dan tombol periksa. */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className={`h-12 w-12 rounded-xl ${config.bg} grid place-items-center border-2 ${config.border}`}>
@@ -349,7 +404,9 @@ function LinkedInSessionPage() {
                   </span>
                 </div>
               </div>
+              {/* Tombol periksa sesi hanya bila ada sesi. */}
               {status?.hasSession && (
+                // Tombol periksa: memanggil `handleVerify`.
                 <button
                   type="button"
                   onClick={handleVerify}
@@ -362,6 +419,7 @@ function LinkedInSessionPage() {
               )}
             </div>
 
+            {/* Rincian sesi bila ada; selain itu pesan "belum ada sesi". */}
             {status?.hasSession ? (
               <dl className="mt-4 pt-4 border-t border-black/[6%] space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -381,8 +439,11 @@ function LinkedInSessionPage() {
             )}
           </div>
 
+          {/* Kartu tab dan isinya. */}
           <div className="glass rounded-2xl p-5">
+            {/* Daftar tab (`role="tablist"`). */}
             <div role="tablist" aria-label="Cara memasukkan sesi" className="flex gap-2 mb-4">
+              {/* Satu tombol untuk tiap tab. */}
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -406,6 +467,7 @@ function LinkedInSessionPage() {
               })}
             </div>
 
+            {/* Kotak galat dari backend hanya bila ada. */}
             {sessionError && (
               <div role="alert" className="mb-4 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700 flex gap-2">
                 <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
@@ -413,10 +475,14 @@ function LinkedInSessionPage() {
               </div>
             )}
 
+            {/* Panel tab "Tempel cookie". */}
             {activeTab === "manual" && (
+              // Isi panel.
               <div role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" className="space-y-4">
                 <div>
+                  {/* Label kotak teks cookie. */}
                   <label htmlFor="cookies-linkedin" className="text-sm font-medium text-foreground">Cookie LinkedIn</label>
+                  {/* Kotak teks cookie terkontrol: `autoComplete="off"` dan `spellCheck={false}` agar cookie tidak disimpan atau dikoreksi peramban. */}
                   <textarea
                     id="cookies-linkedin"
                     rows={6}
@@ -429,8 +495,10 @@ function LinkedInSessionPage() {
                     value={cookiesText}
                     onChange={(e) => setCookiesText(e.target.value)}
                   />
+                  {/* Pesan galat validasi hanya bila ada. */}
                   {formError && <p id="cookies-error" role="alert" className="mt-1.5 text-sm text-red-700">{formError}</p>}
                 </div>
+                {/* Tombol "Simpan sesi": memanggil `handleImport`; dinonaktifkan selama impor atau bila kotak kosong. */}
                 <button
                   type="button"
                   onClick={handleImport}
@@ -443,7 +511,9 @@ function LinkedInSessionPage() {
               </div>
             )}
 
+            {/* Panel tab "Panduan". */}
             {activeTab === "guide" && (
+              // Isi panel panduan.
               <div role="tabpanel" id="panel-guide" aria-labelledby="tab-guide" className="space-y-3 text-sm">
                 <h2 className="font-semibold">Cara mengambil cookie LinkedIn</h2>
                 <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
@@ -453,6 +523,7 @@ function LinkedInSessionPage() {
                   <li>Salin cookie <code>li_at</code> (wajib), serta <code>JSESSIONID</code> dan <code>bcookie</code> bila ada.</li>
                   <li>Tempel di tab Tempel cookie.</li>
                 </ol>
+                {/* Catatan keamanan. */}
                 <div className="mt-3 p-3 rounded-xl bg-blue-50 border-2 border-blue-200 text-blue-900">
                   <p className="font-medium text-sm">Catatan keamanan</p>
                   <p className="text-sm mt-1">
@@ -466,12 +537,15 @@ function LinkedInSessionPage() {
         </div>
 
         {/* KANAN: keamanan */}
+        {/* Kolom kanan. */}
         <div className="space-y-5">
+          {/* Kartu informasi keamanan. */}
           <div className="glass rounded-2xl p-5">
             <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
               <Lock className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Informasi keamanan
             </h2>
             <ul className="space-y-4">
+              {/* Satu butir untuk tiap kartu info. */}
               {infoCards.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -487,6 +561,7 @@ function LinkedInSessionPage() {
             </ul>
           </div>
 
+          {/* Kartu tips. */}
           <div className="glass rounded-2xl p-5">
             <h2 className="text-lg font-bold mb-3 flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-amber-700" aria-hidden="true" /> Tips

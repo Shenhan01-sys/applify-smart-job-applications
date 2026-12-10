@@ -83,6 +83,7 @@ import { Loader2, AlertCircle } from "lucide-react";
  * didaftarkan di Supabase tidak lagi cocok.
  */
 export const Route = createFileRoute("/auth/callback")({
+  // Komponen yang digambar untuk rute /auth/callback: halaman perantara tempat penyedia OAuth atau tautan email mengembalikan pengguna.
   component: AuthCallbackPage,
 });
 
@@ -110,6 +111,7 @@ function AuthCallbackPage() {
   // `status` hanya dua nilai: 'loading' (tampilan pemutar) atau 'error' (tampilan galat). Tipe literal pada generic
   // `useState<'loading' | 'error'>` membuat TypeScript menolak nilai lain.
   const [status, setStatus] = useState<'loading' | 'error'>('loading');
+  // Teks pesan galat yang ditampilkan di layar galat; kosong selama status masih 'loading'.
   const [errorMsg, setErrorMsg] = useState('');
   // Lazy initializer `useState(() => ...)`: fungsi dijalankan sekali saat render pertama. Hasilnya `{}` atau
   // `{ mode: "daftar" }`; dipakai sebagai `search` pada tombol kembali (komentar asli di bawah).
@@ -120,20 +122,38 @@ function AuthCallbackPage() {
   // yang normalnya tidak terjadi). Ini tempat proses callback karena membaca `window.location` dan memanggil
   // jaringan, yaitu hal yang tidak boleh dilakukan saat menggambar layar. Fungsi yang dikembalikan di baris
   // `return () => controller.abort()` adalah "pembersih", dijalankan saat komponen dibongkar.
+  /**
+   * Konsep: callback OAuth. Setelah pengguna menyetujui di Google atau LinkedIn, peramban dikembalikan ke halaman ini dengan token di alamat; Supabase membacanya otomatis lalu membuat sesi.
+   * Contoh alamat sukses: /auth/callback#access_token=...; contoh alamat gagal: /auth/callback?error=access_denied&error_description=...
+   * Cara lain yang hasilnya mirip: memindahkan logika ini ke `beforeLoad` rute (alasan memilih useEffect tidak tercatat di kode; kemungkinan karena butuh `window` dan state tampilan 'loading'/'error').
+   * Kalau diubah: array dependensi `[navigate]` dihapus total membuat efek jalan di setiap render, sehingga penantian sesi dimulai berulang dan bisa menavigasi dua kali.
+   */
   useEffect(() => {
     // `URL` = kelas bawaan browser untuk mengurai alamat. `searchParams.get('x')` mengambil nilai `?x=...` (null bila tidak ada).
+    /**
+     * `new URL(window.location.href)` mengurai alamat penuh; cara lain: `new URLSearchParams(window.location.search)` untuk query saja, hasil `get('error')` sama.
+     */
     const url = new URL(window.location.href);
+    // Nilai query `error` bila penyedia OAuth melaporkan kegagalan; null bila tidak ada.
     const error = url.searchParams.get('error');
+    // Kode galat dari query `error_code` (dipakai untuk memilih pesan yang tepat); null bila tidak ada.
     const errorCode = url.searchParams.get('error_code');
+    // Uraian galat dari query `error_description` (teks bebas dari pihak luar, tidak tepercaya); null bila tidak ada.
     const errorDescription = url.searchParams.get('error_description');
 
     // Catatan: yang dibaca hanya query string (`?error=...`), bukan hash (`#error=...`). Bila Supabase menaruh galat di
     // hash untuk jenis tautan tertentu, cabang ini tidak menangkapnya; halaman baru menampilkan galat lewat cabang
     // "sesimu tidak ditemukan" setelah penantian 9 detik. Apakah itu terjadi tidak dapat dipastikan dari kode ini.
     // Supabase mengembalikan galat OAuth atau verifikasi email lewat parameter alamat.
+    /**
+     * Kalau diubah: bila cabang `if (error)` dihapus, galat dari penyedia tidak ditampilkan; pengguna menunggu sampai batas waktu lalu melihat pesan umum "sesimu tidak ditemukan".
+     */
     if (error) {
+      // Ada galat di alamat: pindah ke tampilan galat.
       setStatus('error');
+      // Terjemahkan galat OAuth menjadi pesan Indonesia; argumen kedua adalah pesan cadangan bila galat tidak dikenali.
       setErrorMsg(describeOAuthCallbackError({ error, errorCode, errorDescription }, "Proses masuk tidak berhasil. Kembali ke halaman masuk lalu coba lagi.", recallAuthProvider()));
+      // Berhenti: tidak perlu menunggu sesi karena prosesnya sudah gagal.
       return;
     }
 
@@ -146,15 +166,25 @@ function AuthCallbackPage() {
     // fungsi efek tidak boleh `async` (efek harus mengembalikan fungsi pembersih atau tidak apa pun). `void` menandai
     // bahwa Promise-nya sengaja tidak ditunggu.
     void (async () => {
+      // Blok `try`: menunggu sesi dan membaca profil bisa gagal; kegagalan ditangkap `catch` di bawah.
       try {
         // Destructuring dengan ganti nama: `error` dari hasil dinamai `sessionError`. Hasil `waitForSession` berbentuk
         // `{ session, error, cancelled }`: sesi bila ada, galat dari getSession bila ada, dan penanda dibatalkan.
+        /**
+         * Konsep: Supabase membaca token dari alamat secara asinkron, jadi sesi belum ada saat halaman baru tampil; `waitForSession` menunggu sampai sesi muncul atau waktu habis.
+         * Bila gagal: `sessionError` terisi (ditampilkan sebagai pesan galat), atau `session` null setelah batas waktu (cabang `else` di bawah), atau `cancelled` benar bila halaman ditinggalkan.
+         * Kalau diubah: bila `{ signal: controller.signal }` tidak diberikan, penantian tetap berjalan setelah halaman ditinggalkan dan bisa menavigasi pengguna secara tak terduga.
+         */
         const { session, error: sessionError, cancelled } = await waitForSession(supabase, { signal: controller.signal });
         // Dibatalkan (komponen ditinggalkan): tidak melakukan apa pun.
         if (cancelled) return;
+        // Galat saat membaca sesi dari Supabase.
         if (sessionError) {
+          // Pindah ke tampilan galat.
           setStatus('error');
+          // Terjemahkan galat menjadi pesan Indonesia dengan pesan cadangan.
           setErrorMsg(describeAuthError(sessionError, "Sesi belum bisa dibaca. Kembali ke halaman masuk lalu coba lagi."));
+          // Berhenti; tidak ada yang bisa dilanjutkan tanpa sesi.
           return;
         }
         // Sesi ada dan berisi pengguna: login berhasil.
@@ -169,30 +199,48 @@ function AuthCallbackPage() {
           // (komentar lama di bawah) Alur keputusan sama dengan `goAfterLogin` di login.tsx: Profil dulu untuk
           // pengguna baru; tujuan titipan hanya dipakai bila profil sudah terisi.
           // Pengguna baru (profil masih kosong) langsung ke Profil dengan banner sambutan.
+          /**
+           * Di dalam `resolvePostLoginTarget` (profileService): mengambil ringkasan lewat `getSummary`, padanan SQL: SELECT full_name, current_title FROM profiles WHERE id = :uid, ditambah COUNT(*) pada user_skills, work_experiences, dan education WHERE user_id = :uid.
+           * Cara lain: memeriksa kolom bendera "onboarding selesai" di tabel profiles; kode ini memilih menyimpulkan dari isi profil (alasan pastinya tidak tercatat di sini).
+           */
           const target = await profileService.resolvePostLoginTarget(session.user.id);
           // Setelah `await`, komponen mungkin sudah ditinggalkan; bila ya, jangan berpindah halaman.
+          /**
+           * Kalau diubah: bila pemeriksaan `aborted` dihapus, halaman yang sudah ditinggalkan pengguna masih memanggil `navigate` setelah query selesai.
+           */
           if (controller.signal.aborted) return;
+          // Profil masih kosong (pengguna baru): ke /profile dengan `?welcome=1` agar banner sambutan muncul.
           if (target.to === "/profile") navigate({ to: "/profile", search: { welcome: 1 } });
           // Profil sudah terisi: pakai tujuan titipan bila ada dan aman, kalau tidak ke /dashboard.
           else {
+            // Hitung argumen navigasi dari tujuan titipan; null bila tidak ada atau tidak aman.
             const navArgs = navigateArgsForRedirect(savedRedirect);
+            // Ada tujuan titipan yang aman: pindah ke sana; `as any` melewati pemeriksaan tipe router yang ketat.
             if (navArgs) navigate(navArgs as any);
+            // Tidak ada tujuan titipan: pindah ke /dashboard.
             else navigate({ to: "/dashboard" });
           }
         // Penantian selesai tanpa sesi (kedaluwarsa, tautan sudah dipakai, atau koneksi terlalu lambat).
         } else {
+          // Sesi tidak ditemukan sampai batas waktu: pindah ke tampilan galat.
           setStatus('error');
+          // Pesan Indonesia yang menjelaskan kemungkinan penyebab (tautan sudah dipakai, kedaluwarsa, atau koneksi lambat).
           setErrorMsg('Proses masuk belum selesai: sesimu tidak ditemukan. Tautan mungkin sudah dipakai atau kedaluwarsa, atau koneksimu lambat. Kembali ke halaman masuk lalu coba lagi.');
         }
       } catch (err: any) {
         // Galat tak terduga (misalnya jaringan terputus saat query profil). `err: any` = tipe bebas.
         if (controller.signal.aborted) return;
+        // Pindah ke tampilan galat.
         setStatus('error');
+        // Terjemahkan galat tak terduga menjadi pesan Indonesia dengan pesan cadangan.
         setErrorMsg(describeAuthError(err, 'Terjadi kesalahan saat memproses login. Kembali ke halaman masuk lalu coba lagi.'));
       }
     })();
 
     // Pembersih efek: batalkan penantian yang masih berjalan saat halaman dibongkar.
+    /**
+     * Kalau diubah: bila pembersih ini dihapus, penantian sesi terus berjalan di latar belakang dan bisa memicu `setState` atau navigasi pada komponen yang sudah dibongkar.
+     */
     return () => controller.abort();
   }, [navigate]);
 
@@ -201,14 +249,21 @@ function AuthCallbackPage() {
   // `{errorMsg}` menampilkan teks state; JSX tidak boleh dikomentari di dalam markup.
   if (status === 'error') {
     return (
+      // Pembungkus penuh layar, isi disusun vertikal dan di tengah.
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-4">
+        {/* Lingkaran merah muda tempat ikon galat. */}
         <div className="h-14 w-14 rounded-full bg-red-100 grid place-items-center">
+          {/* Ikon tanda seru dalam lingkaran (AlertCircle). */}
           <AlertCircle className="h-7 w-7 text-red-600" aria-hidden="true" />
         </div>
+        {/* Blok teks galat; `role="alert"` membuat pembaca layar langsung membacakannya. */}
         <div className="text-center max-w-md" role="alert">
+          {/* Judul galat. */}
           <h1 className="text-lg font-bold text-red-800">Belum Berhasil Masuk</h1>
+          {/* Isi pesan galat dari state `errorMsg`. */}
           <p className="text-sm text-red-700 mt-2">{errorMsg}</p>
         </div>
+        {/* Tautan kembali ke /login; `search` membawa mode tab (masuk atau daftar) yang tadi dipakai. */}
         <Link
           to="/login"
           search={backSearch}
@@ -223,10 +278,15 @@ function AuthCallbackPage() {
   // Tampilan bawaan (status 'loading'): pemutar `Loader2` dengan kelas `animate-spin` (animasi putar Tailwind) dan
   // teks "Sedang memproses login...". `role="status"` + `aria-live="polite"` memberi tahu pembaca layar.
   return (
+    // Pembungkus penuh layar untuk tampilan memuat.
     <div className="min-h-screen flex flex-col items-center justify-center gap-4" role="status" aria-live="polite">
+      {/* Ikon pemutar berputar. */}
       <Loader2 className="h-10 w-10 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+      {/* Blok teks keterangan. */}
       <div className="text-center">
+        {/* Teks utama. */}
         <p className="text-sm font-medium">Sedang memproses login...</p>
+        {/* Teks pendukung. */}
         <p className="text-xs text-muted-foreground mt-1">Tunggu sebentar</p>
       </div>
     </div>

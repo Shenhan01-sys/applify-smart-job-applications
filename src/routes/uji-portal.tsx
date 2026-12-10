@@ -73,12 +73,16 @@ import { useState, type FormEvent } from "react";
  * Worker hanya boleh menekan kirim di host yang ada di SUBMIT_ALLOWED_HOSTS, jadi host ini bisa diizinkan sendiri.
  */
 export const Route = createFileRoute("/uji-portal")({
+  // Pengaturan `<head>` halaman: judul tab dan meta robots.
   head: () => ({
     meta: [
+      // Judul tab peramban.
       { title: "Portal Uji Applify — Formulir Lamaran Tiruan" },
+      // Meta `robots: noindex, nofollow` meminta mesin pencari tidak mengindeks halaman uji ini.
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
+  // Komponen yang digambar untuk rute /uji-portal (halaman publik, tanpa `beforeLoad`).
   component: UjiPortalPage,
 });
 
@@ -91,12 +95,19 @@ export const Route = createFileRoute("/uji-portal")({
  * objek yang kuncinya salah satu nama isian dan nilainya pesan galat (string); `Partial` membuat semua kunci opsional.
  */
 type Fields = {
+  // Nama lengkap.
   nama: string;
+  // Email.
   email: string;
+  // Nomor telepon.
   telepon: string;
+  // Kota domisili (opsional).
   kota: string;
+  // Posisi saat ini (opsional).
   posisi: string;
+  // Surat lamaran.
   surat: string;
+  // Pernyataan setuju (kotak centang).
   setuju: boolean;
 };
 
@@ -109,6 +120,7 @@ type Fields = {
  * Kalau diubah: menambah "kota" ke daftar ini membuat kota wajib diisi; menghapus "email" membuat email boleh kosong
  * (tetapi bila diisi, formatnya tetap dicek di validateUjiPortal).
  */
+// Isian wajib: nama, email, telepon, surat, dan pernyataan setuju.
 const REQUIRED: Array<keyof Fields> = ["nama", "email", "telepon", "surat", "setuju"];
 
 /**
@@ -140,12 +152,18 @@ const REQUIRED: Array<keyof Fields> = ["nama", "email", "telepon", "surat", "set
  * tes yang mencocokkan kalimat itu.
  */
 export function validateUjiPortal(f: Fields): Partial<Record<keyof Fields, string>> {
+  // Penampung pesan galat per isian (kosong bila lolos).
   const errors: Partial<Record<keyof Fields, string>> = {};
+  // Telusuri tiap isian wajib.
   for (const k of REQUIRED) {
+    // Nilai isian.
     const v = f[k];
+    // Isian kosong (atau kotak centang tidak dicentang) mendapat pesan "Wajib diisi.".
     if (typeof v === "boolean" ? !v : v.trim() === "") errors[k] = "Wajib diisi.";
   }
+  // Format email diperiksa hanya bila email terisi: pola sederhana teks, `@`, teks, titik, teks tanpa spasi.
   if (!errors.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errors.email = "Format email tidak valid.";
+  // Kembalikan objek galat; objek kosong berarti formulir sah.
   return errors;
 }
 
@@ -184,16 +202,24 @@ export function validateUjiPortal(f: Fields): Partial<Record<keyof Fields, strin
 function UjiPortalPage() {
     // Satu objek state untuk seluruh isian (bukan satu useState per isian) supaya penambahan isian cukup mengubah
     // tipe Fields dan nilai awal ini.
+  // Seluruh isian dalam satu objek state dengan nilai awal kosong.
   const [f, setF] = useState<Fields>({ nama: "", email: "", telepon: "", kota: "", posisi: "", surat: "", setuju: false });
+  // Pesan galat per isian dari validasi.
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({});
+  // Kode referensi setelah berhasil kirim; null sebelum itu.
   const [kode, setKode] = useState<string | null>(null);
 
     // Handler submit. Dipanggil React saat <form> dikirim (tombol submit ditekan atau Enter di salah satu isian).
   const onSubmit = (e: FormEvent) => {
+    // Mencegah submit bawaan peramban (memuat ulang halaman).
     e.preventDefault();
+    // Validasi isian.
     const found = validateUjiPortal(f);
+    // Simpan hasil validasi agar pesan galat tampil.
     setErrors(found);
+    // Ada galat: berhenti.
     if (Object.keys(found).length > 0) return;
+    // Buat kode referensi tiruan: "UJI-" ditambah waktu sekarang dalam basis 36 huruf besar. Tidak ada data yang dikirim ke mana pun.
     setKode(`UJI-${Date.now().toString(36).toUpperCase()}`);
   };
 
@@ -204,26 +230,39 @@ function UjiPortalPage() {
     // `setF((p) => ({ ...p, [k]: ... }))` = bentuk fungsi pembaruan state: salin objek lama `p` dengan spread
     // (`...p`), lalu timpa satu kunci dinamis `[k]` (computed key). Dengan bentuk fungsi, pembaruan selalu
     // berdasarkan nilai terbaru walau beberapa ketikan terjadi cepat berturut-turut.
+  /**
+   * Pembuat handler `onChange` untuk satu isian (fungsi yang mengembalikan fungsi).
+   * Cara lain yang hasilnya sama: satu handler per isian (tujuh fungsi); fungsi pembuat ini lebih singkat.
+   */
   const set = (k: keyof Fields) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
+    // Perbarui satu kunci pada objek state dengan bentuk fungsi (salin objek lama, timpa kunci dinamis); kotak centang memakai `checked`, selain itu `value`.
     setF((p) => ({ ...p, [k]: e.target.type === "checkbox" ? !!e.target.checked : e.target.value }));
 
     // Cabang layar konfirmasi: bila `kode` sudah terisi, komponen langsung mengembalikan halaman terima kasih dan
     // tidak pernah menggambar formulir lagi (tidak ada tombol kembali ke formulir; muat ulang halaman untuk mengulang).
+  // Setelah berhasil kirim tampilkan halaman terima kasih.
   if (kode) {
     return (
+      // Pembungkus halaman terima kasih.
       <main className="mx-auto max-w-xl px-4 py-12">
+        {/* Judul terima kasih. */}
         <h1 className="text-2xl font-bold">Terima kasih telah melamar</h1>
+        {/* Teks berisi nomor referensi. */}
         <p className="mt-3">Lamaran Anda sudah kami terima. Nomor referensi: <span className="font-mono font-semibold">{kode}</span>.</p>
+        {/* Catatan bahwa ini portal uji dan tidak ada data yang diteruskan. */}
         <p className="mt-3 text-sm text-muted-foreground">
           Ini Portal Uji Applify, bukan lowongan sungguhan. Tidak ada data yang disimpan atau diteruskan ke perusahaan.
         </p>
+        {/* Baris dua tautan. */}
         <div className="mt-6 flex flex-wrap gap-3">
+          {/* Tautan kembali ke Lamaran Saya. */}
           <Link
             to="/applications"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:opacity-90 transition"
           >
             Kembali ke Lamaran Saya
           </Link>
+          {/* Tautan ke halaman Persetujuan. */}
           <Link
             to="/approvals"
             className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-black/15 bg-white px-5 text-sm font-semibold hover:bg-black/[3%] transition"
@@ -241,11 +280,15 @@ function UjiPortalPage() {
     // sesungguhnya ada di validateUjiPortal). `value={f[k] as string}`: `as string` meyakinkan TypeScript bahwa
     // nilainya string (aman karena field() hanya dipanggil untuk isian teks, bukan `setuju`).
     // `aria-describedby` menunjuk ke id pesan galat hanya bila ada galat (undefined = atribut tidak dipasang).
+  // Fungsi bantu lokal (bukan komponen React) yang membuat satu blok label dan input.
   const field = (k: keyof Fields, label: string, type = "text", required = false) => (
+    // Pembungkus satu isian.
     <div className="mt-4">
+      {/* Label; `htmlFor` menunjuk ke `id` input. */}
       <label htmlFor={k} className="block text-sm font-semibold">
         {label}{required && <span className="text-red-700"> *</span>}
       </label>
+      {/* Input terkontrol: nilai dari state, tiap ketikan memanggil `set(k)`. */}
       <input
         id={k}
         name={k}
@@ -256,6 +299,7 @@ function UjiPortalPage() {
         aria-describedby={errors[k] ? `${k}-err` : undefined}
         className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
       />
+      {/* Pesan galat isian hanya bila ada. */}
       {errors[k] && <p id={`${k}-err`} role="alert" className="mt-1 text-sm text-red-700">{label}: {errors[k]}</p>}
     </div>
   );
@@ -263,18 +307,31 @@ function UjiPortalPage() {
     // Tampilan formulir. Struktur: lencana "bukan lowongan sungguhan", judul, info posisi dan perusahaan tiruan, lalu
     // <form> berisi lima isian teks lewat field(...), textarea surat lamaran, kotak centang pernyataan, dan tombol kirim.
   return (
+    // Pembungkus halaman formulir.
     <main className="mx-auto max-w-xl px-4 py-10">
+      {/* Lencana "Portal Uji Applify, bukan lowongan sungguhan". */}
       <p className="inline-block rounded-full bg-[#D2F801] px-3 py-1 text-xs font-semibold">Portal Uji Applify · bukan lowongan sungguhan</p>
+      {/* Judul formulir. */}
       <h1 className="mt-3 text-2xl font-bold">Formulir Lamaran Kerja</h1>
+      {/* Info posisi dan perusahaan tiruan. */}
       <p className="mt-1 text-sm text-muted-foreground">Posisi: Staf Uji Coba · Perusahaan: Portal Uji Applify</p>
+      {/* Formulir: `id="applyForm"` kemungkinan dipakai agen atau tes untuk menemukan formulir (alasan pastinya tidak tercatat di kode); `noValidate` mematikan validasi bawaan peramban (validasi dilakukan kode sendiri); `onSubmit` memanggil `onSubmit`. */}
       <form id="applyForm" noValidate onSubmit={onSubmit} className="mt-4">
+        {/* Isian nama (wajib). */}
         {field("nama", "Nama Lengkap", "text", true)}
+        {/* Isian email (wajib; tipe email membantu keyboard ponsel). */}
         {field("email", "Email", "email", true)}
+        {/* Isian telepon (wajib). */}
         {field("telepon", "Nomor Telepon", "tel", true)}
+        {/* Isian kota (opsional). */}
         {field("kota", "Kota Domisili")}
+        {/* Isian posisi saat ini (opsional). */}
         {field("posisi", "Posisi Saat Ini")}
+        {/* Isian surat lamaran. */}
         <div className="mt-4">
+          {/* Label surat lamaran. */}
           <label htmlFor="surat" className="block text-sm font-semibold">Surat Lamaran<span className="text-red-700"> *</span></label>
+          {/* Kotak teks surat terkontrol. */}
           <textarea
             id="surat"
             name="surat"
@@ -284,13 +341,17 @@ function UjiPortalPage() {
             aria-invalid={!!errors.surat}
             className="mt-1 w-full rounded-lg border-2 border-black/20 bg-white px-3 py-2"
           />
+          {/* Pesan galat surat hanya bila ada. */}
           {errors.surat && <p role="alert" className="mt-1 text-sm text-red-700">Surat Lamaran: {errors.surat}</p>}
         </div>
+        {/* Baris kotak centang pernyataan. */}
         <div className="mt-4 flex items-start gap-2">
           <input id="setuju" name="setuju" type="checkbox" checked={f.setuju} onChange={set("setuju")} className="mt-1" />
           <label htmlFor="setuju" className="text-sm">Saya menyatakan data di atas benar.<span className="text-red-700"> *</span></label>
         </div>
+        {/* Pesan galat pernyataan hanya bila ada. */}
         {errors.setuju && <p role="alert" className="mt-1 text-sm text-red-700">Pernyataan: {errors.setuju}</p>}
+        {/* Tombol kirim dengan `id="submitBtn"` (kemungkinan dipakai agen atau tes untuk menekannya; tidak tercatat di kode). */}
         <button id="submitBtn" type="submit" className="mt-6 rounded-xl bg-[#16150F] px-6 py-3 font-semibold text-[#F4F1E8]">
           Kirim Lamaran
         </button>

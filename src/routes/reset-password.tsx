@@ -75,7 +75,9 @@ import { Lock, Eye, EyeOff, Loader2 } from "lucide-react";
  * Kalau diubah: string "/reset-password" harus sama dengan nama file dan dengan `redirectTo` di forgot-password.tsx.
  */
 export const Route = createFileRoute("/reset-password")({
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Kata Sandi Baru — Applify" }] }),
+  // Komponen yang digambar untuk rute /reset-password (halaman publik; pengguna datang dari tautan email pemulihan).
   component: ResetPasswordPage,
 });
 
@@ -102,11 +104,17 @@ function ResetPasswordPage() {
   // Isian formulir (komponen terkontrol), tombol mata untuk dua kolom (`showPassword`, `showConfirm`), `loading`
   // (sedang kirim), `error` (pesan merah), dan `done` (sandi sudah tersimpan).
   const [password, setPassword] = useState("");
+  // Isian ulangi sandi (harus sama dengan sandi baru).
   const [confirm, setConfirm] = useState("");
+  // Tombol mata kolom sandi baru: true = sandi tampil sebagai teks.
   const [showPassword, setShowPassword] = useState(false);
+  // Tombol mata kolom ulangi sandi.
   const [showConfirm, setShowConfirm] = useState(false);
+  // `loading` benar = sandi baru sedang dikirim ke Supabase.
   const [loading, setLoading] = useState(false);
+  // Pesan galat merah di atas tombol kirim.
   const [error, setError] = useState("");
+  // `done` benar = sandi sudah tersimpan (tampilan berganti ke pesan sukses).
   const [done, setDone] = useState(false);
 
   /**
@@ -127,34 +135,54 @@ function ResetPasswordPage() {
    * halaman ditutup; mengganti `[]` dengan variabel membuat langganan dibuat ulang tiap berubah; memperbesar 1200
    * memberi koneksi lambat lebih banyak waktu, tetapi pengguna yang tautannya salah menunggu lebih lama.
    */
+  /**
+   * Konsep: tautan pemulihan di email membawa token di alamat (query atau hash). Supabase membacanya otomatis dan menembakkan peristiwa `PASSWORD_RECOVERY`; halaman ini menunggu peristiwa itu sebelum membuka formulir.
+   * Contoh alamat: `/reset-password#access_token=...&type=recovery`; tautan yang sudah dipakai atau kedaluwarsa tidak memicu peristiwa sehingga status menjadi "invalid".
+   * Kalau diubah: array dependensi `[]` diganti `[state]` membuat langganan dipasang ulang tiap status berubah; bila pembersih dihapus, langganan dan timer tetap hidup setelah halaman ditinggalkan.
+   */
   useEffect(() => {
     // `a && b` pada dua baris: bernilai true hanya bila `window` ada DAN URL punya penanda pemulihan.
+    // Apakah alamat memuat penanda pemulihan (cek dilakukan fungsi murni `hasRecoveryUrlParams`).
     const urlHasRecovery =
       typeof window !== "undefined" &&
       hasRecoveryUrlParams({ search: window.location.search, hash: window.location.hash });
+    // Penanda: pemulihan sudah terkonfirmasi (dari alamat atau dari peristiwa Supabase).
     let recoveryConfirmed = urlHasRecovery;
     // `onAuthStateChange(callback)` mengembalikan `{ data: { subscription } }`; destructuring bersarang mengambil
     // `subscription` langsung. Callback dipanggil tiap kali status Auth berubah (SIGNED_IN, PASSWORD_RECOVERY, dll.).
+    // Pasang pendengar perubahan status Auth; `subscription` dipakai untuk berhenti mendengarkan nanti.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Peristiwa pemulihan dari Supabase: sesi sementara untuk ganti sandi sudah siap.
       if (event === "PASSWORD_RECOVERY") {
+        // Tandai pemulihan terkonfirmasi.
         recoveryConfirmed = true;
+        // Buka formulir.
         setState("ready");
       } else if (urlHasRecovery && session) {
+        // Buka formulir.
         setState("ready");
       }
     });
     // setTimeout(fungsi, 1200): jalankan sekali setelah 1,2 detik. Fungsinya `async` karena memanggil `getSession()`.
+    // Pewaktu 1,2 detik: memberi Supabase waktu memproses token di alamat sebelum diputuskan tautan tidak valid.
     const timer = setTimeout(async () => {
+      // Tidak ada konfirmasi pemulihan sama sekali.
       if (!recoveryConfirmed) {
+        // Tampilkan keadaan tautan tidak valid.
         setState("invalid");
+        // Berhenti.
         return;
       }
+      // Baca sesi tersimpan.
       const { data: { session } } = await supabase.auth.getSession();
+      // Ada sesi: formulir dibuka; tidak ada: tautan tidak valid.
       setState(session ? "ready" : "invalid");
     }, 1200);
     // Pembersih efek: dijalankan React saat komponen dibongkar.
     return () => {
+      // Berhenti mendengarkan perubahan status Auth.
       subscription.unsubscribe();
+      // Batalkan pewaktu yang belum jalan.
       clearTimeout(timer);
     };
   }, []);
@@ -175,26 +203,42 @@ function ResetPasswordPage() {
    */
   const handleSubmit = async (e: React.FormEvent) => {
     // Cegah submit bawaan form.
+    // Mencegah pengiriman form bawaan peramban (yang memuat ulang halaman).
     e.preventDefault();
+    // Hapus galat lama.
     setError("");
+    // Periksa aturan sandi baru (panjang, huruf, angka).
     const policyError = passwordPolicyError(password);
+    // Melanggar aturan: tampilkan pesan lalu berhenti (`return setError(...)` mengembalikan undefined).
     if (policyError) return setError(policyError);
+    // Kedua isian harus sama; bila beda tampilkan pesan lalu berhenti.
     if (password !== confirm) return setError("Kedua isian kata sandi belum sama. Ketik ulang dengan teliti.");
+    // Nyalakan penanda kirim.
     setLoading(true);
+    // Blok `try`: pemanggilan Supabase Auth bisa gagal.
     try {
       // `{ error }` = destructuring hasil. `updateUser` bekerja pada pengguna dari sesi aktif; server menolak bila
       // sesi pemulihan tidak sah. supabase-js mengembalikan galat, bukan melemparnya.
+      /**
+       * Ganti sandi pengguna pada sesi pemulihan lewat Supabase Auth; hasilnya `{ data, error }` (galat tidak dilempar).
+       * Contoh: `updateUser({ password: "SandiBaru123" })` sukses menghasilkan `error: null`; sesi pemulihan kedaluwarsa menghasilkan galat "Auth session missing" atau sejenisnya.
+       * Kalau diubah: bila validasi sandi di klien dihapus, aturan hanya ditegakkan oleh server Supabase (pengaturan proyek) dan pesan galatnya lebih teknis.
+       */
       const { error } = await supabase.auth.updateUser({ password });
       // Lempar sendiri supaya masuk `catch`.
       if (error) throw error;
+      // Tandai sukses: tampilan berganti ke pesan sukses.
       setDone(true);
       // Beri pengguna 1,8 detik membaca pesan sukses, lalu pindah ke dashboard.
+      // Setelah 1,8 detik pindah ke /dashboard (jeda agar pengguna sempat membaca pesan).
       setTimeout(() => navigate({ to: "/dashboard" }), 1800);
     } catch (err: any) {
       // `err: any` = tipe bebas karena bentuk galatnya bermacam-macam.
+      // Ubah galat teknis menjadi pesan Indonesia dengan pesan cadangan.
       setError(describeAuthError(err, "Kata sandi belum bisa diganti. Coba lagi, atau minta tautan pemulihan baru."));
     } finally {
       // Selalu jalan: tombol aktif lagi.
+      // Matikan penanda kirim agar tombol aktif lagi.
       setLoading(false);
     }
   };
@@ -212,39 +256,58 @@ function ResetPasswordPage() {
   // `htmlFor`/`id` menghubungkan label dengan kolom (untuk aksesibilitas). Di mode "done" ada pesan sukses dan
   // tautan ke /dashboard sebagai jalan pintas bila pengguna tidak mau menunggu pewaktu.
   return (
+    // Pembungkus halaman penuh layar, isi di tengah.
     <div className="app-ui min-h-screen grid-bg flex items-center justify-center px-4 py-12 sm:py-20">
+      {/* Kolom tengah selebar maksimal `max-w-md`. */}
       <div className="w-full max-w-md">
+        {/* Bagian kepala: logo dan judul. */}
         <div className="text-center mb-8">
+          {/* Kotak logo huruf "A". */}
           <div className="inline-grid h-14 w-14 place-items-center rounded-2xl gradient-primary text-white font-bold text-xl mb-4" aria-hidden="true">A</div>
+          {/* Judul halaman. */}
           <h1 className="text-2xl font-bold">Buat Kata Sandi Baru</h1>
         </div>
 
+        {/* Kartu kaca yang isinya berganti menurut `state` dan `done`. */}
         <div className="glass rounded-3xl p-6 sm:p-8">
+          {/* Keadaan "checking": menunggu Supabase memproses tautan. */}
           {state === "checking" && (
+            // Pemutar dan teks tunggu (`role="status"` agar pembaca layar mengumumkan).
             <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-6 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Memeriksa tautan pemulihan...
             </div>
           )}
 
+          {/* Keadaan "invalid": tautan tidak berlaku. */}
           {state === "invalid" && (
+            // Pesan galat dan tautan minta tautan baru (`role="alert"`).
             <div role="alert" className="space-y-4 text-sm">
               <p className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-destructive">
                 Tautan pemulihan tidak berlaku. Mungkin sudah dipakai atau kedaluwarsa. Minta tautan baru, lalu buka tautan itu segera.
               </p>
+              {/* Tautan ke /forgot-password untuk meminta tautan pemulihan baru. */}
               <Link to="/forgot-password" className="inline-flex min-h-11 items-center justify-center w-full rounded-xl gradient-primary text-white font-semibold">
                 Minta tautan baru
               </Link>
             </div>
           )}
 
+          {/* Keadaan "ready" dan belum selesai: tampilkan formulir. */}
           {state === "ready" && !done && (
+            // Formulir sandi baru: `onSubmit` memanggil `handleSubmit`.
             <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Bagian kolom sandi baru. */}
               <div>
+                {/* Label; `htmlFor` menunjuk ke `id` input. */}
                 <label htmlFor="new-password" className="block text-sm font-medium mb-1.5">Kata sandi baru</label>
+                {/* Pembungkus relatif untuk ikon dan tombol mata. */}
                 <div className="relative">
+                  {/* Ikon gembok di kiri kolom. */}
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  {/* Kolom sandi baru: `type` bergantian "text"/"password"; `autoComplete="new-password"` memberi tahu pengelola sandi peramban bahwa ini sandi baru. */}
                   <input id="new-password" name="password" type={showPassword ? "text" : "password"} autoComplete="new-password" required aria-describedby="new-password-hint"
                     value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimal 8 karakter" className={`${inputClass} pr-12`} />
+                  {/* Tombol mata: membalik `showPassword`. */}
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
@@ -252,17 +315,25 @@ function ResetPasswordPage() {
                     aria-pressed={showPassword}
                     className="absolute right-0 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted-foreground hover:text-foreground"
                   >
+                    {/* Ikon mata tercoret saat sandi tampil, ikon mata biasa saat tersamar. */}
                     {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
+                {/* Petunjuk aturan sandi; `id`-nya ditunjuk `aria-describedby` pada input. */}
                 <p id="new-password-hint" className="mt-1.5 text-xs text-muted-foreground">{PASSWORD_POLICY_HINT}</p>
               </div>
+              {/* Bagian kolom ulangi sandi. */}
               <div>
+                {/* Label kolom ulangi sandi. */}
                 <label htmlFor="confirm-password" className="block text-sm font-medium mb-1.5">Ulangi kata sandi baru</label>
+                {/* Pembungkus relatif untuk ikon dan tombol mata. */}
                 <div className="relative">
+                  {/* Ikon gembok. */}
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  {/* Kolom ulangi sandi (komponen terkontrol). */}
                   <input id="confirm-password" name="confirm" type={showConfirm ? "text" : "password"} autoComplete="new-password" required
                     value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Ketik sekali lagi" className={`${inputClass} pr-12`} />
+                  {/* Tombol mata kolom ulangi sandi: membalik `showConfirm`. */}
                   <button
                     type="button"
                     onClick={() => setShowConfirm((v) => !v)}
@@ -270,26 +341,34 @@ function ResetPasswordPage() {
                     aria-pressed={showConfirm}
                     className="absolute right-0 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center text-muted-foreground hover:text-foreground"
                   >
+                    {/* Ikon mata sesuai keadaan. */}
                     {showConfirm ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
+              {/* Kotak galat hanya bila `error` terisi. */}
               {error && (
                 <div role="alert" className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-sm text-destructive">{error}</div>
               )}
+              {/* Tombol kirim: dinonaktifkan selama `loading`. */}
               <button type="submit" disabled={loading}
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2">
+                {/* Pemutar kecil hanya saat `loading` benar. */}
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 Simpan kata sandi baru
               </button>
             </form>
           )}
 
+          {/* Keadaan selesai: pesan sukses. */}
           {done && (
+            // Pembungkus pesan sukses dan tombol pintas.
             <div className="space-y-4">
+              {/* Pesan sukses hijau (`role="status"`). */}
               <p role="status" className="rounded-xl bg-teal/10 border-2 border-teal/20 p-3 text-sm text-primary">
                 Kata sandi sudah diganti. Kamu akan dibawa ke dashboard.
               </p>
+              {/* Tautan pintas ke /dashboard bila pengguna tidak mau menunggu pewaktu. */}
               <Link
                 to="/dashboard"
                 className="inline-flex min-h-11 w-full items-center justify-center rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition"

@@ -56,21 +56,27 @@ export type ByokFormat = "openai" | "anthropic";
 // ByokPreset : bentuk satu preset. `url` = endpoint chat lengkap, `defaultModels` = model bawaan (kosong berarti
 // pengguna wajib mengisi nama model), `verified` = sudah terlihat di dokumen resmi penyedia.
 export interface ByokPreset {
+  // Id preset, dipakai sebagai nama penyedia di tabel key pengguna.
   id: string;
+  // Format API yang dipakai.
   format: ByokFormat;
   /** Endpoint chat lengkap. */
+  // Alamat endpoint tetap (tidak pernah berasal dari pengguna).
   url: string;
   /** Model bawaan bila pengguna tidak memilih model. Kosong berarti pengguna wajib mengisi model. */
   defaultModels: string[];
+  // Sudah terlihat di dokumen resmi penyedia atau belum; yang belum dilewati.
   verified: boolean;
 }
 
 // Nilai header `anthropic-version` yang diwajibkan Messages API Anthropic.
+// Versi API Anthropic yang dikirim di header `anthropic-version`.
 export const ANTHROPIC_VERSION = "2023-06-01";
 
 // BYOK_PRESETS : sumber data tunggal daftar penyedia. Menambah penyedia baru cukup menambah satu objek di sini
 // (dan menyamakan salinan backend, kalau tidak tes paritas gagal).
 export const BYOK_PRESETS: ByokPreset[] = [
+  // Preset OpenAI: format OpenAI, pengguna mengisi nama modelnya sendiri.
   {
     id: "openai",
     format: "openai",
@@ -79,6 +85,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: [],
     verified: true,
   },
+  // Preset Anthropic: Messages API (format sendiri) dengan dua model Claude bawaan.
   {
     id: "anthropic",
     format: "anthropic",
@@ -86,6 +93,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: ["claude-sonnet-5-5", "claude-haiku-5-5"],
     verified: true,
   },
+  // Preset Google Gemini lewat endpoint yang kompatibel OpenAI.
   {
     id: "gemini",
     format: "openai",
@@ -93,6 +101,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: ["gemini-3.5-flash-lite", "gemini-4-hydrogen"],
     verified: true,
   },
+  // Preset OpenRouter: gerbang ke banyak model.
   {
     id: "openrouter",
     format: "openai",
@@ -103,6 +112,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
   // Penyedia pihak ketiga yang kompatibel OpenAI (Hans, 23 Nov 2026). Endpoint internasional dicek di dokumen
   // resmi masing-masing pada 2026-11-23. Model bawaan diambil dari daftar model di dokumen itu, belum diuji
   // dengan prompt generate-application sungguhan.
+  // Preset DeepSeek.
   {
     id: "deepseek",
     format: "openai",
@@ -110,6 +120,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: ["deepseek-v4-pro", "deepseek-flash"],
     verified: true,
   },
+  // Preset Moonshot (model Kimi).
   {
     id: "moonshot",
     format: "openai",
@@ -119,8 +130,11 @@ export const BYOK_PRESETS: ByokPreset[] = [
   },
   // GLM dan Qwen belum punya cara murah yang terdokumentasi untuk memvalidasi key, jadi belum dibuka. Modelnya
   // bisa dipakai lewat Numes, CrowLLM, atau OpenRouter.
+  // Preset Zhipu (GLM): belum dibuka (`verified: false`, URL kosong), dilewati walau barisnya ada.
   { id: "zhipu", format: "openai", url: "", defaultModels: [], verified: false },
+  // Preset Qwen: belum dibuka, alasan sama.
   { id: "qwen", format: "openai", url: "", defaultModels: [], verified: false },
+  // Preset MiMo (endpoint api.xiaomimimo.com).
   {
     id: "mimo",
     format: "openai",
@@ -128,6 +142,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: ["mimo-v2.6-flash", "mimo-v2.6-pro"],
     verified: true,
   },
+  // Preset Numes (pasar model) dengan dua model gratis.
   {
     id: "numes",
     format: "openai",
@@ -136,6 +151,7 @@ export const BYOK_PRESETS: ByokPreset[] = [
     defaultModels: ["z-ai/glm-5.3-flash:free", "deepseek/deepseek-v4.1-flash:free"],
     verified: true,
   },
+  // Preset CrowLLM: katalog besar, pengguna memilih modelnya.
   {
     id: "crowllm",
     format: "openai",
@@ -159,7 +175,13 @@ export const BYOK_PROVIDER_IDS = BYOK_PRESETS.map((p) => p.id);
  * membuat penyedia yang belum dicek (URL kosong) ikut dipakai.
  */
 export function byokPreset(id: string): ByokPreset | null {
+  // Cari preset dengan id yang diminta.
   const p = BYOK_PRESETS.find((x) => x.id === id);
+  /**
+   * Preset dipakai hanya bila sudah terverifikasi dan URL-nya HTTPS; selain itu null.
+   * Konsep SSRF (Server-Side Request Forgery): server tidak boleh disuruh memanggil alamat sembarang dari input pengguna; karena itu daftar URL di file ini bersifat tetap.
+   * Kalau diubah: bila `verified` atau `https://` tidak dicek, preset yang belum siap atau alamat tidak aman bisa terpakai.
+   */
   return p && p.verified && p.url.startsWith("https://") ? p : null;
 }
 

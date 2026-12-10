@@ -58,6 +58,11 @@
  */
 /** Huruf kecil; hanya a-z, 0-9, + # . yang dipertahankan ("c++", "c#", "node.js"); sisanya jadi spasi. */
 function norm(text: string): string {
+  /**
+   * Normalisasi teks supaya perbandingan tidak peka huruf besar, tanda baca, dan spasi ganda: huruf kecil, karakter selain a-z, 0-9, `+`, `#`, `.` jadi spasi, spasi beruntun dirapatkan, spasi ujung dibuang.
+   * Contoh: `norm("Node.js, C++ & SQL")` menghasilkan `"node.js c++ sql"`.
+   * Kalau diubah: bila `+ # .` tidak dipertahankan, "c++" menjadi "c" dan "node.js" menjadi "node js" sehingga tidak lagi cocok dengan skill profil.
+   */
   return text.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -81,14 +86,23 @@ const isAlnum = (c: string): boolean => /[a-z0-9]/.test(c);
  */
 /** `term` berdiri sendiri di `hay` (bukan potongan kata lain: "java" tidak ada di "javascript"). */
 function hasWord(hay: string, term: string): boolean {
+  // Istilah kosong tidak pernah cocok.
   if (!term) return false;
+  // Posisi awal pencarian berikutnya.
   let from = 0;
+  // Ulangi sampai ada kecocokan utuh atau istilah tidak ditemukan lagi.
   for (;;) {
+    // Cari kemunculan istilah mulai dari posisi `from`.
     const i = hay.indexOf(term, from);
+    // Tidak ditemukan lagi: bukan kata utuh di mana pun.
     if (i < 0) return false;
+    // Karakter tepat sebelum kemunculan (spasi bila di awal teks).
     const before = i > 0 ? hay[i - 1] : " ";
+    // Karakter tepat sesudah kemunculan (spasi bila di akhir teks).
     const after = i + term.length < hay.length ? hay[i + term.length] : " ";
+    // Kata utuh bila di tepinya tidak menempel huruf atau angka lain; tepi diperiksa hanya bila ujung istilah sendiri huruf atau angka.
     if (!(isAlnum(term[0]) && isAlnum(before)) && !(isAlnum(term[term.length - 1]) && isAlnum(after))) return true;
+    // Kemunculan ini potongan kata lain: lanjut cari mulai satu posisi sesudahnya.
     from = i + 1;
   }
 }
@@ -121,47 +135,76 @@ const MIN_FREE_TEXT_LENGTH = 3;
  * Kalau diubah: menaikkan batas 4 kata membuat kalimat pendek persyaratan bisa lolos; menghapus Sumber 2
  * membuat skill yang disebut lowongan tetapi tidak disebut model tidak ikut disorot.
  */
+/**
+ * Konsep: keluaran model tidak dipercaya mentah. Daftar "Skill yang Disorot" selalu irisan dengan skill profil kandidat (memakai ejaan profil); kalimat persyaratan dari lowongan tidak pernah masuk.
+ * Contoh: model menjawab `["Python", "Memiliki kemampuan komunikasi yang baik", "SQL"]`, profil `["Python 3", "SQL", "Figma"]`, teks lowongan menyebut Figma, hasil: `["Python 3", "SQL", "Figma"]` (kalimat persyaratan dibuang, Figma ditambah karena disebut lowongan).
+ * Bila gagal: profil kosong atau tidak ada irisan menghasilkan larik kosong; penelepon menampilkan tanpa bagian skill.
+ * Kalau diubah: bila irisan dengan profil dihilangkan, kalimat seperti "Memiliki kemampuan komunikasi yang baik" tampil sebagai skill (temuan uji produksi 21 November 2026).
+ */
 export function selectTailoredSkills(
+  // Keluaran model (bentuk tidak dipercaya, bisa bukan larik).
   modelSkills: unknown,
+  // Daftar skill dari profil pengguna (sumber kebenaran ejaan).
   profileSkills: readonly string[],
+  // Teks lowongan (judul, deskripsi, requirements) untuk mencari skill profil yang disebut.
   jobText: string,
+  // Batas jumlah skill yang dikembalikan (bawaan 8).
   max = 8,
 ): string[] {
     // Bentuk `{ label, n }`: `label` = ejaan asli di profil (dipakai di hasil), `n` = bentuk normalisasi (untuk dibandingkan).
   const profile: { label: string; n: string }[] = [];
+  // Himpunan bentuk normal yang sudah masuk, untuk membuang duplikat.
   const seen = new Set<string>();
     // Langkah 1: bersihkan skill profil. `typeof raw === "string" ? raw.trim() : ""` menolak nilai non-string.
+  // Telusuri tiap skill profil.
   for (const raw of profileSkills) {
+    // Ambil teks skill (bukan teks diabaikan) dan buang spasi ujung.
     const label = typeof raw === "string" ? raw.trim() : "";
+    // Bentuk normalnya.
     const n = norm(label);
+    // Lewati skill terlalu pendek atau sudah pernah masuk.
     if (n.length < 2 || seen.has(n)) continue;
+    // Catat sudah masuk.
     seen.add(n);
+    // Simpan ejaan asli dan bentuk normalnya.
     profile.push({ label, n });
   }
+  // Profil tanpa skill: tidak ada yang bisa disorot.
   if (profile.length === 0) return [];
 
     // `picked` : Map dari bentuk normalisasi ke label profil. Map mempertahankan urutan penambahan dan menjamin tidak ada duplikat.
+  // Peta bentuk normal ke label profil; urutan penambahan dipertahankan.
   const picked = new Map<string, string>();
+  // Fungsi bantu: tambahkan skill terpilih bila belum ada.
   const take = (p: { label: string; n: string }) => {
+    // Tambahkan hanya sekali per skill.
     if (!picked.has(p.n)) picked.set(p.n, p.label);
   };
 
     // Langkah 3 di atas: loop atas keluaran model. `Array.isArray(modelSkills) ? modelSkills : []` mencegah galat bila model tidak mengirim array.
   // 1) butir keluaran model yang menunjuk skill profil
+  // Telusuri tiap butir keluaran model (bukan larik dianggap kosong).
   for (const item of Array.isArray(modelSkills) ? modelSkills : []) {
+    // Lewati butir yang bukan teks.
     if (typeof item !== "string") continue;
+    // Normalkan butir.
     const n = norm(item);
+    // Lewati butir terlalu pendek atau lebih dari empat kata (kemungkinan kalimat, bukan nama skill).
     if (n.length < 2 || n.split(" ").length > 4) continue;
         // Tiga cara cocok: sama persis, skill profil termuat di butir model, atau butir model termuat di skill profil
         // (mis. model menulis "Python" dan profil "Python 3"). Panjang minimal 3 mencegah cocok palsu pada skill 1-2 huruf.
     const hit = profile.find((p) => p.n === n || (p.n.length >= MIN_FREE_TEXT_LENGTH && hasWord(n, p.n)) || (n.length >= MIN_FREE_TEXT_LENGTH && hasWord(p.n, n)));
+    // Ada skill profil yang cocok: masukkan ke hasil.
     if (hit) take(hit);
   }
 
     // Langkah 4 di atas: loop atas skill profil terhadap teks lowongan yang sudah dinormalkan (`hay`).
   // 2) skill profil yang disebut lowongan
+  // Normalkan teks lowongan.
   const hay = norm(jobText);
+  // Telusuri tiap skill profil.
   for (const p of profile) {
+    // Skill panjang minimal 3 karakter yang disebut sebagai kata utuh di lowongan ikut dipilih.
     if (p.n.length >= MIN_FREE_TEXT_LENGTH && hasWord(hay, p.n)) take(p);
   }
 

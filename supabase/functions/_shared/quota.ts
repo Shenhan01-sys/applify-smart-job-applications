@@ -74,6 +74,11 @@ export const PRO_MONTHLY_QUOTA = 100;
  */
 /** Kuota draf bulanan bawaan sebuah paket. Paket selain "pro" (termasuk kosong) dianggap Free. */
 export function monthlyQuotaForTier(tier: unknown): number {
+  /**
+   * Paket "pro" (huruf besar atau kecil, spasi di ujung diabaikan) mendapat 100 draf per bulan; selain itu (free, kosong, null) mendapat 10.
+   * Contoh: `monthlyQuotaForTier(" Pro ")` menghasilkan 100; `monthlyQuotaForTier(undefined)` menghasilkan 10.
+   * Kalau diubah: bila `.toLowerCase()` dihapus, "Pro" dari data yang huruf besarnya berbeda salah dikenali sebagai Free.
+   */
   return typeof tier === "string" && tier.trim().toLowerCase() === "pro" ? PRO_MONTHLY_QUOTA : FREE_MONTHLY_QUOTA;
 }
 
@@ -87,8 +92,11 @@ export function monthlyQuotaForTier(tier: unknown): number {
 export interface QuotaSummary {
   /** Allowed drafts per month (subscriptions.daily_apply_quota is the column the database functions use). */
   quota: number;
+  // Jumlah draf AI yang sudah dipakai bulan ini.
   used: number;
+  // Sisa draf bulan ini.
   remaining: number;
+  // Boleh membuat draf lagi atau tidak.
   allowed: boolean;
 }
 
@@ -100,7 +108,9 @@ export interface QuotaSummary {
  * sumber berikutnya).
  */
 const count = (v: unknown): number | undefined => {
+  // Ubah teks angka ("7") menjadi angka; nilai angka dibiarkan; teks kosong tidak dianggap angka.
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  // Terima hanya angka berhingga dan tidak negatif, dibulatkan ke bawah; selain itu undefined supaya `??` jatuh ke nilai berikutnya.
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
 };
 
@@ -126,13 +136,25 @@ const count = (v: unknown): number | undefined => {
 export function parseQuotaStatus(raw: unknown): QuotaSummary {
     // `any` dipakai sengaja karena bentuk baris RPC bervariasi; setiap field divalidasi lewat count() di bawah.
   const row: any = Array.isArray(raw) ? raw[0] : raw;
+  /**
+   * Konsep: fungsi database (RPC) yang dideklarasikan `returns table` dikirim PostgREST sebagai LARIK berisi satu baris, bukan objek tunggal. Fungsi ini menerima apa pun bentuknya dan menormalkannya.
+   * Contoh masukan: `[{ allowed: true, used: 3, limit_qty: 10, remaining: 7 }]` menghasilkan `{ quota: 10, used: 3, remaining: 7, allowed: true }`; masukan `[]` atau null menghasilkan kuota bawaan 10, terpakai 0, boleh.
+   * Perhatikan: bila tidak ada baris yang bisa dibaca, hasilnya "boleh" (fail-open). Alasan pastinya tidak tercatat di kode; kemungkinan agar kegagalan membaca kuota tidak mengunci semua pengguna.
+   * Kalau diubah: bila baris diperlakukan sebagai objek (tanpa `raw[0]`), `row.remaining` menjadi undefined dan pemeriksaan kuota diam-diam mati (bug yang melatarbelakangi file ini).
+   */
   if (!row || typeof row !== "object") {
+    // Tidak ada baris: kembalikan kuota bawaan dan izinkan.
     return { quota: DEFAULT_MONTHLY_QUOTA, used: 0, remaining: DEFAULT_MONTHLY_QUOTA, allowed: true };
   }
     // `??` = ambil nilai kanan hanya bila kiri null/undefined. Rantainya: limit_qty, lalu limit, lalu 10.
+  // Batas kuota: kolom `limit_qty`, atau `limit`, atau bawaan 10 bila keduanya tidak valid.
   const quota = count(row.limit_qty) ?? count(row.limit) ?? DEFAULT_MONTHLY_QUOTA;
+  // Jumlah terpakai; 0 bila tidak terbaca.
   const used = count(row.used) ?? 0;
+  // Sisa: nilai dari database, atau dihitung sendiri (kuota dikurangi terpakai, minimal 0).
   const remaining = count(row.remaining) ?? Math.max(0, quota - used);
+  // Izin: nilai boolean dari database bila ada; selain itu benar bila sisa lebih dari 0.
   const allowed = typeof row.allowed === "boolean" ? row.allowed : remaining > 0;
+  // Kembalikan ringkasan yang sudah bersih.
   return { quota, used, remaining, allowed };
 }

@@ -55,7 +55,9 @@ import { RESEARCHER_EMAIL } from "@/lib/privacyContent";
  * dibaca sebelum masuk akun.
  */
 export const Route = createFileRoute("/terms")({
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Ketentuan & Privasi — Applify" }] }),
+  // Komponen yang digambar untuk rute /terms (halaman publik).
   component: TermsPage,
 });
 
@@ -72,6 +74,7 @@ export const Route = createFileRoute("/terms")({
 // Isi halaman ini harus tetap sama dengan perilaku kode. Setiap pernyataan diperiksa terhadap skema database
 // (database/schema.sql), fungsi draf AI (supabase/functions/generate-application), dan fitur yang benar-benar ada.
 // Kontak peneliti memakai email dukungan yang juga tampil di layar persetujuan Google (keputusan Hans, 21 November 2026).
+// Butir data yang disimpan, ditampilkan sebagai daftar.
 const DATA_STORED = [
   "Akun: email dan identitas login (dikelola Supabase Auth). Bila kamu masuk dengan Google, Google memberi tahu Applify email dan namamu.",
   "Profil: nama, jabatan, lokasi, nomor telepon, tautan LinkedIn dan portofolio, pengalaman kerja, pendidikan, sertifikasi, proyek, pencapaian, dan skill yang kamu isi.",
@@ -93,6 +96,7 @@ const DATA_STORED = [
  *
  * Kalau diubah: bila penyedia AI baru dipakai di kode tetapi tidak ditambahkan di sini, tes tersebut gagal.
  */
+// Butir pihak penerima data, ditampilkan sebagai daftar.
 const SHARED_WITH = [
   "Supabase menyimpan database dan mengelola akun login.",
   "Penyedia model AI (Google Gemini, Anthropic Claude, Numes, OpenRouter, dan Groq) menerima bagian profil dan deskripsi lowongan yang diperlukan untuk menulis draf lamaran atau menilai asesmen. Jangan menulis data yang tidak ingin kamu bagikan ke penyedia tersebut.",
@@ -113,9 +117,13 @@ const SHARED_WITH = [
  * Kalau diubah: mengganti `<h2>` ke `<h3>` mengubah hierarki judul untuk pembaca layar (halaman ini punya satu H1).
  */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  // Mengembalikan JSX satu bagian.
   return (
+    // Pembungkus bagian dengan jarak atas.
     <section className="mt-8">
+      {/* Judul bagian. */}
       <h2 className="text-lg font-bold">{title}</h2>
+      {/* Isi bagian (anak komponen). */}
       <div className="mt-2 space-y-3 text-sm leading-relaxed text-foreground/90">{children}</div>
     </section>
   );
@@ -142,16 +150,22 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  */
 function TermsPage() {
   return (
+    // Pembungkus halaman: latar tema dan jarak tepi.
     <div className="app-ui min-h-screen bg-background px-4 py-10">
+      {/* Kolom isi selebar maksimal `max-w-2xl`, ditengahkan. */}
       <main className="mx-auto w-full max-w-2xl">
+        {/* Tautan kembali ke beranda. */}
         <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke beranda
         </Link>
+        {/* Judul halaman. */}
         <h1 className="mt-4 text-3xl font-bold">Ketentuan &amp; Privasi</h1>
+        {/* Catatan bahwa halaman ini ringkasan dan bukan dokumen hukum. */}
         <p className="mt-2 text-sm text-muted-foreground">
           Ringkasan singkat, ditulis apa adanya. Halaman ini bukan dokumen hukum yang sudah ditinjau pengacara.
         </p>
 
+        {/* Bagian tujuan penggunaan aplikasi. */}
         <Section title="Untuk apa Applify dipakai sekarang">
           <p>
             Applify adalah aplikasi yang sedang diuji sebagai bagian dari penelitian skripsi di Program Studi Sistem Informasi,
@@ -160,20 +174,27 @@ function TermsPage() {
           </p>
         </Section>
 
+        {/* Bagian data yang disimpan. */}
         <Section title="Data apa yang disimpan">
+          {/* Daftar bulat. */}
           <ul className="list-disc space-y-1.5 pl-5">
+            {/* Satu <li> untuk tiap butir; `key` memakai teks butir. */}
             {DATA_STORED.map((d) => <li key={d}>{d}</li>)}
           </ul>
           <p>Kamu memutuskan sendiri apa yang diisi. Kolom yang kosong tidak diwajibkan, kecuali yang ditandai wajib di formulir.</p>
         </Section>
 
+        {/* Bagian pihak penerima data. */}
         <Section title="Siapa yang menerima data">
+          {/* Daftar bulat. */}
           <ul className="list-disc space-y-1.5 pl-5">
+            {/* Satu <li> untuk tiap butir. */}
             {SHARED_WITH.map((d) => <li key={d}>{d}</li>)}
           </ul>
           <p>Kode aplikasi ini tidak punya fitur iklan maupun penjualan data.</p>
         </Section>
 
+        {/* Bagian data untuk penelitian skripsi. */}
         <Section title="Data untuk penelitian skripsi">
           <p>
             Hasil pengujian, misalnya jawaban kuesioner atau catatan wawancara, dipakai untuk menilai kegunaan aplikasi dalam
@@ -186,6 +207,7 @@ function TermsPage() {
           </p>
         </Section>
 
+        {/* Bagian hal yang perlu diketahui tentang agen. */}
         <Section title="Hal yang perlu kamu tahu tentang agen">
           <ul className="list-disc space-y-1.5 pl-5">
             <li>Draf lamaran ditulis AI dan bisa salah. Baca dan sunting sebelum kamu menyetujuinya.</li>
@@ -194,13 +216,16 @@ function TermsPage() {
           </ul>
         </Section>
 
+        {/* Bagian kontak peneliti. */}
         <Section title="Kontak peneliti">
           <p>
             Hans Gunawan, Program Studi Sistem Informasi, Universitas Kristen Duta Wacana. Email:{" "}
+            {/* Tautan `mailto:` ke email peneliti. */}
             <a href={`mailto:${RESEARCHER_EMAIL}`} className="text-primary underline underline-offset-2">{RESEARCHER_EMAIL}</a>
           </p>
           <p>
             Penjelasan lengkap tentang data, penyimpanan, dan penghapusan ada di{" "}
+            {/* Tautan ke Kebijakan Privasi. */}
             <Link to="/privacy" className="text-primary underline underline-offset-2">Kebijakan Privasi</Link>.
           </p>
         </Section>

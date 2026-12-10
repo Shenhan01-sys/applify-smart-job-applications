@@ -77,8 +77,11 @@ const STATUS_RANK: Record<string, number> = { draft: 1, ready: 2, submitted: 3, 
  * generik di bawah menjaga kolom-kolom itu tetap ada pada hasil.
  */
 export interface ActiveApplicationRow {
+  // Id baris ai_applications.
   id?: string | null;
+  // Status lamaran (draft, ready, submitted, follow_up, responded, closed).
   status?: string | null;
+  // Waktu dibuat (teks ISO).
   created_at?: string | null;
 }
 
@@ -97,7 +100,9 @@ export function isActiveApplication(row: ActiveApplicationRow | null | undefined
  * sehingga baris tanpa tanggal dianggap paling lama.
  */
 const timeOf = (iso: string | null | undefined): number => {
+  // Ubah teks ISO menjadi milidetik; bukan tanggal sah menjadi NaN.
   const t = iso ? new Date(iso).getTime() : NaN;
+  // Waktu sah dipakai apa adanya, selain itu 0 (dianggap paling lama).
   return Number.isFinite(t) ? t : 0;
 };
 
@@ -111,15 +116,20 @@ const timeOf = (iso: string | null | undefined): number => {
  * Satu lamaran aktif dari daftar baris milik pengguna untuk satu lowongan, atau null bila tidak ada.
  * Bila data lama punya beberapa, dipilih yang paling maju statusnya, lalu yang paling baru dibuat.
  */
+/**
+ * Contoh: baris `[{ id: 1, status: "draft" }, { id: 2, status: "submitted" }, { id: 3, status: "closed" }]` menghasilkan baris id 2 (peringkat tertinggi, "closed" diabaikan); larik kosong atau semuanya closed menghasilkan null.
+ */
 export function pickActiveApplication<T extends ActiveApplicationRow>(rows: ReadonlyArray<T> | null | undefined): T | null {
   // `(rows ?? [])`: bila rows null/undefined pakai larik kosong, jadi tidak ada galat saat query gagal.
   const active = (rows ?? []).filter((r) => isActiveApplication(r));
+  // Tidak ada lamaran aktif: null (boleh membuat draf baru).
   if (active.length === 0) return null;
   // `[...active]` menyalin larik (spread) supaya `.sort` tidak mengubah larik asli, karena sort bekerja di tempat (in place).
   // Fungsi pembanding mengembalikan angka: negatif = a duluan, positif = b duluan. Bagian `A || B`: bila selisih peringkat (A)
   // bukan 0 dipakai A, bila 0 (sama) dipakai selisih waktu (B). `STATUS_RANK[String(b.status)] ?? 0` = peringkat status, 0
   // bila tidak dikenal. `[0]` mengambil elemen teratas.
   return [...active].sort(
+    // Pembanding: peringkat status tertinggi dulu; bila sama, yang dibuat paling baru.
     (a, b) => (STATUS_RANK[String(b.status)] ?? 0) - (STATUS_RANK[String(a.status)] ?? 0) || timeOf(b.created_at) - timeOf(a.created_at),
   )[0];
 }
@@ -129,6 +139,10 @@ export function pickActiveApplication<T extends ActiveApplicationRow>(rows: Read
 // dipanggil dengan hasil `error` dari supabase-js yang bisa null. Nilai balik true bila err ada dan kodenya "23505".
 /** PostgREST/Postgres: pelanggaran indeks unik (dua lamaran aktif untuk pengguna dan lowongan yang sama). */
 export function isUniqueViolation(err: { code?: unknown } | null | undefined): boolean {
+  /**
+   * Cara lain yang hasilnya sama: `err?.code === "23505"`; versi di sini membuat pemeriksaan null eksplisit.
+   * Kalau diubah: bila kode diganti, kegagalan indeks unik (dua klik bersamaan) tidak dikenali dan pengguna melihat galat umum, bukan lamaran yang sudah ada.
+   */
   return !!err && err.code === "23505";
 }
 
@@ -152,5 +166,6 @@ export function reusedAnalysis(app: { model_used?: unknown } | null | undefined)
   // `app?.model_used`: tanda `?.` (optional chaining) mengembalikan undefined bila `app` null, bukan galat. Nilai dipakai hanya
   // bila berupa teks tidak kosong; selain itu null.
   const model = typeof app?.model_used === "string" && app.model_used.trim() ? app.model_used : null;
+  // Kembalikan analisis kosong dengan label model dari baris lama dan catatan penjelasan.
   return { skillGaps: [], warnings: [], modelUsed: model, note: ACTIVE_APPLICATION_NOTE };
 }

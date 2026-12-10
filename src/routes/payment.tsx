@@ -96,6 +96,7 @@ const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
  * Dipakai sebagai tipe hasil `validateSearch`, sehingga `Route.useSearch()` bertipe `{ plan?: PlanTier }`.
  */
 type PaymentSearch = {
+  // Paket yang dipilih dari query `?plan=` (free, pro, atau kampus); opsional.
   plan?: PlanTier;
 };
 
@@ -120,21 +121,33 @@ type PaymentSearch = {
 export const Route = createFileRoute("/payment")({
     // `(input: Record<string, unknown>): PaymentSearch => ({ ... })` = fungsi panah yang mengembalikan objek; tanda kurung
     // di sekeliling `{ ... }` wajib agar JavaScript menganggapnya objek, bukan blok kode.
+  // Saring query string mentah (`input`) menjadi objek berbentuk `PaymentSearch`; kurung di sekeliling `{...}` wajib agar dibaca sebagai objek, bukan blok kode.
   validateSearch: (input: Record<string, unknown>): PaymentSearch => ({
+    // `parsePlanSearch` hanya meloloskan "free", "pro", atau "kampus"; nilai lain menjadi undefined.
     plan: parsePlanSearch(input.plan),
   }),
     // `async` karena menunggu pembacaan sesi. Melempar `redirect(...)` menghentikan pemuatan halaman dan berpindah.
+  /**
+   * `beforeLoad` = penjaga rute yang jalan sebelum halaman digambar (mirip middleware Laravel).
+   * Kalau diubah: bila lapis `isBillingEnabled` dihapus, halaman pembayaran simulasi terbuka bagi semua pengguna walau fitur penagihan dimatikan.
+   */
   beforeLoad: async () => {
     // Langganan dan pembayaran disembunyikan dari uji coba kecuali VITE_ENABLE_BILLING=true.
         // Lapis 1: fitur penagihan mati (bawaan) -> kembali ke dashboard. Efek: URL /payment tidak bisa dibuka tanpa env aktif.
+    // Lapis 1: bila penagihan mati, alihkan ke /dashboard.
     if (!isBillingEnabled()) throw redirect({ to: "/dashboard" });
         // Lapis 2: mode demo tidak butuh login.
+    // Lapis 2: mode demo tidak butuh login.
     if (isMockMode()) return;
         // Destructuring bersarang `{ data: { session } }` dari hasil `getSession()`; `session` null bila belum login.
+    // Baca sesi login tersimpan; destructuring bersarang mengambil `data.session`.
     const { data: { session } } = await supabase.auth.getSession();
+    // Belum login: alihkan ke /login.
     if (!session) throw redirect({ to: "/login" });
   },
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Pembayaran — Applify" }] }),
+  // Komponen yang digambar bila semua penjaga lolos.
   component: PaymentPage,
 });
 
@@ -152,12 +165,19 @@ import { supabase } from "@/lib/supabase";
  *   - brand       : kelas warna Tailwind (latar dan teks) dan teks logo sederhana untuk kotak merek.
  */
 interface MethodInfo {
+  // Id metode pembayaran (gopay, ovo, dana, qris).
   id: PaymentMethod;
+  // Nama yang ditampilkan.
   name: string;
+  // Keterangan singkat di kartu.
   tagline: string;
+  // Komponen ikon metode.
   icon: typeof Wallet;
+  // Lencana opsional (misalnya "Populer").
   badge?: string;
+  // Metode yang direkomendasikan (menampilkan lencana).
   recommended?: boolean;
+  // Warna dan teks logo merek di kartu.
   brand: { bg: string; text: string; logo: string };
 }
 
@@ -169,6 +189,7 @@ interface MethodInfo {
  * di src/lib/subscriptionStore.ts, dan ke cabang tampilan di `PaymentInstructions` (kalau tidak, panel instruksi kosong).
  */
 const METHODS: MethodInfo[] = [
+  // Satu objek per metode pembayaran yang ditawarkan.
   {
     id: "gopay",
     name: "GoPay",
@@ -209,6 +230,7 @@ const METHODS: MethodInfo[] = [
  * `maximumFractionDigits: 0` = tanpa sen. Kalau diubah: mengganti "id-ID" ke "en-US" mengubah pemisah dan posisi simbol.
  */
 function formatRupiah(amount: number): string {
+  // `Intl.NumberFormat` memformat angka sebagai rupiah (contoh: 69000 menjadi "Rp69.000") tanpa pecahan.
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount);
 }
 
@@ -228,26 +250,40 @@ function formatRupiah(amount: number): string {
  */
 function PaymentPage() {
     // Dari query string yang sudah disaring `validateSearch` (undefined bila tidak ada atau tidak sah).
+  // Paket dari query string yang sudah disaring `validateSearch`.
   const { plan } = Route.useSearch();
+  // Fungsi pindah halaman lewat kode.
   const navigate = useNavigate();
     // Hanya `user` yang dipakai (email di ringkasan pesanan).
+  // Pengguna login (dipakai menampilkan email di ringkasan).
   const { user } = useAuth();
     // State: `selected` = metode yang dipilih (null = belum), tipe generic `<PaymentMethod | null>`; `processing` = sedang
     // "memproses" (tombol nonaktif); `step` = langkah aktif, hanya "choose" atau "instruct".
+  // Metode yang dipilih; null = belum memilih.
   const [selected, setSelected] = useState<PaymentMethod | null>(null);
+  // `true` selama simulasi pembayaran berjalan (tombol dinonaktifkan).
   const [processing, setProcessing] = useState(false);
+  // Langkah aktif: "choose" (pilih metode) atau "instruct" (petunjuk bayar).
   const [step, setStep] = useState<"choose" | "instruct">("choose");
 
     // `plan ?? "pro"`: operator nullish; pakai "pro" bila `plan` undefined atau null. `PLAN_PRICE[tier]` mengambil harga
     // dari tabel (Pro = 69000 rupiah per bulan).
+  // Paket yang dibayar; bawaan "pro" bila tidak ada.
   const tier: PlanTier = plan ?? "pro";
+  // Harga paket dari tabel `PLAN_PRICE`.
   const price = PLAN_PRICE[tier];
 
     // useEffect dengan dependensi `[plan, navigate]`: dijalankan setelah render pertama dan setiap `plan` berubah.
     // Layar sempat tergambar satu kali sebelum pengalihan terjadi (efek jalan sesudah render).
+  /**
+   * Efek penjaga: jalan setelah render dan setiap `plan` atau `navigate` berubah.
+   * Kalau diubah: bila efek dihapus, URL /payment tanpa `?plan=pro` atau dengan paket kampus tetap menampilkan formulir bayar dengan harga yang salah.
+   */
   useEffect(() => {
     // Paket Kampus tidak punya harga tetap dan tidak dibayar mandiri: kembali ke halaman paket.
+    // Tanpa paket atau paket Kampus (tidak punya harga tetap dan tidak dibayar mandiri).
     if (!plan || plan === "kampus") {
+      // Kembali ke halaman pilih paket.
       navigate({ to: "/subscription" });
     }
   }, [plan, navigate]);
@@ -269,11 +305,19 @@ function PaymentPage() {
      * (tipe `search` tidak cocok persis dengan definisi rute /payment/success).
      */
   const onConfirm = async () => {
+    // Tanpa metode terpilih tombol tidak berbuat apa pun.
     if (!selected) return;
+    // Nyalakan penanda proses.
     setProcessing(true);
+    /**
+     * Jeda buatan 1,4 detik (`setTimeout` dibungkus Promise) untuk meniru waktu pemrosesan gateway. Ini SIMULASI: tidak ada panggilan ke penyedia pembayaran.
+     */
     await new Promise((r) => setTimeout(r, 1400));
+    // Aktifkan langganan simulasi (disimpan di localStorage lewat `subscriptionStore`); mengembalikan id transaksi tiruan.
     const result = activateSimulatedCheckout(tier, selected);
+    // Matikan penanda proses.
     setProcessing(false);
+    // Pindah ke halaman sukses dengan id transaksi di query `?txn=`.
     navigate({
       to: "/payment/success",
       search: { txn: result.transactionId ?? "" },
@@ -282,6 +326,7 @@ function PaymentPage() {
 
     // `find` mengembalikan elemen pertama yang cocok atau undefined; `?? null` mengubahnya menjadi null supaya tipenya
     // `MethodInfo | null`.
+  // Cari data metode terpilih di daftar; `?? null` mengubah undefined menjadi null.
   const currentMethod = METHODS.find((m) => m.id === selected) ?? null;
 
     // STRUKTUR TAMPILAN (JSX, tidak boleh dikomentari di dalam markup):
@@ -298,13 +343,18 @@ function PaymentPage() {
     // Pola JSX: `{kondisi && (<elemen/>)}` = tampil bila benar (seperti @if di Blade); `{cond ? A : B}` = pilih salah satu;
     // `(step === "instruct" ? A : B)` di `onClick` = tombol kembali punya dua perilaku menurut langkah.
   return (
+    // Pembungkus halaman penuh.
     <div className="min-h-screen bg-[#F4F1E8]">
+      {/* Kepala halaman yang menempel di atas. */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
+        {/* Isi kepala: logo di kiri dan teks keamanan di kanan. */}
         <div className="max-w-5xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+          {/* Logo Applify yang menautkan ke /subscription. */}
           <Link to="/subscription" className="flex items-center gap-2">
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold">A</div>
             <span className="text-lg font-bold">Applify</span>
           </Link>
+          {/* Teks statis "Pembayaran aman & terenkripsi" (bukan hasil pemeriksaan keamanan sungguhan). */}
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Lock className="h-3.5 w-3.5" />
             Pembayaran aman & terenkripsi
@@ -313,13 +363,19 @@ function PaymentPage() {
       </header>
 
       {/* Stepper */}
+      {/* Stepper tiga langkah: Pilih Paket, Pembayaran, Konfirmasi. */}
       <div className="max-w-5xl mx-auto px-4 md:px-8 pt-6">
         <div className="flex items-center gap-2 text-xs">
+          {/* Satu bulatan untuk tiap langkah. */}
           {["Pilih Paket", "Pembayaran", "Konfirmasi"].map((label, i) => {
+            // Langkah aktif ditulis tetap pada indeks 1 (Pembayaran), tidak mengikuti state.
             const active = i === 1;
+            // Langkah pertama dianggap selesai.
             const done = i === 0;
             return (
+              // Satu langkah.
               <div key={label} className="flex items-center gap-2">
+                {/* Bulatan nomor: hijau bila selesai, biru bila aktif, abu-abu selainnya. */}
                 <div
                   className={`h-6 w-6 rounded-full grid place-items-center text-xs font-bold ${
                     done
@@ -331,7 +387,9 @@ function PaymentPage() {
                 >
                   {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : i + 1}
                 </div>
+                {/* Teks nama langkah. */}
                 <span className={active ? "font-semibold text-foreground" : "text-muted-foreground"}>{label}</span>
+                {/* Garis penghubung antar langkah (kecuali setelah langkah terakhir). */}
                 {i < 2 && <span className="w-6 h-px bg-[color:var(--border)] mx-1" />}
               </div>
             );
@@ -339,9 +397,12 @@ function PaymentPage() {
         </div>
       </div>
 
+      {/* Area isi: kolom kiri (pilih metode) dan kolom kanan 320px (ringkasan). */}
       <main className="max-w-5xl mx-auto px-4 md:px-8 py-8 grid lg:grid-cols-[1fr_320px] gap-6">
         {/* Left: method picker / instructions */}
+        {/* Kolom kiri: pilih metode atau petunjuk bayar. */}
         <section>
+          {/* Tombol kembali: bila di langkah petunjuk kembali ke pilihan metode, selain itu ke /subscription. */}
           <button
             onClick={() => (step === "instruct" ? setStep("choose") : navigate({ to: "/subscription" }))}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4"
@@ -350,19 +411,27 @@ function PaymentPage() {
             {step === "instruct" ? "Ganti metode" : "Kembali pilih paket"}
           </button>
 
+          {/* Langkah pilih metode. */}
           {step === "choose" && (
+            // Fragment kosong <>: pembungkus tanpa elemen HTML tambahan.
             <>
+              {/* Judul langkah. */}
               <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight">
                 Pilih metode pembayaran
               </h1>
+              {/* Kalimat pengantar. */}
               <p className="mt-2 text-sm text-muted-foreground">
                 Semua metode mendukung pembayaran instan. QRIS cocok kalau kamu tidak punya e-wallet spesifik.
               </p>
 
+              {/* Grid kartu metode. */}
               <div className="mt-6 grid sm:grid-cols-2 gap-3">
+                {/* Satu kartu untuk tiap metode. */}
                 {METHODS.map((m) => {
+                  // Kartu ini terpilih bila id sama dengan state `selected`.
                   const active = selected === m.id;
                   return (
+                    // Kartu metode: klik memilihnya; kartu terpilih diberi cincin biru.
                     <button
                       key={m.id}
                       onClick={() => setSelected(m.id)}
@@ -370,18 +439,23 @@ function PaymentPage() {
                         active ? "ring-2 ring-[#0A5BE0] bg-white" : "hover:bg-white"
                       }`}
                     >
+                      {/* Lencana "Populer" hanya untuk metode yang direkomendasikan. */}
                       {m.recommended && (
                         <span className="absolute -top-2 right-3 inline-flex items-center gap-1 h-5 px-2 rounded-full bg-[#D2F801] text-[#16150F] text-xs font-bold uppercase tracking-wider">
                           <Sparkles className="h-2.5 w-2.5" /> {m.badge}
                         </span>
                       )}
+                      {/* Baris logo dan nama metode. */}
                       <div className="flex items-center gap-3">
+                        {/* Kotak logo merek. */}
                         <div className={`h-12 w-12 rounded-xl grid place-items-center font-display font-extrabold ${m.brand.bg} ${m.brand.text}`}>
                           <span className="text-sm">{m.brand.logo}</span>
                         </div>
+                        {/* Kolom nama dan keterangan. */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <p className="font-bold">{m.name}</p>
+                            {/* Tanda centang pada kartu terpilih. */}
                             {active && <CheckCircle2 className="h-4 w-4 text-[#0A5BE0]" />}
                           </div>
                           <p className="text-xs text-muted-foreground truncate">{m.tagline}</p>
@@ -392,11 +466,13 @@ function PaymentPage() {
                 })}
               </div>
 
+              {/* Catatan keamanan. */}
               <div className="mt-6 flex items-center gap-3 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 text-[#1C9656]" />
                 Transaksi diproses via payment gateway tersertifikasi. Applify tidak menyimpan data kartu / saldo.
               </div>
 
+              {/* Tombol lanjut: pindah ke langkah petunjuk; nonaktif bila belum ada metode terpilih. */}
               <button
                 onClick={() => setStep("instruct")}
                 disabled={!selected}
@@ -407,7 +483,9 @@ function PaymentPage() {
             </>
           )}
 
+          {/* Langkah petunjuk bayar, hanya bila ada metode terpilih. */}
           {step === "instruct" && currentMethod && (
+            // Komponen petunjuk (di bawah): menerima metode, jumlah, nama paket, penanda proses, dan dua fungsi aksi.
             <PaymentInstructions
               method={currentMethod}
               amount={price.amount}
@@ -420,15 +498,21 @@ function PaymentPage() {
         </section>
 
         {/* Right: order summary */}
+        {/* Kolom kanan: ringkasan pesanan yang menempel saat digulir. */}
         <aside className="lg:sticky lg:top-24 h-fit">
+          {/* Kartu kaca ringkasan. */}
           <div className="glass rounded-2xl p-5">
+            {/* Judul ringkasan. */}
             <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground font-bold">Ringkasan Pesanan</p>
+            {/* Baris ikon dan nama paket. */}
             <div className="mt-4 flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg grid place-items-center bg-[#0A5BE0] text-white">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
+                {/* Nama paket. */}
                 <p className="font-bold capitalize">Paket {tier}</p>
+                {/* Keterangan paket menurut tingkatnya. */}
                 <p className="text-xs text-muted-foreground">
                   {tier === "pro" && "Perpanjang otomatis tiap bulan"}
                   {tier === "kampus" && "Lisensi 1 semester (6 bulan)"}
@@ -437,30 +521,37 @@ function PaymentPage() {
               </div>
             </div>
 
+            {/* Rincian pesanan: paket, periode, metode, dan email login. */}
             <div className="mt-5 space-y-2 text-sm border-t border-[color:var(--border)] pt-4">
+              {/* Baris paket. */}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Paket</span>
                 <span className="font-semibold capitalize">{tier}</span>
               </div>
+              {/* Baris periode (garis miring di awal dibuang). */}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Periode</span>
                 <span className="font-semibold">{price.period.replace("/", "")}</span>
               </div>
+              {/* Baris metode (strip bila belum dipilih). */}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Metode</span>
                 <span className="font-semibold">{currentMethod?.name ?? "—"}</span>
               </div>
+              {/* Baris email login ("demo@applify.id" bila tidak ada). */}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Login</span>
                 <span className="font-mono text-xs truncate max-w-[140px]">{user?.email ?? "demo@applify.id"}</span>
               </div>
             </div>
 
+            {/* Baris total dalam rupiah. */}
             <div className="mt-5 border-t border-[color:var(--border)] pt-4 flex items-baseline justify-between">
               <span className="text-sm text-muted-foreground">Total</span>
               <span className="font-display text-2xl font-extrabold">{formatRupiah(price.amount)}</span>
             </div>
 
+            {/* Lencana PCI-DSS dan TLS 1.3 (teks statis, bukan hasil pemeriksaan kode ini). */}
             <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="h-3 w-3 text-[#1C9656]" /> PCI-DSS
@@ -491,11 +582,17 @@ function PaymentPage() {
  * Kalau diubah: bila cabang metode baru tidak ditambahkan di rantai `? :`, panel isi kosong (`null`).
  */
 function PaymentInstructions({
+  // Metode yang dipilih.
   method,
+  // Jumlah tagihan (rupiah).
   amount,
+  // Nama paket.
   tierName,
+  // `true` selama simulasi berjalan.
   processing,
+  // Fungsi konfirmasi pembayaran.
   onConfirm,
+  // Fungsi ganti metode.
   onCancel,
 }: {
   method: MethodInfo;
@@ -506,13 +603,17 @@ function PaymentInstructions({
   onCancel: () => void;
 }) {
     // State kecil: `copied` = tombol Salin sedang menampilkan "Tersalin".
+  // `true` sebentar setelah tautan disalin (tombol menampilkan "Tersalin").
   const [copied, setCopied] = useState(false);
     // Nomor virtual account tiruan: "8808" + angka acak 8 digit (`Math.random()` menghasilkan 0 sampai kurang dari 1).
     // Catatan: variabel ini tidak dipakai di tampilan mana pun, dan nilainya berubah tiap render karena dihitung ulang.
+  // Nomor virtual account tiruan: "8808" ditambah angka acak 8 digit; tidak dipakai di tampilan dan berubah tiap render.
   const vaNumber = "8808" + Math.floor(10000000 + Math.random() * 89999999);
     // Tautan "deep link" tiruan ke aplikasi dompet digital; skema `applify://` tidak terdaftar di perangkat mana pun, jadi
     // tidak akan membuka aplikasi apa-apa. Template literal (tanda petik terbalik) menyisipkan nilai lewat `${...}`.
+  // Tautan deep link tiruan ke aplikasi dompet digital; skema `applify://` tidak terdaftar di peramban sehingga tidak membuka aplikasi apa pun.
   const deeplink = `applify://pay?method=${method.id}&amount=${amount}`;
+  // Jumlah dalam format rupiah untuk teks tombol.
   const formatted = formatRupiah(amount);
 
     /**
@@ -522,10 +623,18 @@ function PaymentInstructions({
      * galat sengaja ditelan oleh `catch {}` kosong, jadi pengguna tidak diberi tahu kegagalannya.
      * Kalau diubah: menghapus `setTimeout` membuat tulisan "Tersalin" menetap selamanya.
      */
+  /**
+   * Salin teks ke clipboard peramban.
+   * Cara lain yang hasilnya sama: `document.execCommand("copy")` (cara lama); `navigator.clipboard` lebih modern tetapi hanya jalan di konteks aman (HTTPS atau localhost).
+   */
   const copy = async (text: string) => {
+    // Blok `try`: izin clipboard bisa ditolak.
     try {
+      // Tulis teks ke clipboard.
       await navigator.clipboard.writeText(text);
+      // Tampilkan "Tersalin".
       setCopied(true);
+      // Kembalikan tombol ke "Salin" setelah 1,5 detik.
       setTimeout(() => setCopied(false), 1500);
     } catch {}
   };
@@ -536,47 +645,64 @@ function PaymentInstructions({
     // transaksi nyata"; lalu dua tombol: "Ganti Metode" (memanggil onCancel) dan "Konfirmasi & Bayar <jumlah>" (memanggil
     // onConfirm; berubah menjadi "Memproses..." dengan pemutar saat `processing`).
   return (
+    // Pembungkus petunjuk bayar.
     <div>
+      {/* Judul dengan nama metode. */}
       <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight">
         Selesaikan pembayaran via {method.name}
       </h1>
+      {/* Kalimat total tagihan dan teks jatuh tempo 15 menit (teks statis; tidak ada pewaktu sungguhan). */}
       <p className="mt-2 text-sm text-muted-foreground">
         Total tagihan <span className="font-bold text-foreground">{tierName}</span> · jatuh tempo dalam 15 menit.
       </p>
 
+      {/* Kartu isi petunjuk. */}
       <div className="mt-6 glass rounded-2xl p-6">
+        {/* Cabang menurut metode: QRIS menampilkan gambar QR, dompet digital menampilkan tautan dan langkah, lainnya kosong. */}
         {method.id === "qris" ? (
+          // Pembungkus QR dan teks.
           <div className="flex flex-col items-center text-center">
+            {/* Kotak QR putih. */}
             <div className="relative h-56 w-56 rounded-2xl bg-white p-4 border-2 border-[color:var(--border)]">
+              {/* Gambar QR dekoratif (tidak bisa dipindai). */}
               <QrPattern />
+              {/* Logo "A" di tengah QR. */}
               <div className="absolute inset-0 grid place-items-center">
                 <div className="h-10 w-10 rounded-lg gradient-primary grid place-items-center text-white font-bold text-sm">A</div>
               </div>
             </div>
+            {/* Teks petunjuk scan. */}
             <p className="mt-4 text-sm font-semibold">Scan QR dengan aplikasi e-wallet / bank</p>
             <p className="text-xs text-muted-foreground mt-1">
               GoPay, OVO, DANA, ShopeePay, LinkAja, m-banking semua support QRIS.
             </p>
           </div>
         ) : method.id === "gopay" || method.id === "ovo" || method.id === "dana" ? (
+          // Pembungkus tautan dan langkah.
           <div className="space-y-4">
+            {/* Baris tautan aplikasi. */}
             <div className="rounded-xl border-2 border-[color:var(--border)] bg-white p-4 flex items-center gap-3">
+              {/* Kotak logo merek. */}
               <div className={`h-12 w-12 rounded-xl grid place-items-center font-display font-extrabold ${method.brand.bg} ${method.brand.text}`}>
                 <span className="text-sm">{method.brand.logo}</span>
               </div>
+              {/* Kolom teks tautan. */}
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-muted-foreground">Buka aplikasi {method.name}</p>
                 <p className="font-mono text-sm truncate">applify://pay?method={method.id}</p>
               </div>
+              {/* Tombol salin tautan: memanggil `copy(deeplink)`. */}
               <button
                 onClick={() => copy(deeplink)}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border-2 border-[color:var(--border)] bg-white text-xs font-semibold hover:bg-black/[3%] transition"
               >
+                {/* Ikon centang setelah tersalin, ikon salin sebelumnya. */}
                 {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-[#1C9656]" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? "Tersalin" : "Salin"}
               </button>
             </div>
 
+            {/* Daftar bernomor empat langkah pembayaran. */}
             <ol className="text-sm space-y-2 list-decimal pl-5 text-muted-foreground">
               <li>Tekan tombol <span className="font-semibold text-foreground">"Konfirmasi & Bayar"</span> di bawah.</li>
               <li>Aplikasi <span className="font-semibold text-foreground">{method.name}</span> akan terbuka otomatis.</li>
@@ -586,8 +712,11 @@ function PaymentInstructions({
           </div>
         ) : null}
 
+        {/* Kotak catatan mode demo. */}
         <div className="mt-6 rounded-xl bg-[#0A5BE0]/5 border border-[#0A5BE0]/20 p-3 text-xs text-muted-foreground flex items-start gap-2">
+          {/* Ikon peringatan. */}
           <AlertCircle className="h-3.5 w-3.5 text-[#0A5BE0] mt-0.5 shrink-0" />
+          {/* Teks: mode demo, tidak ada transaksi nyata; untuk produksi halaman ini akan memakai Midtrans Snap atau Xendit (rencana, belum ada). */}
           <span>
             <span className="font-semibold text-foreground">Mode demo:</span> tidak ada transaksi nyata.
             Untuk produksi, halaman ini akan di-embed dengan Midtrans Snap / Xendit.
@@ -595,7 +724,9 @@ function PaymentInstructions({
         </div>
       </div>
 
+      {/* Baris dua tombol aksi. */}
       <div className="mt-6 grid sm:grid-cols-[1fr_auto] gap-3">
+        {/* Tombol "Ganti Metode". */}
         <button
           onClick={onCancel}
           disabled={processing}
@@ -603,11 +734,13 @@ function PaymentInstructions({
         >
           Ganti Metode
         </button>
+        {/* Tombol "Konfirmasi & Bayar": memanggil `onConfirm`; dinonaktifkan selama proses. */}
         <button
           onClick={onConfirm}
           disabled={processing}
           className="h-12 px-6 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 inline-flex items-center justify-center gap-2 min-w-[200px]"
         >
+          {/* Saat proses tampilkan pemutar dan "Memproses", selain itu "Konfirmasi & Bayar" dengan jumlah. */}
           {processing ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -639,28 +772,40 @@ function PaymentInstructions({
 function QrPattern() {
   // Decorative mock QR pattern — not scannable
     // Ukuran kisi: 21 x 21 sel.
+  // Ukuran kisi: 21 x 21 sel.
   const cells = 21;
     // Fungsi panah: sel (i, j) terisi atau tidak, berdasarkan sisa bagi (`%` = modulo) rumus tetap; `seed < 3` terisi sekitar 3 dari 7.
+  // Fungsi sel terisi: sisa bagi rumus tetap, hasilnya selalu sama (bukan acak) sehingga pola konsisten.
   const filled = (i: number, j: number) => {
+    // Rumus sisa bagi 7.
     const seed = (i * 31 + j * 17 + 7) % 7;
+    // Sel terisi bila sisa kurang dari 3.
     return seed < 3;
   };
   return (
+    // Kanvas SVG; satu satuan viewBox per sel.
     <svg viewBox={`0 0 ${cells} ${cells}`} className="h-full w-full">
+      {/* Dua perulangan bersarang: baris dan kolom. */}
       {Array.from({ length: cells }).map((_, i) =>
         Array.from({ length: cells }).map((_, j) => {
+          // Tiga sudut kisi dicadangkan untuk penanda posisi QR.
           const corner =
             (i < 7 && j < 7) || (i < 7 && j > cells - 8) || (i > cells - 8 && j < 7);
+          // Sel sudut dilewati (digambar terpisah di bawah).
           if (corner) return null;
+          // Sel kosong tidak digambar.
           if (!filled(i, j)) return null;
+          // Sel terisi digambar sebagai kotak hitam 1x1.
           return <rect key={`${i}-${j}`} x={j} y={i} width={1} height={1} fill="#16150F" />;
         })
       )}
+      {/* Tiga penanda posisi di tiga sudut. */}
       {[
         [0, 0],
         [0, cells - 7],
         [cells - 7, 0],
       ].map(([y, x]) => (
+        // Satu penanda: kotak hitam, kotak krem, kotak hitam kecil.
         <g key={`${x}-${y}`}>
           <rect x={x} y={y} width={7} height={7} fill="#16150F" />
           <rect x={x + 1} y={y + 1} width={5} height={5} fill="#F4F1E8" />

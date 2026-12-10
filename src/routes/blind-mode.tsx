@@ -74,12 +74,22 @@ import { EyeOff, Eye, Database, Clock } from "lucide-react";
  * mengalihkan pengunjung ke tujuan itu.
  */
 export const Route = createFileRoute("/blind-mode")({
+  // `beforeLoad` = penjaga rute yang jalan sebelum halaman digambar (mirip middleware auth Laravel).
   beforeLoad: async () => {
+    // Mode tiruan: lewati pemeriksaan sesi.
     if (isMockMode()) return;
+    /**
+     * Baca sesi login tersimpan; destructuring bersarang mengambil `data.session`.
+     * Cara lain yang hasilnya sama: `const res = await supabase.auth.getSession(); const session = res.data.session;`.
+     * Kalau diubah: bila pemeriksaan sesi dihapus, pengunjung yang belum login bisa membuka halaman ini (halamannya statis, tetapi dibungkus AppShell yang berisi menu pengguna).
+     */
     const { data: { session } } = await supabase.auth.getSession();
+    // Belum login: lempar pengalihan ke /login.
     if (!session) throw redirect({ to: "/login" });
   },
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Mode Anonim — Applify" }] }),
+  // Komponen yang digambar bila penjaga lolos.
   component: BlindModePage,
 });
 
@@ -103,8 +113,11 @@ export const Route = createFileRoute("/blind-mode")({
 // halaman Profil menyamarkan tampilan saja (state lokal). Belum ada pengaturan tersimpan dan belum memengaruhi
 // draf atau lamaran yang dibuat agen.
 const CARDS = [
+  // Kartu 1: ikon mata, judul dan penjelasan bahwa tombol hanya menyamarkan pratinjau CV di halaman Profil.
   { icon: Eye, title: "Pratinjau di layar", desc: "Di Profil Saya, tombol Mode Anonim menyamarkan nama dan sebagian riwayat di pratinjau CV. Kamu bisa melihat bagaimana CV terbaca tanpa identitas." },
+  // Kartu 2: ikon database, menjelaskan bahwa data tidak berubah dan tidak ada pengaturan yang disimpan.
   { icon: Database, title: "Datamu tidak berubah", desc: "Tombol itu hanya mengubah tampilan. Tidak ada pengaturan yang disimpan, dan draf lamaran yang dibuat agen belum memakainya." },
+  // Kartu 3: ikon jam, menjelaskan bahwa fitur lamaran anonim sungguhan belum tersedia (rencana pengembangan).
   { icon: Clock, title: "Segera hadir", desc: "Lamaran yang benar-benar menyembunyikan identitas belum tersedia. Fitur ini baru berupa rencana pengembangan." },
 ] as const;
 
@@ -127,26 +140,42 @@ const CARDS = [
  * tanpa sidebar dan header (hanya isi mentahnya).
  */
 function BlindModePage() {
+  // Mengembalikan JSX; seluruh halaman dibungkus <AppShell> (sidebar, tab bawah, header).
   return (
     <AppShell>
+      {/* Kolom isi selebar maksimal `max-w-3xl` dengan animasi muncul dari bawah. */}
       <div className="max-w-3xl animate-fade-in-up">
+        {/* Lencana "Mode Anonim (pratinjau)". */}
         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#16150F] text-white px-3 py-1 text-xs font-bold">
           <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> Mode Anonim (pratinjau)
         </span>
+        {/* Judul halaman. */}
         <h1 className="mt-4 text-3xl md:text-4xl font-bold tracking-tight">Lihat CV-mu <span className="text-gradient-primary">tanpa identitas.</span></h1>
+        {/* Paragraf penjelasan. */}
         <p className="mt-3 text-muted-foreground">
           Banyak orang ingin dinilai dari skill dan pencapaian lebih dulu. Mode Anonim membantumu membayangkan bagaimana CV terbaca bila nama dan latar belakang disembunyikan.
           Saat ini fitur ini baru berupa pratinjau.
         </p>
+        {/* Daftar tiga kartu dalam grid (3 kolom di layar sedang ke atas). */}
         <ul className="mt-8 grid gap-4 md:grid-cols-3">
+          {/*
+            Satu <li> untuk tiap kartu dalam konstanta CARDS; `i` dipakai untuk jeda animasi bertahap.
+            Cara lain yang hasilnya sama: menulis tiga <li> manual; `map` dipakai agar isi kartu cukup diubah di satu konstanta.
+            Kalau diubah: menghapus `key` memicu peringatan React; menambah anggota CARDS otomatis menambah kartu.
+          */}
           {CARDS.map((c, i) => (
+            // Kartu kaca; `key` unik agar React melacak elemen, `style` mengatur animasi dengan jeda 0,15 detik ditambah 0,1 detik per kartu.
             <li key={c.title} className="glass rounded-2xl p-5" style={{ animation: `fadeInUp 0.4s ease-out ${0.15 + i * 0.1}s both` }}>
+              {/* Ikon kartu (komponen ikon disimpan di data, dipakai sebagai tag JSX `c.icon`). */}
               <c.icon className="h-6 w-6 text-violet" aria-hidden="true" />
+              {/* Judul kartu. */}
               <h2 className="mt-3 font-semibold">{c.title}</h2>
+              {/* Isi penjelasan kartu. */}
               <p className="mt-1 text-sm text-muted-foreground">{c.desc}</p>
             </li>
           ))}
         </ul>
+        {/* Tautan ke halaman Profil. */}
         <Link
           to="/profile"
           className="mt-8 inline-flex min-h-11 items-center rounded-xl gradient-primary px-5 text-sm font-semibold text-white glow-primary"

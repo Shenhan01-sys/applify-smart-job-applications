@@ -50,6 +50,15 @@
 // STATUS BL-006: DIPERBAIKI 2026-12-05 | unit+integrasi LOLOS (tests/bl006GlobalJobScore.test.ts, tests/edgeClaimGuard.test.ts) | E2E BELUM
 export function modelMatchScore(value: unknown): number | null {
     // `unknown` memaksa kita memeriksa tipe dulu. Number.isFinite menolak NaN dan Infinity (typeof NaN pun "number").
+  /**
+   * Skor dari model diterima hanya bila berupa angka berhingga; selain itu null (skor tidak diketahui, bukan 0).
+   * Contoh: `modelMatchScore(87.4)` menghasilkan 87; `modelMatchScore("90")`, `NaN`, `undefined` menghasilkan null.
+   */
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  /**
+   * Skor dibulatkan lalu dibatasi 0 sampai 100.
+   * Contoh: 120 menjadi 100, -5 menjadi 0, 72.6 menjadi 73.
+   * Kalau diubah: bila null diganti 0, lowongan tanpa skor tampil seolah cocok 0 persen; bila diganti skor global baris lowongan, pengguna melihat skor milik orang lain (bug BL-006 yang diperbaiki).
+   */
   return Math.max(0, Math.min(100, Math.round(value)));
 }

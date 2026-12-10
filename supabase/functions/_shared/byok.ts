@@ -83,6 +83,11 @@ export const DEFAULT_BYOK_RATE_LIMIT_PER_HOUR = 30;
  * kosong, undefined) berarti fitur mati dan perilaku lama dipertahankan.
  */
 export function byokEnabled(raw: string | undefined | null): boolean {
+  /**
+   * Fitur BYOK (kunci API milik pengguna) hanya aktif bila nilai env persis "true".
+   * Contoh: "true" menghasilkan true; "TRUE", "1", "", null, dan undefined semuanya false.
+   * Kalau diubah: melonggarkan perbandingan (misalnya menerima "1") membuat fitur menyala tanpa sengaja; mematikan fitur cukup dengan mengosongkan env.
+   */
   return raw === "true";
 }
 
@@ -91,9 +96,13 @@ export function byokEnabled(raw: string | undefined | null): boolean {
  * loop menyalin kode tiap karakter ke `Uint8Array`.
  */
 function b64ToBytes(b64: string): Uint8Array {
+  // Dekode teks base64 menjadi string biner (satu karakter per byte).
   const bin = atob(b64);
+  // Siapkan larik byte kosong sepanjang hasil dekode.
   const out = new Uint8Array(bin.length);
+  // Salin kode tiap karakter (0 sampai 255) ke larik byte.
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  // Kembalikan byte hasil dekode.
   return out;
 }
 
@@ -102,6 +111,10 @@ function b64ToBytes(b64: string): Uint8Array {
  * yang dipakai backend saat mengenkripsi, jika tidak dekripsi gagal.
  */
 export function byokAad(userId: string, provider: string): Uint8Array {
+  /**
+   * AAD (Additional Authenticated Data) = data tambahan yang ikut dilindungi tag GCM tetapi tidak dienkripsi: mengikat ciphertext ke pemilik dan penyedianya.
+   * Contoh: `applify-byok:v1:3f2a...:openai`. Ciphertext milik pengguna lain atau penyedia lain gagal didekripsi karena AAD-nya berbeda.
+   */
   return new TextEncoder().encode(`applify-byok:v1:${userId}:${provider}`);
 }
 
@@ -124,43 +137,71 @@ export function byokAad(userId: string, provider: string): Uint8Array {
  */
 /** Dekripsi satu key. Melempar galat bila secret kurang, data rusak, atau AAD tidak cocok. */
 export async function decryptByokKey(
+  // Teks base64 dari kolom key_encrypted: gabungan iv (12 byte), tag (16 byte), dan ciphertext.
   b64: string,
+  // Secret enkripsi dari env (sama dengan yang dipakai backend saat mengenkripsi).
   secret: string,
+  // Id pengguna dan penyedia pemilik baris; dipakai untuk menyusun AAD.
   ctx: { userId: string; provider: string },
 ): Promise<string> {
+  /**
+   * Konsep: AES-256-GCM = enkripsi simetris yang sekaligus memeriksa keaslian data lewat tag; data yang diubah satu bit pun gagal didekripsi.
+   * Bila gagal: melempar `byok_secret_missing` (secret kosong atau kurang dari 32 karakter), `byok_ciphertext_short` (data terlalu pendek), atau galat WebCrypto (secret salah, data diubah, atau AAD tidak cocok).
+   * Kalau diubah: mengganti `additionalData` atau urutan iv|tag|ciphertext membuat semua kunci lama tidak bisa didekripsi; menurunkan batas panjang secret melemahkan keamanan.
+   */
   if (!secret || secret.length < BYOK_MIN_SECRET_LENGTH) throw new Error("byok_secret_missing");
+  // Ubah base64 menjadi byte.
   const buf = b64ToBytes(b64);
+  // Terlalu pendek untuk memuat iv, tag, dan setidaknya satu byte ciphertext.
   if (buf.length < 12 + 16 + 1) throw new Error("byok_ciphertext_short");
+  // 12 byte pertama = vektor inisialisasi (iv).
   const iv = buf.subarray(0, 12);
+  // 16 byte berikutnya = tag autentikasi GCM.
   const tag = buf.subarray(12, 28);
+  // Sisanya = ciphertext.
   const ct = buf.subarray(28);
+  // WebCrypto meminta tag di BELAKANG ciphertext: siapkan larik gabungan.
   const ctTag = new Uint8Array(ct.length + tag.length);
+  // Salin ciphertext ke awal larik.
   ctTag.set(ct, 0);
+  // Salin tag sesudahnya.
   ctTag.set(tag, ct.length);
+  // Akses WebCrypto yang ada di Deno dan Node.
   const subtle = globalThis.crypto.subtle;
+  // Turunkan kunci 256-bit dari secret dengan hash SHA-256.
   const raw = await subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  // Impor byte hasil hash sebagai kunci AES-GCM yang hanya bisa mendekripsi.
   const key = await subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
+  // Dekripsi dengan iv, AAD, dan panjang tag 128 bit.
   const plain = await subtle.decrypt(
     { name: "AES-GCM", iv, additionalData: byokAad(ctx.userId, ctx.provider), tagLength: 128 },
     key,
     ctTag,
   );
+  // Ubah byte hasil dekripsi menjadi teks (kunci API).
   return new TextDecoder().decode(plain);
 }
 
 // ByokRow : satu baris tabel key milik pengguna: penyedia, ciphertext, status ("valid" atau lainnya), model pilihan.
 export interface ByokRow {
+  // Nama penyedia (misalnya "openai").
   provider: string;
+  // Ciphertext base64 dari kolom key_encrypted.
   key_encrypted: string;
+  // Status key: "valid" atau lainnya (misalnya "invalid"); kosong dianggap valid.
   status?: string | null;
+  // Model pilihan pengguna; kosong berarti memakai model bawaan preset.
   model?: string | null;
 }
 
 // ByokCredential : key SUDAH didekripsi (`key`), siap dipakai. `keyEncrypted` disimpan agar saat key ditandai invalid
 // hanya baris dengan ciphertext yang sama yang diubah (tidak menimpa key pengganti).
 export interface ByokCredential {
+  // Nama penyedia.
   provider: string;
+  // Kunci API yang sudah didekripsi (hanya hidup di memori, tidak boleh dicatat).
   key: string;
+  // Model pilihan pengguna yang sudah lolos validasi nama.
   model?: string;
   /** Ciphertext baris asal, dipakai sebagai syarat saat menandai key invalid (hindari menimpa key pengganti). */
   keyEncrypted?: string;
@@ -184,29 +225,47 @@ export interface ByokCredential {
  * didekripsi dilewati dan dicatat di `failed` (nama penyedia saja, tanpa isi), supaya draf tetap bisa jalan
  * dengan key Applify. Urutan hasil mengikuti urutan preset (OpenAI dan Anthropic lebih dulu).
  */
+/**
+ * Konsep: mendekripsi semua key pengguna; key yang gagal tidak menjatuhkan permintaan, namanya dicatat di `failed` supaya penelepon bisa memberi tahu pengguna.
+ * Contoh masukan: `[{ provider: "openai", key_encrypted: "<base64>", status: "valid", model: "gpt-x" }]`; keluaran: `{ creds: [{ provider: "openai", key: "sk-...", model: "gpt-x", keyEncrypted: "<base64>" }], failed: [] }`.
+ * Kalau diubah: bila `status` tidak dicek, key yang sudah ditandai invalid dicoba lagi tiap permintaan dan menimbulkan 401 berulang.
+ */
 export async function loadByokKeys(
   rows: ByokRow[] | null | undefined,
   secret: string,
   userId: string,
 ): Promise<{ creds: ByokCredential[]; failed: string[] }> {
+  // Penampung key yang berhasil didekripsi.
   const creds: ByokCredential[] = [];
+  // Penampung nama penyedia yang gagal didekripsi.
   const failed: string[] = [];
+  // Telusuri tiap baris key; `?? []` aman bila `rows` null.
   for (const row of rows ?? []) {
+    // Lewati baris kosong atau penyedia yang tidak dikenal atau belum terverifikasi.
     if (!row || !byokPreset(row.provider)) continue;
+    // Lewati key yang sudah ditandai tidak valid.
     if (row.status && row.status !== "valid") continue;
+    // Blok `try`: dekripsi bisa melempar galat.
     try {
+      // Dekripsi key dengan secret dan konteks pemilik.
       const key = await decryptByokKey(row.key_encrypted, secret, { userId, provider: row.provider });
+      // Hasil kosong dilewati.
       if (!key) continue;
+      // Model pilihan dipakai hanya bila namanya lolos pola aman (`MODEL_NAME_RE`); selain itu undefined.
       const model = row.model && MODEL_NAME_RE.test(row.model) ? row.model : undefined;
+      // Simpan key beserta ciphertext asalnya.
       creds.push({ provider: row.provider, key, model, keyEncrypted: row.key_encrypted });
     } catch {
+      // Dekripsi gagal: catat penyedianya (tanpa isi) di daftar gagal.
       failed.push(row.provider);
     }
   }
     // `findIndex` memberi posisi preset di daftar BYOK_PRESETS. `sort` memakai selisih posisi: yang lebih dulu di daftar
     // (OpenAI, Anthropic) tampil lebih awal.
   const order = (p: string) => BYOK_PRESETS.findIndex((x) => x.id === p);
+  // Urutkan sesuai urutan preset (OpenAI dan Anthropic lebih awal).
   creds.sort((a, b) => order(a.provider) - order(b.provider));
+  // Kembalikan key yang berhasil dan penyedia yang gagal.
   return { creds, failed };
 }
 
@@ -215,10 +274,15 @@ export async function loadByokKeys(
 export interface ChainTarget {
   /** Penyedia: nama penyedia Applify (providers.ts) atau id preset BYOK. */
   provider: string;
+  // Nama entri untuk log dan pesan galat.
   entry: string;
+  // Nama model yang dikirim.
   model: string;
+  // Alamat endpoint.
   url: string;
+  // Header permintaan (memuat kunci pembawa; tidak boleh dicatat).
   headers: Record<string, string>;
+  // Format API: "openai" atau "anthropic".
   format: ByokFormat;
   /** "byok" bila memakai key pengguna, "applify" bila memakai key Applify (memotong kuota bulanan). */
   source: "byok" | "applify";
@@ -239,25 +303,44 @@ export interface ChainTarget {
  * Rantai BYOK: untuk tiap key pengguna, model pilihan pengguna dulu lalu model bawaan preset. Hanya key
  * pengguna yang dipakai (key Applify tidak pernah ikut), jadi panggilan BYOK tidak pernah tertagih ke Applify.
  */
+/**
+ * Konsep: ubah tiap key pengguna menjadi satu atau lebih tujuan panggilan; model pilihan pengguna dicoba dulu, lalu model bawaan preset.
+ * Contoh: key Anthropic tanpa model pilihan menghasilkan dua target (claude-sonnet-5-5 dan claude-haiku-5-5) dengan header `x-api-key` dan `anthropic-version`; key OpenAI dengan model "gpt-x" menghasilkan satu target dengan header `Authorization: Bearer ...`.
+ * Kalau diubah: bila URL berasal dari input pengguna, server bisa diarahkan ke alamat internal (SSRF); karena itu URL selalu diambil dari preset tetap.
+ */
 export function byokChain(creds: ByokCredential[]): ChainTarget[] {
+  // Penampung semua tujuan.
   const out: ChainTarget[] = [];
+  // Telusuri tiap key.
   for (const c of creds) {
+    // Cari preset penyedia (tetap, aman).
     const preset = byokPreset(c.provider);
+    // Lewati bila preset tidak ada atau key kosong.
     if (!preset || !c.key) continue;
         // Spread bersyarat: `[...(c.model ? [c.model] : [])]` menyisipkan model pilihan hanya bila ada; `new Set` membuang duplikat.
     const models = [...new Set([...(c.model ? [c.model] : []), ...preset.defaultModels])];
+    // Satu target untuk tiap model.
     for (const model of models) {
+      // Header dasar: tipe isi JSON.
       const headers: Record<string, string> = { "Content-Type": "application/json" };
+      // Anthropic memakai autentikasi sendiri.
       if (preset.format === "anthropic") {
+        // Header `x-api-key` berisi kunci.
         headers["x-api-key"] = c.key;
+        // Header `anthropic-version` wajib dari Anthropic.
         headers["anthropic-version"] = ANTHROPIC_VERSION;
       } else {
+        // Penyedia lain: kunci pembawa standar.
         headers.Authorization = `Bearer ${c.key}`;
       }
+      // Khusus OpenRouter.
       if (preset.id === "openrouter") {
+        // Header opsional: situs pemanggil.
         headers["HTTP-Referer"] = "https://applify.id";
+        // Header opsional: nama aplikasi.
         headers["X-Title"] = "Applify";
       }
+      // Tambahkan target; `source: "byok"` menandai bahwa ini key pengguna (tidak memotong kuota bulanan Applify).
       out.push({ provider: preset.id, entry: `byok:${preset.id}:${model}`, model, url: preset.url, headers, format: preset.format, source: "byok", keyEncrypted: c.keyEncrypted });
     }
   }
@@ -275,6 +358,11 @@ export function byokChain(creds: ByokCredential[]): ChainTarget[] {
  * (atau mode analyze yang memang tidak memotong kuota). Pengguna BYOK yang kuotanya habis tetap bisa membuat
  * draf, tetapi bila semua key-nya gagal, permintaannya tidak jatuh ke key Applify.
  */
+/**
+ * Konsep: gabungkan key pengguna (BYOK) dan model Applify menjadi satu rantai; BYOK selalu lebih dulu.
+ * Model Applify hanya ikut bila mode "analyze" atau kuota bulanan masih ada; pengguna tanpa kuota tetapi punya key sendiri tetap bisa membuat draf.
+ * Kalau diubah: bila urutan dibalik, key pengguna tidak dipakai lebih dulu dan kuota Applify terpotong tanpa perlu.
+ */
 export function combinedChain(input: {
   byok: ChainTarget[];
   applify: ResolvedModel[];
@@ -283,9 +371,12 @@ export function combinedChain(input: {
 }): ChainTarget[] {
     // `as const` mempersempit tipe menjadi literal ("openai", "applify") agar cocok dengan tipe ChainTarget.
   const applifyAllowed = input.mode === "analyze" || input.quotaRemaining > 0;
+  // Rantai Applify kosong bila tidak diizinkan.
   const applify: ChainTarget[] = applifyAllowed
+    // Tandai target Applify: format "openai" dan sumber "applify".
     ? input.applify.map((t) => ({ ...t, format: "openai" as const, source: "applify" as const }))
     : [];
+  // Gabungkan: key pengguna dulu, lalu Applify.
   return [...input.byok, ...applify];
 }
 
@@ -299,21 +390,34 @@ export function combinedChain(input: {
  * Badan permintaan per format. Format OpenAI memakai chatBody (aturan khusus Claude lewat endpoint kompatibel
  * dan OpenAI tetap berlaku). Format Anthropic Messages memisahkan pesan system dan mewajibkan max_tokens.
  */
+/**
+ * Konsep: Anthropic Messages API berbeda dari format OpenAI: pesan "system" dipisah ke bidang `system` dan `max_tokens` wajib.
+ * Contoh Anthropic: `{ model, max_tokens: 8000, system: "...", messages: [{role:"user",...}] }`; format lain memakai `chatBody` dari providers.ts.
+ */
 export function requestBody(
   target: Pick<ChainTarget, "provider" | "model" | "format">,
   messages: { role: string; content: string }[],
   opts: { temperature: number; maxTokens: number },
 ): Record<string, unknown> {
+  // Format Anthropic.
   if (target.format === "anthropic") {
+    // Gabungkan semua pesan role "system" menjadi satu teks.
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+    // Sisa pesan (user dan assistant).
     const rest = messages.filter((m) => m.role !== "system");
+    // Badan permintaan Anthropic.
     return {
+      // Nama model.
       model: target.model,
+      // Batas token dinaikkan minimal ke batas bawah Claude.
       max_tokens: Math.max(opts.maxTokens, CLAUDE_MIN_MAX_TOKENS),
+      // Bidang `system` hanya bila ada pesan system.
       ...(system ? { system } : {}),
+      // Pesan selain system.
       messages: rest,
     };
   }
+  // Format lain: badan chat completions biasa.
   return chatBody(target as Pick<ResolvedModel, "provider" | "model">, messages, opts);
 }
 
@@ -324,15 +428,26 @@ export function requestBody(
  * balasan yang bentuknya aneh menghasilkan teks kosong, bukan galat.
  */
 /** Teks jawaban, nama model, dan alasan berhenti dari balasan kedua format. */
+/**
+ * Konsep: dua format balasan berbeda; fungsi ini menyeragamkan menjadi teks jawaban, nama model, dan alasan berhenti.
+ * Contoh Anthropic: `{ content: [{ type: "text", text: "..." }], stop_reason: "end_turn" }`; contoh OpenAI: `{ choices: [{ message: { content: "..." }, finish_reason: "stop" }] }`.
+ */
 export function readCompletion(format: ByokFormat, json: any): { text: string; model?: string; finish?: string } {
   if (format === "anthropic") {
+    // Anthropic: isi jawaban berupa larik blok; `[]` bila bentuknya tidak sesuai.
     const blocks = Array.isArray(json?.content) ? json.content : [];
+    // Ambil hanya blok bertipe "text" lalu gabungkan.
     const text = blocks.filter((b: any) => b?.type === "text").map((b: any) => String(b.text ?? "")).join("");
+    // Kembalikan teks, nama model, dan alasan berhenti.
     return { text, model: json?.model, finish: json?.stop_reason };
   }
+  // OpenAI: ambil teks dari choices[0].message.content.
   return {
+    // Teks jawaban (string kosong bila tidak ada).
     text: json?.choices?.[0]?.message?.content ?? "",
+    // Nama model dari balasan.
     model: json?.model,
+    // Alasan berhenti (misalnya "stop" atau "length").
     finish: json?.choices?.[0]?.finish_reason,
   };
 }
@@ -344,10 +459,18 @@ export function readCompletion(format: ByokFormat, json: any): { text: string; m
  * bukan angka berhingga ikut ditolak (gagal aman).
  */
 /** Keputusan batas laju draf BYOK. `recentCount` = jumlah draf pengguna dalam satu jam terakhir. */
+/**
+ * Konsep: pembatas laju (rate limit) draf BYOK per jam supaya key pengguna tidak terkuras oleh klik berulang atau skrip.
+ * Contoh: batas 30 per jam; `recentCount` 12 diizinkan; `recentCount` 30 ditolak dengan `retryAfterSec: 3600`.
+ * Kalau diubah: `<` menjadi `<=` menambah satu draf per jam; mengganti `retryAfterSec` hanya mengubah petunjuk tunggu yang dikirim ke klien.
+ */
 export function byokRateDecision(input: { recentCount: number | null | undefined; limitPerHour: number }):
   { allowed: true } | { allowed: false; retryAfterSec: number } {
+  // Ubah hitungan menjadi angka; null atau undefined dianggap 0.
   const count = Number(input.recentCount ?? 0);
+  // Di bawah batas dan angkanya sah: izinkan.
   if (Number.isFinite(count) && count < input.limitPerHour) return { allowed: true };
+  // Selain itu tolak dan sarankan menunggu satu jam.
   return { allowed: false, retryAfterSec: 3600 };
 }
 
@@ -358,6 +481,7 @@ export function byokRateDecision(input: { recentCount: number | null | undefined
  * mematikan key yang sebenarnya sah.
  */
 export function isAuthFailure(status: number): boolean {
+  // Hanya status 401 yang berarti key ditolak penyedia; 403 dan lainnya bisa berarti hal lain (misalnya wilayah atau kuota).
   return status === 401;
 }
 
@@ -370,13 +494,24 @@ export function isAuthFailure(status: number): boolean {
  * Hapus key dari teks galat penyedia sebelum teks itu masuk log atau balasan. Sebagian penyedia mengulang
  * potongan key di pesan 401. Potongan 8 karakter di awal dan akhir key juga disamarkan.
  */
+/**
+ * Konsep: kunci pengguna tidak boleh muncul di log atau pesan galat; fungsi ini menyamarkan kunci utuh, 8 karakter awal, dan 8 karakter akhirnya.
+ * Contoh: `redactSecrets("401 invalid key sk-abcdef123456", ["sk-abcdef123456"])` menghasilkan `"401 invalid key [disamarkan]"`.
+ * Kalau diubah: bila potongan 8 karakter dihapus, penyedia yang memantulkan sebagian kunci dalam pesan galat bisa membocorkannya.
+ */
 export function redactSecrets(text: string, secrets: (string | undefined)[]): string {
+  // Salinan teks yang akan disamarkan.
   let out = text;
+  // Telusuri tiap rahasia.
   for (const s of secrets) {
+    // Lewati rahasia kosong atau kurang dari 8 karakter (terlalu pendek untuk dicocokkan dengan aman).
     if (!s || s.length < 8) continue;
+    // Samarkan kunci utuh, 8 karakter awal, dan 8 karakter akhir.
     for (const piece of [s, s.slice(0, 8), s.slice(-8)]) {
+      // `split(piece).join(...)` mengganti semua kemunculan potongan itu (tanpa regex, aman dari karakter khusus).
       out = out.split(piece).join("[disamarkan]");
     }
   }
+  // Kembalikan teks yang sudah disamarkan.
   return out;
 }

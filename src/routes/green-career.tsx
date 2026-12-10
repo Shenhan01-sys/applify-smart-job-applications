@@ -119,9 +119,18 @@ export const Route = createFileRoute("/green-career")({
   // beforeLoad: jalan SEBELUM komponen dirender (mirip middleware 'auth' Laravel). `{ location }` = destructuring
   // argumen: lokasi saat ini. Mode demo -> lolos. Selain itu supabase.auth.getSession() membaca sesi tersimpan di browser
   // ({ data: { session } }); tanpa sesi, `throw redirect(...)` mengalihkan ke /login?redirect=<halaman ini>.
+  /**
+   * `beforeLoad` menerima argumen `{ location }` (alamat yang sedang dibuka) dan jalan sebelum komponen digambar.
+   */
   beforeLoad: async ({ location }) => {
+    // Mode demo: lewati pemeriksaan sesi.
     if (isMockMode()) return;
+    // Baca sesi login tersimpan; destructuring bersarang mengambil `data.session`.
     const { data: { session } } = await supabase.auth.getSession();
+    /**
+     * Belum login: lempar pengalihan ke /login dengan `?redirect=<halaman ini>` agar setelah login pengguna kembali ke sini.
+     * Kalau diubah: bila baris ini dihapus, pengunjung tanpa sesi bisa membuka halaman; query ke tabel tetap dilindungi RLS Postgres, tetapi layar akan penuh galat.
+     */
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
   // head: judul tab browser.
@@ -156,13 +165,20 @@ const draftKey = (id: string) => `applify:green-draft:${id}`;
  * sebagai jawaban dan merusak state.
  */
 function readSavedDraft(id: string): Record<string, string> {
+  // Penjaga: tanpa id atau di lingkungan tanpa `window` (render server/tes) kembalikan objek kosong.
   if (!id || typeof window === "undefined") return {};
+  // Blok `try`: pembacaan sessionStorage dan JSON.parse bisa melempar galat.
   try {
+    // Baca teks draf dari sessionStorage (penyimpanan per-tab, hilang saat tab ditutup) dengan kunci per asesmen.
     const raw = window.sessionStorage.getItem(draftKey(id));
+    // Belum ada draf tersimpan: kembalikan objek kosong.
     if (!raw) return {};
+    // Ubah teks JSON menjadi objek; melempar galat bila teksnya rusak.
     const parsed = JSON.parse(raw);
+    // Terima hanya bila hasilnya objek; selain itu (null, angka, string) kembalikan objek kosong.
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
+    // Draf rusak atau penyimpanan diblokir: anggap tidak ada draf.
     return {};
   }
 }
@@ -174,8 +190,11 @@ function readSavedDraft(id: string): Record<string, string> {
  * Efek samping: menulis sessionStorage. Dipanggil oleh useEffect di GreenCareerPage setiap jawaban berubah.
  */
 function writeSavedDraft(id: string, answers: Record<string, string>): void {
+  // Penjaga yang sama dengan `readSavedDraft`: tanpa id atau tanpa `window`, tidak melakukan apa pun.
   if (!id || typeof window === "undefined") return;
+  // Blok `try`: sessionStorage bisa melempar galat (mode privat atau kuota penuh).
   try {
+    // Simpan jawaban sebagai teks JSON di bawah kunci per asesmen.
     window.sessionStorage.setItem(draftKey(id), JSON.stringify(answers));
   } catch {
     // abaikan jika sessionStorage dibatasi
@@ -187,8 +206,11 @@ function writeSavedDraft(id: string, answers: Record<string, string>): void {
  * saat pengguna keluar dari asesmen (reset). Galat penyimpanan ditelan.
  */
 function clearSavedDraft(id: string): void {
+  // Penjaga: tanpa id atau tanpa `window`, tidak melakukan apa pun.
   if (!id || typeof window === "undefined") return;
+  // Blok `try`: akses sessionStorage bisa gagal.
   try {
+    // Hapus draf asesmen ini dari sessionStorage.
     window.sessionStorage.removeItem(draftKey(id));
   } catch {
     // abaikan
@@ -259,6 +281,10 @@ function GreenCareerPage() {
 
   // Efek pemuatan awal. Dependensi `[]` = jalan SEKALI saat halaman muncul. `load` didefinisikan di bawah dengan
   // `const`, tetapi aman dipakai di sini karena isi efek baru dijalankan sesudah render selesai, ketika `load` sudah ada.
+  /**
+   * Konsep: `useEffect` dengan `[]` = jalan sekali setelah halaman pertama tampil (setara `mounted()` di Vue atau memanggil query di method `index()` controller).
+   * Kalau diubah: mengganti `[]` dengan `[load]` membuat efek jalan tiap render (fungsi `load` dibuat ulang setiap render) sehingga pemuatan berulang tanpa henti; menghapus array membuat hal yang sama.
+   */
   useEffect(() => { load(); }, []);
 
   /**
@@ -279,17 +305,27 @@ function GreenCareerPage() {
    */
   // Gagal memuat skill bukan berarti "tanpa skill": kartu menulis bahwa kecocokan belum bisa dihitung.
   const loadProfileSkills = async () => {
+    // Blok `try`: baca pengguna dan skill bisa gagal; kegagalan ditangkap `catch` di bawah.
     try {
+      // Hapus penanda gagal lama sebelum mencoba lagi.
       setSkillsFailed(false);
+      // Id cadangan untuk mode demo; di mode asli diganti id pengguna sungguhan.
       let userId = "mock-user";
+      // Mode asli: ambil pengguna dari Supabase Auth.
       if (!isMockMode()) {
+        // Baca pengguna yang sedang login (data dari token sesi, diverifikasi ke server Auth).
         const { data: { user } } = await supabase.auth.getUser();
+        // Tanpa pengguna, lempar galat agar ditangkap `catch`.
         if (!user) throw new Error("Not authenticated");
+        // Pakai id pengguna sungguhan untuk membaca skill.
         userId = user.id;
       }
+      // Baca skill dari user_skills dan work_experiences lewat profileService, lalu gabung menjadi satu daftar nama tanpa duplikat; simpan ke state.
       setProfileSkills(profileSkillList(await profileService.getSkillSource(userId)));
     } catch (err) {
+      // Gagal: catat di konsol untuk pengembang (pengguna melihat label "belum bisa dihitung" di kartu).
       console.error("Error loading profile skills:", err);
+      // Kosongkan skill; null berarti "belum dimuat atau gagal".
       setProfileSkills(null);
       setSkillsFailed(true);
     }
@@ -314,14 +350,26 @@ function GreenCareerPage() {
    * bergeser urutannya sesudah tampil, makanya skill dimuat bersama daftar.
    */
   const load = async () => {
+    // Blok `try`: pembacaan daftar lowongan dan hasil asesmen bisa gagal.
     try {
+      // Nyalakan penanda memuat dan hapus galat daftar lama.
       setLoading(true); setLoadError("");
       // Skill dimuat bersama daftar supaya urutan kartu tidak berpindah setelah tampil; hasil asesmen tersimpan dimuat paralel (BS-07).
+      // Mulai pembacaan hasil asesmen lama sekarang (belum ditunggu) agar berjalan bersamaan dengan pembacaan di bawah.
       const persistedPromise = greenCareerService.listCompletedAssessments();
+      /**
+       * Konsep: `Promise.all` menjalankan beberapa pembacaan bersamaan dan menunggu semuanya selesai; hasil berupa larik berurutan sama dengan urutan inputnya.
+       * Padanan SQL `listGreenJobs`: SELECT ... FROM jobs WHERE <bukti hijau terpenuhi> (penyaringan dilakukan di service).
+       * Cara lain yang hasilnya sama: `await` satu per satu; lebih lambat karena waktu total menjadi jumlah kedua pembacaan, bukan yang terlama.
+       * Kalau diubah: bila salah satu pembacaan gagal, `Promise.all` langsung menolak dan masuk `catch`; `Promise.allSettled` akan membuat halaman tetap tampil dengan data yang berhasil.
+       */
       const [list] = await Promise.all([greenCareerService.listGreenJobs(), loadProfileSkills()]);
+      // Simpan daftar lowongan hijau ke state.
       setJobs(list);
+      // Tunggu pembacaan hasil lama yang tadi dimulai, lalu simpan.
       setCompletedResults(await persistedPromise);
     } catch (e) {
+      // Ubah galat teknis menjadi pesan Indonesia dan tampilkan di kotak galat daftar.
       setLoadError(describeError(e, "Daftar lowongan karier hijau belum bisa dimuat."));
     } finally { setLoading(false); }
   };
@@ -330,7 +378,9 @@ function GreenCareerPage() {
   // sessionStorage bila layar sedang "questions" dan asesmen punya id. Kalau `answers` dikeluarkan dari array,
   // draf tidak ikut tersimpan saat pengguna mengetik.
   useEffect(() => {
+    // Simpan draf hanya saat layar soal tampil dan asesmen sudah punya id.
     if (view === "questions" && assessmentId) {
+      // Tulis jawaban saat ini ke sessionStorage (dipanggil tiap jawaban berubah).
       writeSavedDraft(assessmentId, answers);
     }
   }, [view, assessmentId, answers]);
@@ -354,17 +404,31 @@ function GreenCareerPage() {
    * menghabiskan jatah 5 per jam).
    */
   const startAssessment = async (j: GreenJob) => {
+    // Penjaga klik ganda: bila permintaan sedang berjalan, abaikan klik ini.
     if (inFlightRef.current) return;
+    // Naikkan penanda segera (sinkron, tanpa menunggu render ulang).
     inFlightRef.current = true;
+    // Blok `try`: pemanggilan Edge Function bisa gagal.
     try {
+      // Nyalakan penanda sibuk, catat kartu yang diklik, hapus galat lama, dan simpan lowongan terpilih.
       setBusy(true); setBusyJobId(j.id); setError(""); setJob(j);
+      /**
+       * Panggil service yang meminta Edge Function `green-career-assessment` (mode generate) membuat soal asesmen untuk lowongan ini; `await` menunggu respons (bisa beberapa detik karena model AI).
+       * Contoh hasil: `{ assessmentId: "uuid...", questions: [{ id: "q1", type: "mcq", question: "...", options: [...] }, ...] }`.
+       * Bila gagal: service melempar galat (kuota habis, model gagal, jaringan putus) dan `catch` di bawah menampilkan pesan Indonesia.
+       */
       const res = await greenCareerService.startAssessment(j.id);
+      // Simpan id asesmen dan soal; isi jawaban dari draf tersimpan bila pengguna sempat memulai sebelumnya; pindah ke layar soal.
       setAssessmentId(res.assessmentId); setQuestions(res.questions); setAnswers(readSavedDraft(res.assessmentId)); setView("questions");
     } catch (e) {
+      // Gagal memulai: tampilkan pesan galat di kotak merah; layar tetap daftar.
       setError(describeError(e, "Asesmen belum bisa dimulai. Coba lagi sebentar lagi."));
     } finally {
+      // Turunkan penanda klik ganda agar tombol bisa dipakai lagi.
       inFlightRef.current = false;
+      // Matikan penanda sibuk.
       setBusy(false);
+      // Lepas kartu yang sedang sibuk.
       setBusyJobId(null);
     }
   };
@@ -388,20 +452,38 @@ function GreenCareerPage() {
    * dan pengguna bisa menekan kirim lagi (dicegah hanya oleh inFlightRef).
    */
   const submit = async () => {
+    // Penjaga klik ganda: abaikan bila penilaian sedang berjalan.
     if (inFlightRef.current) return;
+    // Naikkan penanda sibuk.
     inFlightRef.current = true;
+    // Hapus galat lama dan pindah ke layar "analyzing" (animasi menunggu).
     setError(""); setView("analyzing");
+    // Blok `try`: penilaian oleh Edge Function bisa gagal.
     try {
+      /**
+       * Susun muatan jawaban: untuk tiap soal kirim id, teks soal, dan jawaban pengguna (`?? ""` bila belum dijawab).
+       * Contoh: `[{ id: "q1", question: "Apa itu ...", answer: "Energi surya ..." }]`.
+       */
       const payload = questions.map((q) => ({ id: q.id, question: q.question, answer: answers[q.id] ?? "" }));
+      /**
+       * Panggil Edge Function `green-career-assessment` (mode score): model AI menilai jawaban dan mengembalikan hasil penilaian; `await` menunggu.
+       * Bila gagal: melempar galat; `catch` mengembalikan pengguna ke layar soal dengan jawaban utuh.
+       */
       const r = await greenCareerService.submitAssessment(assessmentId, payload);
+      // Penilaian berhasil: hapus draf dari sessionStorage.
       clearSavedDraft(assessmentId);
+      // Simpan hasil ke Map hasil lama; `new Map(prev).set(...)` menyalin Map lama (state tidak boleh diubah langsung) lalu menambah satu entri.
       if (job?.id) setCompletedResults((prev) => new Map(prev).set(job.id, r));
+      // Tampilkan hasil dan pindah ke layar "result".
       setResult(r); setView("result");
     } catch (e) {
       // Jawaban tetap tersimpan di layar, jadi pengguna bisa mengirim ulang tanpa mengetik lagi.
+      // Pesan galat; jawaban tidak hilang karena state `answers` tetap.
       setError(describeError(e, "Jawabanmu belum bisa dinilai. Jawabanmu masih ada di sini, coba kirim lagi."));
+      // Kembali ke layar soal agar pengguna bisa mengirim ulang.
       setView("questions");
     } finally {
+      // Turunkan penanda sibuk, baik sukses maupun gagal.
       inFlightRef.current = false;
     }
   };
@@ -412,7 +494,9 @@ function GreenCareerPage() {
    * lowongan (daftar yang sudah ada dipakai lagi; Map completedResults sudah diperbarui oleh submit).
    */
   const reset = () => {
+    // Hapus draf asesmen yang sedang berjalan agar tidak muncul lagi di asesmen berikutnya.
     if (assessmentId) clearSavedDraft(assessmentId);
+    // Kembalikan semua state asesmen ke awal dan tampilkan daftar.
     setView("list"); setJob(null); setResult(null); setQuestions([]); setAnswers({}); setError("");
   };
   // matchViews: tabel { id lowongan -> keadaan tampilan kecocokan }. `useMemo` menyimpan hasil dan hanya menghitung ulang
@@ -420,6 +504,7 @@ function GreenCareerPage() {
   // membacanya sebagai tuple (pasangan tetap) yang diterima konstruktor `new Map(...)`.
   // Skor kecocokan per pengguna (lib/greenMatch.ts, logika yang sama dengan halaman Lowongan); kartu tanpa skor di akhir.
   const matchViews = useMemo(
+    // Untuk tiap lowongan buat pasangan [id, keadaan tampilan kecocokan]; `new Map(...)` mengubah daftar pasangan menjadi tabel pencarian per id.
     () => new Map(jobs.map((j) => [j.id, greenMatchView(j, profileSkills, skillsFailed)] as const)),
     [jobs, profileSkills, skillsFailed],
   );
@@ -427,14 +512,18 @@ function GreenCareerPage() {
   // bisa undefined, sehingga dipakai `v?.kind`; hanya keadaan "score" yang punya angka, selain itu null (di akhir).
   // Tidak di-memoize: murah dihitung.
   const shownJobs = sortByMatch(jobs, (j) => {
+    // Ambil keadaan kecocokan lowongan ini dari tabel.
     const v = matchViews.get(j.id);
+    // Hanya keadaan "score" yang punya angka; selain itu tanpa skor (null) sehingga diurutkan di akhir.
     return v?.kind === "score" ? v.score : null;
   });
   // allAnswered: true bila ada soal dan SEMUA terjawab. Pilihan ganda cukup tidak kosong; esai minimal 20 karakter
   // setelah dipangkas spasi (`.trim()`). `.every(...)` berhenti di soal pertama yang gagal.
   // UX-P7-15: pertanyaan esai minimal 20 karakter agar jawaban 1 huruf tidak dikirim ke AI.
   const allAnswered = questions.length > 0 && questions.every((q) => {
+    // Jawaban soal ini; spasi di ujung dibuang.
     const trimmed = (answers[q.id] ?? "").trim();
+    // Soal pilihan ganda cukup tidak kosong; soal esai minimal 20 karakter.
     return q.type === "mcq" ? trimmed.length > 0 : trimmed.length >= MIN_TEXT_ANSWER_CHARS;
   });
 
@@ -452,29 +541,44 @@ function GreenCareerPage() {
   //      "result"    : ResultView (hanya bila `result` ada).
   return (
     <AppShell>
+      {/* Kolom isi selebar maksimal `max-w-6xl`, ditengahkan. */}
       <div className="w-full max-w-6xl mx-auto flex flex-col items-center">
+        {/* Kotak galat merah, tampil di layar mana pun bila `error` terisi. */}
         {error && (
           <div role="alert" className="w-full rounded-2xl bg-[#C0341A]/[6%] border-2 border-[#C0341A]/30 p-3 text-sm text-[#C0341A] mb-5 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" /> {error}
           </div>
         )}
 
+        {/* Layar daftar lowongan hijau. */}
         {view === "list" && (
+          // Fragment kosong <>: pembungkus tanpa elemen HTML tambahan.
           <>
+            {/* Kepala bergambar bagian atas halaman. */}
             <NeuralEcoHeader />
+            {/* Pilih tampilan daftar: memuat, galat, kosong, atau berisi (ternary bersarang). */}
             {loading ? (
+              // Pemutar saat memuat (`role="status"` agar pembaca layar mengumumkan).
               <div role="status" className="flex justify-center py-16 w-full"><Loader2 className="h-7 w-7 animate-spin text-brand-emerald" aria-label="Memuat" /></div>
             ) : loadError ? (
+              // Galat saat memuat daftar: kotak galat dengan tombol coba lagi (memanggil `load`).
               <ErrorState className="w-full" title="Lowongan karier hijau belum bisa dimuat" message={loadError} onRetry={load} />
             ) : jobs.length === 0 ? (
+              // Daftar kosong: pesan dan dua tombol.
               <div className="glass-solid rounded-3xl w-full text-center py-16 px-6 text-muted-foreground text-sm">
+                {/* Ikon daun. */}
                 <Leaf className="h-8 w-8 mx-auto text-brand-emerald mb-3" aria-hidden="true" />
+                {/* Judul pesan kosong dari `greenCareerListNotice(0)`. */}
                 <p className="font-semibold text-neutral-900">{greenCareerListNotice(0).title}</p>
+                {/* Isi pesan kosong. */}
                 <p className="mt-1.5 max-w-xl mx-auto">{greenCareerListNotice(0).body}</p>
+                {/* Baris tombol "Muat ulang" dan "Cari lowongan". */}
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                  {/* Tombol muat ulang memanggil `load` lagi. */}
                   <button type="button" onClick={load} className="inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-neutral-300 bg-white px-5 text-sm font-semibold text-neutral-800 hover:bg-neutral-50">
                     Muat ulang
                   </button>
+                  {/* Tautan ke halaman Lowongan. */}
                   <Link to="/jobs" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-neutral-900 px-6 text-sm font-semibold text-white hover:bg-neutral-800">
                     Cari lowongan
                   </Link>
@@ -482,16 +586,24 @@ function GreenCareerPage() {
               </div>
             ) : (
               <div className="w-full flex flex-col gap-5">
+                {/* Kotak pemberitahuan di atas daftar kartu. */}
                 <div role="status" className="w-full rounded-2xl bg-emerald-50/80 border border-emerald-200 px-5 py-3.5 text-sm text-emerald-950 flex items-start gap-3">
+                  {/* Ikon daun. */}
                   <Leaf className="w-4 h-4 text-brand-emerald shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
+                    {/* Judul pemberitahuan menurut jumlah lowongan. */}
                     <p className="font-semibold">{greenCareerListNotice(shownJobs.length).title}</p>
+                    {/* Isi pemberitahuan. */}
                     <p className="text-xs text-emerald-900/80 mt-0.5">{greenCareerListNotice(shownJobs.length).body}</p>
                   </div>
                 </div>
+                {/* Grid kartu: 1 kolom di ponsel, 2 di layar sedang, 3 di layar lebar. */}
                 <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 opacity-0 animate-fade-up">
+                  {/* Satu kartu untuk tiap lowongan yang diurutkan menurut kecocokan. */}
                   {shownJobs.map((j) => {
+                    // Hasil asesmen lama lowongan ini bila ada.
                     const savedResult = completedResults.get(j.id);
+                    // Kembalikan kartu lowongan.
                     return (
                       <JobCard
                         key={j.id}
@@ -511,12 +623,16 @@ function GreenCareerPage() {
           </>
         )}
 
+        {/* Layar soal asesmen. */}
         {view === "questions" && (
+          // Komponen layar soal; menerima lowongan, soal, jawaban, pengubah jawaban, tombol kembali, dan tombol kirim.
           <QuestionsView job={job} questions={questions} answers={answers} setAnswers={setAnswers} onBack={reset} onSubmit={submit} allAnswered={allAnswered} />
         )}
 
+        {/* Layar animasi saat jawaban sedang dinilai. */}
         {view === "analyzing" && <AnalyzingDiorama />}
 
+        {/* Layar hasil, hanya bila `result` sudah ada. */}
         {view === "result" && result && <ResultView result={result} job={job} onBack={reset} />}
       </div>
     </AppShell>
@@ -542,20 +658,34 @@ function GreenCareerPage() {
  */
 /* ── List: job card ── */
 function JobCard({
+  // Lowongan hijau yang ditampilkan kartu ini.
   job,
+  // Keadaan tampilan kecocokan lowongan ini (skor, profil tanpa skill, gagal, dst.).
   view,
+  // Fungsi yang dipanggil saat tombol "Ikuti Asesmen" ditekan.
   onStart,
+  // Hasil asesmen lama lowongan ini; kosong bila belum pernah ikut.
   savedResult,
+  // Fungsi untuk membuka hasil lama; hanya ada bila hasil lama ada.
   onViewResult,
+  // true selama ada asesmen yang sedang dimulai (mematikan tombol).
   busy,
+  // true bila kartu inilah yang sedang dimulai (menampilkan "Menyiapkan asesmen").
   loadingThis,
 }: {
+  // Tipe: lowongan hijau.
   job: GreenJob;
+  // Tipe: keadaan tampilan kecocokan.
   view: GreenMatchView;
+  // Tipe: fungsi tanpa argumen dan tanpa nilai kembali.
   onStart: () => void;
+  // Tipe: hasil asesmen, opsional (tanda `?`).
   savedResult?: AssessmentResult;
+  // Tipe: fungsi opsional.
   onViewResult?: () => void;
+  // Tipe: benar atau salah.
   busy: boolean;
+  // Tipe: benar atau salah.
   loadingThis: boolean;
 }) {
   // Skor hijau perkiraan AI dari kolom company_insight (jsonb). `?.` mencegah galat bila company_insight null.
@@ -569,39 +699,62 @@ function JobCard({
   // hanya dibuat bila safeJobUrl menyatakan alamatnya http(s); memakai target="_blank" dan rel="noopener noreferrer"
   // agar tab baru tidak mendapat akses ke halaman ini.
   return (
+    // Kartu kaca; `group` memungkinkan elemen anak berubah warna saat kartu disorot (`group-hover`).
     <div className="glass-solid rounded-2xl p-6 flex flex-col hover:-translate-y-1 transition-transform duration-300 group">
+      {/* Baris atas: ikon gedung di kiri, skor hijau di kanan. */}
       <div className="flex items-start justify-between mb-4">
+        {/* Kotak ikon gedung perusahaan. */}
         <div className="w-10 h-10 bg-neutral-100 border-2 border-neutral-300 rounded-xl flex items-center justify-center text-neutral-500"><Building2 className="w-5 h-5" aria-hidden="true" /></div>
+        {/* Skor hijau hanya tampil bila `esg` bertipe angka (bukan undefined atau null). */}
         {typeof esg === "number" && (
+          // Susunan kolom rata kanan.
           <div className="flex flex-col items-end">
+            {/* Angka skor hijau (perkiraan AI dari kolom company_insight). */}
             <span className="font-mono text-xl font-extrabold text-brand-emerald">{esg}</span>
+            {/* Keterangan bahwa angkanya perkiraan AI, bukan penilaian resmi. */}
             <span className="text-xs font-semibold text-neutral-500">Skor hijau (perkiraan AI)</span>
           </div>
         )}
       </div>
+      {/* Judul lowongan. */}
       <h3 className="font-display text-lg font-bold text-neutral-900 leading-tight group-hover:text-brand-emerald transition-colors">{job.title}</h3>
+      {/* Nama perusahaan. */}
       <p className="font-sans text-sm text-neutral-500 mt-1">{job.company}</p>
+      {/* Tag ESG hanya tampil bila ada. */}
       {tags.length > 0 && (
+        // Pembungkus tag, dibungkus ke baris berikutnya bila penuh (`flex-wrap`).
         <div className="flex flex-wrap gap-2 mt-4">
+          {/* Tiga tag pertama saja (`slice(0, 3)`) agar kartu tidak melebar; `key` = tag itu sendiri. */}
           {tags.slice(0, 3).map((tag) => <span key={tag} className="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs font-bold border-2 border-emerald-300">{tag}</span>)}
         </div>
       )}
+      {/* Bagian bawah kartu: kecocokan, hasil lama, tombol, tautan. */}
       <div className="mt-6 pt-5 border-t border-neutral-100 flex flex-col gap-3 mt-auto">
+        {/* Blok kecocokan dengan profil pengguna. */}
         <MatchBlock view={view} />
+        {/* Baris hasil asesmen lama, hanya bila ada. */}
         {savedResult && (
+          // Kotak hijau muda berisi skor dan tombol.
           <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+            {/* Skor kesiapan hasil asesmen lama dalam persen. */}
             <span className="font-semibold">Skor asesmen: {savedResult.readinessScore}%</span>
+            {/* Tombol lihat hasil hanya bila fungsi pembuka hasil ada. */}
             {onViewResult && (
+              // Tombol membuka hasil lama tanpa mengulang asesmen.
               <button type="button" onClick={onViewResult} className="min-h-11 px-2 font-bold underline">
                 Lihat hasil
               </button>
             )}
           </div>
         )}
+        {/* Tombol mulai asesmen: dinonaktifkan selama ada asesmen yang dimulai; `aria-label` memberi nama jelas bagi pembaca layar. */}
         <button type="button" onClick={onStart} disabled={busy} aria-label={`Ikuti asesmen kesiapan untuk ${job.title} di ${job.company}`} className="w-full mt-2 min-h-11 bg-white border-2 border-brand-emerald text-brand-emerald hover:bg-brand-emerald hover:text-white font-sans font-bold text-sm py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+          {/* Isi tombol: pemutar saat memuat, selain itu "Ulangi Asesmen" bila sudah pernah ikut atau "Ikuti Asesmen". */}
           {loadingThis ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Menyiapkan asesmen...</> : <>{savedResult ? "Ulangi Asesmen" : "Ikuti Asesmen"} <ArrowRight className="w-4 h-4" aria-hidden="true" /></>}
         </button>
+        {/* Baris dua tautan. */}
         <div className="flex flex-wrap gap-2">
+          {/* Tautan ke /jobs dengan pencarian judul lowongan ini (`?cari=<judul>`). */}
           <Link
             to="/jobs"
             search={{ cari: job.title }}
@@ -609,7 +762,9 @@ function JobCard({
           >
             <Briefcase className="h-3.5 w-3.5" aria-hidden="true" /> Buka di Lowongan
           </Link>
+          {/* Tautan situs asal hanya bila alamatnya http atau https (`safeJobUrl` menolak `javascript:` dan sejenisnya). */}
           {safeJobUrl(job.external_url) && (
+            // Tautan ke situs asli lowongan; `target="_blank"` membuka tab baru dan `rel="noopener noreferrer"` mencegah tab baru mengakses halaman ini.
             <a
               href={safeJobUrl(job.external_url) ?? undefined}
               target="_blank"
@@ -620,6 +775,7 @@ function JobCard({
             </a>
           )}
         </div>
+        {/* Catatan bahwa asesmen opsional, gratis, dan hasilnya hanya untuk pengguna. */}
         <p className="text-xs text-neutral-500 text-center">Opsional dan tanpa biaya. Hasilnya hanya untuk kamu.</p>
       </div>
     </div>
@@ -641,26 +797,36 @@ function JobCard({
 function MatchBlock({ view }: { view: GreenMatchView }) {
   // score hanya ada pada keadaan "score". Pemeriksaan `view.kind === "score"` mempersempit tipe (type narrowing):
   // di dalam cabang itu TypeScript tahu `view.score` ada. Selain itu null, ditampilkan sebagai tanda strip.
+  // Skor angka hanya pada keadaan "score"; selain itu null.
   const score = view.kind === "score" ? view.score : null;
   // Tampilan: baris judul + angka, bilah (lebar = skor persen), lalu satu dari tiga keterangan menurut `view.kind`.
   return (
+    // Fragment kosong <>: pembungkus tanpa elemen HTML tambahan.
     <>
+      {/* Baris judul dan angka. */}
       <div className="flex justify-between items-center text-xs">
+        {/* Judul blok. */}
         <span className="font-sans font-semibold text-neutral-600">Kecocokan dengan profilmu</span>
         <span className="font-mono font-bold text-neutral-900">{score === null ? <><span aria-hidden="true">-</span><span className="sr-only">Belum ada skor</span></> : `${score}%`}</span>
       </div>
+      {/* Latar bilah progres (disembunyikan dari pembaca layar). */}
       <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden" aria-hidden="true">
+        {/* Isi bilah: lebarnya persen skor (0 bila tidak ada skor). */}
         <div className="h-full bg-neutral-800 rounded-full" style={{ width: `${score ?? 0}%` }} />
       </div>
+      {/* Keterangan di bawah bilah: tiga kemungkinan menurut keadaan. */}
       {view.kind === "score" ? (
+        // Keadaan "score": keterangan skor; `title` menampilkan skill yang cocok saat kursor diarahkan.
         <p className="text-xs text-neutral-500" title={view.matched.length > 0 ? `Cocok: ${view.matched.join(", ")}` : undefined}>
           {view.caption}. Dihitung dari skill di profilmu dan skill yang disebut lowongan.
         </p>
       ) : view.kind === "no-profile-skills" ? (
+        // Keadaan "no-profile-skills": tautan ke /profile untuk mengisi skill.
         <Link to="/profile" className="inline-flex min-h-11 items-center text-xs font-medium text-[#0A5BE0] underline underline-offset-4">
           {view.text}
         </Link>
       ) : (
+        // Keadaan lain: teks biasa; `role="alert"` bila tidak tersedia, selain itu "status".
         <p className="text-xs text-neutral-500" role={view.kind === "unavailable" ? "alert" : "status"}>{view.text}</p>
       )}
     </>
@@ -678,6 +844,7 @@ function MatchBlock({ view }: { view: GreenMatchView }) {
  * menempel di ujung cabang.
  */
 /* ── Neural eco-tree header (reuses global draw-main / popUI / mf-d*) ── */
+// Lintasan SVG tujuh cabang pohon (bentuk digambar oleh perintah kurva Bezier `C`).
 const ECO_PATHS = [
   "M 120,170 C 105,150 115,120 90,105 C 65,90 40,110 20,80",
   "M 120,170 C 110,145 130,115 100,95 C 70,75 60,65 45,45",
@@ -687,7 +854,9 @@ const ECO_PATHS = [
   "M 120,170 C 115,140 150,115 145,95 C 140,75 175,70 200,50",
   "M 120,170 C 125,150 145,120 155,105 C 165,90 195,110 220,90",
 ];
+// Kelas jeda animasi untuk tiap cabang.
 const ECO_DELAYS = ["mf-d0", "mf-d1", "mf-d2", "mf-d3", "mf-d2", "mf-d1", "mf-d0"];
+// Tujuh label simpul: posisi (kelas Tailwind), jeda animasi, teks, dan penanda warna lime.
 const ECO_NODES = [
   { pos: "top-[80px] left-[35px] -translate-x-full -translate-y-1/2 pr-2", d: "mf-d1", t: "Net-Zero", lime: false },
   { pos: "top-[45px] left-[65px] -translate-x-full -translate-y-full pr-1 pb-1", d: "mf-d2", t: "Fair Pay", lime: false },
@@ -709,27 +878,41 @@ function NeuralEcoHeader() {
   // berisi tiap ECO_PATHS dua kali: lapisan kabur tebal sebagai cahaya dan lapisan garis tajam beranimasi; lalu satu
   // <div> label per ECO_NODES). `aria-hidden="true"` menyembunyikan ilustrasi dari pembaca layar karena hanya hiasan.
   return (
+    // Kartu gelap berisi teks di kiri dan ilustrasi di kanan.
     <div className="w-full bg-[#0A0A0A] rounded-[2rem] p-8 lg:p-12 border-4 border-neutral-800 shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between min-h-[300px] mb-12">
+      {/* Kolom teks kiri. */}
       <div className="relative z-10 md:w-1/2 flex flex-col items-start gap-4">
         {/* STATUS REQ-049: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/greenCareerHero.test.ts) | E2E BELUM */}
         {/* REQ-049: label kapital di atas judul dan warna aksen pada sebagian judul dihapus; teks dipadatkan tanpa membuang
             keterangan bahwa penandaan hijau hanya perkiraan AI dan bahwa asesmen menilai isi jawaban, bukan latar belakang. */}
+        {/* Judul kepala. */}
         <h1 className="font-display text-3xl md:text-5xl font-extrabold text-white leading-tight">Lowongan karier hijau</h1>
         <p className="font-sans text-neutral-300 text-sm md:text-base leading-relaxed max-w-md">Lowongan di bidang lingkungan dan dampak sosial. Penandaannya perkiraan AI dari nama perusahaan dan peran, bukan sertifikasi.</p>
+        {/* Catatan dengan ikon perisai. */}
         <div className="mt-2 flex items-start gap-2 text-xs text-neutral-400 max-w-md">
+          {/* Ikon perisai. */}
           <Shield className="w-4 h-4 shrink-0 text-brand-emerald" aria-hidden="true" />
+          {/* Teks catatan bahwa AI menilai isi jawaban, bukan latar belakang. */}
           <span>Asesmen kesiapan opsional dan gratis. AI menilai isi jawabanmu, bukan latar belakang pribadi.</span>
         </div>
       </div>
 
+      {/* Kolom ilustrasi kanan (dekorasi, disembunyikan dari pembaca layar). */}
       <div aria-hidden="true" className="relative w-[340px] max-w-full h-[240px] mt-10 md:mt-0 opacity-90 md:opacity-100 flex items-center justify-center">
+        {/* Kanvas SVG pohon. */}
         <svg viewBox="0 0 240 170" aria-hidden="true" className="w-full h-full overflow-visible drop-shadow-[0_0_15px_rgba(16,185,129,0.5)]">
+          {/* Lapisan cahaya: tiap lintasan digambar tebal, kabur, dan transparan. */}
           <g stroke="#10b981" strokeWidth="8" fill="none" strokeLinecap="round" opacity="0.2" filter="blur(3px)">{ECO_PATHS.map((d, i) => <path key={i} d={d} />)}</g>
+          {/* Lapisan garis tajam: tiap lintasan digambar dengan animasi menggambar. */}
           <g stroke="#10b981" strokeWidth="4" fill="none" strokeLinecap="round">{ECO_PATHS.map((d, i) => <path key={i} d={d} className={`animate-draw-main ${ECO_DELAYS[i]}`} />)}</g>
         </svg>
+        {/* Satu label untuk tiap simpul. */}
         {ECO_NODES.map((n) => (
+          // Posisi label menurut kelas dari data.
           <div key={n.t} className={`absolute ${n.pos} animate-popUI ${n.d}`}>
+            {/* Kotak label; warna lime untuk simpul yang ditandai. */}
             <div className={`shadow-sm flex items-center gap-1.5 px-2 py-0.5 rounded border ${n.lime ? "bg-brand-emerald border-emerald-400 shadow-[0_0_10px_#10b981]" : "bg-neutral-900 border-brand-emerald"}`}>
+              {/* Teks label. */}
               <span className={`font-display font-bold text-xs uppercase ${n.lime ? "text-[#0A0A0A]" : "text-white"}`}>{n.t}</span>
             </div>
           </div>
@@ -751,17 +934,23 @@ function NeuralEcoHeader() {
  * Kalau diubah: menghapus pengecekan `answered > 0` membuat tombol Kembali langsung membuang jawaban tanpa konfirmasi.
  */
 /* ── Questions (real Q&A) ── */
+// Komponen layar soal asesmen; menerima soal, jawaban, pengubah jawaban, dan dua tombol aksi lewat props.
 function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, allAnswered }: {
   job: GreenJob | null; questions: AssessmentQuestion[]; answers: Record<string, string>;
   setAnswers: React.Dispatch<React.SetStateAction<Record<string, string>>>; onBack: () => void; onSubmit: () => void; allAnswered: boolean;
 }) {
   // State lokal: apakah dialog "Keluar dari asesmen ini?" terbuka.
+  // Dialog "Keluar dari asesmen ini?" terbuka atau tertutup.
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   // answered = banyak soal yang jawabannya tidak kosong (dipangkas spasi). Dipakai untuk penghitung "n/total" dan dialog.
+  // Hitung soal yang sudah ada isinya (spasi dipangkas).
   const answered = questions.filter((q) => (answers[q.id] ?? "").trim().length > 0).length;
   // requestBack: bila sudah ada jawaban buka dialog, jika tidak langsung panggil onBack.
+  // Tombol kembali: bila sudah ada jawaban, minta konfirmasi dulu.
   const requestBack = () => {
+    // Ada jawaban: buka dialog agar jawaban tidak hilang tanpa sadar.
     if (answered > 0) setConfirmLeaveOpen(true);
+    // Belum ada jawaban: langsung kembali.
     else onBack();
   };
   // Susunan tampilan: tombol Kembali, dialog konfirmasi (Dialog dengan tombol "Lanjut jawab" dan "Ya, keluar"), kartu
@@ -771,20 +960,30 @@ function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, 
   // `{ ...p, [q.id]: opt }` (salin objek lama, ganti satu kunci; kurung siku = nama kunci dari variabel). Pada esai:
   // penghitung "n/20" dan teks "Panjang jawaban mencukupi." setelah mencapai batas.
   return (
+    // Pembungkus layar soal.
     <div className="w-full max-w-2xl opacity-0 animate-fade-up">
+      {/* Tombol Kembali memanggil `requestBack`. */}
       <button type="button" onClick={requestBack} className="min-h-11 text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-4"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali</button>
+      {/* Dialog konfirmasi (komponen shadcn/ui di atas Radix); `open` dikendalikan state. */}
       <Dialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
+        {/* Isi dialog. */}
         <DialogContent className="max-w-md">
+          {/* Kepala dialog. */}
           <DialogHeader>
+            {/* Judul dialog. */}
             <DialogTitle>Keluar dari asesmen ini?</DialogTitle>
+            {/* Penjelasan dialog. */}
             <DialogDescription>
               {answered} jawaban yang sudah kamu tulis belum dikirim dan akan hilang jika kamu kembali ke daftar.
             </DialogDescription>
           </DialogHeader>
+          {/* Kaki dialog berisi dua tombol. */}
           <DialogFooter className="gap-2 sm:gap-2">
+            {/* Tombol "Lanjut jawab": menutup dialog. */}
             <button type="button" onClick={() => setConfirmLeaveOpen(false)} className="min-h-11 rounded-xl border-2 border-neutral-300 px-4 text-sm font-semibold">
               Lanjut jawab
             </button>
+            {/* Tombol "Ya, keluar". */}
             <button
               type="button"
               onClick={() => {
@@ -798,30 +997,49 @@ function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, 
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Kotak ringkasan di atas soal. */}
       <div className="glass-solid rounded-3xl p-5 mb-5 flex items-center gap-4">
+        {/* Kotak ikon robot. */}
         <div className="w-12 h-12 bg-neutral-900 text-brand-emerald rounded-xl flex items-center justify-center shadow-lg border-2 border-neutral-700"><Bot className="w-6 h-6" /></div>
+        {/* Kolom judul dan nama lowongan. */}
         <div className="min-w-0 flex-1">
+          {/* Judul "Asesmen Kesiapan". */}
           <h3 className="font-display text-lg font-bold text-neutral-900 leading-tight">Asesmen Kesiapan</h3>
+          {/* Nama lowongan dan perusahaan (`?.` aman bila `job` null). */}
           <p className="font-sans text-sm text-neutral-500 truncate">{job?.title} · {job?.company}</p>
         </div>
+        {/* Penghitung soal terjawab dari total. */}
         <div className="text-right shrink-0"><p className="font-mono text-sm font-bold text-brand-emerald">{answered}/{questions.length}</p><p className="text-xs text-neutral-500">terjawab</p></div>
       </div>
+      {/* Daftar soal. */}
       <div className="space-y-4">
+        {/* Satu kartu untuk tiap soal; `i` untuk nomor urut. */}
         {questions.map((q, i) => (
+          // Kartu satu soal; `key` memakai id soal.
           <div key={q.id} className="glass-solid rounded-3xl p-5">
+            {/* Teks soal bernomor; `id` dirujuk `aria-labelledby` agar kolom jawaban punya nama. */}
             <p id={`pertanyaan-${q.id}`} className="font-medium text-sm mb-3"><span className="text-brand-emerald font-bold mr-1">{i + 1}.</span>{q.question}</p>
+            {/* Soal pilihan ganda (butuh opsi) menampilkan tombol radio, selain itu kotak teks esai. */}
             {q.type === "mcq" && q.options ? (
+              // Kelompok radio (`role="radiogroup"`).
               <div role="radiogroup" aria-labelledby={`pertanyaan-${q.id}`} className="space-y-2">
+                {/* Satu pilihan untuk tiap opsi. */}
                 {q.options.map((opt, oi) => (
+                  // Label pilihan; gaya berubah bila opsi ini sedang terpilih.
                   <label key={oi} className={`flex min-h-11 items-center gap-3 p-3 rounded-xl border cursor-pointer text-sm transition ${answers[q.id] === opt ? "border-brand-emerald bg-emerald-50" : "border-neutral-200 hover:border-emerald-300"}`}>
+                    {/* Tombol radio: `checked` bila jawaban sama dengan opsi; `onChange` menyalin objek jawaban lama dan mengganti satu kunci (id soal). */}
                     <input type="radio" name={q.id} value={opt} checked={answers[q.id] === opt} onChange={() => setAnswers((p) => ({ ...p, [q.id]: opt }))} className="accent-[#10B981]" />{opt}
                   </label>
                 ))}
               </div>
             ) : (
+              // Cabang soal esai.
               <div>
+                {/* Kotak teks esai terkontrol: nilai dari `answers`, tiap ketikan menyalin objek jawaban dan mengganti satu kunci. */}
                 <textarea rows={3} aria-labelledby={`pertanyaan-${q.id}`} value={answers[q.id] ?? ""} onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))} placeholder="Tulis jawaban minimal 20 karakter..." className="w-full p-3 rounded-xl border-2 border-neutral-300 bg-white text-base md:text-sm resize-none focus:outline-none focus:border-brand-emerald" />
+                {/* Penghitung panjang jawaban. */}
                 <p className="mt-1.5 text-xs text-neutral-500">
+                  {/* Bila jawaban belum mencapai batas minimal, tampilkan hitungan "n/20"; selain itu "Panjang jawaban mencukupi". */}
                   {(answers[q.id] ?? "").trim().length < MIN_TEXT_ANSWER_CHARS
                     ? `Minimal ${MIN_TEXT_ANSWER_CHARS} karakter (${(answers[q.id] ?? "").trim().length}/${MIN_TEXT_ANSWER_CHARS}).`
                     : "Panjang jawaban mencukupi."}
@@ -831,7 +1049,9 @@ function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, 
           </div>
         ))}
       </div>
+      {/* Tombol kirim: dinonaktifkan sampai semua soal terjawab. */}
       <button type="button" onClick={onSubmit} disabled={!allAnswered} className="mt-6 w-full min-h-12 rounded-xl bg-neutral-900 text-white font-semibold text-sm hover:bg-neutral-800 transition disabled:opacity-50 flex items-center justify-center gap-2">
+        {/* Ikon kirim dan teks yang berubah menurut `allAnswered`. */}
         <Send className="h-4 w-4" aria-hidden="true" /> {allAnswered ? "Kirim dan nilai kesiapanku" : "Jawab semua pertanyaan dulu"}
       </button>
     </div>
@@ -848,33 +1068,48 @@ function QuestionsView({ job, questions, answers, setAnswers, onBack, onSubmit, 
 /* ── Analyzing (magnifier scan diorama) — shown while edge fn scores ── */
 function AnalyzingDiorama() {
   // Bilah ini hanya penanda "sedang bekerja": waktu penilaian sebenarnya tidak diketahui, jadi tidak ada angka persen.
+  // Persentase bilah; awal 8 dan naik tiap 450 ms sampai maksimal 95 (hanya penanda sibuk).
   const [progress, setProgress] = useState(8);
   // Efek dengan dependensi `[]`: pasang timer sekali saat layar ini muncul; fungsi yang dikembalikan adalah pembersih
   // yang dijalankan saat layar ditutup, supaya timer tidak terus berjalan.
+  // Pasang timer sekali saat layar ini tampil.
   useEffect(() => {
+    // Tiap 450 ms naikkan persen sebesar 7 sampai batas 95.
     const t = setInterval(() => setProgress((p) => (p >= 95 ? 95 : p + 7)), 450);
+    // Pembersih: hentikan timer saat layar ditutup agar tidak terus berjalan.
     return () => clearInterval(t);
   }, []);
   // Susunan tampilan: kartu kaca dengan ikon robot berdenyut dan judul "AI sedang menilai jawabanmu", ilustrasi kertas
   // bergaris dengan kaca pembesar bergerak (hiasan, hanya kelas CSS animasi), lalu bilah progres di bagian bawah.
   // role="status" dan aria-live="polite" membuat pembaca layar mengumumkan teks tunggu.
   return (
+    // Pembungkus layar menunggu; `aria-live="polite"` membuat pembaca layar membacakan teks tunggu.
     <div role="status" aria-live="polite" className="w-full flex flex-col items-center opacity-0 animate-fade-up">
+      {/* Kartu kaca. */}
       <div className="w-full max-w-2xl glass-solid rounded-[2rem] p-8 overflow-hidden relative">
+        {/* Latar kisi dekorasi. */}
         <div className="absolute inset-0 bg-cyber-grid opacity-30 z-0" />
+        {/* Isi kartu di atas latar. */}
         <div className="relative z-10 flex flex-col items-center">
+          {/* Baris ikon robot dan judul. */}
           <div className="flex items-center gap-3 mb-8">
+            {/* Kotak ikon robot berdenyut. */}
             <div className="w-12 h-12 bg-neutral-900 text-brand-emerald rounded-xl flex items-center justify-center animate-gcPulseNode shadow-lg border-2 border-neutral-700"><Bot className="w-6 h-6" /></div>
+            {/* Judul dan keterangan tunggu. */}
             <div><h3 className="font-display text-xl font-bold text-neutral-900 leading-tight">AI sedang menilai jawabanmu</h3><p className="text-xs text-neutral-600">Mohon tunggu dan jangan tutup halaman ini.</p></div>
           </div>
+          {/* Gambar dokumen tiruan bergaris. */}
           <div className="relative w-full max-w-md bg-neutral-50 border-2 border-neutral-300 rounded-xl shadow-inner p-6 text-left overflow-hidden">
+            {/* Garis judul dokumen tiruan. */}
             <div className="w-1/3 h-3 bg-neutral-300 rounded mb-4" />
+            {/* Empat baris teks tiruan. */}
             <div className="space-y-4">
               <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-neutral-300 shrink-0" /><div className="h-2.5 bg-neutral-200 rounded w-full flex items-center relative"><div className="absolute left-[15%] w-[25%] h-3 bg-neutral-300 rounded animate-gcPopWord1 origin-left" /></div></div>
               <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-neutral-300 shrink-0" /><div className="h-2.5 bg-neutral-200 rounded w-[85%] flex items-center relative"><div className="absolute left-[40%] w-[30%] h-3 bg-neutral-300 rounded animate-gcPopWord2 origin-left" /></div></div>
               <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-neutral-300 shrink-0" /><div className="h-2.5 bg-neutral-200 rounded w-[95%] flex items-center relative"><div className="absolute left-[20%] w-[20%] h-3 bg-neutral-300 rounded animate-gcPopWord3 origin-left" /></div></div>
               <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-neutral-300 shrink-0" /><div className="h-2.5 bg-neutral-200 rounded w-[60%]" /></div>
             </div>
+            {/* Kaca pembesar yang bergerak (dekorasi CSS). */}
             <div className="absolute top-9 left-4 w-12 h-12 border-2 border-brand-emerald bg-emerald-50/20 backdrop-blur-[2px] rounded-full shadow-[0_0_15px_rgba(16,185,129,0.5)] animate-gcMagnifyMove flex items-center justify-center pointer-events-none z-10">
               <div className="w-1.5 h-1.5 bg-brand-emerald rounded-full shadow-sm" />
               <div className="absolute top-2 bottom-2 w-[1px] bg-brand-emerald/40" />
@@ -882,8 +1117,11 @@ function AnalyzingDiorama() {
               <div className="absolute -bottom-2.5 -right-2.5 w-4 h-2 bg-neutral-700 rotate-45 rounded-sm" />
             </div>
           </div>
+          {/* Bilah progres dan teks tunggu. */}
           <div className="w-full max-w-md mt-8">
+            {/* Teks "Sedang diproses...". */}
             <div className="mb-2 text-xs text-neutral-600">Sedang diproses...</div>
+            {/* Latar bilah dan isinya. */}
             <div className="h-2 w-full bg-neutral-100 rounded-full overflow-hidden" aria-hidden="true"><div className="h-full bg-brand-emerald rounded-full transition-all duration-500 ease-out" style={{ width: `${progress}%` }} /></div>
           </div>
         </div>
@@ -909,65 +1147,92 @@ function AnalyzingDiorama() {
  */
 /* ── Result (ring + verdict + real feedback) ── */
 function ResultView({ result, job, onBack }: { result: AssessmentResult; job: GreenJob | null; onBack: () => void }) {
+  // Skor kesiapan dari hasil penilaian (0 sampai 100).
   const score = result.readinessScore;
+  // Status "ready" berarti lolos ambang kesiapan.
   const ready = result.status === "ready";
   // R = jari-jari lingkaran; C = kelilingnya. Dua konstanta dideklarasikan sekaligus dengan koma.
   const R = 45, C = 2 * Math.PI * R;
   // off = nilai strokeDashoffset sekarang; awalnya C (cincin kosong), lalu diisi oleh efek di bawah.
+  // Posisi awal cincin kosong (offset sama dengan keliling).
   const [off, setOff] = useState(C);
   // Efek dengan dependensi `[C, score]`: 200 ms sesudah tampil (atau bila skor berganti) ubah `off` supaya cincin
   // terisi; fungsi pembersih membatalkan timer bila layar ditutup lebih awal.
+  // Setelah 200 ms isi cincin sebanding skor (maksimal 100 persen); pembersih membatalkan timer; dependensi `[C, score]`.
   useEffect(() => { const t = setTimeout(() => setOff(C - (Math.min(score / 100, 1)) * C), 200); return () => clearTimeout(t); }, [C, score]);
 
   // Susunan tampilan: kartu hasil dengan judul "Asesmen Selesai", cincin skor (dua <circle>: latar abu-abu dan busur
   // berwarna), kotak vonis, tiga FeedbackCard memakai `result.feedback?.strengths` dan sejenisnya (`?.` aman bila
   // feedback tidak ada), lalu baris tombol langkah berikutnya. Pola `{kondisi && <elemen />}` menampilkan tombol bersyarat.
   return (
+    // Pembungkus layar hasil.
     <div className="w-full flex flex-col items-center opacity-0 animate-fade-up">
+      {/* Kartu hasil utama. */}
       <div className="w-full max-w-2xl glass-solid rounded-[2rem] p-8 md:p-10 relative overflow-hidden text-center">
+        {/* Judul "Asesmen Selesai". */}
         <h2 className="font-display text-3xl font-extrabold text-neutral-900 mb-2">Asesmen Selesai</h2>
+        {/* Penjelasan bahwa hasil hanya perkiraan AI sebagai bahan refleksi. */}
         <p className="font-sans text-neutral-600 mb-10">Penilaian kesiapanmu dari isi jawaban tertulis. Ini perkiraan AI sebagai bahan refleksi, bukan keputusan perusahaan.</p>
 
+        {/* Pembungkus cincin skor. */}
         <div className="relative w-48 h-48 mx-auto flex items-center justify-center animate-float">
+          {/* Kanvas SVG cincin diputar -90 derajat agar isian mulai dari atas. */}
           <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120" role="img" aria-label={`Skor kesiapan ${score} dari 100`}>
+            {/* Lingkaran latar abu-abu. */}
             <circle cx="60" cy="60" r={R} fill="none" stroke="#f5f5f5" strokeWidth="8" />
+            {/* Lingkaran isian: warna hijau bila siap, oranye bila belum; `strokeDashoffset` mengatur panjang isian. */}
             <circle cx="60" cy="60" r={R} fill="none" stroke={ready ? "#10b981" : "#D9741A"} strokeWidth="8" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} style={{ transition: "stroke-dashoffset 1.4s cubic-bezier(0.16,1,0.3,1)" }} />
           </svg>
+          {/* Angka skor di tengah cincin. */}
           <div className="absolute flex flex-col items-center">
             <span className="font-display text-4xl font-extrabold text-neutral-900">{score}%</span>
             <span className="text-xs font-bold mt-1" style={{ color: ready ? "#047857" : "#9a3412" }}>Kesiapan</span>
           </div>
         </div>
 
+        {/* Kotak vonis: warna hijau bila siap, oranye bila belum. */}
         <div className="mt-12 rounded-xl p-5 text-left" style={{ background: ready ? "#ecfdf5" : "#fff7ed", border: `1px solid ${ready ? "#a7f3d0" : "#fed7aa"}` }}>
+          {/* Judul vonis. */}
           <h4 className="font-display font-bold mb-2" style={{ color: ready ? "#065f46" : "#9a3412" }}>{ready ? "Kamu sudah cukup siap untuk melamar" : "Masih ada yang bisa diperkuat"}</h4>
+          {/* Isi vonis. */}
           <p className="font-sans text-sm leading-relaxed" style={{ color: ready ? "#047857" : "#9a3412" }}>
             {ready ? "Jawabanmu menunjukkan pemahaman yang baik tentang keberlanjutan. Langkah berikutnya: lihat lowongan yang cocok, lalu siapkan draf lamaranmu. Lamaran baru dikirim setelah kamu menyetujuinya." : "Hampir. Pelajari saran pengembangan di bawah, lalu coba lagi kapan saja. Ini bukan penolakan."}
           </p>
         </div>
       </div>
 
+      {/* Tiga kartu umpan balik. */}
       <div className="w-full max-w-2xl grid md:grid-cols-3 gap-4 mt-5">
+        {/* Kartu "Kekuatan" dari hasil AI. */}
         <FeedbackCard title="Kekuatan" icon={<CheckCircle2 className="h-4 w-4 text-brand-emerald" />} items={result.feedback?.strengths} color="#10b981" />
+        {/* Kartu "Perlu diperkuat". */}
         <FeedbackCard title="Perlu diperkuat" icon={<TrendingUp className="h-4 w-4 text-[#D9741A]" />} items={result.feedback?.gaps} color="#D9741A" />
+        {/* Kartu "Pengembangan". */}
         <FeedbackCard title="Pengembangan" icon={<GraduationCap className="h-4 w-4 text-[#0A5BE0]" />} items={result.feedback?.developmentPath} color="#0A5BE0" />
       </div>
 
       {/* Langkah berikutnya: tanpa ini pengguna selesai asesmen tanpa tahu harus ke mana */}
+      {/* Baris tombol langkah berikutnya. */}
       <div className="mt-8 flex w-full max-w-2xl flex-col items-stretch gap-3 sm:flex-row sm:justify-center">
+        {/* Tautan ke Lowongan. */}
         <Link to="/jobs" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-8 text-sm font-bold text-white shadow-md transition-colors hover:bg-neutral-800">
           <Briefcase className="h-4 w-4" aria-hidden="true" /> Lihat lowongan yang cocok
         </Link>
+        {/* Tautan ke lowongan asli hanya bila ada alamat http(s) yang aman. */}
         {job && safeJobUrl(job.external_url) && (
+          // Tautan buka lowongan di tab baru dengan `rel="noopener noreferrer"`.
           <a href={safeJobUrl(job.external_url) ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-brand-emerald px-6 text-sm font-bold text-brand-emerald transition-colors hover:bg-emerald-50">
             Buka lowongan {job.title} (tab baru) <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
         )}
+        {/* Tombol perkuat profil hanya bila belum siap. */}
         {!ready && (
+          // Tautan ke /profile.
           <Link to="/profile" className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-neutral-300 px-6 text-sm font-bold text-neutral-800 transition-colors hover:bg-neutral-50">
             Perkuat profilku
           </Link>
         )}
+        {/* Tombol kembali ke daftar. */}
         <button type="button" onClick={onBack} className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-neutral-300 px-6 text-sm font-bold text-neutral-800 transition-colors hover:bg-neutral-50">Kembali ke daftar</button>
       </div>
     </div>
@@ -981,11 +1246,17 @@ function ResultView({ result, job, onBack }: { result: AssessmentResult; job: Gr
  * Tidak punya state; hanya tampilan.
  */
 function FeedbackCard({ title, icon, items, color }: { title: string; icon: React.ReactNode; items?: string[]; color: string }) {
+  // Mengembalikan JSX kartu umpan balik.
   return (
+    // Kartu satu kolom umpan balik.
     <div className="glass-solid rounded-3xl p-4">
+      {/* Judul dan ikon. */}
       <div className="flex items-center gap-1.5 font-semibold text-sm mb-2">{icon}{title}</div>
+      {/* Daftar butir. */}
       <ul className="space-y-1.5">
+        {/* Bila ada butir pakai butir itu, selain itu satu tanda strip; satu <li> per butir. */}
         {(items && items.length > 0 ? items : ["—"]).map((it, i) => (
+          // Butir dengan penanda warna kecil.
           <li key={i} className="text-sm text-foreground/80 pl-3 relative"><span className="absolute left-0 top-1.5 h-1.5 w-1.5 rounded-sm" style={{ background: color }} />{it}</li>
         ))}
       </ul>

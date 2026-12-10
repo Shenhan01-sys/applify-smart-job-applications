@@ -155,8 +155,11 @@ export const Route = createFileRoute("/settings")({
    * `search` membuat pengguna selalu mendarat di beranda sesudah login.
    */
   beforeLoad: async ({ location }) => {
+    // Mode demo tidak butuh login.
     if (isMockMode()) return;
+    // Baca sesi login dari klien Supabase; `{ data: { session } }` mengambil data.session.
     const { data: { session } } = await supabase.auth.getSession();
+    // Tanpa sesi: lempar redirect ke /login membawa alamat asal.
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
   // head: judul tab browser untuk halaman ini. Kembalian berupa objek yang dibaca TanStack Router saat merender.
@@ -197,7 +200,9 @@ const TIER_LABEL = { free: "Gratis", pro: "Pro", kampus: "Kampus" } as const;
  */
 /** Tombol untuk fitur yang belum dibangun: terlihat, tetapi mati dan berlabel, bukan tombol yang diam saat ditekan. */
 function SoonButton({ icon: Icon, children }: { icon?: typeof Lock; children: React.ReactNode }) {
+  // Kembalikan tombol mati.
   return (
+    // Tombol tanpa fungsi: disabled dan aria-disabled supaya jelas belum aktif; title jadi tooltip.
     <button
       type="button"
       disabled
@@ -205,8 +210,11 @@ function SoonButton({ icon: Icon, children }: { icon?: typeof Lock; children: Re
       title="Fitur ini belum tersedia"
       className="min-h-11 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm opacity-70 cursor-not-allowed inline-flex items-center gap-2"
     >
+      {/* Ikon di depan teks, bila diberikan. */}
       {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+      {/* Teks tombol dari anak komponen. */}
       {children}
+      {/* Penanda "Segera hadir". */}
       <span className="rounded-full bg-black/[8%] px-2 py-0.5 text-xs font-medium">Segera hadir</span>
     </button>
   );
@@ -237,6 +245,7 @@ function SettingsPage() {
   // Dua flag fitur dari env Vite. billing=false (bawaan masa uji coba) -> kartu "Paket Saya" (hanya baca) yang
   // tampil; billing=true -> kartu "Paket & Tagihan" dengan tombol ke /subscription.
   const billing = isBillingEnabled();
+  // byok: flag UI kunci API sendiri.
   const byok = isByokUiEnabled();
   // Ringkasan paket: fungsi murni. Argumen kedua `plan.quota?.quota` memakai optional chaining `?.`
   // ("ambil .quota hanya jika plan.quota tidak null/undefined, kalau tidak hasilnya undefined") agar tidak
@@ -269,9 +278,13 @@ function SettingsPage() {
   // Hasil sambungan Gmail dibaca dari alamat sekali, ditampilkan sebagai kabar di halaman, lalu alamatnya dibersihkan
   // supaya muat ulang halaman tidak mengulang kabar yang sama.
   useEffect(() => {
+    // callback: hasil sambungan Gmail dari alamat (null bila tidak ada).
     const callback = parseGmailCallback(search);
+    // Tanpa hasil, tidak ada yang ditampilkan.
     if (!callback) return;
+    // Ubah hasil menjadi banner (nada dan teks) dan simpan di state.
     setGmail(gmailBanner(callback));
+    // Ganti alamat menjadi /settings polos (hash dipertahankan, replace menimpa riwayat) supaya muat ulang tidak mengulang kabar.
     navigate({ to: "/settings", search: {}, hash: window.location.hash.replace(/^#/, "") || undefined, replace: true });
   }, [search, navigate]);
 
@@ -297,47 +310,69 @@ function SettingsPage() {
   // Catatan jujur: untuk paket "kampus", teks kuota menulis "model gratis" karena percabangannya hanya
   // `plan.tier === "pro"`; itu perilaku kode saat ini, bukan klaim bahwa paket kampus memakai model gratis.
   return (
+    // Seluruh halaman dibungkus kerangka AppShell.
     <AppShell>
+      {/* Kepala halaman. */}
       <header className="mb-6 max-w-5xl sm:mb-8">
+        {/* Tautan kembali ke Persetujuan (hanya bila ?dari=persetujuan). */}
         <ReturnLink search={search} className="mb-2 -ml-0.5" />
+        {/* Judul halaman. */}
         <h1 className="text-2xl font-bold sm:text-3xl">Pengaturan</h1>
+        {/* Kalimat penjelas. */}
         <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">Kelola kuota, notifikasi, dan privasi akunmu</p>
       </header>
       {/* Ponsel: judul bagian lalu panelnya. Layar lebar: judul dan penjelasan di kolom kiri (ikut menempel saat
           digulir), panel isian di kolom kanan, dipisah garis tipis antarbagian. */}
+      {/* Wadah kartu, dipisah garis tipis. */}
       <div className="max-w-5xl divide-y divide-black/[7%]">
+        {/* Banner Gmail, hanya bila state gmail terisi. */}
         {gmail && (
+          // Kotak banner; role alert untuk galat, role status untuk sukses.
           <div
             role={gmail.tone === "error" ? "alert" : "status"}
             data-testid="gmail-banner"
             className={`mb-6 flex items-start justify-between gap-3 rounded-xl border-2 p-3 text-sm ${gmail.tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"}`}
           >
+            {/* Teks banner. */}
             <span>
+              {/* Teks hasil dari gmailBanner. */}
               {gmail.text}
+              {/* Tautan ke Persetujuan hanya bila sukses. */}
               {gmail.tone === "success" && (
+                // Tautan ke halaman Persetujuan.
                 <> <Link to="/approvals" className="font-semibold underline">Buka Persetujuan</Link></>
               )}
             </span>
+            {/* Tombol Tutup: onClick mengosongkan banner. */}
             <button type="button" onClick={() => setGmail(null)} aria-label="Tutup kabar Gmail" className="shrink-0 min-h-8 px-2 text-xs font-semibold underline">
               Tutup
             </button>
           </div>
         )}
         {/* Kuota: dibaca dari database, bukan dari penyimpanan browser */}
+        {/* Kartu Kuota Draf AI. */}
         <Card icon={Gauge} title="Kuota Draf AI"
           desc="Berapa draf lamaran yang masih bisa dibuat AI bulan ini.">
+          {/* Isi kartu; aria-live memberi tahu pembaca layar saat berubah. */}
           <div className="mt-4" aria-live="polite">
+            {/* Tiga keadaan: memuat, galat, atau berhasil. */}
             {plan.loading ? (
+              // Teks memuat.
               <p className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat kuota...</p>
             ) : plan.error ? (
+              // ErrorState: onRetry memanggil plan.reload.
               <ErrorState title="Kuota belum bisa dimuat" message={plan.error} onRetry={plan.reload} />
             ) : (
+              // Isi kuota.
               <div className="space-y-2 text-sm">
+                {/* Paragraf kuota. */}
                 <p>
+                  {/* Teks kuota bila sudah dibaca, kalau tidak "belum diketahui". */}
                   {plan.quota
                     ? <>Terpakai <b>{plan.quota.used}</b> dari <b>{plan.quota.quota}</b> draf bulan ini. Sisa <b>{plan.quota.remaining}</b>.</>
                     : "Kuota belum diketahui."}
                 </p>
+                {/* Catatan reset bulanan dan model yang dipakai (Pro atau gratis). */}
                 <p className="text-muted-foreground">Kuota dihitung per bulan dan akan direset bulan depan. Model AI yang dipakai: {plan.tier === "pro" ? "model Pro" : "model gratis"}.</p>
               </div>
             )}
@@ -350,39 +385,55 @@ function SettingsPage() {
         {byok && (
           <Card icon={KeyRound} title="Kunci API Sendiri"
             desc="Pakai kunci API LLM milikmu sendiri untuk membuat draf lamaran. Pilih penyedia, tempel kuncinya, lalu simpan.">
+            {/* LlmKeysCard mengelola key LLM milik pengguna. */}
             <LlmKeysCard />
           </Card>
         )}
 
+        {/* Kartu jawaban formulir tersimpan. */}
         <Card icon={ClipboardList} title="Jawaban formulir tersimpan"
           desc="Dipakai lagi oleh agen bila pertanyaan yang sama muncul di lowongan lain.">
+          {/* SavedAnswers mengelola jawaban tersimpan. */}
           <SavedAnswers />
         </Card>
 
+        {/* Kartu Ekstensi Browser; id ekstensi dipakai tautan #ekstensi. */}
         <Card id="ekstensi" icon={Chrome} title="Ekstensi Browser (Chrome & Edge)"
           desc="Khusus laptop (Chrome atau Edge), tidak bisa dipasang di HP. Ekstensi mengisi formulir pada portal yang butuh masuk akunmu sendiri lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti dan kamu menekan Kirim Sekarang di panel ekstensi.">
+          {/* ExtensionConnectCard membuat token untuk menyambungkan ekstensi. */}
           <ExtensionConnectCard />
+          {/* Wadah tombol. */}
           <div className="mt-3">
+            {/* Tombol mati untuk Firefox (belum tersedia). */}
             <SoonButton>Pasang untuk Firefox</SoonButton>
           </div>
         </Card>
 
+        {/* Kartu notifikasi. */}
         <Card icon={Bell} title="Notifikasi WhatsApp"
           desc="Terima kabar status lamaran dan permintaan kode keamanan lewat WhatsApp terverifikasi atau email. Pengingat tindak lanjut ke akunmu belum aktif.">
+          {/* NotificationSettingsCard mengelola kanal WhatsApp dan email. */}
           <NotificationSettingsCard />
         </Card>
 
         {/* Pembayaran mati: kartu paket hanya membaca (paket dan draf per bulan), tanpa tombol bayar atau upgrade */}
         {!billing && (
           <Card icon={CreditCard} title="Paket Saya" desc="Paket akunmu dan jumlah draf AI yang boleh dibuat tiap bulan.">
+            {/* Isi kartu; data-testid untuk tes otomatis. */}
             <div className="mt-4 space-y-1.5 text-sm" data-testid="plan-readonly-card" aria-live="polite">
+              {/* Tiga keadaan: memuat, galat, atau ringkasan paket. */}
               {plan.loading ? (
+                // Teks memuat.
                 <p className="inline-flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat paket...</p>
               ) : plan.error ? (
+                // Teks galat.
                 <p className="text-muted-foreground">Status paket belum bisa dimuat saat ini. Muat ulang halaman untuk memeriksa paketmu.</p>
               ) : (
+                // Fragmen: pembungkus tanpa elemen HTML tambahan.
                 <>
+                  {/* Kalimat ringkasan paket. */}
                   <p className="font-semibold" data-testid="plan-readonly-sentence">{planSummary.sentence}</p>
+                  {/* Catatan ringkasan paket. */}
                   <p className="text-muted-foreground">{planSummary.note}</p>
                 </>
               )}
@@ -394,23 +445,31 @@ function SettingsPage() {
         {billing && (
           <Card icon={CreditCard} title="Paket & Tagihan"
             desc={plan.error ? "Status paket belum bisa dimuat saat ini. Muat ulang untuk memeriksa paketmu." : plan.tier === "free" ? "Kamu saat ini di paket Gratis." : `Paket ${TIER_LABEL[plan.tier]} · ${PLAN_PRICE[plan.tier].label}${PLAN_PRICE[plan.tier].period}`}>
+            {/* Wadah tombol. */}
             <div className="mt-4 flex flex-wrap gap-2">
+              {/* Tautan ke /subscription. */}
               <Link to="/subscription" className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-lg bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition">
+                {/* Ikon dan tulisan menurut paket (Lihat paket atau Kelola paket). */}
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> {plan.tier === "free" ? "Lihat paket" : "Kelola paket"}
               </Link>
             </div>
           </Card>
         )}
 
+        {/* Kartu Privasi dan Keamanan. */}
         <Card icon={Lock} title="Privasi & Keamanan"
           desc="Lihat data apa yang disimpan dan siapa yang menerimanya.">
+          {/* Wadah tautan. */}
           <div className="mt-4 flex flex-wrap gap-2">
+            {/* Tautan ke /terms. */}
             <Link to="/terms" className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition">
               Baca Ketentuan &amp; Privasi <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+            {/* Tautan ke /privacy. */}
             <Link to="/privacy" className="inline-flex min-h-11 items-center gap-1.5 px-4 rounded-lg border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition">
               Kebijakan Privasi <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+            {/* Tombol mati Ekspor data (belum tersedia). */}
             <SoonButton icon={Lock}>Ekspor data</SoonButton>
           </div>
         </Card>
@@ -437,18 +496,26 @@ function SettingsPage() {
  * judul ikut tergulir bersama panel.
  */
 function Card({ id, icon: Icon, title, desc, children }: { id?: string; icon: typeof Lock; title: string; desc: string; children?: React.ReactNode }) {
+  // Kembalikan satu kartu.
   return (
+    // Bagian kartu; id untuk jangkar, aria-label dari judul.
     <section
       id={id}
       aria-label={title}
       className="scroll-mt-6 py-6 first:pt-0 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10 lg:py-8 xl:grid-cols-[18rem_minmax(0,1fr)]"
     >
+      {/* Kolom kiri: ikon, judul, deskripsi. */}
       <div className="flex items-start gap-3 lg:sticky lg:top-6 lg:flex-col lg:self-start">
+        {/* Kotak ikon. */}
         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary" aria-hidden="true">
+          {/* Ikon kartu (komponen dari props). */}
           <Icon className="h-[18px] w-[18px]" />
         </div>
+        {/* Teks kartu. */}
         <div className="min-w-0 flex-1">
+          {/* Judul kartu. */}
           <h2 className="text-base font-semibold leading-snug sm:text-lg">{title}</h2>
+          {/* Deskripsi kartu. */}
           <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">{desc}</p>
         </div>
       </div>

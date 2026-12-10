@@ -58,6 +58,7 @@ import {
 // HelpGlossary = glosarium istilah (daftar lipat), HelpFaq = tanya jawab (daftar lipat).
 import { HelpSteps } from "@/components/help/HelpSteps";
 import { HelpGlossary } from "@/components/help/HelpGlossary";
+// Komponen HelpFaq menampilkan tanya jawab (daftar lipat) dari helpContent.ts.
 import { HelpFaq } from "@/components/help/HelpFaq";
 
 // Route : definisi rute /bantuan.
@@ -73,7 +74,9 @@ import { HelpFaq } from "@/components/help/HelpFaq";
 // sehingga pengunjung yang belum masuk akan dilempar ke /login saat membuka /bantuan.
 // Halaman publik: tanpa beforeLoad dan tanpa AppShell, supaya bisa dibuka sebelum masuk akun.
 export const Route = createFileRoute("/bantuan")({
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Bantuan - Applify" }] }),
+  // Komponen yang digambar untuk rute /bantuan.
   component: BantuanPage,
 });
 
@@ -105,42 +108,72 @@ function BantuanPage() {
     // digambar ulang. `{step.link === "download" && (...)}` adalah pola "tampilkan bagian ini hanya bila kondisi
     // benar": bila false, ekspresi bernilai false dan React tidak menggambar apa pun.
   return (
+    // Pembungkus halaman: latar tema dan jarak tepi.
     <div className="app-ui min-h-screen bg-background px-4 py-10">
+      {/* Kolom isi selebar maksimal `max-w-2xl`, diletakkan di tengah. */}
       <main className="mx-auto w-full max-w-2xl">
+        {/* Tautan kembali ke beranda ("/"). */}
         <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke beranda
         </Link>
 
+        {/* Judul halaman. */}
         <h1 className="mt-4 text-3xl font-bold">Bantuan Applify</h1>
+        {/* Kalimat pengantar. */}
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Halaman ini menjelaskan alur lamaran dan istilah yang muncul di aplikasi. Bisa dibuka sebelum atau sesudah masuk akun.
         </p>
 
+        {/* Bagian "cara kerja"; `id` menjadi jangkar untuk URL /bantuan#cara-kerja. */}
         <section id="cara-kerja" className="mt-8">
+          {/* Judul bagian dengan ikon. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <ListChecks className="h-5 w-5 text-primary" aria-hidden="true" /> Cara kerja lima langkah
           </h2>
+          {/* Komponen daftar lima langkah (isi dari helpContent.ts). */}
           <HelpSteps />
         </section>
 
+        {/* Bagian "ekstensi"; `id="ekstensi"` adalah jangkar yang dituju tautan /bantuan#ekstensi dari halaman lain. */}
         <section id="ekstensi" className="mt-8">
+          {/* Judul bagian ekstensi diambil dari data konten. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <Puzzle className="h-5 w-5 text-primary" aria-hidden="true" /> {HELP_EXTENSION.title}
           </h2>
+          {/* Tiga paragraf pengantar ekstensi. */}
           <div className="mt-3 space-y-2 text-sm leading-relaxed text-foreground/90">
+            {/* Paragraf pengantar. */}
             <p>{HELP_EXTENSION.intro}</p>
+            {/* Paragraf cara memakai. */}
             <p>{HELP_EXTENSION.use}</p>
+            {/* Paragraf cara menghentikan. */}
             <p>{HELP_EXTENSION.stop}</p>
           </div>
 
+          {/* Judul subbagian cara pasang. */}
           <h3 className="mt-5 text-base font-bold">{HELP_EXTENSION.installTitle}</h3>
+          {/* Kalimat pengantar cara pasang. */}
           <p className="mt-1.5 text-sm leading-relaxed text-foreground/90">{HELP_EXTENSION.installIntro}</p>
+          {/* Daftar bernomor langkah pasang; `data-testid` dipakai tes otomatis. */}
           <ol data-testid="help-extension-steps" className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-relaxed text-foreground/90">
+            {/*
+              Satu <li> untuk tiap langkah dalam data (`map` mengubah larik data menjadi larik elemen JSX).
+              Cara lain yang hasilnya sama: `for ... of` dengan `push` ke larik lalu dirender; `map` lebih ringkas karena langsung menghasilkan larik hasil.
+              Kalau diubah: bila `key` dihapus React memberi peringatan dan bisa salah mengenali elemen saat daftar berubah.
+            */}
             {HELP_EXTENSION_STEPS.map((step) => (
+              // Item daftar; `key` unik agar React melacak elemennya.
               <li key={step.title}>
                 <span className="font-semibold">{step.title}.</span> {step.detail}
+                {/*
+                  Langkah ini menyediakan tombol unduh zip bila tipe tautannya "download".
+                  Cara lain yang hasilnya sama: ternary `step.link === "download" ? (<span>...</span>) : null`; `&&` lebih ringkas bila tidak ada cabang lain.
+                  Kalau diubah: operator sama-dengan ketat dibalik menjadi operator tidak-sama-dengan membuat tombol unduh muncul di langkah yang salah.
+                */}
                 {step.link === "download" && (
+                  // Baris tombol unduh dan keterangan versi.
                   <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    {/* Tautan unduhan: `href` menunjuk berkas zip statis dan atribut `download` membuat peramban menyimpan berkas, bukan membukanya. */}
                     <a
                       href={EXTENSION_DOWNLOAD_HREF}
                       download={EXTENSION_DOWNLOAD_FILENAME}
@@ -149,13 +182,17 @@ function BantuanPage() {
                     >
                       <Download className="h-4 w-4" aria-hidden="true" /> {EXTENSION_DOWNLOAD_LABEL}
                     </a>
+                    {/* Keterangan nomor versi paket uji. */}
                     <span className="text-xs text-muted-foreground">Versi uji {EXTENSION_DOWNLOAD_VERSION}</span>
                   </span>
                 )}
+                {/* Langkah ini menautkan ke Pengaturan bila tipe tautannya "settings". */}
                 {step.link === "settings" && (
+                  // Fragment kosong <>: pembungkus tanpa elemen HTML tambahan.
                   <>
                     {" "}
                     Langsung ke{" "}
+                    {/* Tautan ke /settings#ekstensi (kartu ekstensi di halaman Pengaturan). */}
                     <Link to="/settings" hash="ekstensi" className="text-primary underline underline-offset-2">
                       bagian Ekstensi Browser di Pengaturan
                     </Link>
@@ -166,28 +203,39 @@ function BantuanPage() {
             ))}
           </ol>
 
+          {/* Judul subbagian catatan penting. */}
           <h3 className="mt-5 text-base font-bold">{HELP_EXTENSION.notesTitle}</h3>
+          {/* Daftar bulat catatan penting. */}
           <ul data-testid="help-extension-notes" className="mt-2 list-disc space-y-2 pl-5 text-sm leading-relaxed text-foreground/90">
+            {/* Satu <li> untuk tiap catatan. */}
             {HELP_EXTENSION_NOTES.map((note) => (
+              // Item catatan; `key` memakai teks catatan itu sendiri.
               <li key={note}>{note}</li>
             ))}
           </ul>
         </section>
 
+        {/* Bagian glosarium; `id="glosarium"` jangkar untuk /bantuan#glosarium. */}
         <section id="glosarium" className="mt-8">
+          {/* Judul bagian glosarium. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" /> Glosarium singkat
           </h2>
+          {/* Komponen glosarium (daftar lipat istilah). */}
           <HelpGlossary />
         </section>
 
+        {/* Bagian tanya jawab; `id="faq"` jangkar untuk /bantuan#faq. */}
         <section id="faq" className="mt-8">
+          {/* Judul bagian tanya jawab. */}
           <h2 className="flex items-center gap-2 text-lg font-bold">
             <CircleHelp className="h-5 w-5 text-primary" aria-hidden="true" /> Kenapa lamaran belum terkirim
           </h2>
+          {/* Komponen tanya jawab (daftar lipat). */}
           <HelpFaq />
         </section>
 
+        {/* Kalimat penutup yang mengarahkan kendala lain ke formulir UAT. */}
         <p className="mt-8 text-sm text-muted-foreground">
           Butuh bantuan lain? Tulis kendala yang kamu temui di kolom kendala formulir UAT. Peneliti membacanya tanpa data diri.
         </p>

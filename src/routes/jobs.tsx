@@ -136,28 +136,51 @@ import { EXTENSION_GUIDE_HREF } from "@/lib/extensionConnect";
 //  - JOBS_PAGE_LIMIT (200) : batas baris per muatan. SCANNER_BUTTON_LABEL : tulisan tombol pemindai.
 //  - SOURCE_FILTER_ALL, jobSourceOptions, matchesSourceFilter, sourceFilterEmptyState : penyaring "Situs" (portal sumber).
 import {
+  // visibleJobs: membuang baris uji dan sumber yang tidak didukung dari daftar.
   visibleJobs,
+  // SUPPORTED_PORTAL_SOURCES: daftar nilai platform_source portal yang didukung.
   SUPPORTED_PORTAL_SOURCES,
+  // OFF_PORTAL_SOURCES: nilai platform_source untuk lowongan off-portal (link, poster, caption).
   OFF_PORTAL_SOURCES,
+  // jobSearchFilters: mengubah kata kunci menjadi daftar filter `or` PostgREST, satu per kata.
   jobSearchFilters,
+  // matchesJobSearch: pencocokan kata kunci yang sama di sisi klien.
   matchesJobSearch,
+  // matchesWorkplaceFilter: penyaring Remote, Hybrid, Di kantor di klien.
   matchesWorkplaceFilter,
+  // matchesCareerLevelFilter: penyaring Magang, Fresh Grad, SMA/SMK.
   matchesCareerLevelFilter,
+  // workplaceQueryFilter: versi server dari penyaring tempat kerja.
   workplaceQueryFilter,
+  // jobsEmptyState: teks dan tindakan untuk daftar kosong menurut penyaring aktif.
   jobsEmptyState,
+  // freshJobsFilter: filter lowongan tayang 30 hari terakhir atau tanpa tanggal tayang.
   freshJobsFilter,
+  // chunkList: memecah daftar menjadi potongan berukuran tetap.
   chunkList,
+  // dedupeJobs: membuang lowongan kembar.
   dedupeJobs,
+  // jobsListView: memilih isi area daftar (scanning, loading, error, list, empty).
   jobsListView,
+  // jobsPageSubtitle: teks di bawah judul halaman.
   jobsPageSubtitle,
+  // SCAN_URL_CHUNK: jumlah URL per potongan kueri (40).
   SCAN_URL_CHUNK,
+  // isExtensionBannerDismissed: membaca penyimpanan browser, banner ekstensi sudah ditutup atau belum.
   isExtensionBannerDismissed,
+  // dismissExtensionBanner: menyimpan bahwa banner ekstensi ditutup.
   dismissExtensionBanner,
+  // JOBS_PAGE_LIMIT: batas baris per muatan (200).
   JOBS_PAGE_LIMIT,
+  // SCANNER_BUTTON_LABEL: tulisan tombol pemindai.
   SCANNER_BUTTON_LABEL,
+  // SOURCE_FILTER_ALL: nilai pilihan "semua situs".
   SOURCE_FILTER_ALL,
+  // jobSourceOptions: pilihan penyaring Situs beserta jumlahnya.
   jobSourceOptions,
+  // matchesSourceFilter: apakah satu lowongan cocok dengan situs yang dipilih.
   matchesSourceFilter,
+  // sourceFilterEmptyState: teks kosong khusus bila penyaring Situs yang mengosongkan daftar.
   sourceFilterEmptyState,
 } from "@/lib/jobFilters";
 // Fungsi murni skor kecocokan (src/lib/matchScore.ts), dihitung di klien tanpa AI:
@@ -168,14 +191,23 @@ import {
 //  - sortByMatch : urut skor tinggi dulu. sortByScanOrder : urut mengikuti jawaban backend sesudah pencarian baru.
 //  - JobMatch, ProfileRankContext : tipe hasil skor dan konteks profil (jabatan, lokasi) untuk pengurutan.
 import {
+  // HIGH_MATCH_THRESHOLD: batas skor "kecocokan tinggi" (80).
   HIGH_MATCH_THRESHOLD,
+  // computeJobCardMatch: skor kecocokan untuk kartu.
   computeJobCardMatch,
+  // computeJobOrderScore: skor gabungan untuk mengurutkan kartu.
   computeJobOrderScore,
+  // hasUsableSkills: cek apakah profil punya skill yang bisa dipakai.
   hasUsableSkills,
+  // profileSkillList: merapikan data skill profil menjadi daftar teks.
   profileSkillList,
+  // sortByMatch: urut menurut skor tertinggi dulu.
   sortByMatch,
+  // sortByScanOrder: urut mengikuti jawaban backend sesudah pencarian baru.
   sortByScanOrder,
+  // JobMatch: tipe hasil skor satu lowongan (hanya tipe).
   type JobMatch,
+  // ProfileRankContext: tipe konteks profil untuk pengurutan (hanya tipe).
   type ProfileRankContext,
 } from "@/lib/matchScore";
 // profileService : layanan data profil (src/services/profileService.ts). Di sini memakai getSkillSource (skill dan pengalaman pengguna).
@@ -209,20 +241,27 @@ import { loginSearchWithRedirect } from "@/lib/authRedirect";
  * Kalau diubah: menghapus validateSearch membuat `?cari=` tidak dikenali (kotak cari tidak terisi dari URL); menghapus
  * beforeLoad membuat halaman terbuka tanpa login (data tetap dilindungi RLS, tetapi layar kosong).
  */
+// Mendaftarkan rute /jobs. `createFileRoute(path)(opsi)`: pembuat rute dulu, lalu objek opsinya.
 export const Route = createFileRoute("/jobs")({
   // Tipe kembalian `{ cari?: string }` : properti `cari` boleh tidak ada. `typeof x === "string" && x.trim()` : string yang
   // setelah dipangkas spasinya tidak kosong. Bentuk `a ? b : c` mengembalikan objek berisi cari bila lolos, atau objek kosong.
   validateSearch: (search: Record<string, unknown>): { cari?: string } =>
+    // Kondisi: cari berupa string dan tidak kosong setelah dipangkas; bila ya kembalikan { cari }, kalau tidak objek kosong.
     typeof search.cari === "string" && search.cari.trim() ? { cari: search.cari } : {},
   // Async karena membaca sesi butuh `await`. Mode demo langsung lolos. Selain itu getSession() membaca sesi login yang tersimpan
   // di browser; `{ data: { session } }` = destructuring bersarang untuk mengambil data.session. Tanpa sesi, `throw redirect(...)`
   // memutus pemuatan dan membuka /login membawa `?redirect=` berisi alamat sekarang bila aman, supaya setelah login pengguna kembali.
   beforeLoad: async ({ location }) => {
+    // Mode demo tidak butuh login.
     if (isMockMode()) return;
+    // Baca sesi login dari klien Supabase; `{ data: { session } }` mengambil data.session.
     const { data: { session } } = await supabase.auth.getSession();
+    // Tanpa sesi: lempar redirect ke /login membawa alamat asal.
     if (!session) throw redirect({ to: "/login", search: loginSearchWithRedirect(location) });
   },
+  // head: judul tab browser.
   head: () => ({ meta: [{ title: "Lowongan — Applify" }] }),
+  // component: fungsi penggambar halaman.
   component: JobsPage,
 });
 
@@ -242,14 +281,23 @@ export const Route = createFileRoute("/jobs")({
  * penyaring tidak meloloskan satu pun lowongan.
  */
 const FILTERS = [
+  // Tombol "Semua": tanpa penyaring tambahan.
   { key: "all", label: "Semua" },
+  // Tombol Remote.
   { key: "remote", label: "Remote" },
+  // Tombol Hybrid.
   { key: "hybrid", label: "Hybrid" },
+  // Tombol Di kantor.
   { key: "onsite", label: "Di kantor" },
+  // Tombol Magang.
   { key: "internship", label: "Magang" },
+  // Tombol Fresh Grad.
   { key: "fresh-grad", label: "Fresh Grad" },
+  // Tombol SMA/SMK.
   { key: "sma-smk", label: "SMA/SMK" },
+  // Tombol kecocokan tinggi (skor 80 ke atas).
   { key: "high-match", label: "Kecocokan 80% ke atas" },
+  // Tombol lowongan tersimpan.
   { key: "saved", label: "Tersimpan" },
 ] as const;
 
@@ -308,6 +356,7 @@ function JobsPage() {
   const [searchQuery, setSearchQuery] = useState(cari ?? "");
   // Tipe `(typeof FILTERS)[number]["key"]` = gabungan literal semua kunci FILTERS; nilai awal "all".
   const [activeFilter, setActiveFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
+  // hideRiskyJobs: true bila tombol "Sembunyikan indikasi berisiko" aktif.
   const [hideRiskyJobs, setHideRiskyJobs] = useState(false);
   // sourceFilter menyimpan portal sumber yang dipilih ("all" = semua) dan tidak dikirim ke server: dijalankan di klien.
   // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
@@ -317,6 +366,7 @@ function JobsPage() {
   // Efek penyelaras: bila ?cari= berubah (mis. pengguna berpindah ke /jobs?cari=qa saat halaman sudah terbuka), kotak cari ikut.
   // Dependensi [cari]: jalan saat pertama dan tiap nilai cari berubah.
   useEffect(() => {
+    // Salin cari ke kotak cari hanya bila ada (bukan undefined).
     if (cari !== undefined) setSearchQuery(cari);
   }, [cari]);
   // showScanner : panel pemindai terlihat atau tersembunyi (tombol "Cari lowongan baru dari banyak situs").
@@ -335,15 +385,20 @@ function JobsPage() {
   const [extensionBannerDismissed, setExtensionBannerDismissed] = useState<boolean>(() => isExtensionBannerDismissed());
   // Modal AI Apply terbuka atau tidak, dan lowongan yang sedang dilamar. `JobData | null` = bisa kosong bila belum ada pilihan.
   const [showApplyModal, setShowApplyModal] = useState(false);
+  // selectedJob: lowongan yang sedang dilamar di modal (null = belum ada).
   const [selectedJob, setSelectedJob] = useState<JobData | null>(null);
+  // loadError: pesan galat pemuatan daftar lowongan (string kosong = tidak ada galat).
   const [loadError, setLoadError] = useState("");
   // Skill profil untuk skor kecocokan per pengguna. null = belum dimuat atau gagal (lihat skillsError).
   const [profileSkills, setProfileSkills] = useState<string[] | null>(null);
+  // profileRankCtx: jabatan dan lokasi profil untuk bobot pengurutan; awalnya objek kosong.
   const [profileRankCtx, setProfileRankCtx] = useState<ProfileRankContext>({});
+  // skillsError: pesan galat bila skill profil gagal dimuat.
   const [skillsError, setSkillsError] = useState("");
   // useRef(new Set()) menyimpan himpunan yang sama di semua render; JobCard menambahinya tanpa memicu gambar ulang halaman.
   // Id lowongan yang detail lengkapnya sudah diminta ke server (satu kali per lowongan), dan skor lama yang menahan urutan.
   const detailAttempts = useRef(new Set<string>());
+  // heldScores: Map id lowongan ke skor yang ditahan supaya urutan kartu tidak melompat.
   const [heldScores, setHeldScores] = useState<Map<string, number | null>>(new Map());
   // Hook useSubscription mengembalikan objek; destructuring `{ quota: draftQuota, reload: reloadQuota }` mengambil dua bagiannya
   // dan menamainya ulang. reloadQuota dipanggil sesudah draf dibuat agar angka "draf AI tersisa" di kepala halaman segar.
@@ -354,7 +409,9 @@ function JobsPage() {
   // Penanda sudah dilamar per lowongan (POST /api/jobs/applied-status, satu panggilan untuk seluruh daftar). Kunci = daftar id,
   // jadi detail yang dilengkapi server (mengganti baris dengan id sama) tidak memicu panggilan ulang.
   const [applied, setApplied] = useState<AppliedStatusMap>({});
+  // appliedError: pesan galat bila penanda sudah dilamar gagal dimuat.
   const [appliedError, setAppliedError] = useState("");
+  // appliedSeq: nomor urut permintaan penanda sudah dilamar (penjaga jawaban basi).
   const appliedSeq = useRef(0);
   // useMemo(fungsi, [jobs]) : menghitung "id1,id2,id3" sekali per perubahan `jobs`. String ini dipakai sebagai dependensi efek di
   // bawah, karena membandingkan teks lebih murah dan lebih stabil daripada membandingkan seluruh daftar.
@@ -363,13 +420,19 @@ function JobsPage() {
   // EFEK 1 (hanya sekali, dependensi `[]` = kosong): memuat skill profil, lalu di mode demo mengisi data contoh dan berhenti
   // (return); di mode nyata memuat daftar tersimpan. Daftar lowongan sendiri dimuat oleh EFEK 2 di bawah, bukan di sini.
   useEffect(() => {
+    // Muat skill profil (fungsi didefinisikan di bawah; efek jalan sesudah halaman digambar).
     loadProfileSkills();
+    // Mode demo: pakai data contoh.
     if (isMockMode()) {
       setJobs(mockJobsData as JobData[]);
+      // Isi daftar tersimpan dengan id contoh.
       setSavedJobs(new Set(mockSavedJobIds));
+      // Matikan layar Memuat.
       setLoading(false);
+      // Berhenti di sini, tidak perlu memanggil server.
       return;
     }
+    // Mode nyata: baca daftar lowongan tersimpan dari Supabase.
     fetchSavedJobs();
   }, []);
 
@@ -407,14 +470,20 @@ function JobsPage() {
   const loadApplied = async (ids: string[]) => {
     // `++appliedSeq.current` menaikkan angka dulu lalu memakai nilai barunya (awalan ++); seq tetap milik permintaan ini.
     const seq = ++appliedSeq.current;
+    // try: galat jaringan atau backend ditangkap di catch di bawah.
     try {
       // await = tunggu jawaban jaringan tanpa membekukan layar.
       const map = await automationApi.getAppliedStatus(ids);
+      // Bila sudah ada permintaan yang lebih baru, buang jawaban ini.
       if (seq !== appliedSeq.current) return;
+      // Simpan peta penanda sudah dilamar.
       setApplied(map);
+      // Hapus pesan galat lama.
       setAppliedError("");
     } catch (err) {
+      // Bila sudah ada permintaan yang lebih baru, buang galat ini juga.
       if (seq !== appliedSeq.current) return;
+      // Catat galat di console developer.
       console.error("Error loading applied status:", err);
       // Penanda lama dipertahankan (fakta lamaran tidak berubah), tetapi pengguna diberi tahu bahwa daftar mungkin belum lengkap.
       setAppliedError(APPLIED_LOAD_ERROR);
@@ -424,22 +493,29 @@ function JobsPage() {
   const reloadApplied = () => {
     // Mode demo atau daftar kosong: tidak ada yang perlu ditanyakan.
     if (isMockMode() || jobs.length === 0) return;
+    // Panggil loadApplied dengan semua id lowongan yang tampil; `void` = tidak menunggu hasilnya.
     void loadApplied(jobs.map((j) => j.id));
   };
   // EFEK 3: penanda "sudah dilamar". Dependensi [jobIdsKey]: jalan saat kumpulan id lowongan berubah. Jeda 250 ms karena mengetik di
   // kotak cari mengganti daftar berkali-kali. Bila daftar kosong, peta dikosongkan dan appliedSeq dinaikkan supaya jawaban yang
   // masih di jalan dibuang.
   useEffect(() => {
+    // Mode demo atau daftar kosong: tidak ada yang perlu ditanyakan ke backend.
     if (isMockMode() || jobs.length === 0) {
+      // Naikkan nomor urut supaya jawaban yang masih di jalan dibuang.
       appliedSeq.current += 1;
+      // Kosongkan peta penanda.
       setApplied({});
+      // Hapus pesan galat.
       setAppliedError("");
+      // Selesai, jangan jadwalkan panggilan.
       return;
     }
     // Jeda pendek: mengetik di kotak cari mengganti daftar berkali-kali, panggilan yang usang tidak perlu dikirim.
     const ids = jobs.map((j) => j.id);
     // `void` di depan pemanggilan = sengaja tidak menunggu hasil Promise.
     const t = setTimeout(() => void loadApplied(ids), 250);
+    // Pembersih: batalkan jadwal bila efek diulang atau halaman ditutup.
     return () => clearTimeout(t);
   }, [jobIdsKey]);
 
@@ -458,20 +534,29 @@ function JobsPage() {
   // Skill dari user_skills dan skills_used di pengalaman. Gagal memuat bukan berarti "tanpa skill": galatnya
   // ditampilkan dan skor tidak dihitung.
   const loadProfileSkills = async () => {
+    // try: galat membaca skill ditangkap di catch di bawah.
     try {
+      // Hapus pesan galat lama.
       setSkillsError("");
       // Cadangan id untuk mode demo; di mode nyata ditimpa id pengguna sungguhan.
       let userId = "mock-user";
+      // Mode nyata: ambil id pengguna dari server Auth.
       if (!isMockMode()) {
         // Destructuring bersarang: supabase.auth.getUser() mengembalikan { data: { user }, error }; hanya `user` yang diambil.
         const { data: { user } } = await supabase.auth.getUser();
+        // Tanpa pengguna login, lempar galat (ditangkap catch di bawah).
         if (!user) throw new Error("Not authenticated");
+        // Pakai id pengguna sungguhan.
         userId = user.id;
       }
+      // Ambil skill dan pengalaman dari profileService, ratakan jadi daftar teks, simpan ke state.
       setProfileSkills(profileSkillList(await profileService.getSkillSource(userId)));
+      // Bukan mode demo: baca jabatan dan lokasi profil.
       if (!isMockMode()) {
+        // try: galat bagian opsional ini diabaikan.
         try {
           // Padanan SQL: SELECT current_title, location FROM profiles WHERE id = :uid LIMIT 1. maybeSingle = nol atau satu baris.
+          // Padanan Eloquent: `Profile::where('id', $userId)->first(['current_title', 'location'])`. Kalau diubah: galat ditelan oleh try di sekitarnya, jadi kueri yang gagal hanya membuat peringkat lowongan tanpa jabatan dan lokasi (bukan error di layar).
           const { data } = await supabase
             .from("profiles")
             .select("current_title, location")
@@ -484,8 +569,11 @@ function JobsPage() {
         }
       }
     } catch (err) {
+      // Catat galat di console developer.
       console.error("Error loading profile skills:", err);
+      // Skill dianggap belum termuat (null), bukan "tanpa skill".
       setProfileSkills(null);
+      // Isi pesan galat ramah pengguna.
       setSkillsError(`Kecocokan belum bisa dihitung. ${describeError(err, "Skill di profilmu belum bisa dimuat.")}`);
     }
   };
@@ -521,8 +609,11 @@ function JobsPage() {
   const fetchJobs = async (search = "") => {
     // Naikkan nomor urut dan simpan nomor milik permintaan ini. Jawaban dari permintaan lain yang nomornya tertinggal akan dibuang.
     const seq = ++fetchSeq.current;
+    // Nyalakan penanda "sedang memperbarui".
     setFetching(true);
+    // try: galat server ditangkap di catch di bawah.
     try {
+      // Hapus pesan galat lama.
       setLoadError("");
       // `scanResult?.urls ?? null` : daftar alamat hasil pencarian terakhir bila ada, kalau tidak null (jalur biasa).
       const scanUrls = scanResult?.urls ?? null;
@@ -531,9 +622,13 @@ function JobsPage() {
       const buildQuery = () => {
         // PostgREST (lapisan API Supabase) menerjemahkan rantai ini menjadi query SQL: from = FROM, select("*") = SELECT *, eq = WHERE
         // kolom = nilai, in = IN (...), or("a,b") = (a OR b). Beberapa .or() dihubungkan DAN.
+        // Rantai kueri lowongan. Padanan SQL gabungan: SELECT * FROM jobs WHERE status = 'active' AND platform_source IN (...) AND (external_url IS NOT NULL OR platform_source IN ('off_portal_link', 'off_portal_poster', 'off_portal_caption')). Cara lain: satu fungsi SQL (RPC) yang membungkus syarat tetap, atau menyaring di klien (boros). Kalau diubah: menghapus `.eq("status", "active")` memunculkan lowongan nonaktif; menghapus `.in("platform_source", ...)` memunculkan lowongan dari sumber yang tidak didukung; menghapus `.or("external_url.not.is.null,...")` memunculkan lowongan tanpa alamat yang tidak bisa dilamar.
         let query = supabase
+          // FROM jobs.
           .from("jobs")
+          // SELECT *.
           .select("*")
+          // WHERE status = 'active'.
           .eq("status", "active")
           // Hanya enam portal yang didukung dan lowongan off-portal milik pengguna (lib/jobFilters.ts).
           .in("platform_source", [...SUPPORTED_PORTAL_SOURCES, ...OFF_PORTAL_SOURCES])
@@ -544,10 +639,12 @@ function JobsPage() {
         // Penyaring tempat kerja: saringan `or` tambahan, DAN dengan saringan lain (lib/jobFilters.ts).
         const workplaceFilter = workplaceQueryFilter(activeFilter);
         if (workplaceFilter) query = query.or(workplaceFilter);
+        // Kembalikan objek kueri (belum dijalankan; baru dikirim saat di-`await`).
         return query;
       };
       // Dua variabel hasil. `JobData[] | null` = daftar atau null. `error` bertipe unknown karena bisa berupa objek galat Postgrest.
       let data: JobData[] | null;
+      // error: galat dari server, awalnya null.
       let error: unknown = null;
       // Cabang: ada hasil pencarian terakhir (jalur B) atau tidak (jalur A, di bawah).
       if (scanUrls) {
@@ -556,6 +653,7 @@ function JobsPage() {
         // Hanya hasil "Cari Sekarang" terakhir, dicocokkan lewat external_url. Saringan umur tayang tidak dipakai:
         // lowongan itu baru saja ditemukan aktif di situs asal.
         const parts = await Promise.all(
+          // Tiap potongan URL menjadi satu kueri: `external_url IN (potongan)` dengan LIMIT 200.
           chunkList(scanUrls, SCAN_URL_CHUNK).map((urls) => buildQuery().in("external_url", urls).limit(JOBS_PAGE_LIMIT)),
         );
         // Ambil galat dari potongan pertama yang gagal (`?.error` aman bila tidak ada, `?? null` bila kosong).
@@ -564,8 +662,11 @@ function JobsPage() {
         // koma: jalankan add lalu hasilkan true, sehingga id pertama lolos dan id ulang (seen.has) ditolak. flatMap meratakan
         // daftar-dalam-daftar dari semua potongan menjadi satu daftar.
         const seen = new Set<string>();
+        // data: gabungan hasil semua potongan.
         data = parts
+          // flatMap: ambil data tiap potongan (atau daftar kosong) lalu ratakan jadi satu daftar.
           .flatMap((p) => (p.data ?? []) as JobData[])
+          // Saring: hanya id yang belum pernah terlihat yang lolos.
           .filter((job) => (seen.has(job.id) ? false : (seen.add(job.id), true)));
       } else {
         // Jalur A. `.or(freshJobsFilter())` menambah syarat kesegaran, `.order("created_at", { ascending: false })` = ORDER BY
@@ -573,7 +674,9 @@ function JobsPage() {
         // Lowongan yang tayang lebih dari JOB_MAX_AGE_DAYS hari lalu kemungkinan besar sudah ditutup di situs asal.
         // Urutan akhir ditentukan skor per pengguna di klien (jobs.match_score hanya satu angka global untuk semua orang).
         const res = await buildQuery().or(freshJobsFilter()).order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);
+        // Simpan data hasil kueri (tipe dipaksa JobData[] atau null).
         data = res.data as JobData[] | null;
+        // Simpan galatnya.
         error = res.error;
       }
 
@@ -592,18 +695,24 @@ function JobsPage() {
       // Lowongan kembar (id, alamat, atau isi yang sama persis) dibuang sebelum digambar, supaya jumlah di subjudul
       // sama dengan jumlah kartu (BL-016) dan kartu yang sama tidak muncul dua kali (Instacart di Greenhouse).
       setPageFull(!scanUrls && (data?.length ?? 0) >= JOBS_PAGE_LIMIT);
+      // Simpan daftar: buang baris uji dulu, lalu buang kembar.
       setJobs(dedupeJobs(visibleJobs((data ?? []) as JobData[])));
       setHeldScores(new Map());
     } catch (err) {
       // Pengecekan basi juga di catch: galat dari permintaan yang sudah ditinggalkan tidak boleh mengosongkan daftar yang baru.
       if (seq !== fetchSeq.current) return;
+      // Catat galat di console developer.
       console.error("Error fetching jobs:", err);
+      // Kosongkan daftar.
       setJobs([]);
+      // Simpan pesan galat ramah pengguna.
       setLoadError(describeError(err, "Lowongan belum bisa dimuat."));
     } finally {
       // Indikator "memuat" hanya dimatikan oleh permintaan TERBARU. Bila ada permintaan lain yang masih berjalan, indikatornya tetap.
       if (seq === fetchSeq.current) {
+        // Matikan layar Memuat.
         setLoading(false);
+        // Matikan penanda memperbarui.
         setFetching(false);
       }
     }
@@ -616,22 +725,34 @@ function JobsPage() {
    * Dipanggil sekali oleh EFEK 1. Kalau diubah: `data?.map((j) => j.job_id) || []` memakai `?.` agar aman bila data null.
    */
   const fetchSavedJobs = async () => {
+    // try: galat Supabase ditangkap di catch di bawah.
     try {
+      // Ambil pengguna yang login.
       const { data: { user } } = await supabase.auth.getUser();
+      // Tanpa pengguna, tidak ada yang dimuat.
       if (!user) return;
 
+      // Query: SELECT job_id FROM saved_jobs WHERE user_id = :uid.
+      // Padanan Eloquent: `SavedJob::where('user_id', $uid)->pluck('job_id')`. Kalau diubah: tanpa `.eq("user_id", user.id)` pembatasan hanya dari RLS (kebijakannya tidak diperiksa di file ini); mengganti `.select("job_id")` dengan `.select("*")` mengunduh kolom yang tidak dipakai.
       const { data, error } = await supabase
         .from("saved_jobs")
         .select("job_id")
         .eq("user_id", user.id);
 
+      // Ada galat: lempar ke catch.
       if (error) throw error;
+      // Ubah daftar job_id menjadi Set (`?.` aman bila data null).
       setSavedJobs(new Set(data?.map((j) => j.job_id) || []));
+      // Tandai pembacaan berhasil.
       setSavedLoadFailed(false);
     } catch (err) {
+      // Catat galat di console developer.
       console.error("Error fetching saved jobs:", err);
+      // Kosongkan daftar tersimpan.
       setSavedJobs(new Set());
+      // Tandai gagal supaya filter Tersimpan yang kosong tidak disalahartikan.
       setSavedLoadFailed(true);
+      // Tampilkan toast galat.
       toast.error(describeError(err, "Daftar lowongan tersimpan belum bisa dimuat."));
     }
   };
@@ -648,45 +769,69 @@ function JobsPage() {
    * menampilkan "tersimpan" padahal penyimpanan gagal.
    */
   const toggleSaveJob = async (job: JobData) => {
+    // jobId: id lowongan yang disimpan atau dilepas.
     const jobId = job.id;
+    // Mode demo: hanya mengubah Set di memori.
     if (isMockMode()) {
       // Pembaruan fungsional: setSavedJobs((prev) => ...) menerima nilai terbaru sebagai prev. Set baru dibuat (new Set(prev))
       // karena React hanya menggambar ulang bila objeknya berganti. Baris `has ? delete : add` = balik status.
       setSavedJobs((prev) => {
+        // Salin Set lama.
         const next = new Set(prev);
+        // Bila id sudah ada hapus, kalau belum tambahkan.
         next.has(jobId) ? next.delete(jobId) : next.add(jobId);
+        // Kembalikan Set baru sebagai state.
         return next;
       });
+      // Selesai, tidak ada panggilan server.
       return;
     }
     // Status awal disimpan sekarang karena `savedJobs` bisa berubah selama await dan teks galat bergantung padanya.
     const wasSaved = savedJobs.has(jobId);
+    // try: galat Supabase ditangkap di catch di bawah.
     try {
+      // Ambil pengguna yang login.
       const { data: { user } } = await supabase.auth.getUser();
+      // Tanpa pengguna login:
       if (!user) {
+        // Beri tahu lewat toast.
         toast.error("Sesimu sudah berakhir. Masuk lagi untuk menyimpan lowongan.");
+        // Berhenti.
         return;
       }
 
+      // Bila sudah tersimpan, lepaskan:
       if (wasSaved) {
         // `.delete().eq().eq()` = DELETE ... WHERE user_id = ? AND job_id = ?.
+        // Padanan Eloquent: `SavedJob::where('user_id', $uid)->where('job_id', $jobId)->delete()`. Kalau diubah: bila `.eq("job_id", jobId)` dihapus, SEMUA lowongan tersimpan pengguna ikut terhapus; bila `.eq("user_id", ...)` dihapus, pembatasan hanya dari RLS.
         const { error } = await supabase.from("saved_jobs").delete().eq("user_id", user.id).eq("job_id", jobId);
+        // Ada galat: lempar ke catch.
         if (error) throw error;
+        // Hapus id dari Set di layar sesudah database berhasil.
         setSavedJobs((prev) => {
+          // Salin Set.
           const next = new Set(prev);
+          // Buang id.
           next.delete(jobId);
+          // Kembalikan Set baru.
           return next;
         });
+        // Toast sukses.
         toast.success("Lowongan dihapus dari daftar tersimpan.");
       } else {
         // INSERT satu baris ke saved_jobs. `new Set(prev).add(jobId)` : add mengembalikan Set itu sendiri, jadi langsung menjadi state baru.
         // Kolom company_name, role_title, dan platform wajib diisi di database; buildSavedJobRow mengisinya dari kartu.
+        // Padanan Eloquent: `SavedJob::create(buildSavedJobRow($uid, $job))`. Cara lain: `.upsert(...)` supaya menyimpan dua kali tidak menghasilkan galat bila tabel punya batas unik pada pasangan user_id dan job_id (batas itu tidak diperiksa di file ini). Kalau diubah: kolom wajib (company_name, role_title, platform) yang kosong membuat database menolak baris.
         const { error } = await supabase.from("saved_jobs").insert(buildSavedJobRow(user.id, job));
+        // Ada galat: lempar ke catch.
         if (error) throw error;
+        // Tambah id ke Set di layar (add mengembalikan Set itu sendiri).
         setSavedJobs((prev) => new Set(prev).add(jobId));
+        // Toast sukses.
         toast.success("Lowongan disimpan.");
       }
     } catch (err) {
+      // Catat galat di console developer.
       console.error("Error toggling save:", err);
       // Status tersimpan tidak diubah di layar, jadi tampilan tetap sama dengan yang ada di database.
       toast.error(describeError(err, wasSaved ? "Lowongan belum bisa dihapus dari daftar tersimpan." : "Lowongan belum bisa disimpan."));
@@ -699,7 +844,9 @@ function JobsPage() {
    * dirender di bagian bawah JSX. Belum ada panggilan jaringan di sini. Panggilan ke Edge Function terjadi di dalam modal.
    */
   const handleApply = (job: JobData) => {
+    // Simpan lowongan yang dipilih.
     setSelectedJob(job);
+    // Buka modal Lamar dengan AI.
     setShowApplyModal(true);
   };
 
@@ -713,8 +860,11 @@ function JobsPage() {
   const handleJobUpdated = (updated: JobData) => {
     // `matches` dihitung di bawah, dan fungsi ini baru dipanggil setelah render selesai, jadi sudah terisi. `?.` mengamankan bila kosong.
     const before = matches?.get(updated.id)?.score ?? null;
+    // Catat skor lama sekali saja per lowongan (bila belum ada di Map, salin Map dan tambahkan).
     setHeldScores((prev) => (prev.has(updated.id) ? prev : new Map(prev).set(updated.id, before)));
+    // Ganti baris lowongan dengan versi lengkap dari server.
     setJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
+    // Bila lowongan itu sedang dibuka di modal, ganti juga.
     setSelectedJob((prev) => (prev && prev.id === updated.id ? updated : prev));
   };
 
@@ -724,14 +874,18 @@ function JobsPage() {
   // STATUS BL-005: SELESAI | unit+integrasi LOLOS (tests/jobDetailStateBl005.test.ts, tests/e2e/jobs-detail-state-bl005.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (Dealls Dexa QA 0%->80% (4/5), SEVIMA -> 57% (4/7), detail-enrich 11/11 dilengkapi, bukti vault 51) | BEKU: jangan ubah
   // Skor kecocokan per pengguna, dengan penanda untuk ringkasan yang menunggu detail.
   const matches = useMemo(
+    // Pasangan [id, hasil skor] per lowongan menjadi Map; `as const` menjadikannya tuple.
     () => new Map(jobs.map((job) => [job.id, computeJobCardMatch(job, profileSkills)] as const)),
+    // Dependensi: hitung ulang hanya bila jobs atau profileSkills berubah.
     [jobs, profileSkills],
   );
   // matchOf = hasil skor lengkap satu lowongan (atau null); scoreOf = hanya angkanya. `?.` dan `??` : aman bila peta atau skor kosong.
   const matchOf = (job: JobData): JobMatch | null => matches?.get(job.id) ?? null;
+  // scoreOf: angka skor saja, atau null.
   const scoreOf = (job: JobData): number | null => matchOf(job)?.score ?? null;
   // skillsReady : skill profil sudah selesai dimuat. profileHasSkills : profil punya skill yang bisa dipakai (null bila belum dimuat).
   const skillsReady = profileSkills !== null;
+  // profileHasSkills: true atau false bila skill sudah dimuat, null bila belum.
   const profileHasSkills = skillsReady ? hasUsableSkills(profileSkills) : null;
 
   // preSourceJobs : lowongan yang lolos SEMUA penyaring klien selain "Situs". Langkah per lowongan: (1) buang yang berisiko tinggi
@@ -742,29 +896,38 @@ function JobsPage() {
   const preSourceJobs = jobs.filter((job) => {
     // Early return di dalam callback filter: false = lowongan dibuang.
     if (hideRiskyJobs && isHighRiskJob(job)) return false;
+    // Apakah kata kunci cocok dengan lowongan ini.
     const matchesSearch = matchesJobSearch(job, searchQuery);
 
     // Penyaring aktif cocok bila: "all" ATAU tempat kerja cocok ATAU jenjang karier cocok ATAU (kecocokan tinggi: skor >= 80,
     // skor kosong dianggap -1 sehingga tidak lolos) ATAU (tersimpan: id ada di savedJobs).
     const matchesFilter =
+      // Penyaring "Semua": selalu lolos.
       activeFilter === "all" ||
       // Remote, Hybrid, Di kantor: dibaca dari workplace_type dengan normalisasi yang sama seperti label kartu.
       matchesWorkplaceFilter(job, activeFilter) ||
+      // Atau jenjang karier cocok.
       matchesCareerLevelFilter(job, activeFilter) ||
+      // Atau kecocokan tinggi: skor (kosong dianggap -1) di atas ambang.
       (activeFilter === "high-match" && (scoreOf(job) ?? -1) >= HIGH_MATCH_THRESHOLD) ||
+      // Atau tersimpan: id ada di savedJobs.
       (activeFilter === "saved" && savedJobs.has(job.id));
 
+    // Lowongan lolos bila kata kunci dan penyaring sama-sama cocok.
     return matchesSearch && matchesFilter;
   });
   // Pilihan penyaring Situs beserta jumlahnya, dihitung dari preSourceJobs. Lalu daftar akhir = preSourceJobs yang cocok dengan situs yang dipilih.
   const sourceOptions = jobSourceOptions(preSourceJobs, sourceFilter);
+  // Daftar akhir: hanya yang cocok dengan situs yang dipilih.
   const filteredJobs = preSourceJobs.filter((job) => matchesSourceFilter(job, sourceFilter));
   // heldScores : skor yang ditahan. Bila lowongan punya skor tertahan, dipakai itu agar urutan tidak melompat; selain itu skor sekarang.
   // computeJobOrderScore menggabungkan skor skill, kecocokan judul, lokasi, dan kebaruan menjadi satu angka urutan.
   // Urutan kartu menggabungkan skor skill jujur dengan sinyal judul, lokasi, dan kebaruan (47.3 P1-04);
   // lencana persen di kartu tetap menampilkan rasio irisan skill murni dari computeMatch.
   const orderScoreOf = (job: JobData): number | null => {
+    // base: skor tertahan bila ada, kalau tidak skor sekarang.
     const base = heldScores.has(job.id) ? (heldScores.get(job.id) as number | null) : scoreOf(job);
+    // Gabungkan base dengan sinyal judul, lokasi, dan kebaruan.
     return computeJobOrderScore(job, base, profileRankCtx);
   };
   // shownJobs : daftar akhir yang digambar. Bila ada hasil "Cari lowongan baru" beserta urutan jawaban backend (`scanOrder` peta
@@ -784,12 +947,14 @@ function JobsPage() {
   // praktis membuat hitungan ini jalan tiap render (useMemo di sini hampir tidak menghemat apa pun).
   const hasPortalJobs = useMemo(
     () =>
+      // `some` berhenti pada lowongan pertama yang cocok.
       shownJobs.some((job) => {
         // Kanal lamaran lowongan ini: portal login, formulir ATS, atau email.
         const channel = classifyJobChannel(job);
         // REQ-061: ATS rawan CAPTCHA (Ashby, Lever, SmartRecruiters) juga dikerjakan ekstensi, jadi banner panduannya ikut tampil.
         return needsBrowserExtension(channel) || runsExtensionFirst(channel);
       }),
+    // Dependensi useMemo: shownJobs.
     [shownJobs],
   );
 
@@ -797,17 +962,29 @@ function JobsPage() {
   // TypeScript bahwa hasilnya daftar angka. `Math.max(...loadedScores)` meratakan daftar menjadi argumen untuk mencari skor tertinggi.
   // Keadaan kosong khusus tiap penyaring: menyebut berapa lowongan yang dimuat dan dicari, lalu apa yang bisa dicoba.
   const loadedScores = jobs.map(scoreOf).filter((s): s is number => s !== null);
+  // baseEmptyState: teks daftar kosong umum, dihitung dari parameter di bawah.
   const baseEmptyState = jobsEmptyState({
+    // scanFoundNothing: true bila pencarian baru selesai tanpa hasil.
     scanFoundNothing: scanResult?.total === 0,
+    // scanHints: petunjuk dari backend untuk pencarian tanpa hasil.
     scanHints: scanResult?.hints,
+    // filter: tombol penyaring yang aktif.
     filter: activeFilter,
+    // searchQuery: isi kotak cari.
     searchQuery,
+    // loadedCount: jumlah lowongan yang termuat.
     loadedCount: jobs.length,
+    // savedCount: jumlah lowongan tersimpan.
     savedCount: savedJobs.size,
+    // savedLoadFailed: true bila daftar tersimpan gagal dimuat.
     savedLoadFailed,
+    // profileHasSkills: apakah profil punya skill.
     profileHasSkills,
+    // skillsError: pesan galat skill.
     skillsError,
+    // scoredCount: jumlah lowongan yang punya skor.
     scoredCount: loadedScores.length,
+    // topScore: skor tertinggi, atau null bila tidak ada.
     topScore: loadedScores.length > 0 ? Math.max(...loadedScores) : null,
   });
   // sourceEmpty : teks kosong khusus bila penyaring Situs-lah yang mengosongkan daftar. `{ ...baseEmptyState, ...sourceEmpty, action: null }`
@@ -815,6 +992,7 @@ function JobsPage() {
   // STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah
   // Bila penyaring Situs yang mengosongkan daftar, teks kosongnya menyebut situs itu (bukan saran umum).
   const sourceEmpty = sourceFilterEmptyState({ source: sourceFilter, candidateCount: preSourceJobs.length, shownCount: shownJobs.length });
+  // emptyState: bila penyaring Situs yang mengosongkan, pakai teksnya; kalau tidak teks umum.
   const emptyState = sourceEmpty ? { ...baseEmptyState, ...sourceEmpty, action: null } : baseEmptyState;
   // Kartu hanya disembunyikan bila ada hasil pencarian sebelumnya (scanResult): daftar biasa tetap bisa dibaca selama
   // pencarian pertama berjalan, seperti sebelumnya.
@@ -851,13 +1029,21 @@ function JobsPage() {
   //  3. <OffPortalImportModal>: onSaved memuat ulang daftar (bukan di mode demo); onApplySavedJob = handleApply.
   //  4. <AIApplyModal> hanya dirender bila showApplyModal dan selectedJob terisi. Callback: onClose menutup dan menyegarkan penanda
   //     dilamar; onSuccess memuat ulang daftar dan kuota; onDraftCreated menyegarkan kuota dan penanda dilamar.
+  // Gambar halaman.
   return (
+    // Seluruh halaman dibungkus kerangka AppShell.
     <AppShell>
+      {/* Kepala halaman. */}
       <header className="mb-6">
+        {/* Baris judul dan lencana. */}
         <div className="flex items-center justify-between flex-wrap gap-3">
+          {/* Kolom judul. */}
           <div>
+            {/* Judul halaman. */}
             <h1 className="text-2xl md:text-3xl font-bold">Lowongan</h1>
+            {/* Subjudul dinamis. */}
             <p className="text-muted-foreground text-sm mt-1">
+              {/* Teks subjudul dari jobsPageSubtitle (jumlah, status memuat, dan sebagainya). */}
               {jobsPageSubtitle({
                 loading,
                 scanning: hideStaleList,
@@ -868,7 +1054,9 @@ function JobsPage() {
                 searchQuery,
               })}
             </p>
+            {/* Tombol "Tampilkan semua lowongan", hanya saat ada hasil pencarian. */}
             {scanResult && (
+              // Tombol biasa (type button); onClick mengosongkan scanResult sehingga daftar biasa dimuat lagi; data-testid hanya untuk tes otomatis.
               <button
                 type="button"
                 data-testid="show-all-jobs"
@@ -879,17 +1067,25 @@ function JobsPage() {
               </button>
             )}
           </div>
+          {/* Kolom lencana kanan. */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Lencana sisa kuota draf AI, hanya bila kuota sudah diketahui. */}
             {draftQuota && (
+              // Lencana kuota.
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0A5BE0]/10 text-[#0A5BE0] px-3 py-1.5 text-xs font-bold">
+                {/* Ikon target. */}
                 <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                {/* Teks kuota: sisa draf bila masih ada, selain itu pesan kuota habis. */}
                 {draftQuota.remaining > 0
                   ? `${draftQuota.remaining} draf AI tersisa bulan ini`
                   : "Draf AI bulan ini habis, kuota direset bulan depan"}
               </span>
             )}
+            {/* Lencana kecocokan tinggi, hanya bila ada yang cocok dan daftar lama tidak sedang disembunyikan. */}
             {strongMatches > 0 && !hideStaleList && (
+              // Lencana hijau.
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D2F801] text-[#16150F] px-3 py-1.5 text-xs font-bold">
+                {/* Ikon petir dan jumlah kecocokan tinggi. */}
                 <Zap className="h-3.5 w-3.5" aria-hidden="true" /> {strongMatches} kecocokan tinggi
               </span>
             )}
@@ -897,7 +1093,9 @@ function JobsPage() {
         </div>
 
         {/* Pemindai lowongan & impor off-portal */}
+        {/* Dua tombol: pemindai dan impor off-portal. */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Tombol buka-tutup panel pemindai: onClick membalik showScanner; disabled selama scanning; aria-expanded dan aria-controls untuk pembaca layar. */}
           <button
             type="button"
             onClick={() => setShowScanner(!showScanner)}
@@ -907,22 +1105,29 @@ function JobsPage() {
             aria-controls="panel-pemindai"
             className="w-full min-h-12 rounded-xl border-2 border-[#0A5BE0] bg-[#0A5BE0]/5 text-[#0A5BE0] font-semibold text-sm hover:bg-[#0A5BE0]/10 transition flex items-center justify-center gap-2 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
           >
+            {/* Ikon otak. */}
             <Brain className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {/* Tulisan tombol berubah menurut showScanner. */}
             {showScanner ? "Tutup pencarian lowongan" : SCANNER_BUTTON_LABEL}
           </button>
+          {/* Tombol impor poster atau tautan off-portal: onClick membuka modal. */}
           <button
             type="button"
             data-testid="open-offportal-modal"
             onClick={() => setShowOffPortalModal(true)}
             className="w-full min-h-12 rounded-xl border-2 border-[#16150F] bg-white text-[#16150F] font-semibold text-sm hover:bg-[#16150F]/5 transition flex items-center justify-center gap-2 px-4"
           >
+            {/* Ikon penanda. */}
             <BookmarkPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
             Impor Poster / Link Off-Portal
           </button>
         </div>
 
+        {/* Panel pemindai, hanya bila showScanner. */}
         {showScanner && (
+          // Wadah panel (id dipakai aria-controls tombol di atas).
           <div id="panel-pemindai" className="mt-4">
+            {/* AIJobScanner: onScanningChange mengubah state scanning; onComplete menerima hasil pencarian. */}
             <AIJobScanner
               onScanningChange={setScanning}
               onComplete={(found) => {
@@ -936,7 +1141,9 @@ function JobsPage() {
                 // Tanpa URL padahal ada hasil (semua ditolak saat disimpan): muat ulang daftar biasa.
                 if (found.urls.length > 0 || found.total === 0) setScanResult(found);
                 else {
+                  // Selain itu kosongkan hasil pencarian.
                   setScanResult(null);
+                  // Muat daftar biasa langsung.
                   fetchJobs(searchQuery);
                 }
               }}
@@ -946,9 +1153,13 @@ function JobsPage() {
 
         {/* Pencarian dan penyaring */}
         <div className="mt-5">
+          {/* Label kotak cari, hanya untuk pembaca layar (kelas sr-only). */}
           <label htmlFor="cari-lowongan" className="sr-only">Cari posisi, perusahaan, atau lokasi</label>
+          {/* Wadah kotak cari. */}
           <div className="relative">
+            {/* Ikon kaca pembesar di dalam kotak. */}
             <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            {/* Kotak cari terkontrol: value dari searchQuery, onChange memperbarui state di setiap ketikan (memicu EFEK 2). */}
             <input
               id="cari-lowongan"
               type="search"
@@ -959,8 +1170,11 @@ function JobsPage() {
             />
           </div>
         </div>
+        {/* Wadah tombol penyaring. */}
         <div role="group" aria-label="Saring lowongan" className="mt-4 flex flex-wrap gap-2">
+          {/* .map menggambar satu tombol per entri FILTERS. */}
           {FILTERS.map((filter) => (
+            // Tombol penyaring: onClick mengganti activeFilter; aria-pressed menandai yang aktif; kelas warna menurut aktif atau tidak.
             <button
               key={filter.key}
               type="button"
@@ -972,14 +1186,18 @@ function JobsPage() {
                   : "border-[#999999] text-muted-foreground hover:text-foreground hover:border-[#0A5BE0]"
               }`}
             >
+              {/* Tulisan tombol. */}
               {filter.label}
             </button>
           ))}
           {/* STATUS UAT-037: SELESAI | unit+integrasi LOLOS (tests/jobSourceFilterUat037.test.ts, tests/e2e/jobs-source-filter-uat037.spec.ts) | E2E LOLOS 2026-12-04 oleh Orchestrator-Neon (filter Situs /jobs menampilkan 8 sumber dengan jumlah 198 akurat, bukti vault 51) | BEKU: jangan ubah */}
+          {/* Pembungkus pilihan Situs. */}
           <div className="inline-flex min-h-11 items-center gap-2">
+            {/* Label pilihan Situs. */}
             <label htmlFor="filter-source" className="text-sm font-medium text-muted-foreground">
               Situs
             </label>
+            {/* Dropdown Situs terkontrol: value dari sourceFilter, onChange memperbarui state. */}
             <select
               id="filter-source"
               data-testid="filter-source"
@@ -989,14 +1207,19 @@ function JobsPage() {
                 sourceFilter === SOURCE_FILTER_ALL ? "border-[#999999] text-foreground" : "border-[#0A5BE0] text-[#0A5BE0] font-semibold"
               }`}
             >
+              {/* Pilihan "Semua situs" beserta jumlah lowongan. */}
               <option value={SOURCE_FILTER_ALL}>{`Semua situs (${preSourceJobs.length})`}</option>
+              {/* .map menggambar satu pilihan per situs. */}
               {sourceOptions.map((option) => (
+                // Satu pilihan situs.
                 <option key={option.source} value={option.source}>
+                  {/* Tulisan pilihan: nama situs dan jumlahnya. */}
                   {`${option.label} (${option.count})`}
                 </option>
               ))}
             </select>
           </div>
+          {/* Tombol "Sembunyikan indikasi berisiko": onClick membalik hideRiskyJobs; aria-pressed menandai aktif. */}
           <button
             type="button"
             onClick={() => setHideRiskyJobs((prev) => !prev)}
@@ -1012,20 +1235,26 @@ function JobsPage() {
         </div>
         {/* Panduan kontekstual: hanya tampil bila daftar menampilkan lowongan portal yang butuh ekstensi dan belum ditutup pengguna. */}
         {!loading && !hideStaleList && hasPortalJobs && !extensionBannerDismissed && (
+          // Kotak banner panduan ekstensi.
           <div
             role="note"
             data-testid="jobs-extension-banner"
             className="mt-3 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-4 py-3 text-xs text-[#16150F]"
           >
+            {/* Kolom teks banner. */}
             <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
+              {/* Paragraf penjelasan label lowongan. */}
               <p>
                 Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (Dealls) atau <strong>Formulir ATS · Ekstensi</strong> (Ashby, Lever, SmartRecruiters) diisi lewat Ekstensi Browser{" "}
                 <strong>khusus laptop (Chrome atau Edge)</strong> dan tidak bisa dipasang di HP. Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
               </p>
+              {/* Paragraf alternatif bila tidak memakai ekstensi. */}
               <p className="text-muted-foreground">
                 Memakai HP atau belum memasang ekstensi? Pilih lowongan dari <strong>situs karier perusahaan</strong> berlabel Formulir ATS · Agen (diisi dan dikirim agen server setelah kamu menekan Setujui) atau lamaran <strong>Email Gmail</strong> (dikirim lewat Gmail kamu setelah Setujui).
               </p>
+              {/* Baris tautan. */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                {/* Tautan ke /settings bagian ekstensi. */}
                 <Link
                   to="/settings"
                   hash="ekstensi"
@@ -1033,6 +1262,7 @@ function JobsPage() {
                 >
                   Pasang dan hubungkan ekstensi
                 </Link>
+                {/* Tautan panduan ekstensi (halaman bantuan). */}
                 <a
                   href={EXTENSION_GUIDE_HREF}
                   className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline underline-offset-2"
@@ -1041,6 +1271,7 @@ function JobsPage() {
                 </a>
               </div>
             </div>
+            {/* Tombol Tutup: onClick menyimpan penutupan banner dan menyembunyikannya sekarang. */}
             <button
               type="button"
               onClick={() => {
@@ -1060,18 +1291,25 @@ function JobsPage() {
       {listView === "scanning" ? (
         // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
         <div role="status" data-testid="jobs-scanning-state" className="flex flex-col items-center justify-center gap-2 py-20 text-center">
+          {/* Spinner berputar. */}
           <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+          {/* Teks status pencarian. */}
           <p className="font-semibold">Mencari lowongan baru...</p>
+          {/* Keterangan pencarian. */}
           <p className="max-w-md text-sm text-muted-foreground">
             Kartu hasil pencarian sebelumnya disembunyikan sampai pencarian ini selesai. Pencarian dari banyak situs bisa memakan waktu lebih dari satu menit.
           </p>
         </div>
       ) : listView === "loading" ? (
+        // Wadah status memuat.
         <div role="status" className="flex items-center justify-center py-20">
+          {/* Spinner berputar. */}
           <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+          {/* Teks "Memuat lowongan...". */}
           <span className="ml-3 text-muted-foreground">Memuat lowongan...</span>
         </div>
       ) : listView === "error" ? (
+        // ErrorState: pesan galat; onRetry menyalakan loading lalu fetchJobs lagi.
         <ErrorState
           title="Lowongan belum bisa dimuat"
           message={loadError}
@@ -1101,9 +1339,13 @@ function JobsPage() {
               </button>
             </div>
           )}
+        {/* Daftar lowongan. */}
         <ul className="space-y-4" aria-label="Daftar lowongan">
+          {/* .map menggambar satu item per lowongan di shownJobs. */}
           {shownJobs.map((job, i) => (
+            // Item daftar; key = id lowongan; style animasi muncul bertahap (jeda i * 0.05 detik).
             <li key={job.id} style={{ animation: `fadeInUp 0.35s ease-out ${i * 0.05}s both` }}>
+              {/* JobCard: props menurunkan lowongan, skor, status tersimpan, dan callback (simpan, lamar, detail diperbarui). */}
               <JobCard
                 job={job}
                 match={matchOf(job)}
@@ -1121,25 +1363,35 @@ function JobsPage() {
         </ul>
         </>
       ) : (
+        // Layar daftar kosong.
         <div data-testid="jobs-empty-state" className="text-center py-16">
+          {/* Ikon otak. */}
           <Brain className="h-12 w-12 mx-auto text-[#999999] mb-4" aria-hidden="true" />
+          {/* Judul layar kosong. */}
           <h2 className="text-lg font-semibold mb-2">{emptyState.title}</h2>
+          {/* Teks penjelas layar kosong. */}
           <p className="mx-auto max-w-md text-sm text-muted-foreground mb-6">{emptyState.text}</p>
           {/* STATUS UAT-022: SELESAI | unit+integrasi LOLOS (tests/searchHintsUiG6.test.ts) | E2E LOLOS 2026-12-04 oleh Claude (/jobs Cari lowongan baru: "QA intern" Dealls 5 dari 5 kartu QA; "QA Engineer" Remote Greenhouse 0 hasil dengan petunjuk lokasi, bukti vault 51) | BEKU: jangan ubah */}
+          {/* Petunjuk pencarian dari backend, hanya bila ada. */}
           {emptyState.hints && emptyState.hints.length > 0 && (
+            // Kotak petunjuk.
             <div className="mx-auto mb-6 max-w-md space-y-2 rounded-xl border-2 border-amber-300 bg-amber-50 p-3.5 text-left text-sm text-amber-900">
+              {/* .map menggambar satu paragraf per petunjuk. */}
               {emptyState.hints.map((hint, i) => (
+                // Satu petunjuk.
                 <p key={`${hint.code}-${i}`} data-testid="search-hint" data-hint-code={hint.code}>
                   {hint.message}
                 </p>
               ))}
             </div>
           )}
+          {/* Tautan "Buka Profil" bila tindakannya profile. */}
           {emptyState.action === "profile" && (
             <Link to="/profile" className="inline-flex min-h-11 items-center rounded-xl bg-[#0A5BE0] px-6 text-sm font-semibold text-white hover:opacity-90 transition">
               Buka Profil
             </Link>
           )}
+          {/* Tombol pemindai bila tindakannya scanner dan panel belum terbuka. */}
           {emptyState.action === "scanner" && !showScanner && (
             <button
               type="button"
@@ -1153,6 +1405,7 @@ function JobsPage() {
       )}
 
       {/* Modal Impor Lowongan Off-Portal (Poster, Caption, Link, QR) */}
+      {/* OffPortalImportModal: open dan onOpenChange mengatur tampil; onSaved memuat ulang daftar; onApplySavedJob membuka modal lamar. */}
       <OffPortalImportModal
         open={showOffPortalModal}
         onOpenChange={setShowOffPortalModal}
@@ -1163,7 +1416,9 @@ function JobsPage() {
       />
 
       {/* Modal AI Apply */}
+      {/* Modal Lamar dengan AI, hanya bila terbuka dan ada lowongan terpilih. */}
       {showApplyModal && selectedJob && (
+        // AIApplyModal: props menurunkan data lowongan dan callback tutup, sukses, dan draf dibuat.
         <AIApplyModal
           jobId={selectedJob.id}
           jobTitle={selectedJob.title}

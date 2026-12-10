@@ -61,7 +61,9 @@ import { Mail, Loader2, ArrowLeft } from "lucide-react";
  * Kalau diubah: string "/forgot-password" harus sama dengan nama file.
  */
 export const Route = createFileRoute("/forgot-password")({
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Lupa Kata Sandi — Applify" }] }),
+  // Komponen yang digambar untuk rute /forgot-password (halaman publik, tanpa `beforeLoad`).
   component: ForgotPasswordPage,
 });
 
@@ -105,23 +107,51 @@ function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     // Mencegah submit bawaan <form> (yang memuat ulang halaman).
     e.preventDefault();
+    // Nyalakan penanda kirim: tombol dinonaktifkan dan pemutar tampil sampai `finally`.
     setLoading(true);
+    // Hapus galat lama sebelum mengirim permintaan baru.
     setError("");
+    /**
+     * Blok `try`: pemanggilan ke Supabase Auth bisa gagal; semua kegagalan ditangkap oleh `catch` di bawah.
+     * Cara lain yang hasilnya sama: tanpa try/catch, pakai `.then(...).catch(...)` pada Promise; `await` dengan try/catch lebih mudah dibaca karena urutannya turun ke bawah.
+     */
     try {
       // `const { error } = await ...` = destructuring: ambil properti `error` dari objek hasil. supabase-js tidak
       // melempar galat, melainkan mengembalikan `{ data, error }`. `email.trim()` membuang spasi di awal/akhir.
+      /**
+       * Konsep: reset kata sandi lewat email. Supabase Auth mengirim email berisi tautan sekali pakai; pengguna mengeklik tautan itu dan mendarat di /reset-password untuk mengetik sandi baru.
+       * Contoh masukan: email "budi@contoh.com". Hasil sukses: `{ data: {}, error: null }` dan email terkirim bila akun terdaftar. Supabase tidak memberi tahu apakah email terdaftar (mencegah orang menebak email yang punya akun).
+       * Bila gagal: `error` terisi (misalnya pembatas laju "email rate limit exceeded" atau jaringan putus); supabase-js mengembalikannya, tidak melemparnya, jadi dilempar sendiri di bawah.
+       * Kalau diubah: bila `.trim()` dihapus, spasi di ujung email yang ditempel dari clipboard membuat permintaan ditolak atau terkirim ke alamat yang salah.
+       */
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         // Tautan di email membuka halaman untuk memasang kata sandi baru.
+        /**
+         * `redirectTo` = alamat yang dibuka saat pengguna mengeklik tautan di email: halaman /reset-password di domain aplikasi ini; alamat ini juga harus terdaftar di daftar Redirect URLs proyek Supabase (aturan Supabase).
+         * Kalau diubah: bila diganti ke alamat yang tidak terdaftar di Supabase, tautan email diarahkan ke alamat bawaan proyek, bukan ke halaman ini.
+         */
         redirectTo: window.location.origin + "/reset-password",
       });
       // Lempar sendiri supaya galat masuk blok `catch` yang sama untuk semua kasus.
+      /**
+       * Kalau diubah: bila baris ini dihapus, galat dari Supabase diam-diam diabaikan dan pengguna melihat pesan "terkirim" padahal email tidak dikirim.
+       */
       if (error) throw error;
+      /**
+       * Beri tahu bahwa permintaan diterima; tampilan berganti dari formulir ke kotak sukses.
+       */
       setSent(true);
     } catch (err: any) {
       // `err: any` = tipe bebas, karena yang dilempar bisa objek Supabase atau Error biasa.
+      /**
+       * Ubah galat teknis menjadi pesan Indonesia; argumen kedua dipakai bila jenis galatnya tidak dikenali.
+       */
       setError(describeAuthError(err, "Tautan pemulihan belum bisa dikirim. Periksa emailnya, lalu coba lagi."));
     } finally {
       // Selalu jalan, sukses ataupun gagal.
+      /**
+       * Matikan penanda kirim agar tombol aktif lagi.
+       */
       setLoading(false);
     }
   };
@@ -135,33 +165,54 @@ function ForgotPasswordPage() {
   //   - Tautan "Kembali ke halaman masuk" (<Link to="/login">).
   // Pola `{kondisi ? A : B}` = pilih salah satu tampilan; `{kondisi && (...)}` = tampil hanya bila benar.
   return (
+    // Pembungkus halaman penuh layar, isi di tengah.
     <div className="app-ui min-h-screen grid-bg flex items-center justify-center px-4 py-12 sm:py-20">
+      {/* Kolom tengah selebar maksimal `max-w-md`. */}
       <div className="w-full max-w-md">
+        {/* Bagian kepala: logo, judul, dan kalimat pengantar. */}
         <div className="text-center mb-8">
+          {/* Kotak logo huruf "A". */}
           <div className="inline-grid h-14 w-14 place-items-center rounded-2xl gradient-primary text-white font-bold text-xl mb-4" aria-hidden="true">A</div>
+          {/* Judul halaman. */}
           <h1 className="text-2xl font-bold">Lupa Kata Sandi</h1>
+          {/* Kalimat pengantar. */}
           <p className="mt-2 text-sm text-muted-foreground">
             Masukkan email akunmu. Kami kirim tautan untuk membuat kata sandi baru.
           </p>
         </div>
 
+        {/* Kartu kaca yang menampung formulir atau pesan sukses. */}
         <div className="glass rounded-3xl p-6 sm:p-8">
+          {/*
+            Pilih tampilan: `sent` benar menampilkan pesan sukses, selain itu formulir email.
+            Cara lain yang hasilnya sama: dua blok `{sent && (...)}` dan `{!sent && (...)}`; ternary lebih ringkas karena hanya satu kondisi.
+            Kalau diubah: bila kondisi dibalik, pengguna melihat formulir setelah berhasil kirim dan pesan sukses sebelum mengirim apa pun.
+          */}
           {sent ? (
+            // Kotak sukses; `role="status"` membuat pembaca layar mengumumkan perubahan.
             <div role="status" className="space-y-4 text-sm">
+              {/* Pesan sukses hijau yang sengaja berbunyi "bila email terdaftar" agar tidak membocorkan apakah email punya akun. */}
               <p className="rounded-xl bg-teal/10 border-2 border-teal/20 p-3 text-primary">
                 Bila email <b className="break-all">{email.trim()}</b> terdaftar, tautan pemulihan sudah dikirim. Buka emailmu
                 (cek juga folder spam), lalu klik tautannya. Tautan hanya berlaku sebentar.
               </p>
+              {/* Tombol kembali ke formulir: `setSent(false)` memunculkan lagi formulir untuk mengetik email lain. */}
               <button type="button" onClick={() => setSent(false)} className="min-h-11 text-primary hover:underline">
                 Email salah? Kirim ke alamat lain
               </button>
             </div>
           ) : (
+            // Formulir email: `onSubmit` memanggil `handleSubmit`.
             <form onSubmit={handleSubmit} className="space-y-5">
+              {/* Bagian kolom email. */}
               <div>
+                {/* Label email; `htmlFor` menunjuk ke `id` input sehingga mengeklik label memfokuskan kolomnya. */}
                 <label htmlFor="forgot-email" className="block text-sm font-medium mb-1.5">Email</label>
+                {/* Pembungkus relatif agar ikon bisa diletakkan secara absolut di dalam kolom. */}
                 <div className="relative">
+                  {/* Ikon amplop di kiri kolom. */}
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  {/* Kolom email terkontrol: nilai dari state `email`, tiap ketikan memperbarui state; `required` dan `type="email"` membuat peramban memeriksa bentuk email sebelum formulir terkirim. */}
                   <input
                     id="forgot-email"
                     name="email"
@@ -177,24 +228,30 @@ function ForgotPasswordPage() {
                 </div>
               </div>
 
+              {/* Kotak galat merah: hanya tampil bila `error` tidak kosong. */}
               {error && (
+                // Kotak galat dengan `role="alert"` agar pembaca layar langsung membacakannya.
                 <div role="alert" className="rounded-xl bg-destructive/10 border-2 border-destructive/20 p-3 text-sm text-destructive">
                   {error}
                 </div>
               )}
 
+              {/* Tombol kirim (`type="submit"` memicu `onSubmit` di <form>); dinonaktifkan selama `loading`. */}
               <button
                 type="submit"
                 disabled={loading}
                 className="w-full min-h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition disabled:opacity-60 flex items-center justify-center gap-2"
               >
+                {/* Pemutar kecil hanya saat `loading` benar. */}
                 {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                 Kirim tautan pemulihan
               </button>
             </form>
           )}
 
+          {/* Pembungkus tautan kembali. */}
           <div className="mt-6 text-center">
+            {/* Tautan kembali ke halaman masuk (/login). */}
             <Link to="/login" className="inline-flex min-h-11 items-center gap-1.5 px-3 text-sm text-primary hover:underline">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke halaman masuk
             </Link>

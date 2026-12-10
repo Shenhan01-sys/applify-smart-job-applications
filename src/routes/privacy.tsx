@@ -51,7 +51,9 @@ import { PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_UPDATED } from "@/lib/privacyC
 // Halaman publik: tanpa beforeLoad dan tanpa AppShell, sehingga bisa dibuka tanpa login
 // (dibutuhkan untuk tautan kebijakan privasi di layar persetujuan Google OAuth).
 export const Route = createFileRoute("/privacy")({
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Kebijakan Privasi — Applify" }] }),
+  // Komponen yang digambar untuk rute /privacy (halaman publik).
   component: PrivacyPage,
 });
 
@@ -72,29 +74,48 @@ export const Route = createFileRoute("/privacy")({
 // React. Mengganti urutan array PRIVACY_SECTIONS mengubah urutan bagian di layar, tanpa menyentuh komponen ini.
 function PrivacyPage() {
   return (
+    // Pembungkus halaman: latar tema dan jarak tepi.
     <div className="app-ui min-h-screen bg-background px-4 py-10">
+      {/* Kolom isi selebar maksimal `max-w-2xl`, ditengahkan. */}
       <main className="mx-auto w-full max-w-2xl">
+        {/* Tautan kembali ke beranda. */}
         <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Kembali ke beranda
         </Link>
+        {/* Judul halaman. */}
         <h1 className="mt-4 text-3xl font-bold">Kebijakan Privasi</h1>
+        {/* Tanggal pembaruan terakhir dari konstanta teks. */}
         <p className="mt-2 text-sm text-muted-foreground">Terakhir diperbarui: {PRIVACY_UPDATED}</p>
+        {/* Paragraf pengantar dari konstanta teks. */}
         <p className="mt-4 text-sm leading-relaxed text-foreground/90">{PRIVACY_INTRO}</p>
 
+        {/*
+          Satu <section> untuk tiap bagian kebijakan di `PRIVACY_SECTIONS` (`map` mengubah larik data menjadi larik elemen JSX).
+          Cara lain yang hasilnya sama: `for ... of` dengan `push` ke larik lalu dirender; `map` lebih ringkas karena langsung menghasilkan larik hasil.
+          Kalau diubah: bila `key` dihapus React memberi peringatan dan bisa salah mengenali elemen saat daftar berubah.
+        */}
         {PRIVACY_SECTIONS.map((s) => (
+          // Bagian kebijakan; `id` menjadi jangkar URL, misalnya /privacy#data-dikumpulkan.
           <section key={s.id} id={s.id} className="mt-8">
+            {/* Judul bagian. */}
             <h2 className="text-lg font-bold">{s.title}</h2>
+            {/* Isi bagian. */}
             <div className="mt-2 space-y-3 text-sm leading-relaxed text-foreground/90">
+              {/* Daftar butir hanya bila bagian punya `items`. */}
               {s.items && (
+                // Daftar bulat.
                 <ul className="list-disc space-y-1.5 pl-5">
+                  {/* Satu <li> untuk tiap butir; `key` memakai teks butir. */}
                   {s.items.map((d) => <li key={d}>{d}</li>)}
                 </ul>
               )}
+              {/* Paragraf hanya bila bagian punya `paragraphs` (`?.` aman bila undefined). */}
               {s.paragraphs?.map((p) => <p key={p}>{p}</p>)}
             </div>
           </section>
         ))}
 
+        {/* Kalimat penutup dengan tautan ke /terms. */}
         <p className="mt-8 text-sm text-muted-foreground">
           Ringkasan lain dan kontak peneliti ada di halaman{" "}
           <Link to="/terms" className="text-primary underline underline-offset-2">Ketentuan &amp; Privasi</Link>.

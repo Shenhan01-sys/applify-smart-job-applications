@@ -90,8 +90,11 @@ import { PLAN_MODELS } from "@/lib/planInfo";
 // lucide-react = pustaka ikon SVG berbentuk komponen React. Catatan: Briefcase, ToggleLeft, ChevronRight, dan Crown
 // diimpor tetapi tidak dipakai di file ini (dari pencarian nama di file).
 import { 
+  // Ikon: Loader2 (spinner), Save (simpan), User, FileText, Search, Settings, Brain.
   Loader2, Save, User, FileText, Search, Settings, Brain,
+  // Ikon: Briefcase, MapPin, DollarSign, Clock, CheckCircle2, ToggleLeft (beberapa tidak dipakai).
   Briefcase, MapPin, DollarSign, Clock, CheckCircle2, ToggleLeft,
+  // Ikon: AlertCircle, Sparkles, ChevronRight, Crown, Zap, Lock, BarChart3.
   AlertCircle, Sparkles, ChevronRight, Crown, Zap, Lock, BarChart3
 } from "lucide-react";
 // sonner = pustaka toast (notifikasi kecil di pojok layar). `toast.error(...)` menampilkan pesan merah; wadahnya
@@ -147,6 +150,7 @@ const isMockMode = () => import.meta.env.VITE_MOCK_MODE === "true";
  * Kalau diubah: menghapus `beforeLoad` membuat halaman bisa dibuka tanpa login (data tidak akan termuat karena API
  * menolak tanpa token, tetapi layar tetap muncul). String "/automation-settings" harus sama dengan nama file.
  */
+// Mendaftarkan rute /automation-settings (pembuat rute lalu objek opsi).
 export const Route = createFileRoute("/automation-settings")({
   // `beforeLoad` menerima konteks rute; `{ location }` (destructuring) mengambil alamat halaman saat ini. Fungsinya
   // `async` karena menunggu pembacaan sesi.
@@ -178,10 +182,15 @@ export const Route = createFileRoute("/automation-settings")({
  * tidak punya blok tampilan akan menghasilkan konten kosong.
  */
 const tabs = [
+  // Tab Data Pribadi.
   { id: 'personal', label: 'Data Pribadi', icon: User },
+  // Tab Jawaban Lamaran.
   { id: 'answers', label: 'Jawaban Lamaran', icon: FileText },
+  // Tab Pencarian.
   { id: 'search', label: 'Pencarian', icon: Search },
+  // Tab Perilaku Agen.
   { id: 'behavior', label: 'Perilaku Agen', icon: Settings },
+  // Tab Model AI.
   { id: 'ai', label: 'Model AI', icon: Brain },
 ];
 
@@ -217,17 +226,29 @@ function AutomationSettingsPage() {
   //   showSaved          : tampilkan toast hijau "Pengaturan disimpan!" sementara.
   //   tabKey / direction : pemicu dan arah animasi geser saat tab berganti.
   // REQ-051: sesudah tersimpan, tautan kembali juga muncul di samping tombol Simpan.
+  // savedOnce: true sesudah Simpan sukses (memunculkan tautan kembali).
   const [savedOnce, setSavedOnce] = useState(false);
+  // settings: objek pengaturan yang sedang diedit; awalnya kosong.
   const [settings, setSettings] = useState<AutomationSettings>({});
+  // salaryText: teks mentah dua kolom gaji.
   const [salaryText, setSalaryText] = useState({ desired_salary: "", current_ctc: "" });
+  // salaryErrors: pesan galat per kolom gaji.
   const [salaryErrors, setSalaryErrors] = useState<Record<string, string>>({});
+  // activeTab: id tab yang terbuka.
   const [activeTab, setActiveTab] = useState('personal');
+  // loading: true selama pengaturan dimuat.
   const [loading, setLoading] = useState(true);
+  // saving: true selama proses simpan.
   const [saving, setSaving] = useState(false);
+  // loadError: pesan galat pemuatan (string kosong = tidak ada).
   const [loadError, setLoadError] = useState("");
+  // profileSyncedCount: jumlah kolom identitas yang diisi otomatis dari profil.
   const [profileSyncedCount, setProfileSyncedCount] = useState(0);
+  // showSaved: true sementara untuk toast "Pengaturan disimpan!".
   const [showSaved, setShowSaved] = useState(false);
+  // tabKey: naik tiap ganti tab agar animasi diputar ulang.
   const [tabKey, setTabKey] = useState(0);
+  // direction: arah animasi geser.
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
 
   /**
@@ -243,11 +264,17 @@ function AutomationSettingsPage() {
    * animasi CSS diputar ulang.
    * Kalau diubah: bila `setTabKey` dihapus, animasi hanya berjalan sekali.
    */
+  // handleTabChange: dipanggil tombol tab dengan id tab tujuan.
   const handleTabChange = (tabId: string) => {
+    // currentIndex: posisi tab aktif.
     const currentIndex = tabs.findIndex(t => t.id === activeTab);
+    // newIndex: posisi tab tujuan.
     const newIndex = tabs.findIndex(t => t.id === tabId);
+    // Arah animasi: maju bila tab tujuan lebih ke kanan.
     setDirection(newIndex > currentIndex ? 'next' : 'prev');
+    // Ganti tab aktif.
     setActiveTab(tabId);
+    // Naikkan tabKey agar animasi diputar ulang.
     setTabKey(k => k + 1);
   };
 
@@ -255,6 +282,7 @@ function AutomationSettingsPage() {
   // data dimuat. Kalau `[]` diganti dengan variabel (misalnya `[activeTab]`), data akan dimuat ulang setiap ganti tab
   // dan isian yang belum disimpan tertimpa.
   useEffect(() => {
+    // Muat pengaturan sekali (loadSettings didefinisikan di bawah).
     loadSettings();
   }, []);
 
@@ -279,54 +307,80 @@ function AutomationSettingsPage() {
    */
   const loadSettings = async () => {
     // Mulai: tampilkan pemuat dan hapus galat lama (penting saat dipanggil ulang lewat "Coba lagi").
+    // Nyalakan layar memuat.
     setLoading(true);
+    // Hapus galat lama.
     setLoadError("");
+    // try: galat jaringan atau server ditangkap di catch di bawah.
     try {
       // Mode demo tidak memanggil server. `return` di dalam `try` tetap menjalankan `finally`.
       if (isMockMode()) {
+        // Mode demo: pakai pengaturan contoh.
         setSettings(mockAutomationSettings);
+        // Isi teks gaji dari angka contoh.
         setSalaryText({ desired_salary: numberToText(mockAutomationSettings.desired_salary), current_ctc: numberToText(mockAutomationSettings.current_ctc) });
+        // Selesai.
         return;
       }
       // `await` = tunggu respons selesai. `data` bertipe AutomationSettings.
+      // Ambil pengaturan agen dari backend.
       const data = await automationApi.getSettings();
       // Profil dibaca terpisah dan toleran galat: bentuk `Record<string, unknown> | null` = objek bebas atau tidak ada.
+      // profileRow: baris profil untuk melengkapi kolom kosong (null bila gagal).
       let profileRow: Record<string, unknown> | null = null;
+      // try: galat membaca profil diabaikan.
       try {
         // `supabase.auth.getUser()` mengambil pengguna dari sesi (destructuring bersarang `{ data: { user } }`).
+        // Ambil pengguna yang login.
         const { data: { user } } = await supabase.auth.getUser();
         // `user?.id` = optional chaining: bila `user` null, hasilnya undefined (bukan galat).
+        // Bila ada pengguna:
         if (user?.id) {
           // Padanan SQL: SELECT full_name, phone, location, linkedin_url, portfolio_url FROM profiles WHERE id = :uid
           // LIMIT 1. `maybeSingle()` = ambil satu baris atau null bila tidak ada (tidak melempar galat bila kosong).
           // Baris yang lolos RLS (aturan keamanan Postgres per baris) hanya milik pengguna sendiri.
+          // Baca satu baris profil.
+          // Padanan Eloquent: `Profile::where('id', $uid)->first(['full_name', 'phone', 'location', 'linkedin_url', 'portfolio_url'])`. Kalau diubah: bila `.eq("id", user.id)` dihapus, pembatasan baris hanya dari RLS; galat kueri tidak diperiksa (hanya `data` yang diambil), sehingga kegagalan terlihat sebagai profil kosong.
           const { data: pRow } = await supabase
+            // FROM profiles.
             .from("profiles")
+            // SELECT kolom identitas.
             .select("full_name, phone, location, linkedin_url, portfolio_url")
+            // WHERE id = :uid.
             .eq("id", user.id)
+            // Maksimal satu baris.
             .maybeSingle();
           // `as ... | null` = type assertion (memberi tahu TypeScript bentuk datanya). `?? null` = pakai null bila hasilnya
           // undefined atau null.
+          // Simpan baris profil (null bila kosong).
           profileRow = (pRow as Record<string, unknown> | null) ?? null;
         }
       } catch {
         // Galat membaca profil sengaja ditelan: profil hanya pelengkap, bukan syarat, jadi halaman tetap jalan tanpanya.
+        // Galat dianggap tidak ada profil.
         profileRow = null;
       }
       // Destructuring dengan ganti nama: `settings` dari hasil dinamai `mergedSettings`; `syncedFields` = daftar nama kolom
       // yang diisi dari profil.
+      // Lengkapi kolom identitas yang kosong dari profil.
       const { settings: mergedSettings, syncedFields } = mergeIdentityFromProfile(data, profileRow);
+      // Simpan pengaturan hasil gabungan.
       setSettings(mergedSettings);
+      // Catat berapa kolom yang diisi dari profil.
       setProfileSyncedCount(syncedFields.length);
       // Gaji disimpan sebagai angka di server, tetapi dikolom diketik sebagai teks bebas: ubah angka -> teks (kosong bila null/0).
+      // Ubah angka gaji menjadi teks isian.
       setSalaryText({ desired_salary: numberToText(data.desired_salary), current_ctc: numberToText(data.current_ctc) });
+      // Hapus galat gaji.
       setSalaryErrors({});
     } catch (error) {
       // (komentar lama di bawah) Galat memuat (jaringan, 401, 5xx) diterjemahkan jadi pesan Indonesia untuk `ErrorState`.
       // Jangan tampilkan pengaturan contoh: pengguna bisa menyimpannya menimpa pengaturan aslinya.
+      // Simpan pesan galat ramah pengguna.
       setLoadError(describeApiError(error, 'Pengaturan agen belum bisa dimuat.'));
     } finally {
       // Selalu jalan, sukses ataupun gagal: pemuat dimatikan.
+      // Matikan layar memuat.
       setLoading(false);
     }
   };
@@ -353,39 +407,60 @@ function AutomationSettingsPage() {
    */
   const handleSave = async () => {
     // `null` berarti kosong atau format tidak dikenal. Dua pemanggilan terpisah untuk gaji yang diharapkan dan gaji sekarang (CTC).
+    // desiredSalary: angka dari teks gaji yang diharapkan (null bila kosong atau format salah).
     const desiredSalary = parseIndonesianSalary(salaryText.desired_salary);
+    // currentCtc: angka dari teks gaji saat ini.
     const currentCtc = parseIndonesianSalary(salaryText.current_ctc);
     // Penampung galat per kolom (kunci = nama kolom).
+    // nextSalaryErrors: penampung galat gaji.
     const nextSalaryErrors: Record<string, string> = {};
     // Galat hanya bila ada teks (`.trim()` tidak kosong) tetapi hasil urai null. Kolom kosong boleh (berarti dikosongkan).
+    // Galat bila ada teks tetapi tidak bisa diurai (gaji yang diharapkan).
     if (salaryText.desired_salary.trim() && desiredSalary === null) nextSalaryErrors.desired_salary = "Format gaji belum dikenali. Contoh: 5.000.000 atau 6,5 jt.";
+    // Galat bila ada teks tetapi tidak bisa diurai (gaji saat ini).
     if (salaryText.current_ctc.trim() && currentCtc === null) nextSalaryErrors.current_ctc = "Format gaji belum dikenali. Contoh: 5.000.000 atau 6,5 jt.";
     // `Object.keys(x).length` = jumlah kunci; benar (tidak nol) berarti ada galat.
+    // Bila ada galat gaji:
     if (Object.keys(nextSalaryErrors).length) {
+      // tampilkan galat di kolom,
       setSalaryErrors(nextSalaryErrors);
+      // beri tahu lewat toast,
       toast.error("Periksa format gaji sebelum menyimpan.");
+      // batalkan simpan.
       return;
     }
+    // Hapus galat gaji lama.
     setSalaryErrors({});
     // Spread `...settings` menyalin semua pengaturan; dua properti berikutnya menimpa gaji dengan angka hasil urai.
+    // nextSettings: salinan pengaturan dengan gaji berupa angka.
     const nextSettings = { ...settings, desired_salary: desiredSalary, current_ctc: currentCtc };
+    // Nyalakan status menyimpan.
     setSaving(true);
+    // try: galat server ditangkap di catch di bawah.
     try {
       // Mode demo tidak mengirim ke server.
+      // Hanya akun nyata yang mengirim ke server.
       if (!isMockMode()) {
+        // Simpan ke backend.
         await automationApi.updateSettings(nextSettings);
       }
       // Perbarui state dengan nilai yang sudah tersimpan (gaji kini berupa angka).
+      // Perbarui state dengan nilai tersimpan.
       setSettings(nextSettings);
+      // Tampilkan toast hijau.
       setShowSaved(true);
+      // Tandai sudah pernah menyimpan.
       setSavedOnce(true);
       // Sembunyikan toast hijau setelah 2000 ms.
+      // Sembunyikan toast sesudah 2 detik.
       setTimeout(() => setShowSaved(false), 2000);
     } catch (error) {
       // Galat jaringan atau server diterjemahkan `describeApiError` jadi pesan Indonesia dan ditampilkan sebagai toast merah.
+      // Tampilkan galat ramah pengguna.
       toast.error(describeApiError(error, 'Pengaturan belum tersimpan.'));
     } finally {
       // Selalu jalan: tombol Simpan aktif lagi.
+      // Aktifkan lagi tombol Simpan.
       setSaving(false);
     }
   };
@@ -402,16 +477,22 @@ function AutomationSettingsPage() {
    * saling menimpa karena memakai `settings` lama.
    */
   const updateField = (field: keyof AutomationSettings, value: unknown) => {
+    // Ubah satu kolom pengaturan: salin yang lama, timpa satu kolom (`[field]` = nama kolom dinamis).
     setSettings((prev) => ({ ...prev, [field]: value }));
   };
 
   // Keluaran 1: pemuat. `role="status"` dan `aria-live="polite"` memberi tahu pembaca layar. Dibungkus <AppShell>
   // supaya sidebar tetap tampil selama memuat.
   if (loading) {
+    // Kembalikan layar memuat.
     return (
+      // Kerangka halaman.
       <AppShell>
+        {/* Wadah tengah layar; role status dan aria-live untuk pembaca layar. */}
         <div className="flex items-center justify-center h-[60vh]" role="status" aria-live="polite">
+          {/* Spinner berputar. */}
           <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
+          {/* Teks "Memuat pengaturan agen...". */}
           <span className="ml-3 text-muted-foreground">Memuat pengaturan agen...</span>
         </div>
       </AppShell>
@@ -421,11 +502,16 @@ function AutomationSettingsPage() {
   // Keluaran 2: memuat gagal. Bukan data contoh (lihat komentar di loadSettings). `onRetry={loadSettings}` meneruskan
   // fungsi tanpa memanggilnya: tombol "Coba lagi" memanggilnya saat diklik.
   if (loadError) {
+    // Kembalikan layar galat.
     return (
+      // Kerangka halaman.
       <AppShell>
+        {/* Kepala halaman. */}
         <header className="mb-6">
+          {/* Judul halaman. */}
           <h1 className="text-2xl md:text-3xl font-bold">Pengaturan Agen</h1>
         </header>
+        {/* ErrorState: onRetry memanggil loadSettings. */}
         <ErrorState title="Pengaturan agen belum bisa dimuat" message={loadError} onRetry={loadSettings} />
       </AppShell>
     );
@@ -455,30 +541,46 @@ function AutomationSettingsPage() {
   //      sesuai paketmu"; di tab lain muncul tombol "Simpan Pengaturan" (nonaktif saat `saving`, ikon pemutar saat menyimpan).
   // Catatan: `settings.xxx || ''` memberi string kosong bila nilainya kosong/undefined, supaya kolom React tetap
   // "terkontrol" (selalu punya nilai). `onChange={(v: string) => updateField(...)}` meneruskan teks baru ke state.
+  // Gambar halaman.
   return (
+    // Seluruh halaman dibungkus kerangka AppShell.
     <AppShell>
       {/* Save Toast */}
+      {/* Toast hijau, hanya bila showSaved. */}
       {showSaved && (
+        // Kotak toast melayang di kanan atas.
         <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-[fadeInUp_0.3s_ease-out]">
+          {/* Ikon centang. */}
           <CheckCircle2 className="h-4 w-4" />
+          {/* Teks toast. */}
           <span className="text-sm font-semibold" role="status">Pengaturan disimpan!</span>
         </div>
       )}
 
+      {/* Kepala halaman. */}
       <header className="mb-6">
+        {/* Tautan kembali ke Persetujuan (tampil hanya bila datang dari sana). */}
         <ReturnLink search={returnSearch} className="mb-2 -ml-0.5" />
+        {/* Judul halaman. */}
         <h1 className="text-2xl md:text-3xl font-bold">Pengaturan Agen</h1>
+        {/* Kalimat penjelas. */}
         <p className="text-muted-foreground text-sm mt-1">
           Atur data dan preferensi yang dipakai agen saat mencari lowongan dan mengisi formulir lamaran
         </p>
       </header>
 
       {/* Tabs */}
+      {/* Deretan tombol tab; role tablist untuk pembaca layar. */}
       <div role="tablist" aria-label="Bagian pengaturan" className="flex gap-2 mb-6 overflow-x-auto pb-1">
+        {/* .map menggambar satu tombol per tab. */}
         {tabs.map((tab) => {
+          // Icon: komponen ikon tab.
           const Icon = tab.icon;
+          // isActive: tab ini yang terbuka.
           const isActive = activeTab === tab.id;
+          // Kembalikan satu tombol.
           return (
+            // Tombol tab: onClick memanggil handleTabChange; aria-selected menandai tab aktif.
             <button
               key={tab.id}
               type="button"
@@ -491,7 +593,9 @@ function AutomationSettingsPage() {
                   : 'bg-black/[4%] text-muted-foreground border-2 border-black/[8%] hover:bg-black/[7%]'
               }`}
             >
+              {/* Ikon tab. */}
               <Icon className="h-4 w-4" aria-hidden="true" />
+              {/* Nama tab. */}
               {tab.label}
             </button>
           );
@@ -499,18 +603,26 @@ function AutomationSettingsPage() {
       </div>
 
       {/* Content */}
+      {/* Kartu isi. */}
       <div className="glass rounded-2xl p-5 md:p-6 overflow-hidden">
+        {/* Wadah isi; key=tabKey memutar ulang animasi tiap ganti tab. */}
         <div
           key={tabKey}
           className={direction === 'next' ? 'animate-slide-right' : 'animate-slide-left'}
         >
+          {/* Tab Data Pribadi. */}
           {activeTab === 'personal' && (
+            // Wadah.
             <div className="space-y-4">
+              {/* Judul bagian. */}
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <User className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Data Pribadi
               </h2>
+              {/* Kalimat penjelas. */}
               <p className="text-sm text-muted-foreground">Data ini dipakai agen untuk mengisi formulir lamaran. Isi seperlunya.</p>
+              {/* Catatan kolom identitas yang diisi dari profil, hanya bila ada. */}
               {profileSyncedCount > 0 && (
+                // Kotak catatan.
                 <div
                   data-testid="profile-identity-sync-note"
                   className="rounded-xl border border-[#0A5BE0]/25 bg-[#0A5BE0]/5 px-4 py-3 text-xs text-foreground"
@@ -520,43 +632,68 @@ function AutomationSettingsPage() {
                   <strong className="font-semibold">Simpan Pengaturan</strong> bila ingin menyimpannya di sini.
                 </div>
               )}
+              {/* Grid delapan kolom identitas. */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Kolom nama depan: value dari settings; onChange memanggil updateField. */}
                 <InputField label="Nama depan" value={settings.first_name || ''} onChange={(v: string) => updateField('first_name', v)} />
+                {/* Kolom nama belakang. */}
                 <InputField label="Nama belakang" value={settings.last_name || ''} onChange={(v: string) => updateField('last_name', v)} />
+                {/* Kolom nomor telepon. */}
                 <InputField label="Nomor telepon" value={settings.phone_number || ''} onChange={(v: string) => updateField('phone_number', v)} icon={Sparkles} />
+                {/* Kolom kota tempat tinggal. */}
                 <InputField label="Kota tempat tinggal" value={settings.current_city || ''} onChange={(v: string) => updateField('current_city', v)} icon={MapPin} />
+                {/* Kolom alamat jalan. */}
                 <InputField label="Alamat jalan" value={settings.street || ''} onChange={(v: string) => updateField('street', v)} />
+                {/* Kolom provinsi. */}
                 <InputField label="Provinsi" value={settings.state || ''} onChange={(v: string) => updateField('state', v)} />
+                {/* Kolom kode pos. */}
                 <InputField label="Kode pos" value={settings.zipcode || ''} onChange={(v: string) => updateField('zipcode', v)} />
+                {/* Kolom negara. */}
                 <InputField label="Negara" value={settings.country || ''} onChange={(v: string) => updateField('country', v)} />
               </div>
             </div>
           )}
 
+          {/* Tab Jawaban Lamaran. */}
           {activeTab === 'answers' && (
+            // Wadah.
             <div className="space-y-4">
+              {/* Judul bagian. */}
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <FileText className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Jawaban Lamaran
               </h2>
+              {/* Kalimat penjelas. */}
               <p className="text-sm text-muted-foreground">Jawaban tetap untuk pertanyaan yang sering muncul di formulir lamaran</p>
+              {/* Wadah kolom. */}
               <div className="space-y-4">
+                {/* Kolom lama pengalaman (tahun). */}
                 <InputField label="Lama pengalaman kerja (tahun)" value={settings.years_of_experience || ''} onChange={(v: string) => updateField('years_of_experience', v)} />
+                {/* Pilihan sponsor visa: nilai dari visaSelectValue, disimpan lewat visaValueToStore. */}
                 <SelectField 
                   label="Butuh sponsor visa kerja?" 
                   value={visaSelectValue(settings.require_visa)}
                   options={VISA_OPTIONS}
                   onChange={(v: string) => updateField('require_visa', visaValueToStore(v))}
                 />
+                {/* Dua kolom gaji. */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Kolom gaji yang diharapkan: teks bebas, onChange menyimpan teks mentah dan menghapus galatnya. */}
                   <InputField label="Gaji yang diharapkan (Rp, sesuai isian formulir)" type="text" inputMode="decimal" value={salaryText.desired_salary} onChange={(v: string) => { setSalaryText((p) => ({ ...p, desired_salary: v })); setSalaryErrors((p) => ({ ...p, desired_salary: "" })); }} error={salaryErrors.desired_salary} placeholder="Contoh: 5.000.000 atau 6,5 jt" icon={DollarSign} />
+                  {/* Kolom gaji saat ini: teks bebas, onChange menyimpan teks mentah dan menghapus galatnya. */}
                   <InputField label="Gaji saat ini (Rp)" type="text" inputMode="decimal" value={salaryText.current_ctc} onChange={(v: string) => { setSalaryText((p) => ({ ...p, current_ctc: v })); setSalaryErrors((p) => ({ ...p, current_ctc: "" })); }} error={salaryErrors.current_ctc} placeholder="Contoh: 5.000.000 atau 6,5 jt" icon={DollarSign} />
                 </div>
                 {/* STATUS UAT-051: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/settingsForm.test.ts) | E2E BELUM */}
+                {/* Kolom masa pemberitahuan (hari): angka, 0 sah, diurai parseNoticePeriod. */}
                 <InputField label="Masa pemberitahuan (hari)" type="number" value={noticePeriodToText(settings.notice_period)} onChange={(v: string) => updateField('notice_period', parseNoticePeriod(v))} placeholder="Misalnya 30. Isi 0 bila bisa langsung" icon={Clock} />
+                {/* Kolom alamat profil LinkedIn. */}
                 <InputField label="Alamat profil LinkedIn" value={settings.linkedin_url || ''} onChange={(v: string) => updateField('linkedin_url', v)} />
+                {/* Kolom situs web atau portofolio. */}
                 <InputField label="Situs web atau portofolio" value={settings.website || ''} onChange={(v: string) => updateField('website', v)} />
+                {/* Kolom surat lamaran bawaan. */}
                 <div>
+                  {/* Label textarea. */}
                   <label htmlFor="setting-cover-letter" className="text-sm font-medium text-foreground">Surat lamaran bawaan</label>
+                  {/* Textarea terkontrol: value dari settings.cover_letter; onChange memanggil updateField. */}
                   <textarea
                     id="setting-cover-letter"
                     rows={6}
@@ -570,18 +707,24 @@ function AutomationSettingsPage() {
             </div>
           )}
 
+          {/* Tab Pencarian. */}
           {activeTab === 'search' && (
+            // Wadah.
             <div className="space-y-4">
+              {/* Judul bagian. */}
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <Search className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Preferensi Pencarian
               </h2>
+              {/* Kalimat penjelas dan tautan ke Profil. */}
               <p className="text-sm text-muted-foreground">
                 Target gaji dasar &amp; tipe pekerjaan juga bisa dilengkapi dari{' '}
                 <Link to="/profile" className="font-semibold text-[#0A5BE0] underline">
                   Profil Saya (Langkah 4 — Preferensi)
                 </Link>.
               </p>
+              {/* Wadah kolom. */}
               <div className="space-y-4">
+                {/* CommaListField: kata kunci pencarian, teks dipisah koma diubah menjadi daftar. */}
                 <CommaListField
                   label="Kata kunci pencarian (pisahkan dengan koma)"
                   value={settings.search_keywords}
@@ -589,6 +732,7 @@ function AutomationSettingsPage() {
                   placeholder="Software Engineer, React Developer, Full Stack"
                 />
                 {/* STATUS UAT-040: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/searchLocation.test.ts) | E2E BELUM */}
+                {/* Kolom lokasi pencarian dengan petunjuk dan placeholder. */}
                 <InputField 
                   label="Lokasi pencarian" 
                   value={settings.search_location || ''} 
@@ -598,11 +742,13 @@ function AutomationSettingsPage() {
                   icon={MapPin}
                 />
                 {/* Pilihan "hanya lamaran cepat" tidak ditampilkan: belum ada pencarian yang memakainya. */}
+                {/* CommaListField: perusahaan yang dihindari. */}
                 <CommaListField
                   label="Perusahaan yang dihindari (pisahkan dengan koma)"
                   value={settings.blacklist_companies}
                   onChange={(list: string[]) => updateField('blacklist_companies', list)}
                 />
+                {/* CommaListField: kata yang dihindari di lowongan. */}
                 <CommaListField
                   label="Kata yang dihindari di lowongan (pisahkan dengan koma)"
                   value={settings.blacklist_words}
@@ -612,20 +758,25 @@ function AutomationSettingsPage() {
             </div>
           )}
 
+          {/* Tab Perilaku Agen. */}
           {activeTab === 'behavior' && (
+            // Wadah.
             <div className="space-y-6">
+              {/* Judul bagian. */}
               <h2 className="text-lg font-bold flex items-center gap-2">
                 <Settings className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Perilaku Agen
               </h2>
               {/* "Selalu pakai jawaban terbaru" tidak ditampilkan: tidak ada bagian server, agen, atau ekstensi yang membacanya. */}
               {/* pause_before_submit tidak lagi ditampilkan sebagai saklar (25 Nov 2026): worker selalu meminta
                   persetujuan sebelum kirim, jadi saklar yang bisa dimatikan menyesatkan. */}
+              {/* Catatan tetap: agen selalu minta persetujuan (bukan saklar). */}
               <div className="rounded-lg border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 p-4" data-testid="always-approve-note">
                 <p className="font-semibold text-sm">Selalu minta persetujuan sebelum mengirim</p>
                 <p className="text-sm text-muted-foreground mt-1">
                   Agen tidak pernah mengirim lamaran sebelum kamu menekan Setujui. Pengaturan ini tidak bisa dimatikan.
                 </p>
               </div>
+              {/* Saklar berhenti saat ada pertanyaan yang tak bisa dijawab; bawaan hidup (`?? true`). */}
               <ToggleField 
                 label="Berhenti saat ada pertanyaan yang tak bisa dijawab" 
                 description="Agen berhenti bila menemukan pertanyaan formulir yang tidak bisa dijawab dari datamu"
@@ -634,6 +785,7 @@ function AutomationSettingsPage() {
               />
               {/* Saklar "Pakai ekstensi otomatis" dihapus (29 Nov 2026): backend tidak lagi membaca extension_auto_use. Ekstensi
                   selalu mengisi otomatis sesudah Setujui, jadi yang tersisa hanya penjelasan ini. */}
+              {/* Catatan tentang ekstensi browser untuk situs yang perlu login. */}
               <div className="rounded-lg border border-black/[8%] bg-black/[2%] p-4" data-testid="extension-auto-note">
                 <p className="font-semibold text-sm">Situs yang perlu login memakai ekstensi browser</p>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -643,25 +795,34 @@ function AutomationSettingsPage() {
             </div>
           )}
 
+          {/* Tab Model AI (hanya tampilan, tanpa isian). */}
           {activeTab === 'ai' && (
+            // AITierDisplay: menampilkan paket dan model AI yang dipakai.
             <AITierDisplay />
           )}
 
           {/* Save Button */}
+          {/* Baris bawah: tautan kembali dan tombol simpan. */}
           <div className="mt-6 pt-6 border-t border-black/[6%] flex flex-wrap items-center justify-end gap-3">
+            {/* Tautan kembali, hanya sesudah pernah menyimpan dan bukan di tab AI. */}
             {savedOnce && activeTab !== 'ai' && <ReturnLink search={returnSearch} />}
+            {/* Di tab AI tampil teks; di tab lain tampil tombol Simpan. */}
             {activeTab === 'ai' ? (
+              // Teks bahwa model AI dipilih otomatis sesuai paket.
               <p className="text-xs text-muted-foreground">
                 Model AI dipilih otomatis sesuai paketmu dan tidak perlu disimpan terpisah.
               </p>
             ) : (
+              // Tombol Simpan Pengaturan: onClick memanggil handleSave; mati selama menyimpan.
               <button
                 onClick={handleSave}
                 type="button"
                 disabled={saving}
                 className="min-h-11 px-8 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold hover:bg-[#0256d3] transition inline-flex items-center gap-2 disabled:opacity-60 shadow-lg shadow-[#0A5BE0]/20 hover:shadow-[#0A5BE0]/30 hover:-translate-y-0.5"
               >
+                {/* Spinner saat menyimpan, ikon simpan bila tidak. */}
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                {/* Tulisan tombol menurut status menyimpan. */}
                 {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
               </button>
             )}
@@ -694,13 +855,20 @@ function AutomationSettingsPage() {
 // Komponen bantu. Setiap label terhubung ke kolomnya lewat htmlFor/id (useId), dan sakelar memakai role="switch".
 function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, placeholder = '', icon: Icon, error, hint }: any) {
   // useId = hook React yang menghasilkan id unik dan stabil (mis. ":r1:"), dipakai untuk pasangan htmlFor/id.
+  // id: id unik dari useId untuk menghubungkan label dan input.
   const id = useId();
+  // Kembalikan satu kolom.
   return (
+    // Wadah kolom.
     <div>
+      {/* Label kolom; htmlFor mengarah ke id input. */}
       <label htmlFor={id} className="text-sm font-medium text-foreground flex items-center gap-1.5">
+        {/* Ikon kolom, bila ada. */}
         {Icon && <Icon className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" />}
+        {/* Teks label. */}
         {label}
       </label>
+      {/* Input terkontrol: value dari induk; onChange meneruskan teks ke induk; aria-invalid bila ada galat. */}
       <input
         id={id}
         type={type}
@@ -712,7 +880,9 @@ function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, 
         aria-invalid={error ? true : undefined}
         className="mt-1.5 w-full h-12 rounded-xl bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all hover:border-black/[12%]"
       />
+      {/* Petunjuk, hanya bila tidak ada galat. */}
       {hint && !error && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {/* Pesan galat, bila ada. */}
       {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
     </div>
   );
@@ -734,16 +904,21 @@ function InputField({ label, value, onChange, onBlur, type = 'text', inputMode, 
 function CommaListField({ label, value, onChange, placeholder }: { label: string; value?: string[] | null; onChange: (list: string[]) => void; placeholder?: string }) {
   // Lazy initializer: `useState(() => ...)` menjalankan fungsinya sekali saat render pertama. Isi awal = daftar dari
   // pengaturan digabung jadi teks "a, b".
+  // text: teks mentah yang diketik (nilai awal dari daftar).
   const [text, setText] = useState(() => listToText(value));
   // useEffect dengan dependensi `[value]`: jalan setiap `value` (daftar dari luar) berubah, misalnya setelah data selesai
   // dimuat dari server. Tanpa efek ini, kolom tetap kosong karena nilai awal `useState` hanya dipakai sekali.
+  // Efek: sinkronkan teks bila daftar dari luar berubah.
   useEffect(() => {
     // Isi dari luar (data baru dimuat) menimpa kolom hanya bila berbeda dari yang sedang diketik.
     // Bentuk fungsi `setText((current) => ...)`: bila daftar dari teks yang sedang diketik SAMA dengan `value`, biarkan
     // teks (supaya koma dan spasi pengguna tidak hilang); bila beda, ganti dengan teks dari `value`.
+    // Pertahankan ketikan bila daftar hasil urainya sama; selain itu ganti dengan teks dari value.
     setText((current) => (sameList(parseCommaList(current), value) ? current : listToText(value)));
   }, [value]);
+  // Kembalikan InputField berisi teks gabungan.
   return (
+    // InputField: value teks mentah; onChange menyimpan teks dan mengirim daftar hasil urai; onBlur merapikan teks.
     <InputField
       label={label}
       value={text}
@@ -763,17 +938,24 @@ function CommaListField({ label, value, onChange, placeholder }: { label: string
  * Kalau diubah: nilai yang disimpan ke database ditentukan pemanggil (`visaValueToStore`), bukan komponen ini.
  */
 function SelectField({ label, value, options, onChange }: any) {
+  // id: id unik dari useId.
   const id = useId();
+  // Kembalikan satu pilihan.
   return (
+    // Wadah.
     <div>
+      {/* Label pilihan. */}
       <label htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
+      {/* Dropdown terkontrol: value dari induk; onChange meneruskan nilai terpilih. */}
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1.5 w-full h-12 rounded-xl bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all appearance-none cursor-pointer"
       >
+        {/* .map menggambar satu opsi per entri options. */}
         {options.map((opt: any) => (
+          // Satu opsi.
           <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </select>
@@ -792,14 +974,22 @@ function SelectField({ label, value, options, onChange }: any) {
  * membuat saklar tidak bisa dibalik.
  */
 function ToggleField({ label, description, checked, onChange }: any) {
+  // labelId: id untuk label saklar.
   const labelId = useId();
+  // descId: id untuk deskripsi saklar.
   const descId = useId();
+  // Kembalikan satu saklar.
   return (
+    // Baris saklar.
     <div className="flex items-center justify-between gap-4 py-2 border-b border-black/[4%] last:border-0">
+      {/* Teks label dan deskripsi. */}
       <div>
+        {/* Label. */}
         <p id={labelId} className="text-sm font-medium">{label}</p>
+        {/* Deskripsi. */}
         <p id={descId} className="text-xs text-muted-foreground">{description}</p>
       </div>
+      {/* Tombol saklar: role switch; aria-checked menunjukkan hidup atau mati; onClick membalik nilai. */}
       <button
         type="button"
         role="switch"
@@ -809,6 +999,7 @@ function ToggleField({ label, description, checked, onChange }: any) {
         onClick={() => onChange(!checked)}
         className={`relative h-11 w-14 shrink-0 rounded-full transition-colors duration-200 ${checked ? 'bg-[#0A5BE0]' : 'bg-black/[12%]'}`}
       >
+        {/* Bulatan geser; posisinya berubah menurut checked. */}
         <span
           aria-hidden="true"
           className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow-sm transition-all duration-200 ${checked ? 'left-[calc(100%-1.75rem)]' : 'left-1'}`}
@@ -836,26 +1027,35 @@ function ToggleField({ label, description, checked, onChange }: any) {
 function AITierDisplay() {
   // useState dengan generic `<'free' | 'pro'>`: hanya dua nilai yang boleh. Ekspresi awal: `a && b ? 'pro' : 'free'`.
   // The plan that picks the AI model is subscriptions.ai_model_tier (Edge Function and worker read the same column).
+  // tier: paket pengguna; awalnya free (atau pro di mode demo).
   const [tier, setTier] = useState<'free' | 'pro'>(isMockMode() && mockSubscription.ai_model_tier === 'pro' ? 'pro' : 'free');
   // Efek sekali jalan (`[]` di akhir): baca paket setelah tampil. Di mode demo langsung keluar.
   useEffect(() => {
+    // Mode demo: tidak membaca server.
     if (isMockMode()) return;
     // IIFE async: fungsi async yang langsung dijalankan `(async () => { ... })()`. Perlu dibungkus karena fungsi efek tidak
     // boleh `async`.
+    // Fungsi async yang langsung dipanggil (IIFE).
     (async () => {
+      // Ambil pengguna yang login.
       const { data: { user } } = await supabase.auth.getUser();
       // Tanpa pengguna login, biarkan paket bawaan 'free'.
+      // Tanpa pengguna, tetap free.
       if (!user) return;
       // Padanan SQL: SELECT ai_model_tier FROM subscriptions WHERE user_id = :uid LIMIT 1; `maybeSingle()` = satu baris
       // atau null. Hanya baris milik pengguna yang lolos RLS. Galat query tidak diperiksa di sini (galat dianggap
       // tidak ada baris, sehingga hasil akhirnya 'free').
+      // Baca paket: SELECT ai_model_tier FROM subscriptions WHERE user_id = :uid.
+      // Padanan Eloquent: `Subscription::where('user_id', $uid)->value('ai_model_tier')`. Cara lain: periksa `error` dan tampilkan toast. Kalau diubah: karena galat tidak diperiksa, kueri yang gagal membuat paket tampil Gratis walau pengguna Pro (hanya tampilan; batas sebenarnya dijaga di server).
       const { data: sub } = await supabase.from('subscriptions').select('ai_model_tier').eq('user_id', user.id).maybeSingle();
+      // Hanya nilai persis "pro" menjadi pro.
       setTier(sub?.ai_model_tier === 'pro' ? 'pro' : 'free');
     })();
   }, []);
   
   // Peta gaya per paket. Tipe `Record<string, {...}>` = objek kunci string ke objek bergaya (label, kelas warna Tailwind,
   // dan komponen ikon `icon: any`). Dua entri: free (gembok, abu-abu) dan pro (petir, biru).
+  // tierConfig: gaya tampilan per paket.
   const tierConfig: Record<string, { label: string; color: string; bg: string; border: string; badge: string; icon: any }> = {
     free: { 
       label: 'Gratis', 
@@ -876,29 +1076,41 @@ function AITierDisplay() {
   };
   
   // Ambil konfigurasi paket aktif; `TierIcon` berawalan huruf besar supaya bisa dipakai sebagai komponen <TierIcon />.
+  // config: gaya paket aktif.
   const config = tierConfig[tier];
+  // TierIcon: komponen ikon paket (huruf besar agar dikenali JSX).
   const TierIcon = config.icon;
   
   // `PLAN_MODELS[tier]` = `{ models: [...], note: "..." }` untuk paket aktif.
+  // currentModels: daftar model dan catatan untuk paket aktif.
   const currentModels = PLAN_MODELS[tier];
   
   // STRUKTUR TAMPILAN: judul "Model AI"; lencana paket (ikon + "Model Gratis/Pro" + tulisan "Aktif"); daftar model (satu
   // kartu per anggota `currentModels.models` lewat `.map((m, i) => ...)`, dengan nomor `i + 1`, nama, deskripsi, dan peran
   // Utama/Cadangan; animasi muncul bertahap lewat `style={{ animation: ... ${i * 0.1}s }}` = tiap kartu tertunda 0,1 detik
   // lebih lama dari sebelumnya); dan kotak catatan kuning berisi `currentModels.note`.
+  // Gambar bagian Model AI.
   return (
+    // Wadah.
     <div className="space-y-5">
+      {/* Judul bagian. */}
       <h2 className="text-lg font-bold flex items-center gap-2">
         <Brain className="h-5 w-5 text-[#0A5BE0]" aria-hidden="true" /> Model AI
       </h2>
       
       {/* Tier Badge */}
+      {/* Lencana paket. */}
       <div className={`rounded-2xl border-2 ${config.border} ${config.bg} p-4 flex items-center gap-3`}>
+        {/* Kotak ikon. */}
         <div className={`h-10 w-10 rounded-xl grid place-items-center bg-[#0A5BE0]`}>
+          {/* Ikon paket. */}
           <TierIcon className={`h-5 w-5 text-white`} />
         </div>
+        {/* Teks lencana. */}
         <div>
+          {/* Nama paket. */}
           <p className="text-sm font-bold">Model {config.label}</p>
+          {/* Penanda Aktif. */}
           <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium border ${config.badge}`}>
             Aktif
           </span>
@@ -907,26 +1119,37 @@ function AITierDisplay() {
       
       {/* Model Distribution */}
       <div>
+        {/* Judul daftar model. */}
         <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
           <BarChart3 className="h-4 w-4 text-[#0A5BE0]" /> Model yang dipakai (urutan percobaan)
         </h3>
+        {/* Wadah kartu model. */}
         <div className="space-y-3">
+          {/* .map menggambar satu kartu per model. */}
           {currentModels.models.map((m, i) => (
+            // Kartu model; key = nama model; style animasi muncul bertahap.
             <div 
               key={m.name}
               className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 hover:border-[#0A5BE0]/30 transition-all"
               style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.1}s both` }}
             >
+              {/* Baris kartu. */}
               <div className="flex items-center justify-between">
+                {/* Kolom kiri. */}
                 <div className="flex items-center gap-3">
+                  {/* Nomor urut percobaan. */}
                   <div className="h-8 w-8 rounded-lg bg-[#0A5BE0]/10 text-[#0A5BE0] grid place-items-center text-xs font-bold">
                     {i + 1}
                   </div>
+                  {/* Teks model. */}
                   <div>
+                    {/* Nama model. */}
                     <p className="text-sm font-semibold">{m.name}</p>
+                    {/* Deskripsi model. */}
                     <p className="text-xs text-muted-foreground">{m.desc}</p>
                   </div>
                 </div>
+                {/* Peran model (Utama atau Cadangan). */}
                 <span className="text-xs font-semibold text-[#0A5BE0]">{m.role}</span>
               </div>
             </div>
@@ -935,10 +1158,14 @@ function AITierDisplay() {
       </div>
       
       {/* Note */}
+      {/* Kotak catatan kuning. */}
       <div className="rounded-xl bg-amber-50 border-2 border-amber-200 p-4 flex items-start gap-3">
+        {/* Ikon seru. */}
         <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
         <div>
+          {/* Judul catatan. */}
           <p className="text-sm font-medium text-amber-800">Catatan</p>
+          {/* Isi catatan dari data paket. */}
           <p className="text-xs text-amber-700 mt-1">{currentModels.note}</p>
         </div>
       </div>

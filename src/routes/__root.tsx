@@ -62,15 +62,21 @@ import { DefaultNotFoundComponent } from "@/components/RouterFallbacks";
  * Kalau diubah: mengganti notFoundComponent mengubah tampilan 404 untuk seluruh aplikasi; menambah provider
  * (misalnya tema) di sini akan membungkus semua halaman sekaligus.
  */
+// Rute akar: wadah semua halaman. `createRootRoute` tidak punya path URL sendiri.
 export const Route = createRootRoute({
   // The Toaster must be mounted once: without it every toast.success/toast.error in the app is invisible
   // (approve/reject results, save errors).
+  // component: dirender di setiap halaman; berupa fungsi panah yang mengembalikan fragmen.
   component: () => (
+    // Fragmen: pembungkus tanpa elemen HTML tambahan.
     <>
+      {/* Outlet: tempat halaman anak (dashboard, jobs, dan seterusnya) digambar. */}
       <Outlet />
+      {/* Toaster: penampil toast di pojok kanan atas, dipasang sekali untuk seluruh aplikasi. */}
       <Toaster richColors position="top-right" />
     </>
   ),
   // BS-09: gunakan fallback 404 bersama dari RouterFallbacks agar tidak ada komponen duplikat.
+  // notFoundComponent: tampilan 404 bila alamat tidak cocok dengan rute mana pun.
   notFoundComponent: DefaultNotFoundComponent,
 });

@@ -100,17 +100,26 @@ type SuccessSearch = { txn?: string };
  * mengalihkan ke /subscription bila tidak ada struk, tetapi layar sempat berkedip).
  */
 export const Route = createFileRoute("/payment/success")({
+  // Saring query string mentah menjadi objek `SuccessSearch`.
   validateSearch: (input: Record<string, unknown>): SuccessSearch => ({
+    // `txn` = id transaksi dari query; teks kosong atau tidak ada menjadi undefined.
     txn: (input.txn as string) || undefined,
   }),
+  // `beforeLoad` = penjaga rute yang jalan sebelum halaman digambar (mirip middleware Laravel).
   beforeLoad: async () => {
     // Langganan dan pembayaran disembunyikan dari uji coba kecuali VITE_ENABLE_BILLING=true.
+    // Lapis 1: penagihan mati, alihkan ke /dashboard.
     if (!isBillingEnabled()) throw redirect({ to: "/dashboard" });
+    // Lapis 2: mode demo tidak butuh login.
     if (isMockMode()) return;
+    // Baca sesi login tersimpan.
     const { data: { session } } = await supabase.auth.getSession();
+    // Belum login: alihkan ke /login.
     if (!session) throw redirect({ to: "/login" });
   },
+  // Judul tab peramban untuk halaman ini.
   head: () => ({ meta: [{ title: "Pembayaran Berhasil — Applify" }] }),
+  // Komponen yang digambar bila penjaga lolos.
   component: PaymentSuccessPage,
 });
 
@@ -131,9 +140,13 @@ import { redirect } from "@tanstack/react-router";
  * membuat TypeScript menolak kompilasi, sehingga tidak ada metode yang lupa diberi label.
  */
 const METHOD_LABEL: Record<PaymentMethod, { name: string; icon: typeof Wallet }> = {
+  // Metode GoPay: nama tampilan dan ikon ponsel.
   gopay: { name: "GoPay", icon: Smartphone },
+  // Metode OVO: nama dan ikon dompet.
   ovo: { name: "OVO", icon: Wallet },
+  // Metode DANA: nama dan ikon dompet.
   dana: { name: "DANA", icon: Wallet },
+  // Metode QRIS: nama dan ikon QR.
   qris: { name: "QRIS", icon: QrCode },
 };
 
@@ -172,11 +185,17 @@ const METHOD_LABEL: Record<PaymentMethod, { name: string; icon: typeof Wallet }>
 function PaymentSuccessPage() {
     // Route.useSearch() = hook dari objek Route di atas; mengembalikan query string yang sudah divalidasi
     // validateSearch, sehingga `txn` bertipe string | undefined. `{ txn }` = destructuring.
+  // Id transaksi dari query yang sudah disaring.
   const { txn } = Route.useSearch();
+  // Struk simulasi dari localStorage (tier, metode, id transaksi, tanggal aktif, tanggal habis).
   const sub = useSimulatedCheckout();
+  // Pengguna login (untuk nama sapaan).
   const { user } = useAuth();
+  // Fungsi pindah halaman lewat kode.
   const navigate = useNavigate();
+  // `true` sebentar setelah id transaksi disalin.
   const [copied, setCopied] = useState(false);
+  // `true` sedikit setelah halaman tampil untuk memicu animasi masuk.
   const [revealed, setRevealed] = useState(false);
 
     // useEffect ini berjalan setelah render dan setiap kali `sub` atau `navigate` berubah (array dependensi
@@ -188,42 +207,67 @@ function PaymentSuccessPage() {
     //      waktu menggambar keadaan awal opacity 0 dulu supaya transisi terlihat; alasan pastinya tidak tercatat di kode).
     // Kalau array dependensi dikosongkan, efek hanya jalan sekali saat pertama muncul dan tidak bereaksi bila struk
     // di localStorage berubah (misal dari tab lain).
+  /**
+   * Efek dengan dependensi `[sub, navigate]`: jalan setelah render dan setiap struk berubah.
+   * Kalau diubah: bila pengalihan tanpa-struk dihapus, pengguna yang membuka /payment/success langsung (tanpa membayar) melihat halaman sukses kosong.
+   */
   useEffect(() => {
+    // Tidak ada struk aktivasi: halaman dibuka tanpa melewati /payment.
     if (!sub.activatedAt) {
+      // Kembali ke /subscription setelah 50 ms.
       const t = setTimeout(() => navigate({ to: "/subscription" }), 50);
+      // Pembersih: batalkan pewaktu bila efek dijalankan ulang atau komponen dibongkar.
       return () => clearTimeout(t);
     }
+    // Ada struk: setelah 80 ms nyalakan `revealed` agar animasi masuk berjalan.
     const t = setTimeout(() => setRevealed(true), 80);
+    // Pembersih pewaktu.
     return () => clearTimeout(t);
   }, [sub, navigate]);
 
     // `(sub.tier as PlanTier) ?? "pro"`: `as PlanTier` hanya meyakinkan TypeScript; `?? "pro"` hanya terpakai bila tier
     // null/undefined. Karena struk default memakai "free" (bukan null), cadangan "pro" praktis tidak terpakai.
+  // Paket dari struk; "pro" hanya cadangan.
   const tier = (sub.tier as PlanTier) ?? "pro";
+  // Harga paket dari tabel `PLAN_PRICE`.
   const price = PLAN_PRICE[tier];
     // Metode pembayaran: bila struk punya metode, cari nama dan ikonnya di METHOD_LABEL; bila tidak, null (kolom
     // menampilkan tanda strip).
+  // Cari nama dan ikon metode dari struk; null bila tidak ada.
   const method = sub.paymentMethod ? METHOD_LABEL[sub.paymentMethod] : null;
     // ID transaksi: prioritas struk, lalu parameter URL, lalu tanda strip. `??` hanya melewati null/undefined.
+  // Id transaksi: dari struk, lalu query, lalu tanda strip.
   const txnId = sub.transactionId ?? txn ?? "—";
 
     // copy = menyalin ID transaksi ke clipboard. navigator.clipboard.writeText bersifat async dan bisa gagal (izin
     // ditolak, atau halaman bukan konteks aman/HTTPS). `catch {}` sengaja menelan galat: salinan gagal tidak
     // mengganggu halaman, hanya ikon centang yang tidak muncul. Pada sukses, `copied` true lalu dikembalikan false
     // setelah 1500 ms.
+  /**
+   * Salin id transaksi ke clipboard peramban.
+   * Cara lain yang hasilnya sama: `document.execCommand("copy")` (cara lama); `navigator.clipboard` lebih modern tetapi hanya jalan di konteks aman.
+   */
   const copy = async () => {
+    // Blok `try`: izin clipboard bisa ditolak.
     try {
+      // Tulis id ke clipboard.
       await navigator.clipboard.writeText(txnId);
+      // Tampilkan ikon centang.
       setCopied(true);
+      // Kembalikan ikon salin setelah 1,5 detik.
       setTimeout(() => setCopied(false), 1500);
     } catch {}
   };
 
     // Lihat JSDoc PaymentSuccessPage di atas untuk uraian susunan tampilan di bawah ini.
   return (
+    // Pembungkus halaman penuh.
     <div className="min-h-screen bg-[#F4F1E8]">
+      {/* Kepala halaman yang menempel di atas. */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#F4F1E8]/85 border-b border-[color:var(--border)]">
+        {/* Isi kepala. */}
         <div className="max-w-3xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+          {/* Logo Applify yang menautkan ke beranda. */}
           <Link to="/" className="flex items-center gap-2">
             <div className="grid h-9 w-9 place-items-center rounded-lg gradient-primary text-white font-bold">A</div>
             <span className="text-lg font-bold">Applify</span>
@@ -231,20 +275,26 @@ function PaymentSuccessPage() {
         </div>
       </header>
 
+      {/* Area isi utama. */}
       <main className="max-w-3xl mx-auto px-4 md:px-8 py-10 md:py-16">
         {/* Hero success */}
+        {/* Blok hero sukses; animasi masuk mengikuti `revealed`. */}
         <div
           className={`text-center transition-all duration-500 ${
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
           }`}
         >
+          {/* Lingkaran hijau tempat ikon centang. */}
           <div className="mx-auto h-20 w-20 rounded-full bg-[#1C9656] grid place-items-center text-white shadow-lg shadow-[#1C9656]/30">
             <CheckCircle2 className="h-10 w-10" />
           </div>
+          {/* Label "Pembayaran Berhasil". */}
           <p className="mt-5 text-xs uppercase tracking-[0.22em] text-[#1C9656] font-bold">Pembayaran Berhasil</p>
+          {/* Judul sapaan: bagian email sebelum tanda `@` (atau "kamu"). */}
           <h1 className="mt-2 font-display text-3xl md:text-4xl font-extrabold tracking-tight">
             Selamat, <span className="text-gradient-primary">{user?.email?.split("@")[0] ?? "kamu"}!</span>
           </h1>
+          {/* Kalimat bahwa paket aktif. */}
           <p className="mt-2 text-muted-foreground max-w-md mx-auto">
             Paket <span className="font-bold capitalize text-foreground">{tier}</span> sudah aktif. Agen Applify siap
             melamar otomatis 24/7 untukmu.
@@ -252,20 +302,26 @@ function PaymentSuccessPage() {
         </div>
 
         {/* Receipt card */}
+        {/* Kartu bukti pembayaran. */}
         <div
           className={`mt-10 glass rounded-2xl p-6 md:p-8 transition-all duration-500 delay-150 ${
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
           }`}
         >
+          {/* Baris judul kartu dan lencana paket. */}
           <div className="flex items-center justify-between">
             <p className="text-xs uppercase tracking-[0.22em] text-muted-foreground font-bold">Bukti Pembayaran</p>
+            {/* Lencana nama paket huruf kapital. */}
             <span className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-[#1C9656]/10 border border-[#1C9656]/30 text-xs font-bold text-[#1C9656] uppercase">
               <Crown className="h-3 w-3" /> {tier.toUpperCase()}
             </span>
           </div>
 
+          {/* Grid dua kolom rincian struk. */}
           <div className="mt-5 grid sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+            {/* Baris id transaksi dengan tombol salin. */}
             <Row label="ID Transaksi">
+              {/* Tombol salin id: memanggil `copy`. */}
               <button
                 onClick={copy}
                 className="inline-flex items-center gap-1.5 font-mono text-xs hover:text-[#0A5BE0] transition"
@@ -274,6 +330,7 @@ function PaymentSuccessPage() {
                 {copied ? <CheckCircle2 className="h-3.5 w-3.5 text-[#1C9656]" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
             </Row>
+            {/* Baris tanggal aktivasi (format Indonesia; strip bila tidak ada). */}
             <Row label="Tanggal Aktivasi">
               {sub.activatedAt
                 ? new Date(sub.activatedAt).toLocaleString("id-ID", {
@@ -282,6 +339,7 @@ function PaymentSuccessPage() {
                   })
                 : "—"}
             </Row>
+            {/* Baris metode pembayaran (ikon dan nama; strip bila tidak ada). */}
             <Row label="Metode Pembayaran">
               {method ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -292,6 +350,7 @@ function PaymentSuccessPage() {
                 "—"
               )}
             </Row>
+            {/* Baris masa aktif sampai tanggal tertentu. */}
             <Row label="Aktif Sampai">
               {sub.expiresAt ? (
                 <span className="inline-flex items-center gap-1.5">
@@ -306,7 +365,9 @@ function PaymentSuccessPage() {
                 "—"
               )}
             </Row>
+            {/* Baris paket dan periode. */}
             <Row label="Paket">{price.label} {price.period}</Row>
+            {/* Baris total dibayar dalam rupiah. */}
             <Row label="Total Dibayar">
               <span className="font-display text-base font-extrabold">
                 {new Intl.NumberFormat("id-ID", {
@@ -320,12 +381,15 @@ function PaymentSuccessPage() {
         </div>
 
         {/* What's next */}
+        {/* Kartu langkah berikutnya. */}
         <div
           className={`mt-6 glass rounded-2xl p-6 md:p-7 transition-all duration-500 delay-300 ${
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
           }`}
         >
+          {/* Judul kartu. */}
           <p className="text-xs uppercase tracking-[0.22em] text-[#0A5BE0] font-bold">Apa selanjutnya?</p>
+          {/* Daftar bernomor tiga langkah. */}
           <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">
             <li className="flex items-start gap-2.5">
               <span className="mt-0.5 h-5 w-5 rounded-full bg-[#0A5BE0] text-white text-xs font-bold grid place-items-center shrink-0">1</span>
@@ -343,17 +407,20 @@ function PaymentSuccessPage() {
         </div>
 
         {/* CTAs */}
+        {/* Baris tombol aksi. */}
         <div
           className={`mt-8 flex flex-col sm:flex-row gap-3 transition-all duration-500 delay-500 ${
             revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
           }`}
         >
+          {/* Tautan ke /dashboard. */}
           <Link
             to="/dashboard"
             className="flex-1 h-12 rounded-xl gradient-primary text-white font-semibold text-sm hover:opacity-90 transition inline-flex items-center justify-center gap-2"
           >
             Mulai Lamaran <ArrowRight className="h-4 w-4" />
           </Link>
+          {/* Tautan ke /settings (tagihan). */}
           <Link
             to="/settings"
             className="h-12 px-5 rounded-xl border-2 border-[color:var(--border)] bg-white text-sm font-semibold hover:bg-black/[3%] transition inline-flex items-center justify-center"
@@ -362,6 +429,7 @@ function PaymentSuccessPage() {
           </Link>
         </div>
 
+        {/* Catatan: mode simulasi, tidak ada transaksi atau email bukti yang dikirim. */}
         <p className="mt-6 text-center text-xs text-muted-foreground">
           Mode simulasi: tidak ada transaksi atau email bukti pembayaran yang dikirim.
           Hubungi support@applify.id bila ada pertanyaan.
@@ -382,9 +450,13 @@ function PaymentSuccessPage() {
  * baris sekaligus.
  */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  // Mengembalikan JSX satu baris rincian.
   return (
+    // Pembungkus satu baris.
     <div>
+      {/* Label kecil. */}
       <p className="text-xs text-muted-foreground">{label}</p>
+      {/* Nilai (anak komponen). */}
       <div className="mt-1 font-semibold">{children}</div>
     </div>
   );
