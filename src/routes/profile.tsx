@@ -81,6 +81,7 @@ import {
   mockAchievements,
   // mockUserSkills: skill contoh.
   mockUserSkills,
+// Data contoh untuk mode demo, dari src/mocks/mockData.
 } from "@/mocks/mockData";
 // profileService = akses data profil: getFullProfile dan operasi tambah, ubah, hapus tiap bagian.
 import { profileService } from "@/services/profileService";
@@ -89,7 +90,9 @@ import { automationApi } from "@/services/automationApi";
 // Layar galat dengan tombol Coba lagi.
 import { ErrorState } from "@/components/ErrorState";
 // describeError / describeApiError = mengubah galat menjadi pesan Indonesia yang ramah pengguna.
+// Pengubah galat Supabase atau auth menjadi kalimat Indonesia.
 import { describeError } from "@/lib/authErrors";
+// Pengubah galat dari backend menjadi kalimat Indonesia.
 import { describeApiError } from "@/lib/apiErrors";
 // Aturan unggah CV: tipe berkas yang diterima, label berkas, dan tipe referensi CV.
 import { RESUME_ACCEPT, resumeFileLabel, type ResumeRef } from "@/lib/resumeUpload";
@@ -127,6 +130,7 @@ import {
   welcomeMode,
   // writeFlag: menulis penanda ke penyimpanan.
   writeFlag,
+// Fungsi dan teks sambutan pengguna baru, dari src/lib/profileWelcome.
 } from "@/lib/profileWelcome";
 // Aturan murni preferensi kerja: nilai awal, pilihan tipe kerja, konversi dari dan ke format pengaturan, validasi, tombol pilihan ganda.
 import {
@@ -146,6 +150,7 @@ import {
   type PreferencesErrors,
   // type PreferencesForm: bentuk isian preferensi (hanya tipe).
   type PreferencesForm,
+// Bentuk dan fungsi preferensi kerja, dari src/lib/profilePreferences.
 } from "@/lib/profilePreferences";
 // Editor tiap bagian profil (pengalaman, pendidikan, skill, penghargaan): formulir tambah, ubah, hapus.
 import { ExperienceEditor, EducationEditor, SkillsEditor, AchievementEditor } from "@/components/profile/ProfileEditors";
@@ -201,6 +206,7 @@ import {
   type ExperienceRow,
   // type SkillRow: bentuk baris skill (hanya tipe).
   type SkillRow,
+// Bentuk data dan validasi formulir profil, dari src/lib/profileForms.
 } from "@/lib/profileForms";
 // toast dari pustaka sonner = notifikasi kecil di pojok layar.
 import { toast } from "sonner";
@@ -232,6 +238,7 @@ export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profil — Applify" }] }),
   // `?welcome=1` dikirim setelah daftar atau masuk pertama saat profil masih kosong (lihat lib/onboarding.ts).
   validateSearch: (search: Record<string, unknown>): { welcome?: 1 } =>
+    // Hanya ?welcome=1 yang diakui; nilai lain dibuang. Setara validasi query string di Laravel: $request->validate(['welcome' => 'sometimes|in:1']).
     search.welcome === 1 || search.welcome === "1" || search.welcome === true ? { welcome: 1 } : {},
   // component: fungsi penggambar halaman (ProfilePage).
   component: ProfilePage,
@@ -370,6 +377,7 @@ function ProfilePage() {
   const [preferences, setPreferences] = useState<PreferencesForm>(() =>
     // Mode demo: preferensi contoh.
     isMockMode()
+      // Nilai preferensi contoh untuk mode demo: gaji harapan, gaji sekarang, masa tunggu, jenis kerja, dan lokasi.
       ? { desired_salary: 40000000, current_ctc: 30000000, notice_period: 30, job_types: ["full-time"], work_types: ["hybrid"], search_location: "Jakarta" }
       // Akun nyata mulai dari preferensi kosong.
       : EMPTY_PREFERENCES,
@@ -391,6 +399,7 @@ function ProfilePage() {
   const setEditorOpen = useCallback((key: string, open: boolean) => {
     // Ubah hanya bila nilainya berbeda, supaya tidak menggambar ulang tanpa perlu.
     setOpenEditors((prev) => (prev[key] === open ? prev : { ...prev, [key]: open }));
+  // Dependensi [] pada useCallback: fungsi ini dibuat sekali.
   }, []);
   // Penangan untuk editor pengalaman.
   const onExpEditing = useCallback((open: boolean) => setEditorOpen("exp", open), [setEditorOpen]);
@@ -424,12 +433,14 @@ function ProfilePage() {
       setSavedPrefsJson(JSON.stringify(loaded));
       // Tandai siap.
       setPrefsState("ready");
+    // Galat memuat preferensi ditangkap di sini.
     } catch (err) {
       // Simpan pesan galat ramah pengguna.
       setPrefsError(describeApiError(err, "Preferensi kerjamu belum bisa dimuat."));
       // Tandai gagal.
       setPrefsState("failed");
     }
+  // Dependensi [] : fungsi tidak pernah dibuat ulang, aman dipakai sebagai dependensi useEffect.
   }, []);
 
     // Efek pemuatan profil: jalan saat `user` atau `reloadKey` berubah (tombol Coba lagi menaikkan reloadKey). Fungsi dalam
@@ -443,13 +454,21 @@ function ProfilePage() {
         const data = mockProfileData;
         // loaded: isian dengan nilai cadangan string kosong.
         const loaded = {
+          // Tiap `|| ""` mengganti nilai kosong dengan teks kosong, karena kotak input tidak menerima null. Setara PHP: $data->full_name ?? ''.
           full_name: data.full_name || "",
+          // jabatan sekarang
           current_title: data.current_title || "",
+          // lokasi
           location: data.location || "",
+          // lama pengalaman (angka)
           experience_years: data.experience_years || 0,
+          // nomor telepon
           phone: data.phone || "",
+          // email contoh
           email: "demo@applify.id",
+          // tautan LinkedIn
           linkedin_url: data.linkedin_url || "",
+          // tautan portofolio
           portfolio_url: data.portfolio_url || "",
         };
         // Simpan isian.
@@ -459,9 +478,11 @@ function ProfilePage() {
         // Matikan layar memuat.
         setLoading(false);
         // Selesai.
+        // Mode demo selesai di sini; kode Supabase di bawah tidak dijalankan.
         return;
       }
 
+      // try: galat database ditangkap di catch.
       try {
         // Hapus pesan galat lama.
         setLoadError("");
@@ -471,13 +492,21 @@ function ProfilePage() {
         const d = full.profile || {};
         // loaded: isian dengan nilai cadangan; email dari akun login.
         const loaded = {
+          // Salin nama dari database ke bentuk formulir.
           full_name: d.full_name || "",
+          // jabatan
           current_title: d.current_title || "",
+          // lokasi
           location: d.location || "",
+          // lama pengalaman
           experience_years: d.experience_years || 0,
+          // telepon
           phone: d.phone || "",
+          // email diambil dari akun login, bukan dari tabel profil
           email: user?.email || "",
+          // tautan LinkedIn
           linkedin_url: d.linkedin_url || "",
+          // tautan portofolio
           portfolio_url: d.portfolio_url || "",
         };
         // Simpan isian.
@@ -494,11 +523,13 @@ function ProfilePage() {
         setAchievements(full.achievements);
         // Simpan skill.
         setUserSkills(full.skills);
+      // Bila gagal memuat:
       } catch (err: any) {
         // Catat galat di console developer.
         console.error("Error loading profile:", err);
         // Simpan pesan galat ramah pengguna.
         setLoadError(describeError(err, "Profil belum bisa dimuat."));
+      // finally: layar memuat dimatikan apa pun hasilnya.
       } finally {
         // Matikan layar memuat apa pun hasilnya.
         setLoading(false);
@@ -506,6 +537,7 @@ function ProfilePage() {
     }
     // Muat profil hanya bila sudah ada pengguna.
     if (user) loadProfile();
+  // Dependensi [user, reloadKey]: muat saat pengguna sudah diketahui, dan muat ulang bila tombol Coba lagi menaikkan reloadKey. Kalau array dikosongkan, profil tidak termuat karena user masih kosong pada render pertama. Cara lain yang hasilnya sama: useQuery dari TanStack Query dengan kunci ['profile', user.id].
   }, [user, reloadKey]);
 
     // hasUnsavedChanges : true bila isian sekarang berbeda dari salinan terakhir yang tersimpan (dibandingkan lewat JSON.stringify).
@@ -530,13 +562,16 @@ function ProfilePage() {
     // Pasang pendengar beforeunload.
     window.addEventListener("beforeunload", onBeforeUnload);
     // Pembersih: lepas pendengar.
+    // Pembersih: lepas pendengar supaya peringatan tidak muncul lagi sesudah tersimpan atau pindah halaman.
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  // Dependensi: pasang atau lepas peringatan "perubahan belum disimpan" sesuai keadaan terbaru.
   }, [hasUnsavedChanges, hasOpenEditor]);
 
     // Memuat preferensi sekali saat user tersedia.
   useEffect(() => {
     // Muat preferensi sekali pengguna tersedia.
     if (user) loadPreferences();
+  // Dependensi [user, loadPreferences]: muat preferensi begitu pengguna diketahui.
   }, [user, loadPreferences]);
 
     // changeStep : pindah langkah stepper. Ditolak bila langkah sama atau di luar 1-5, atau bila pindah dari langkah 2 atau 3 saat
@@ -622,6 +657,9 @@ function ProfilePage() {
         // Only real columns of `profiles`: `email` belongs to the login account, not to this table.
         // upsert ke tabel profiles: INSERT ... ON CONFLICT (id) DO UPDATE.
         // Padanan Eloquent: `Profile::updateOrCreate(['id' => $uid], $row)`. Cara lain: `.update(row).eq("id", uid)` (tidak membuat baris bila belum ada) atau `insert` lalu `update` bila konflik. Kalau diubah: bila `id: user?.id` dihapus, upsert tidak punya kunci konflik dan baris tidak terkait ke pengguna mana pun; bila `updated_at` dihapus, waktu pembaruan dari klien tidak ikut disimpan (kecuali ada trigger di database, tidak diperiksa di file ini).
+        // SQL: INSERT INTO profiles (id, full_name, ...) VALUES (...) ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name, ...; (di MySQL: INSERT ... ON DUPLICATE KEY UPDATE)
+        // Eloquent: Profile::updateOrCreate(['id' => auth()->id()], $data);
+        // Cara lain yang hasilnya sama: .update(row).eq("id", user.id), asalkan barisnya pasti sudah ada. Kalau diubah menjadi insert biasa, simpan kedua gagal karena id sudah dipakai.
         const { error } = await supabase.from("profiles").upsert({
           // id: id pengguna.
           id: user?.id,
@@ -633,6 +671,7 @@ function ProfilePage() {
         // Bila galat, lempar ke catch.
         if (error) throw error;
       }
+    // Galat simpan profil: berhenti, preferensi tidak ikut disimpan.
     } catch (err: any) {
       // Beri tahu profil belum tersimpan.
       toast.error(`Profil belum tersimpan. ${describeError(err, "Coba lagi.")}`);
@@ -648,9 +687,13 @@ function ProfilePage() {
       // Bila preferensi belum siap dimuat:
       if (prefsState !== "ready") {
         // Peringatan: profil tersimpan tetapi preferensi belum.
+        // Beri tahu bahwa profil sudah tersimpan tetapi preferensi belum.
         toast.warning(
+          // Pesan dipilih menurut keadaan: masih memuat,
           prefsState === "loading"
+            // pesan untuk keadaan masih memuat,
             ? "Profil tersimpan. Preferensi kerja masih dimuat, tunggu sebentar lalu tekan Simpan lagi."
+            // atau gagal dimuat.
             : "Profil tersimpan, tetapi preferensi kerja belum disimpan karena belum bisa dimuat. Buka langkah Preferensi lalu muat ulang.",
         );
         // Matikan status menyimpan.
@@ -662,6 +705,7 @@ function ProfilePage() {
       try {
         // Simpan preferensi ke backend.
         await automationApi.updateSettings(preferencesToSettings(preferences));
+      // Profil sudah tersimpan; hanya preferensi yang gagal.
       } catch (err) {
         // Beri tahu preferensi gagal tersimpan.
         toast.error(`Profil tersimpan, tetapi preferensi kerja belum. ${describeApiError(err, "Coba simpan lagi.")}`);
@@ -708,7 +752,9 @@ function ProfilePage() {
       setAchievements((prev) => [
         ...(result.created.achievements as any[]),
         ...prev.map((a) => {
+          // Cari apakah baris ini ikut dilengkapi.
           const fill = result.filled.achievements.find((f) => f.id === a.id);
+          // Bila ya, gabungkan (`...a` isi lama, `...fill.patch` isi tambahan); bila tidak, biarkan.
           return fill ? { ...a, ...fill.patch } : a;
         }),
       ]);
@@ -729,6 +775,7 @@ function ProfilePage() {
     setAchievements(full.achievements);
     // Simpan skill.
     setUserSkills(full.skills);
+  // Dependensi [user]: fungsi dibuat ulang bila pengguna berganti.
   }, [user]);
 
     // CRUD tiap bagian profil. Pola sama untuk pengalaman, pendidikan, penghargaan, dan skill: fungsi `saveXxx(row, id)` (id null =
@@ -744,11 +791,13 @@ function ProfilePage() {
     // saved: baris hasil simpan.
     let saved: any;
     // Mode demo: bentuk baris di memori.
+    // Mode demo: buat baris di memori saja.
     if (isMockMode()) {
+      // Gabungkan baris lama (bila mengedit) dengan isian baru, beri id dan pemilik.
       saved = { ...(workExps.find((x) => x.id === id) ?? {}), ...row, id: id ?? newMockId("exp"), user_id: user?.id };
     } else {
       // Akun nyata: update bila ada id, selain itu create.
-      const res = id ? await profileService.updateWorkExperience(id, row) : await profileService.createWorkExperience(row);
+      const res = id ? await profileService.updateWorkExperience(id, row) : await profileService.createWorkExperience(row);  // id ada = UPDATE work_experiences SET ... WHERE id = :id (Eloquent: ->update); id kosong = INSERT (Eloquent: WorkExperience::create)
       // Bila ada galat, lempar.
       if (res.error) throw new Error(res.error.message);
       // saved: baris dari database.
@@ -758,6 +807,7 @@ function ProfilePage() {
     setWorkExps((prev) => (id ? prev.map((x) => (x.id === id ? saved : x)) : [saved, ...prev]));
     // Toast sukses.
     toast.success(id ? "Pengalaman diperbarui." : "Pengalaman ditambahkan.");
+  // Dependensi [user, workExps] agar fungsi membaca daftar terbaru. Kalau array dikosongkan, mode demo menggabungkan dengan daftar lama.
   }, [user, workExps]);
 
   // deleteExperience: menghapus satu pengalaman.
@@ -765,7 +815,7 @@ function ProfilePage() {
     // Akun nyata: hapus di database dulu.
     if (!isMockMode()) {
       // Panggil layanan hapus.
-      const res = await profileService.deleteWorkExperience(id);
+      const res = await profileService.deleteWorkExperience(id);  // SQL: DELETE FROM work_experiences WHERE id = :id; Eloquent: WorkExperience::destroy($id)
       // Bila galat, tampilkan toast dan berhenti.
       if (res.error) { toast.error(`Belum terhapus. ${describeError(res.error, "Coba lagi.")}`); return; }
     }
@@ -773,6 +823,7 @@ function ProfilePage() {
     setWorkExps((prev) => prev.filter((x) => x.id !== id));
     // Toast sukses.
     toast.success("Pengalaman dihapus.");
+  // Dependensi [] karena memakai bentuk setState((prev) => ...), tidak perlu membaca state dari luar.
   }, []);
 
   // saveEducation: tambah atau ubah pendidikan.
@@ -780,19 +831,24 @@ function ProfilePage() {
     // saved: baris hasil simpan.
     let saved: any;
     // Mode demo: bentuk baris di memori.
+    // Mode demo.
     if (isMockMode()) {
+      // Buat baris pendidikan di memori.
       saved = { ...(educations.find((x) => x.id === id) ?? {}), ...row, id: id ?? newMockId("edu"), user_id: user?.id };
     } else {
       // Akun nyata: update atau create.
-      const res = id ? await profileService.updateEducation(id, row) : await profileService.createEducation(row);
+      const res = id ? await profileService.updateEducation(id, row) : await profileService.createEducation(row);  // id ada = UPDATE education; kosong = INSERT education (Eloquent: Education::updateOrCreate)
       // Bila ada galat, lempar.
+      // Galat dilempar agar kartu editor menampilkan pesannya.
       if (res.error) throw new Error(res.error.message);
+      // Baris yang tersimpan menurut database (sudah ada id).
       saved = res.data;
     }
     // Ganti baris yang diubah, atau tambahkan di depan.
     setEducations((prev) => (id ? prev.map((x) => (x.id === id ? saved : x)) : [saved, ...prev]));
     // Toast sukses.
     toast.success(id ? "Pendidikan diperbarui." : "Pendidikan ditambahkan.");
+  // Dependensi [user, educations].
   }, [user, educations]);
 
   // deleteEducation: menghapus satu pendidikan.
@@ -808,6 +864,7 @@ function ProfilePage() {
     setEducations((prev) => prev.filter((x) => x.id !== id));
     // Toast sukses.
     toast.success("Pendidikan dihapus.");
+  // Dependensi [] seperti hapus pengalaman.
   }, []);
 
   // saveAchievement: tambah atau ubah penghargaan.
@@ -815,19 +872,24 @@ function ProfilePage() {
     // saved: baris hasil simpan.
     let saved: any;
     // Mode demo: bentuk baris di memori.
+    // Mode demo.
     if (isMockMode()) {
+      // Buat baris penghargaan di memori.
       saved = { ...(achievements.find((x) => x.id === id) ?? {}), ...row, id: id ?? newMockId("ach"), user_id: user?.id };
     } else {
       // Akun nyata: update atau create.
       const res = id ? await profileService.updateAchievement(id, row) : await profileService.createAchievement(row);
       // Bila ada galat, lempar.
+      // Galat dilempar ke kartu editor.
       if (res.error) throw new Error(res.error.message);
+      // Hasil dari database.
       saved = res.data;
     }
     // Ganti baris yang diubah, atau tambahkan di depan.
     setAchievements((prev) => (id ? prev.map((x) => (x.id === id ? saved : x)) : [saved, ...prev]));
     // Toast sukses.
     toast.success(id ? "Penghargaan atau publikasi diperbarui." : "Penghargaan atau publikasi ditambahkan.");
+  // Dependensi [user, achievements].
   }, [user, achievements]);
 
   // deleteAchievement: menghapus satu penghargaan.
@@ -843,6 +905,7 @@ function ProfilePage() {
     setAchievements((prev) => prev.filter((x) => x.id !== id));
     // Toast sukses.
     toast.success("Penghargaan atau publikasi dihapus.");
+  // Dependensi [].
   }, []);
 
   // saveSkill: tambah atau ubah skill.
@@ -850,19 +913,24 @@ function ProfilePage() {
     // saved: baris hasil simpan.
     let saved: any;
     // Mode demo: bentuk baris di memori.
+    // Mode demo.
     if (isMockMode()) {
+      // Buat baris skill di memori.
       saved = { ...(userSkills.find((x) => x.id === id) ?? {}), ...row, id: id ?? newMockId("sk"), user_id: user?.id };
     } else {
       // Akun nyata: update atau create.
       const res = id ? await profileService.updateSkill(id, row) : await profileService.createSkill(row);
       // Bila ada galat, lempar.
+      // Galat dilempar ke kartu editor.
       if (res.error) throw new Error(res.error.message);
+      // Hasil dari database.
       saved = res.data;
     }
     // Ganti baris yang diubah, atau tambahkan di depan.
     setUserSkills((prev) => (id ? prev.map((x) => (x.id === id ? saved : x)) : [saved, ...prev]));
     // Toast sukses.
     toast.success(id ? "Skill diperbarui." : "Skill ditambahkan.");
+  // Dependensi [user, userSkills].
   }, [user, userSkills]);
 
   // deleteSkill: menghapus satu skill.
@@ -878,6 +946,7 @@ function ProfilePage() {
     setUserSkills((prev) => prev.filter((x) => x.id !== id));
     // Toast sukses.
     toast.success("Skill dihapus.");
+  // Dependensi [].
   }, []);
 
     // Menandai banner sambutan sudah dilihat begitu ia tampil (supaya hanya tampil penuh sekali).
@@ -885,6 +954,7 @@ function ProfilePage() {
     // Tampil penuh sekali saja: tandai sudah dilihat begitu banner muncul.
     // Bila datang lewat ?welcome=1 dan belum pernah dilihat, tulis penanda sudah dilihat.
     if (welcome === 1 && !welcomeSeenAtMount) writeFlag(browserStore(), WELCOME_SEEN_KEY);
+  // Dependensi [welcome, welcomeSeenAtMount]: tandai sambutan sudah dilihat satu kali.
   }, [welcome, welcomeSeenAtMount]);
 
     // Layar pemuatan awal.
@@ -911,13 +981,21 @@ function ProfilePage() {
   // Kurang apa untuk draf AI: dihitung hanya setelah profil selesai dimuat, supaya pengingat tidak berkedip.
   // profileMissing: daftar kekurangan profil (kosong selama memuat atau galat).
   const profileMissing = loading || loadError
+    // Selagi memuat atau gagal, jangan tampilkan daftar kekurangan.
     ? []
+    // profileGaps (src/lib) menghitung bagian profil yang masih kosong.
     : profileGaps({
+        // nama
         full_name: formData.full_name,
+        // jabatan
         current_title: formData.current_title,
+        // jumlah skill
         skills: userSkills.length,
+        // jumlah pengalaman
         experiences: workExps.length,
+        // jumlah pendidikan
         education: educations.length,
+      // yang dipakai hanya daftar kekurangannya
       }).missing;
     // bannerMode : "full" (sambutan penuh sekali), "reminder" (pengingat ringkas selama profil belum lengkap), atau tidak tampil.
   // bannerMode: full, reminder, atau tidak ada, dari parameter di bawah.
@@ -975,17 +1053,24 @@ function ProfilePage() {
         {(hasUnsavedChanges || hasOpenEditor) && (
           // Kotak penanda; role status untuk pembaca layar.
           <div role="status" className="inline-flex items-center gap-2 rounded-xl border-2 border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900">
+            {/* Ikon peringatan. */}
             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {/* Teks pengingat belum disimpan. */}
             <span>Ada perubahan belum disimpan</span>
             {/* Tombol Simpan sekarang, hanya bila ada perubahan isian. */}
             {hasUnsavedChanges && (
               // Tombol: onClick memanggil handleSave; mati selama menyimpan.
               <button
+                // Bukan tombol kirim.
                 type="button"
+                // Mati selagi menyimpan.
                 disabled={saving}
+                // Klik menyimpan; `void` berarti hasil promise tidak ditunggu.
                 onClick={() => { void handleSave(); }}
+                // Kelas tampilan.
                 className="min-h-11 px-2 font-semibold text-[#0A5BE0] underline underline-offset-2 disabled:opacity-50"
               >
+                {/* Teks tombol. */}
                 Simpan sekarang
               </button>
             )}
@@ -998,24 +1083,36 @@ function ProfilePage() {
       {showFullWelcome && (
         // Kotak banner.
         <section aria-labelledby="welcome-heading" className="mb-6 rounded-2xl border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/5 p-5">
+          {/* Baris judul sambutan dan tombol tutup. */}
           <div className="flex items-start justify-between gap-3">
+            {/* Kolom teks. */}
             <div>
+              {/* Judul sambutan. */}
               <h2 id="welcome-heading" className="text-lg font-bold">{WELCOME_HEADING}</h2>
+              {/* Kalimat pembuka. */}
               <p className="mt-1 text-sm text-muted-foreground">{WELCOME_LEAD}</p>
             </div>
             <button
+              // Bukan tombol kirim.
               type="button"
+              // Klik menutup sambutan.
               onClick={closeWelcome}
+              // Kelas tampilan.
               className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-[#0A5BE0] hover:bg-[#0A5BE0]/10"
             >
+              {/* Teks tombol. */}
               {WELCOME_CLOSE_LABEL}
             </button>
           </div>
+          {/* Anjuran mengunggah CV. */}
           <p className="mt-3 text-sm font-semibold">{WELCOME_CV_LINE}</p>
+          {/* Daftar langkah bernomor. */}
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
             {/* Daftar langkah onboarding dari WELCOME_STEPS. */}
+            {/* Satu butir per langkah. */}
             {WELCOME_STEPS.map((t) => <li key={t}>{t}</li>)}
           </ol>
+          {/* Penegasan bahwa tidak ada lamaran dikirim tanpa persetujuan. */}
           <p className="mt-3 text-xs text-muted-foreground">{WELCOME_NO_SEND_LINE}</p>
         </section>
       )}
@@ -1023,18 +1120,26 @@ function ProfilePage() {
       {showReminder && (
         // Kotak pengingat.
         <section aria-labelledby="profile-reminder-heading" data-testid="profile-reminder" className="mb-6 flex items-start justify-between gap-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+          {/* Kolom teks pengingat. */}
           <div>
+            {/* Judul pengingat. */}
             <h2 id="profile-reminder-heading" className="text-sm font-bold text-amber-900">{REMINDER_HEADING}</h2>
+            {/* Paragraf daftar kekurangan. */}
             <p className="mt-1 text-xs text-amber-900">
               {/* Teks pengingat dan daftar kekurangan. */}
+              {/* Menggabungkan nama bagian yang kurang menjadi satu kalimat. */}
               {REMINDER_LEAD} {profileMissing.map((m) => m.replace(/\.$/, "")).join("; ")}.
             </p>
           </div>
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Menutup pengingat.
             onClick={closeReminder}
+            // Kelas tampilan.
             className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-amber-900 hover:bg-amber-100"
           >
+            {/* Teks tombol. */}
             {REMINDER_CLOSE_LABEL}
           </button>
         </section>
@@ -1044,9 +1149,13 @@ function ProfilePage() {
       {loadError && (
         // ErrorState: onRetry menyalakan loading dan menaikkan reloadKey.
         <ErrorState
+          // Jarak bawah.
           className="mb-4"
+          // Judul kotak galat.
           title="Profil belum bisa dimuat"
+          // Pesan galat, plus peringatan data mungkin tidak lengkap.
           message={`${loadError} Data yang tampil di bawah belum tentu lengkap.`}
+          // Coba lagi: nyalakan penanda memuat dan naikkan reloadKey sehingga useEffect memuat ulang.
           onRetry={() => { setLoading(true); setReloadKey((k) => k + 1); }}
         />
       )}
@@ -1054,6 +1163,7 @@ function ProfilePage() {
       {/* Aksi pertama: satu titik unggah CV. Impor PDF LinkedIn jadi opsi kedua di bawahnya. */}
       {/* Kartu CV hanya bila ada pengguna. */}
       {user && (
+        // Kartu dokumen (CV) hanya untuk pengguna login.
         <div className="mb-6">
           {/* ResumeCard: setelah unggah, picu impor lewat kartu impor (importRef). */}
           <ResumeCard userId={user.id} onUploaded={(file, consented) => { void importRef.current?.startFromCv(file, consented); }} />
@@ -1066,9 +1176,13 @@ function ProfilePage() {
         <LinkedInImportCard
           ref={importRef}
           secondary
+          // id pemilik data.
           userId={user.id}
+          // Data yang sudah ada, agar impor tidak membuat duplikat.
           existing={{ basic: formData, experiences: workExps, education: educations, certifications: certs, achievements, skills: userSkills }}
+          // Impor dimatikan bila profil belum termuat penuh.
           disabledReason={loadError ? "Profilmu belum termuat penuh, jadi data yang sudah ada belum bisa dicek. Muat ulang profil dulu." : undefined}
+          // Dipanggil sesudah impor tersimpan.
           onImported={handleImported}
         />
       )}
@@ -1090,28 +1204,44 @@ function ProfilePage() {
               const isActive = step === s.id;
               // isCompleted: langkah ini sudah lewat.
               const isCompleted = step > s.id;
+              // Kembalikan satu titik langkah.
               return (
                 // Satu langkah.
                 <li key={s.id} className="relative flex flex-col items-center">
                   {/* Garis penghubung ke langkah berikutnya, kecuali langkah terakhir. */}
                   {i < steps.length - 1 && (
+                    // Garis penghubung ke langkah berikutnya.
                     <div aria-hidden="true" className={`absolute left-1/2 top-[21px] h-1 w-full rounded-full transition-all duration-500 ${
+                      // Biru bila langkah sudah lewat.
                       isCompleted ? 'bg-[#0A5BE0]' : 'bg-black/[6%]'
+                    // Akhir elemen garis.
                     }`} />
                   )}
                   {/* Tombol langkah: onClick memanggil changeStep; aria-label menjelaskan status langkah. */}
                   <button
+                    // Bukan tombol kirim.
                     type="button"
+                    // Klik pindah ke langkah itu; arah animasi ditentukan maju atau mundur.
                     onClick={() => changeStep(s.id, s.id > step ? 'next' : 'prev')}
+                    // Menandai langkah aktif.
                     aria-current={isActive ? "step" : undefined}
+                    // Nama tombol lengkap untuk pembaca layar.
                     aria-label={`Langkah ${s.id}: ${s.label}${s.optional ? ", opsional" : ""}${isCompleted ? ", selesai" : isActive ? ", sedang dibuka" : ""}`}
+                    // Kelas tampilan.
                     className={`relative z-10 min-h-11 min-w-11 rounded-full grid place-items-center text-sm font-bold transition-all duration-300 ${
+                      // Bila aktif:
                       isActive 
+                        // biru penuh dan membesar.
                         ? 'bg-[#0A5BE0] text-white shadow-lg scale-110' 
+                        // Bila sudah selesai:
                         : isCompleted 
+                          // biru muda.
                           ? 'bg-[#0A5BE0]/20 text-[#0A5BE0] border-2 border-[#0A5BE0] hover:bg-[#0A5BE0]/30' 
+                          // Belum dikunjungi: abu-abu.
                           : 'bg-black/[4%] text-muted-foreground border-2 border-black/[8%] hover:border-[#0A5BE0]/40'
+                    // Akhir template string.
                     }`}
+                    // Animasi denyut pada langkah aktif.
                     style={isActive ? { animation: 'pulse-ring 2s infinite' } : {}}
                   >
                     {/* Ikon centang bila selesai, ikon langkah bila belum. */}
@@ -1119,6 +1249,7 @@ function ProfilePage() {
                   </button>
                   {/* Nama langkah di bawah ikon. */}
                   <span aria-hidden="true" className={`mt-1.5 text-center text-xs leading-tight ${isActive ? 'font-semibold text-[#0A5BE0]' : 'text-muted-foreground'}`}>
+                    {/* Nama langkah. */}
                     {s.label}
                     {s.optional && <span className="block font-normal">opsional</span>}
                   </span>
@@ -1134,17 +1265,22 @@ function ProfilePage() {
             <div className="flex items-center gap-2">
               {/* Penanda "Langkah X dari 5". */}
               <span className="text-xs font-semibold text-[#0A5BE0] bg-[#0A5BE0]/10 px-2.5 py-1 rounded-full">
+                {/* Posisi langkah sekarang. */}
                 Langkah {step} dari {steps.length}: {steps[step - 1].label}
               </span>
               {/* Penanda opsional, hanya bila langkah boleh dilewati. */}
               {steps[step - 1].optional && (
+                // Label bila langkah boleh dilewati.
                 <span className="text-xs font-semibold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">
+                  {/* Teksnya. */}
                   Opsional, boleh dilewati
                 </span>
               )}
               {/* Penanda Selesai di langkah terakhir. */}
               {step === 5 && (
+                // Lencana di langkah terakhir.
                 <span className="text-xs font-semibold text-green-700 bg-green-100 px-2.5 py-1 rounded-full flex items-center gap-1">
+                  {/* Ikon dan teks. */}
                   <Sparkles className="h-3 w-3" /> Selesai
                 </span>
               )}
@@ -1153,10 +1289,15 @@ function ProfilePage() {
             <h2 className="mt-2 text-xl font-bold">{steps[step-1].label}{steps[step-1].optional ? " (opsional)" : ""}</h2>
             {/* Kalimat penjelas langkah; hanya satu cabang yang tampil. */}
             <p className="mt-1 text-sm text-muted-foreground">
+              {/* Petunjuk langkah 1: data diri. */}
               {step === 1 && "Ceritakan tentang dirimu. Agen akan menggunakan ini untuk personalisasi lamaran."}
+              {/* Petunjuk langkah 2: pengalaman. */}
               {step === 2 && "Tambahkan pengalaman kerja. Setiap entri langsung tersimpan saat kamu menekan Simpan di kartunya. Belum pernah bekerja? Boleh dikosongkan."}
+              {/* Petunjuk langkah 3: pendidikan dan skill. */}
               {step === 3 && "Lengkapi pendidikan, skills, serta penghargaan dan publikasi. Setiap entri langsung tersimpan saat kamu menekan Simpan di kartunya."}
+              {/* Petunjuk langkah 4: preferensi. */}
               {step === 4 && "Atur preferensi kerja. Semuanya boleh dikosongkan; pilihan yang kamu isi dipakai agen saat mencari lowongan dan mengisi formulir."}
+              {/* Petunjuk langkah 5: tinjauan. */}
               {step === 5 && "Periksa profilmu, lalu tekan Simpan & Selesai."}
             </p>
           </div>
@@ -1164,11 +1305,17 @@ function ProfilePage() {
           {/* Step Content with Animation */}
           {/* Wadah isi langkah; key=animKey memutar ulang animasi tiap pindah langkah. */}
           <div 
+            // key berganti membuat React memasang ulang isi, sehingga animasi diputar lagi.
             key={animKey}
+            // Tinggi minimum agar halaman tidak melompat.
             className="min-h-[300px]"
+            // Gaya animasi.
             style={{
+              // Arah maju:
               animation: direction === 'next' 
+                // geser dari kanan.
                 ? 'slideInRight 0.35s cubic-bezier(0.4, 0, 0.2, 1)' 
+                // Arah mundur: geser dari kiri.
                 : 'slideInLeft 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
             }}
           >
@@ -1178,10 +1325,13 @@ function ProfilePage() {
             {step === 2 && <ExperienceEditor items={workExps} onSave={saveExperience} onDelete={deleteExperience} onEditingChange={onExpEditing} />}
             {/* Langkah 3: tiga bagian. */}
             {step === 3 && (
+              // Isi langkah 3.
               <div className="space-y-6">
                 {/* Bagian pendidikan. */}
                 <section aria-labelledby="edu-heading">
+                  {/* Judul bagian pendidikan. */}
                   <h3 id="edu-heading" className="text-sm font-semibold flex items-center gap-2 mb-3">
+                    {/* Ikon dan teks. */}
                     <GraduationCap className="h-4 w-4 text-[#0A5BE0]" /> Pendidikan
                   </h3>
                   {/* Editor pendidikan. */}
@@ -1189,7 +1339,9 @@ function ProfilePage() {
                 </section>
                 {/* Bagian skill. */}
                 <section aria-labelledby="skill-heading">
+                  {/* Judul bagian skill. */}
                   <h3 id="skill-heading" className="text-sm font-semibold flex items-center gap-2 mb-3">
+                    {/* Ikon dan teks. */}
                     <Wrench className="h-4 w-4 text-[#0A5BE0]" /> Skills &amp; Keahlian
                   </h3>
                   {/* Editor skill. */}
@@ -1197,7 +1349,9 @@ function ProfilePage() {
                 </section>
                 {/* Bagian penghargaan. */}
                 <section aria-labelledby="ach-heading">
+                  {/* Judul bagian penghargaan. */}
                   <h3 id="ach-heading" className="text-sm font-semibold flex items-center gap-2 mb-3">
+                    {/* Ikon dan teks judul. */}
                     <Trophy className="h-4 w-4 text-[#0A5BE0]" /> Penghargaan dan Publikasi
                   </h3>
                   {/* Editor penghargaan. */}
@@ -1209,17 +1363,28 @@ function ProfilePage() {
             {step === 4 && (
               // Step4Preferences: props memberi nilai, penyetel, galat, status pemuatan, dan tombol coba lagi.
               <Step4Preferences
+                // Nilai preferensi saat ini.
                 preferences={preferences}
+                // Fungsi pengubahnya, supaya komponen anak bisa memperbarui state milik induk.
                 setPreferences={setPreferences}
+                // Galat per kolom.
                 errors={prefErrors}
+                // Dipanggil anak saat format gaji salah atau sudah benar.
                 onSalaryError={(key, message) => setPrefErrors((prev) => {
+                  // Salin objek galat lama.
                   const next = { ...prev };
+                  // Ada pesan: pasang pada kolom itu.
                   if (message) next[key] = message;
+                  // Tidak ada pesan: hapus galat kolom itu.
                   else delete next[key];
+                  // Kembalikan objek baru supaya React menggambar ulang.
                   return next;
                 })}
+                // Keadaan pemuatan preferensi.
                 state={prefsState}
+                // Pesan galat pemuatan.
                 loadError={prefsError}
+                // Aksi coba lagi.
                 onRetry={loadPreferences}
               />
             )}
@@ -1232,12 +1397,19 @@ function ProfilePage() {
                   // FinishedNextSteps: menampilkan kekurangan profil dan tombol memperbaiki.
                   <FinishedNextSteps
                     missing={profileGaps({
+                      // nama
                       full_name: formData.full_name,
+                      // jabatan
                       current_title: formData.current_title,
+                      // jumlah skill
                       skills: userSkills.length,
+                      // jumlah pengalaman
                       experiences: workExps.length,
+                      // jumlah pendidikan
                       education: educations.length,
+                    // yang dikirim hanya daftar kekurangan
                     }).missing}
+                    // Tombol perbaiki kembali ke langkah 1.
                     onFix={() => changeStep(1, 'prev')}
                   />
                 )}
@@ -1254,26 +1426,39 @@ function ProfilePage() {
           <div className="mt-2 flex justify-between items-center pt-4 border-t border-black/[6%]">
             {/* Tombol Kembali: onClick pindah ke langkah sebelumnya; mati di langkah 1. */}
             <button 
+              // Bukan tombol kirim.
               type="button"
+              // Klik mundur satu langkah.
               onClick={() => changeStep(step - 1, 'prev')} 
+              // Mati di langkah pertama.
               disabled={step === 1}
+              // Kelas tampilan.
               className="min-h-11 px-5 rounded-xl border-2 border-black/[8%] bg-black/[4%] text-sm hover:bg-black/[7%] transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
             >
+              {/* Ikon dan teks. */}
               <ChevronLeft className="h-4 w-4" /> Kembali
             </button>
             
+            {/* Kelompok tombol kanan. */}
             <div className="flex gap-2">
               {/* Tombol Simpan, hanya sebelum langkah terakhir. */}
               {step < steps.length && (
                 // Tombol Simpan: onClick memanggil handleSave; mati selama menyimpan.
                 <button 
+                  // Bukan tombol kirim.
                   type="button"
+                  // Klik menyimpan tanpa pindah langkah.
                   onClick={() => { void handleSave(); }} 
+                  // Mati selagi menyimpan agar tidak dobel.
                   disabled={saving} 
+                  // Petunjuk untuk pembaca layar.
                   aria-describedby="profile-save-hint"
+                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl border-2 border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#0A5BE0]/10 transition disabled:opacity-60"
                 >
+                  {/* Spinner saat menyimpan, ikon disket saat siap. */}
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {/* Teks tombol. */}
                   Simpan
                 </button>
               )}
@@ -1282,19 +1467,28 @@ function ProfilePage() {
               {step < steps.length ? (
                 // Tombol Lanjut: onClick pindah ke langkah berikutnya.
                 <button 
+                  // Klik maju satu langkah.
                   onClick={() => changeStep(step + 1, 'next')} 
+                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl bg-[#0A5BE0] text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#0A5BE0]/90 transition shadow-lg shadow-[#0A5BE0]/20 hover:shadow-[#0A5BE0]/30 hover:-translate-y-0.5 active:translate-y-0"
                 >
+                  {/* Teks dan ikon. */}
                   Lanjut <ChevronRight className="h-4 w-4" />
                 </button>
+              // Di langkah terakhir:
               ) : (
                 // Tombol Simpan dan Selesai: onClick memanggil handleFinish.
                 <button 
+                  // Bukan tombol kirim.
                   type="button"
+                  // Klik menyimpan semuanya lalu menyelesaikan.
                   onClick={handleFinish} 
+                  // Mati selagi menyimpan.
                   disabled={saving}
+                  // Kelas tampilan.
                   className="min-h-11 px-5 rounded-xl bg-green-700 text-white text-sm font-semibold inline-flex items-center gap-2 hover:bg-green-800 disabled:opacity-60 transition shadow-lg shadow-green-500/20 hover:shadow-green-500/30 hover:-translate-y-0.5 active:translate-y-0"
                 >
+                  {/* Ikon dan teks tombol. */}
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Simpan &amp; Selesai
                 </button>
               )}
@@ -1308,19 +1502,29 @@ function ProfilePage() {
         {/* Kartu pratinjau CV. */}
         <div className="glass rounded-2xl p-5 md:p-6">
           {/* Baris judul pratinjau. */}
+          {/* Kepala panel pratinjau. */}
           <div className="flex items-center justify-between mb-4">
+            {/* Kolom judul. */}
             <div>
+              {/* Judul panel. */}
               <h2 className="font-semibold">Pratinjau CV</h2>
+              {/* Keterangan: pratinjau mengikuti state, jadi berubah saat mengetik. */}
               <p className="text-xs text-muted-foreground">Diperbarui otomatis dari profilmu</p>
             </div>
             {/* Tombol lipat pratinjau (hanya di layar sempit): onClick membalik previewOpen. */}
             <button
+              // Bukan tombol kirim.
               type="button"
+              // Buka tutup pratinjau; (v) => !v membalik nilai sebelumnya.
               onClick={() => setPreviewOpen((v) => !v)}
+              // Status terbuka untuk pembaca layar.
               aria-expanded={previewOpen}
+              // id bagian yang dikendalikan.
               aria-controls="cv-preview-body"
+              // Hanya tampil di layar kecil.
               className="lg:hidden min-h-11 px-3 rounded-full border border-black/[8%] bg-black/[4%] text-xs font-medium text-muted-foreground hover:bg-black/[7%]"
             >
+              {/* Teks mengikuti keadaan. */}
               {previewOpen ? "Sembunyikan pratinjau" : "Lihat pratinjau"}
             </button>
           </div>
@@ -1332,11 +1536,14 @@ function ProfilePage() {
             {/* Header */}
             {/* Kepala pratinjau: inisial, nama, jabatan. */}
             <div className="pb-4 border-b border-black/[8%]">
+              {/* Foto inisial dan nama. */}
               <div className="flex items-center gap-3">
                 {/* Lingkaran inisial dua huruf pertama nama. */}
                 <div className="h-12 w-12 rounded-full bg-[#0A5BE0] text-white grid place-items-center text-lg font-bold">
+                  {/* Dua huruf pertama nama, huruf besar. */}
                   {displayName.slice(0, 2).toUpperCase()}
                 </div>
+                {/* Kolom nama dan jabatan. */}
                 <div>
                   {/* Nama tampil. */}
                   <p className="text-base font-bold">{displayName}</p>
@@ -1360,15 +1567,20 @@ function ProfilePage() {
             {/* Skills */}
             {/* Bagian skill. */}
             <div>
+              {/* Judul bagian skill. */}
               <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                {/* Ikon dan teks. */}
                 <Wrench className="h-3 w-3" /> Skill Utama
               </p>
               {/* Daftar lencana skill. */}
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {/* Bila ada skill gambar yang sudah diurutkan, kalau tidak teks kosong. */}
                 {userSkills.length > 0 ? sortSkills(userSkills).map(s => (
+                  // Satu label per skill.
                   <span key={s.id ?? s.name} className="text-xs px-2.5 py-1 rounded-full bg-[#0A5BE0] text-white font-medium">{s.name}</span>
+                // Bila belum ada:
                 )) : (
+                  // teks kosong.
                   <span className="text-xs text-muted-foreground">Belum ada skill</span>
                 )}
               </div>
@@ -1377,18 +1589,26 @@ function ProfilePage() {
             {/* Work Experience */}
             {/* Bagian pengalaman kerja. */}
             <div>
+              {/* Judul pengalaman. */}
               <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                {/* Ikon dan teks. */}
                 <Briefcase className="h-3 w-3" /> Pengalaman Kerja
               </p>
+              {/* Daftar pengalaman. */}
               <div className="mt-2 space-y-3">
                 {/* Teks kosong bila belum ada pengalaman. */}
                 {workExps.length === 0 && <span className="text-xs text-muted-foreground">Belum ada pengalaman kerja</span>}
                 {/* .map menggambar satu pengalaman (diurutkan). */}
                 {sortExperiences(workExps).map((exp, i) => (
+                  // Satu blok per pengalaman, sudah diurutkan. key memakai id, atau nomor urut bila belum ada.
                   <div key={exp.id ?? i} className={`text-xs transition-all duration-300`}>
+                    {/* Jabatan. */}
                     <p className="font-semibold">{exp.role_title}</p>
+                    {/* Nama perusahaan dan jenis pekerjaan (dicari labelnya dari daftar). */}
                     <p className="text-muted-foreground">{exp.company_name} · {EMPLOYMENT_TYPES.find((t) => t.value === exp.employment_type)?.label ?? exp.employment_type}</p>
+                    {/* Periode. */}
                     <p className="text-xs text-muted-foreground mt-0.5">
+                      {/* Bulan mulai sampai selesai, atau "Sekarang". */}
                       {formatMonthYear(exp.start_date)} — {exp.is_current ? "Sekarang" : formatMonthYear(exp.end_date) || "-"}
                     </p>
                   </div>
@@ -1399,17 +1619,24 @@ function ProfilePage() {
             {/* Education */}
             {/* Bagian pendidikan. */}
             <div>
+              {/* Judul pendidikan. */}
               <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                {/* Ikon dan teks. */}
                 <GraduationCap className="h-3 w-3" /> Pendidikan
               </p>
+              {/* Daftar pendidikan. */}
               <div className="mt-2 space-y-2">
                 {/* Teks kosong bila belum ada pendidikan. */}
                 {educations.length === 0 && <span className="text-xs text-muted-foreground">Belum ada riwayat pendidikan</span>}
                 {/* .map menggambar satu pendidikan (diurutkan). */}
                 {sortEducation(educations).map((edu, i) => (
+                  // Satu blok per pendidikan.
                   <div key={edu.id ?? i} className="text-xs">
+                    {/* Nama institusi. */}
                     <p className="font-semibold">{edu.institution}</p>
+                    {/* Gelar dan jurusan. */}
                     <p className="text-muted-foreground">{edu.degree} {edu.field_of_study && `· ${edu.field_of_study}`}</p>
+                    {/* Tahun dan IPK bila diisi. */}
                     <p className="text-xs text-muted-foreground">{edu.start_year ?? "-"} — {edu.is_current ? "Sekarang" : edu.end_year ?? "-"} {edu.gpa != null && `· IPK ${edu.gpa}/${edu.max_gpa ?? 4}`}</p>
                   </div>
                 ))}
@@ -1419,15 +1646,20 @@ function ProfilePage() {
             {/* Certifications */}
             {/* Bagian sertifikasi. */}
             <div>
+              {/* Judul sertifikasi. */}
               <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                {/* Ikon dan teks. */}
                 <Award className="h-3 w-3" /> Sertifikasi
               </p>
+              {/* Daftar sertifikat. */}
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {/* Teks kosong bila belum ada sertifikasi. */}
                 {certs.length === 0 && <span className="text-xs text-muted-foreground">Belum ada sertifikasi</span>}
                 {/* .map menggambar satu sertifikasi. */}
                 {certs.map((c, i) => (
+                  // Satu label per sertifikat.
                   <span key={c.id ?? i} className="text-xs px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 border-2 border-purple-200">
+                    {/* Nama sertifikat. */}
                     {c.name}
                   </span>
                 ))}
@@ -1437,20 +1669,29 @@ function ProfilePage() {
             {/* Achievements */}
             {/* Bagian penghargaan. */}
             <div>
+              {/* Judul penghargaan. */}
               <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                {/* Ikon dan teks. */}
                 <Trophy className="h-3 w-3" /> Penghargaan dan Publikasi
               </p>
+              {/* Daftar penghargaan. */}
               <div className="mt-2 space-y-2">
                 {/* Teks kosong bila belum ada penghargaan. */}
                 {achievements.length === 0 && <span className="text-xs text-muted-foreground">Belum ada penghargaan atau publikasi</span>}
                 {/* .map menggambar satu penghargaan (diurutkan). */}
                 {sortAchievements(achievements).map((a, i) => {
                   // meta dan description dari achievementDetails.
+                  // Susun baris keterangan (jenis, tanggal) dan deskripsi.
                   const { meta, description } = achievementDetails(a);
+                  // Kembalikan satu blok.
                   return (
+                    // key unik.
                     <div key={a.id ?? i} className="text-xs">
+                      {/* Judul penghargaan. */}
                       <p className="font-semibold">{a.title}</p>
+                      {/* Keterangan. */}
                       <p className="text-muted-foreground">{meta}</p>
+                      {/* Deskripsi bila ada. */}
                       {description && <p className="mt-0.5 text-muted-foreground leading-relaxed whitespace-pre-line">{description}</p>}
                     </div>
                   );
@@ -1529,7 +1770,9 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       // Apa pun hasilnya, matikan status sibuk.
       .finally(() => { if (!cancelled) setBusy(""); });
     // Pembersih: tandai dibatalkan.
+    // Pembersih: bila komponen ditutup, jawaban yang datang terlambat diabaikan.
     return () => { cancelled = true; };
+  // Dependensi [userId, reloadKey]: baca ulang CV bila pengguna berganti atau tombol Muat ulang ditekan.
   }, [userId, reloadKey]);
 
     // fail : menampilkan pesan galat di kartu dan lewat toast. ResumeError membawa pesan siap pakai; galat lain diterjemahkan.
@@ -1575,9 +1818,11 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       focusHeading();
       // Tandai berhasil.
       saved = true;
+    // Unggah gagal.
     } catch (err) {
       // Tampilkan galat.
       fail(err, "CV belum terunggah. Coba lagi.");
+    // finally: lepaskan status sibuk.
     } finally {
       // Matikan status sibuk.
       setBusy("");
@@ -1613,19 +1858,24 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     // Buka tab kosong saat klik (sebelum await) supaya tidak diblokir sebagai popup.
     const tab = window.open("", "_blank");
     // Putus hubungan tab dengan halaman Applify.
+    // Putuskan hubungan tab baru dengan halaman ini (keamanan).
     if (tab) tab.opener = null;
+    // try: galat membuat tautan unduh ditangkap di bawah.
     try {
       // Minta signed URL (alamat sementara) CV.
       const url = await openResume(resume.path);
       // Arahkan tab ke alamat itu.
       if (tab) tab.location.href = url;
       // Kalau tab tidak terbuka, pindah di tab yang sama.
+      // Bila tab baru diblokir browser, buka di tab ini.
       else window.location.assign(url);
+    // Gagal membuka CV.
     } catch (err) {
       // Tutup tab kosong.
       tab?.close();
       // Tampilkan galat.
       fail(err, "CV belum bisa dibuka. Coba lagi.");
+    // finally: lepaskan status sibuk.
     } finally {
       // Matikan status sibuk.
       setBusy("");
@@ -1637,7 +1887,9 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     // Hapus galat lama.
     setError("");
     // Tandai sedang menghapus.
+    // Tandai sedang menghapus.
     setBusy("remove");
+    // try: galat penghapusan ditangkap.
     try {
       // Hapus CV dari Storage dan kosongkan resume_url.
       await removeResume(userId);
@@ -1646,10 +1898,15 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       // Toast sukses.
       toast.success("CV dihapus");
       // Pindahkan fokus ke judul.
+      // Pindahkan fokus ke judul, untuk pengguna papan ketik.
       focusHeading();
+    // Hapus gagal.
     } catch (err) {
+      // Tampilkan pesannya.
       fail(err, "CV belum terhapus. Coba lagi.");
+    // finally:
     } finally {
+      // lepaskan status sibuk.
       setBusy("");
     }
   };
@@ -1673,30 +1930,43 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
     // Kartu CV; id resume-section dipakai tautan ke bagian ini.
     <section id="resume-section" aria-labelledby="resume-heading" className="glass rounded-2xl p-5 md:p-6 ring-2 ring-[#0A5BE0]/30">
       {/* Judul kartu; ref dan tabIndex -1 membuatnya bisa diberi fokus lewat kode. */}
+      {/* Judul kartu CV. */}
       <h2 id="resume-heading" ref={heading} tabIndex={-1} className="font-semibold flex flex-wrap items-center gap-2 focus:outline-none">
+        {/* Ikon klip dan teks. */}
         <Paperclip className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> CV untuk Dilampirkan
+        {/* Label anjuran mulai dari sini. */}
         <span className="rounded-full bg-[#D2F801] px-2 py-0.5 text-xs font-bold text-[#16150F]">Mulai dari sini</span>
       </h2>
       {/* Petunjuk format berkas. */}
+      {/* Petunjuk berkas. */}
       <p id="resume-hint" className="mt-1 text-xs text-muted-foreground">
+        {/* Jenis dan ukuran yang diterima. Pemeriksaan serupa ada di kode unggah dan di Storage. */}
         Agen melampirkan berkas ini saat mengisi formulir lamaran. PDF, DOC, atau DOCX, maksimal 5 MB.
       </p>
       {/* Petunjuk impor otomatis dari CV. */}
       <p id="resume-import-hint" className="mt-0.5 text-xs text-muted-foreground" data-testid="resume-import-hint">
+        {/* Keterangan soal impor isi CV. */}
         {RESUME_IMPORT_HINT}
       </p>
       {/* Baris persetujuan memakai AI untuk impor. */}
       <div className="mt-3 flex items-start gap-2 text-sm">
         {/* Checkbox persetujuan: checked dari aiConsent; onCheckedChange mengubah state; mati selama bekerja. */}
         <Checkbox
+          // id untuk label.
           id="resume-ai-consent"
+          // Tercentang sesuai state aiConsent.
           checked={aiConsent}
+          // Mengubah centang menyimpan persetujuan memakai AI untuk membaca CV.
           onCheckedChange={(checked) => setAiConsent(checked === true)}
+          // Mati selagi ada proses.
           disabled={working}
+          // Menghubungkan dengan teks persetujuan.
           aria-describedby="resume-ai-consent-copy"
         />
         {/* Label persetujuan berisi teks persetujuan AI. */}
+        {/* Teks persetujuan yang bisa diklik. */}
         <label id="resume-ai-consent-copy" htmlFor="resume-ai-consent" className="cursor-pointer leading-relaxed">
+          {/* Persetujuan AI terpisah dari menyimpan berkas. */}
           {AI_CV_CONSENT_TEXT} Persetujuan ini tidak diperlukan untuk menyimpan atau melampirkan berkas.
         </label>
       </div>
@@ -1705,20 +1975,31 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
       <div className="mt-4" aria-busy={working}>
         {/* Input berkas: accept dari RESUME_ACCEPT; onChange memanggil onPick; disembunyikan dari tampilan, dipicu lewat label atau tombol. */}
         <input
+          // ref: dipakai tombol Ganti untuk membuka pemilih berkas.
           ref={fileInput}
+          // id untuk label.
           id="resume-file"
+          // Pemilih berkas. Setara input type="file" di Blade; di sini berkas langsung diunggah ke Supabase Storage.
           type="file"
+          // Jenis berkas yang boleh dipilih.
           accept={RESUME_ACCEPT}
+          // Begitu berkas dipilih, onPick mengunggahnya.
           onChange={onPick}
+          // Mati selagi ada proses.
           disabled={working}
+          // Petunjuk dan galat untuk pembaca layar.
           aria-describedby={error ? "resume-hint resume-import-hint resume-error" : "resume-hint resume-import-hint"}
+          // Nama saat mengganti berkas.
           aria-label={resume ? "Pilih berkas CV pengganti" : undefined}
+          // Disembunyikan secara visual; yang diklik adalah labelnya.
           className={showPicker ? "peer sr-only" : "hidden"}
         />
 
         {/* Status memuat CV. */}
         {busy === "load" && (
+          // Selagi memuat:
           <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+            {/* spinner dan teks. */}
             {spinner} Memuat CV...
           </p>
         )}
@@ -1727,11 +2008,15 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
         {busy !== "load" && showPicker && (
           // Label yang berfungsi sebagai tombol Unggah CV (htmlFor mengarah ke input berkas).
           <label
+            // Klik label membuka pemilih berkas.
             htmlFor="resume-file"
+            // Kelas tampilan.
             className={`${btnBase} w-full sm:w-auto border-[#0A5BE0]/30 bg-[#0A5BE0]/5 text-[#0A5BE0] hover:bg-[#0A5BE0]/10 peer-focus-visible:ring-2 peer-focus-visible:ring-[#0A5BE0] ${working ? "opacity-60 pointer-events-none" : "cursor-pointer"}`}
           >
             {/* Spinner saat mengunggah, ikon unggah bila tidak. */}
+            {/* Ikon sesuai keadaan. */}
             {busy === "upload" ? spinner : <Upload className="h-4 w-4" aria-hidden="true" />}
+            {/* Teks sesuai keadaan. */}
             {busy === "upload" ? "Mengunggah..." : "Unggah CV"}
           </label>
         )}
@@ -1750,15 +2035,21 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
             {/* Baris tombol. */}
             <div className="flex flex-wrap gap-2">
               {/* Tombol Lihat: onClick memanggil onView. */}
+              {/* Tombol Lihat: membuka CV. */}
               <button type="button" onClick={onView} disabled={working} className={actionBtn}>
+                {/* Ikon dan teks. */}
                 {busy === "view" ? spinner : <Eye className="h-4 w-4" aria-hidden="true" />} Lihat
               </button>
               {/* Tombol Ganti: onClick membuka dialog berkas lewat input tersembunyi. */}
+              {/* Tombol Ganti: membuka pemilih berkas lewat ref. */}
               <button type="button" onClick={() => fileInput.current?.click()} disabled={working} className={actionBtn}>
+                {/* Ikon dan teks. */}
                 {busy === "upload" ? spinner : <RefreshCw className="h-4 w-4" aria-hidden="true" />} Ganti
               </button>
               {/* Tombol Hapus: onClick memanggil onRemove. */}
+              {/* Tombol Hapus. */}
               <button type="button" onClick={onRemove} disabled={working} className={`${actionBtn} text-red-700`}>
+                {/* Ikon dan teks. */}
                 {busy === "remove" ? spinner : <Trash2 className="h-4 w-4" aria-hidden="true" />} Hapus
               </button>
             </div>
@@ -1769,6 +2060,7 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
         {busy !== "load" && loadFailed && (
           // Tombol: hapus galat lalu naikkan reloadKey sehingga efek memuat jalan lagi.
           <button type="button" onClick={() => { setError(""); setReloadKey((k) => k + 1); }} className={actionBtn}>
+            {/* Ikon dan teks muat ulang. */}
             <RefreshCw className="h-4 w-4" aria-hidden="true" /> Muat ulang
           </button>
         )}
@@ -1790,9 +2082,13 @@ function ResumeCard({ userId, onUploaded }: { userId: string; onUploaded?: (file
  * hampir sama). Kolom email hanya-baca (email akun login). Kolom angka (tahun pengalaman) diubah ke bilangan bulat.
  */
 function Step1Basic({ formData, setFormData, errors }: { 
+  // data isian
   formData: any, 
+  // fungsi pengubah data (tipe bawaan setter useState)
   setFormData: React.Dispatch<React.SetStateAction<any>>,
+  // galat per kolom
   errors: Record<string, string>,
+// Akhir tipe props.
 }) {
     // fields : definisi kolom (kunci data, label, placeholder, ikon, tipe input) yang dipakai loop `fields.map` di bawah.
   const fields = [
@@ -1826,8 +2122,11 @@ function Step1Basic({ formData, setFormData, errors }: {
         return (
           // Wadah kolom; key = nama kunci; style animasi muncul bertahap.
           <div 
+            // key unik per kolom.
             key={field.key}
+            // Kelas kelompok.
             className="group"
+            // Animasi muncul bertahap.
             style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.05}s both` }}
           >
             {/* Label kolom; htmlFor mengarah ke input. */}
@@ -1837,21 +2136,33 @@ function Step1Basic({ formData, setFormData, errors }: {
             </label>
             {/* Input terkontrol: value dari formData; onChange memperbarui formData (angka diurai dengan parseInt); email hanya baca. */}
             <input 
+              // id untuk label.
               id={`profile-${field.key}`}
+              // Jenis papan ketik di ponsel sesuai kolom.
               inputMode={field.type === 'number' ? 'numeric' : field.type === 'url' ? 'url' : field.type === 'email' ? 'email' : field.key === 'phone' ? 'tel' : undefined}
+              // Nama dan jabatan wajib.
               aria-required={field.key === 'full_name' || field.key === 'current_title' ? true : undefined}
+              // Menghubungkan galat atau petunjuk dengan kotak.
               aria-describedby={errors[field.key] ? `profile-${field.key}-error` : field.key === 'email' ? 'profile-email-hint' : field.key === 'portfolio_url' ? 'profile-portfolio-hint' : field.key === 'current_title' ? 'profile-title-hint' : undefined}
+              // Jenis input dari daftar fields.
               type={field.type}
+              // Isi kotak dari state; angka 0 tetap ditampilkan.
               value={field.type === 'number' ? (formData[field.key] ?? '') : (formData[field.key] || '')}
+              // Tiap ketikan dijalankan fungsi ini. Satu fungsi melayani semua kolom.
               onChange={(e) => {
                 // value: angka untuk kolom number (0 bila bukan angka), teks untuk lainnya.
                 const value = field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value;
                 // Perbarui formData: salin yang lama, timpa satu kolom.
+                // `[field.key]: value` mengisi kolom yang namanya ada di variabel; `...prev` menjaga kolom lain. Setara $form[$key] = $value di PHP. Kalau `...prev` dihapus, kolom lain hilang setiap mengetik.
                 setFormData((prev: any) => ({ ...prev, [field.key]: value }));
               }}
+              // Teks contoh.
               placeholder={field.placeholder}
+              // Email tidak bisa diubah karena dipakai untuk login.
               readOnly={field.key === 'email'}
+              // !! mengubah teks galat menjadi true atau false.
               aria-invalid={!!errors[field.key]}
+              // Kelas tampilan.
               className="mt-1.5 w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all duration-200 hover:border-black/[12%] aria-[invalid=true]:border-red-400 read-only:opacity-70 read-only:cursor-not-allowed"
             />
             {/* Petunjuk kolom jabatan. */}
@@ -1875,13 +2186,21 @@ function Step1Basic({ formData, setFormData, errors }: {
  * `state` ("loading", "ready", "failed"), `loadError`, `onRetry`. Tersimpan lewat ProfilePage.handleSave ke pengaturan agen.
  */
 function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, state, loadError, onRetry }: {
+  // nilai preferensi
   preferences: PreferencesForm,
+  // pengubahnya
   setPreferences: React.Dispatch<React.SetStateAction<PreferencesForm>>,
+  // galat per kolom
   errors: PreferencesErrors,
+  // pelapor galat gaji
   onSalaryError: (key: "desired_salary" | "current_ctc", message: string) => void,
+  // keadaan pemuatan
   state: "loading" | "ready" | "failed",
+  // pesan galat
   loadError: string,
+  // aksi coba lagi
   onRetry: () => void,
+// Akhir tipe props.
 }) {
     // salaryDrafts : teks yang sedang diketik pengguna untuk dua kolom gaji (mis. "40.000.000"). Disimpan sebagai TEKS terpisah dari angka
     // di `preferences`, karena teks berformat harus diurai (parseIndonesianSalary) dan bisa salah ketik sementara.
@@ -1900,19 +2219,25 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
       // Kolom gaji diharapkan: biarkan ketikan pengguna bila sedang diedit, selain itu tampilkan angka dari preferences.
       desired_salary: salaryDirty.current.desired_salary ? current.desired_salary : numberToText(preferences.desired_salary),
       // Kolom gaji sekarang: aturan yang sama.
+      // Hal yang sama untuk gaji sekarang.
       current_ctc: salaryDirty.current.current_ctc ? current.current_ctc : numberToText(preferences.current_ctc),
     }));
+  // Dependensi: bila nilai gaji dari server berubah, perbarui teks di kotak, kecuali yang sedang diketik pengguna.
   }, [preferences.desired_salary, preferences.current_ctc]);
     // Selama preferensi dimuat tampil spinner; bila gagal dimuat tampil ErrorState dan preferensi tidak ikut disimpan.
   if (state === "loading") {
+    // Selagi memuat:
     return (
+      // kotak status.
       <div className="flex items-center justify-center gap-3 py-10 text-muted-foreground" role="status" aria-live="polite">
+        {/* Spinner dan teks. */}
         <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Memuat preferensimu...
       </div>
     );
   }
   // Bila preferensi gagal dimuat: tampilkan galat dan tombol coba lagi.
   if (state === "failed") {
+    // Gagal memuat: kotak galat; preferensi sengaja tidak disimpan supaya data lama tidak tertimpa kosong.
     return <ErrorState title="Preferensi belum bisa dimuat" message={`${loadError} Preferensi tidak akan ikut disimpan sampai berhasil dimuat, supaya isi lamamu tidak tertimpa kosong.`} onRetry={onRetry} />;
   }
 
@@ -1927,15 +2252,20 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
   ];
     // chip : kelas gaya tombol pilihan (aktif biru, tidak aktif abu).
   const chip = (active: boolean) =>
+    // Fungsi kecil pembuat kelas tombol pilihan.
     `min-h-11 px-4 rounded-lg text-sm font-medium border-2 transition-all duration-200 ${
+      // Biru bila aktif, abu-abu bila tidak.
       active ? 'border-[#0A5BE0] bg-[#0A5BE0] text-white shadow-md' : 'border-black/[8%] bg-black/[4%] text-muted-foreground hover:border-black/[16%]'
+    // Akhir template string.
     }`;
 
   // Gambar langkah preferensi.
   return (
+    // Wadah langkah preferensi.
     <div className="space-y-5">
       {/* Catatan bahwa preferensi disimpan di Pengaturan Agen. */}
       <p className="text-sm text-muted-foreground bg-black/[3%] border-2 border-black/[6%] rounded-lg p-3 leading-relaxed">
+        {/* Preferensi disimpan di tabel pengaturan agen yang sama. */}
         Preferensi ini disimpan di Pengaturan Agen, jadi perubahan di sini dan di sana saling terlihat.
       </p>
       {/* Wadah tiga kolom angka. */}
@@ -1951,24 +2281,33 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
             // Wadah kolom; style animasi muncul bertahap.
             <div key={field.key} style={{ animation: `fadeInUp 0.4s ease-out ${i * 0.08}s both` }}>
               {/* Label kolom. */}
+              {/* Label kolom. */}
               <label htmlFor={id} className="text-sm font-medium text-foreground flex items-center gap-1.5">
+                {/* Ikon dan nama kolom. */}
                 <Icon className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" /> {field.label}
               </label>
               {/* Pembungkus input dengan awalan. */}
               <div className="mt-1.5 relative">
                 {/* Awalan "Rp " bila ada. */}
                 {field.prefix && (
+                  // Awalan seperti Rp di dalam kotak.
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">{field.prefix}</span>
                 )}
                 {/* Dua kolom gaji memakai input teks; kolom lain input angka. */}
                 {field.key === "desired_salary" || field.key === "current_ctc" ? (
                   // Input gaji (teks berformat Indonesia).
                   <input
+                    // id untuk label.
                     id={id}
+                    // Jenis teks supaya bisa mengetik "6,5 jt".
                     type="text"
+                    // Papan angka di ponsel.
                     inputMode="decimal"
+                    // Isi dari draf teks, bukan langsung dari angka.
                     value={salaryDrafts[field.key]}
+                    // Teks contoh.
                     placeholder="Contoh: 5.000.000 atau 6,5 jt"
+                    // Tiap ketikan:
                     onChange={(e) => {
                       // raw: teks yang diketik.
                       const raw = e.target.value;
@@ -1989,6 +2328,7 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                         setPreferences((current) => ({ ...current, [key]: parsed ?? 0 }));
                       }
                     }}
+                    // Saat kursor keluar dari kotak (blur), teks dirapikan menjadi angka.
                     onBlur={() => {
                       // key: kolom gaji yang kehilangan fokus.
                       const key = field.key as "desired_salary" | "current_ctc";
@@ -2009,30 +2349,45 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
                       // Hapus galat gaji.
                       onSalaryError(key, "");
                     }}
+                    // Menandai isian salah.
                     aria-invalid={!!errors[field.key]}
+                    // Petunjuk untuk pembaca layar.
                     aria-describedby={`${id}-hint`}
+                    // Kelas tampilan.
                     className={`w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400 ${field.prefix ? 'pl-10' : 'pl-4'} pr-4`}
                   />
+                // Selain gaji: kolom masa pemberitahuan.
                 ) : (
                   // Input angka masa pemberitahuan.
                   <input
+                    // id.
                     id={id}
+                    // Jenis angka.
                     type="number"
+                    // Papan angka.
                     inputMode="numeric"
                     // STATUS UAT-051: SELESAI | unit+integrasi LOLOS | E2E LOLOS 2026-12-03 oleh Claude (Dealls PT Artra Intra Teknologi, persetujuan cac42502 terkirim, bukti vault 51) | BEKU: jangan ubah
                     // Kolom ini hanya masa pemberitahuan: kosong = null (belum diisi), 0 tetap 0 (bisa langsung) dan tampil "0".
+                    // `??` menampilkan kosong bila nilainya null.
                     value={preferences.notice_period ?? ''}
+                    // Teks contoh.
                     placeholder="Kosongkan bila tidak ingin diisi"
+                    // Tiap perubahan:
                     onChange={(e) => {
                       // raw: teks yang diketik, dipangkas.
                       const raw = e.target.value.trim();
                       // Kosong menjadi null; selain itu bilangan bulat minimal 0.
                       setPreferences({ ...preferences, notice_period: raw === '' ? null : Math.max(0, parseInt(raw, 10) || 0) });
                     }}
+                    // Tidak boleh negatif.
                     min={0}
+                    // Besar lompatan tombol panah.
                     step={field.step}
+                    // Menandai isian salah.
                     aria-invalid={!!errors[field.key]}
+                    // Petunjuk.
                     aria-describedby={`${id}-hint`}
+                    // Kelas tampilan.
                     className={`w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400 ${field.prefix ? 'pl-10' : 'pl-4'} pr-4`}
                   />
                 )}
@@ -2051,9 +2406,12 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
       {/* Model kerja: menyaring hasil pencarian, jadi tidak ada pilihan bawaan */}
       {/* Kelompok pilihan model kerja. */}
       <fieldset style={{ animation: `fadeInUp 0.4s ease-out 0.32s both` }}>
+        {/* Judul kelompok pilihan model kerja. */}
         <legend className="text-sm font-medium text-foreground flex items-center gap-1.5">
+          {/* Ikon dan teks. */}
           <MapPin className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" /> Model kerja
         </legend>
+        {/* Deretan tombol pilihan. */}
         <div className="mt-2 flex flex-wrap gap-2">
           {/* .map menggambar satu tombol per pilihan. */}
           {WORK_TYPE_OPTIONS.map((o) => {
@@ -2063,11 +2421,14 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
             return (
               // Tombol pilihan: aria-pressed menandai aktif; onClick menambah atau membuang nilai dari work_types.
               <button key={o.value} type="button" aria-pressed={active}
+                // Klik menambah atau membuang pilihan dari daftar (toggle). Setara checkbox name="work_types[]" di Blade.
                 onClick={() => setPreferences({ ...preferences, work_types: toggleInList(preferences.work_types, o.value) })}
+                // Gaya sesuai terpilih atau tidak.
                 className={chip(active)}>{o.label}</button>
             );
           })}
         </div>
+        {/* Dampak pilihan pada pencarian agen. */}
         <p className="mt-1.5 text-xs text-muted-foreground">Bila ada yang dipilih, hasil pencarian agen hanya menampilkan lowongan dengan model kerja itu. Tanpa pilihan, semua model kerja ditampilkan.</p>
       </fieldset>
 
@@ -2076,15 +2437,22 @@ function Step4Preferences({ preferences, setPreferences, errors, onSalaryError, 
       <div style={{ animation: `fadeInUp 0.4s ease-out 0.4s both` }}>
         {/* Label kolom. */}
         <label htmlFor="pref-search_location" className="text-sm font-medium text-foreground flex items-center gap-1.5">
+          {/* Ikon dan label lokasi. */}
           <MapPin className="h-3.5 w-3.5 text-[#0A5BE0]" aria-hidden="true" /> Lokasi pencarian
         </label>
         {/* Input terkontrol: value dari preferences.search_location; onChange memperbarui. */}
         <input
+          // id untuk label.
           id="pref-search_location"
+          // Isi dari state.
           value={preferences.search_location}
+          // Simpan ketikan.
           onChange={(e) => setPreferences({ ...preferences, search_location: e.target.value })}
+          // Teks contoh.
           placeholder="Contoh: Yogyakarta, Jakarta, atau Remote"
+          // Menandai isian salah.
           aria-invalid={!!errors.search_location}
+          // Kelas tampilan.
           className="mt-1.5 w-full h-12 rounded-lg bg-black/[4%] border-2 border-black/[8%] px-4 text-base md:text-sm focus:border-[#0A5BE0]/40 focus:outline-none focus:ring-2 focus:ring-[#0A5BE0]/10 transition-all aria-[invalid=true]:border-red-400"
         />
         {/* Pesan galat lokasi, bila ada. */}
@@ -2109,6 +2477,7 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
       <section aria-labelledby="finished-heading" role="status" data-testid="profile-finished-incomplete" className="mb-5 rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
         {/* Judul kotak. */}
         <h3 id="finished-heading" className="flex items-center gap-2 text-base font-bold text-amber-900">
+          {/* Judul bila profil belum lengkap. */}
           <AlertCircle className="h-5 w-5" aria-hidden="true" /> {FINISHED_INCOMPLETE_HEADING}
         </h3>
         {/* Kalimat penjelas. */}
@@ -2120,10 +2489,14 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
         </ul>
         {/* Tombol perbaiki: onClick memanggil onFix (kembali ke langkah 1). */}
         <button
+          // Bukan tombol kirim.
           type="button"
+          // Kembali ke langkah yang perlu dilengkapi.
           onClick={onFix}
+          // Kelas tampilan.
           className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition"
         >
+          {/* Teks tombol. */}
           {FINISHED_INCOMPLETE_ACTION} <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </section>
@@ -2135,6 +2508,7 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
     <section aria-labelledby="finished-heading" role="status" data-testid="profile-finished-complete" className="mb-5 rounded-xl border-2 border-green-300 bg-green-50 p-4">
       {/* Judul kotak. */}
       <h3 id="finished-heading" className="flex items-center gap-2 text-base font-bold text-green-900">
+        {/* Judul bila profil sudah lengkap. */}
         <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> {FINISHED_COMPLETE_HEADING}
       </h3>
       {/* Kalimat langkah berikutnya. */}
@@ -2143,10 +2517,12 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
       <div className="mt-3 flex flex-wrap gap-2">
         {/* Tautan ke /jobs. */}
         <Link to="/jobs" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A5BE0] px-5 text-sm font-semibold text-white hover:bg-[#0256d3] transition">
+          {/* Tautan ke Lowongan. */}
           Cari lowongan <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
         {/* Tautan ke /dashboard. */}
         <Link to="/dashboard" className="inline-flex min-h-11 items-center rounded-xl border-2 border-green-700/30 px-5 text-sm font-semibold text-green-900 hover:bg-green-100 transition">
+          {/* Tautan ke Beranda. */}
           Ke Beranda
         </Link>
       </div>
@@ -2158,19 +2534,24 @@ function FinishedNextSteps({ missing, onFix }: { missing: string[]; onFix: () =>
 function Step5Review({ formData, workExps, educations, userSkills, preferences }: any) {
   // Gambar ringkasan.
   return (
+    // Isi langkah tinjauan.
     <div className="space-y-5">
       {/* Profile Summary */}
       {/* Kotak ringkasan profil dasar. */}
       <div 
+        // Kartu identitas.
         className="rounded-xl bg-[#0A5BE0]/5 border-2 border-[#0A5BE0]/20 p-4"
+        // Animasi muncul.
         style={{ animation: `fadeInUp 0.4s ease-out 0s both` }}
       >
         {/* Baris inisial dan nama. */}
         <div className="flex items-center gap-3">
           {/* Lingkaran inisial. */}
           <div className="h-10 w-10 rounded-full bg-[#0A5BE0] text-white grid place-items-center text-sm font-bold">
+            {/* Inisial nama; U bila nama kosong. */}
             {formData.full_name?.slice(0, 2)?.toUpperCase() || 'U'}
           </div>
+          {/* Kolom nama. */}
           <div>
             {/* Nama lengkap, atau teks cadangan. */}
             <p className="text-sm font-bold">{formData.full_name || "Nama belum diisi"}</p>
@@ -2191,6 +2572,7 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
           { label: 'Pendidikan', value: educations.length, icon: GraduationCap, color: 'text-amber-600', bg: 'bg-amber-50' },
           // Statistik skill.
           { label: 'Skills', value: userSkills.length, icon: Wrench, color: 'text-[#0A5BE0]', bg: 'bg-blue-50' },
+        // map menggambar satu kotak angka per statistik.
         ].map((stat, i) => {
           // Icon: komponen ikon statistik.
           const Icon = stat.icon;
@@ -2198,12 +2580,18 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
           return (
             // Kotak statistik; style animasi muncul bertahap.
             <div 
+              // key unik.
               key={stat.label}
+              // Kelas tampilan.
               className={`rounded-xl ${stat.bg} border-2 border-black/[6%] p-3 text-center transition-all duration-300 hover:scale-105 hover:shadow-sm`}
+              // Animasi bertahap.
               style={{ animation: `fadeInUp 0.4s ease-out ${0.1 + i * 0.1}s both` }}
             >
+              {/* Ikon statistik. */}
               <Icon className={`h-5 w-5 mx-auto ${stat.color} mb-1`} />
+              {/* Angka. */}
               <p className="text-lg font-bold tabular-nums">{stat.value}</p>
+              {/* Nama statistik. */}
               <p className="text-xs text-muted-foreground">{stat.label}</p>
             </div>
           );
@@ -2213,32 +2601,41 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
       {/* Preferences Summary */}
       {/* Kotak ringkasan preferensi. */}
       <div 
+        // Kartu ringkasan preferensi.
         className="rounded-xl border-2 border-black/[8%] bg-black/[2%] p-4 space-y-2"
+        // Animasi.
         style={{ animation: `fadeInUp 0.4s ease-out 0.4s both` }}
       >
         {/* Judul kotak. */}
         <h3 className="text-sm font-semibold flex items-center gap-2">
+          {/* Judul kartu. */}
           <Target className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Preferensi
         </h3>
         {/* Tiga butir preferensi. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
           {/* Butir gaji harapan. */}
           <div className="flex items-center gap-2">
+            {/* Ikon gaji. */}
             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            {/* Label gaji. */}
             <span className="text-muted-foreground">Gaji harapan:</span>
             {/* Gaji diformat rupiah (toLocaleString id-ID), atau "-". */}
             <span className="font-medium">{preferences.desired_salary > 0 ? `Rp ${preferences.desired_salary.toLocaleString("id-ID")}` : "-"}</span>
           </div>
           {/* Butir model kerja. */}
           <div className="flex items-center gap-2">
+            {/* Ikon lokasi. */}
             <MapPin className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            {/* Label model kerja. */}
             <span className="text-muted-foreground">Model:</span>
             {/* Daftar label model kerja yang dipilih, atau "Semua". */}
             <span className="font-medium">{preferences.work_types.length ? preferences.work_types.map((v: string) => WORK_TYPE_OPTIONS.find((o) => o.value === v)?.label ?? v).join(", ") : "Semua"}</span>
           </div>
           {/* Butir masa pemberitahuan. */}
           <div className="flex items-center gap-2">
+            {/* Ikon jam. */}
             <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            {/* Label masa pemberitahuan. */}
             <span className="text-muted-foreground">Pemberitahuan:</span>
             {/* "-" bila kosong, "Bisa langsung" bila 0, selain itu jumlah hari. */}
             <span className="font-medium">{preferences.notice_period === null ? "-" : preferences.notice_period === 0 ? "Bisa langsung" : `${preferences.notice_period} hari`}</span>
@@ -2251,10 +2648,15 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
       {(() => {
         // gaps: kekurangan dan saran profil.
         const gaps = profileGaps({
+          // nama
           full_name: formData.full_name,
+          // jabatan
           current_title: formData.current_title,
+          // jumlah skill
           skills: userSkills.length,
+          // jumlah pengalaman
           experiences: workExps.length,
+          // jumlah pendidikan
           education: educations.length,
         });
         // ready: true bila tidak ada yang kurang.
@@ -2263,12 +2665,16 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
         return (
           // Kotak pesan; hijau bila siap, kuning bila belum.
           <div
+            // Hijau bila siap, kuning bila masih kurang.
             className={`rounded-xl border-2 p-4 ${ready ? "bg-green-50 border-green-200 text-center" : "bg-amber-50 border-amber-200"}`}
+            // Animasi.
             style={{ animation: `fadeInUp 0.5s ease-out 0.6s both` }}
           >
             {/* Ikon centang hanya bila siap. */}
             {ready && (
+              // Lingkaran ikon sukses.
               <div className="h-12 w-12 rounded-full bg-green-100 text-green-600 grid place-items-center mx-auto mb-2">
+                {/* Ikon centang. */}
                 <CheckCircle2 className="h-6 w-6" />
               </div>
             )}
@@ -2276,18 +2682,23 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
             <p className={`text-sm font-semibold ${ready ? "text-green-800" : "text-amber-800"}`}>{ready ? "Profil siap dipakai" : "Lengkapi dulu"}</p>
             {/* Daftar kekurangan, hanya bila ada. */}
             {gaps.missing.length > 0 && (
+              // Daftar kekurangan.
               <ul className="mt-1 space-y-0.5 text-xs text-amber-800 list-disc pl-4">
+                {/* Satu butir per kekurangan. */}
                 {gaps.missing.map((m) => <li key={m}>{m}</li>)}
               </ul>
             )}
             {/* Daftar saran, hanya bila ada. */}
             {gaps.tips.length > 0 && (
+              // Daftar saran.
               <ul className={`mt-2 space-y-0.5 text-xs list-disc pl-4 ${ready ? "text-green-700 text-left" : "text-muted-foreground"}`}>
+                {/* Satu butir per saran. */}
                 {gaps.tips.map((t) => <li key={t}>{t}</li>)}
               </ul>
             )}
             {/* Catatan apa yang dipakai draf lamaran dari profil. */}
             <p className={`text-xs mt-2 ${ready ? "text-green-700" : "text-muted-foreground"}`}>
+              {/* Menjelaskan data profil apa yang dikirim ke AI saat membuat draf. */}
               Draf lamaran memakai nama, jabatan, lama pengalaman, skill, dan tiga pengalaman kerja terbaru dari profil ini.
             </p>
           </div>
@@ -2297,4 +2708,5 @@ function Step5Review({ formData, workExps, educations, userSkills, preferences }
   );
 }
 
+// Ekspor default komponen halaman.
 export default ProfilePage;
