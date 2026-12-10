@@ -173,6 +173,7 @@ export const aiApplicationService = {
    * Sepanjang pencarian di src/, tidak ada pemanggil luar untuk method ini (yang dipakai modal adalah createDraftWithAnalysis).
    */
   // Create AI application draft (real AI via Edge Function; consumes 1 monthly quota)
+  // CATATAN SIDANG: kode mati. Pencarian src/ (10 Des 2026) tidak menemukan pemanggil method ini; modal memakai createDraftWithAnalysis.
   async createDraft(input: AIApplicationInput): Promise<AIApplicationData> {
     return (await this.createDraftWithAnalysis(input)).application; // ambil hanya bagian application dari hasil lengkap (await di dalam kurung agar properti dibaca setelah Promise selesai)
   },
@@ -248,9 +249,13 @@ export const aiApplicationService = {
     // Padanan SQL: SELECT ai_applications.*, jobs.* FROM ai_applications LEFT JOIN jobs ON jobs.id = ai_applications.job_id WHERE ai_applications.user_id = :userId ORDER BY ai_applications.created_at DESC. select("*, jobs(*)") = embed PostgREST: Supabase otomatis mengikuti foreign key dan menaruh baris lowongan di properti jobs. Padanan Eloquent: AiApplication::with('job')->where('user_id', $id)->latest()->get().
     // Cara lain yang hasilnya sama: dua query terpisah (ai_applications lalu jobs .in("id", ...)) dan digabung di JavaScript (lebih banyak kode, dua kali jalan). Kalau diubah: tanpa .eq("user_id", ...) kode bergantung pada RLS saja; tanpa jobs(*) kartu tidak punya judul dan perusahaan; ascending true membalik urutan.
     const { data, error } = await supabase // kirim query; destructuring { data, error } = pola Supabase (tidak melempar sendiri, galat ada di properti error)
+      // Padanan SQL: FROM ai_applications (tabel lamaran AI).
       .from("ai_applications")
+      // Padanan SQL: SELECT ai_applications.*, jobs.* (join lewat foreign key).
       .select("*, jobs(*)")
+      // Padanan SQL: WHERE user_id = uid; RLS juga membatasi baris.
       .eq("user_id", user.id)
+      // Padanan SQL: ORDER BY created_at DESC (terbaru dulu).
       .order("created_at", { ascending: false });
 
     if (error) throw error; // bila ada galat, lempar agar pemanggil menampilkan keadaan galat
@@ -273,11 +278,17 @@ export const aiApplicationService = {
     if (!user) throw new Error("Not authenticated"); // tanpa login tidak boleh membaca
     // Padanan SQL: SELECT * FROM ai_applications WHERE user_id = :userId AND job_id = :jobId ORDER BY created_at DESC LIMIT 1. Memakai .limit(1) lalu data?.[0] (bukan .single()) supaya nol baris menghasilkan null, bukan galat. Cara lain yang hasilnya sama: .maybeSingle() (nol baris = null, lebih dari satu baris = galat). Kalau diubah: .single() akan melempar galat PGRST116 bila belum ada draf.
     const { data, error } = await supabase // kirim query (lihat padanan SQL di atas)
+      // Padanan SQL: FROM ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SELECT * (tanpa data lowongan).
       .select("*")
+      // Padanan SQL: WHERE user_id = uid.
       .eq("user_id", user.id)
+      // Padanan SQL: AND job_id = jobId.
       .eq("job_id", jobId)
+      // Padanan SQL: ORDER BY created_at DESC.
       .order("created_at", { ascending: false })
+      // Padanan SQL: LIMIT 1, satu baris saja.
       .limit(1);
     if (error) throw error; // bila ada galat, lempar
     return (data?.[0] as AIApplicationData | undefined) ?? null; // ambil baris pertama bila ada, selain itu null
@@ -288,6 +299,7 @@ export const aiApplicationService = {
    * Mode demo: bila id tidak ditemukan, memakai lamaran pertama sebagai cadangan.
    */
   // Get single application
+  // CATATAN SIDANG: kode mati. Tidak ada pemanggil di src/ (pencarian 10 Des 2026); daftar Lamaran memakai getApplications.
   async getApplication(id: string): Promise<AIApplicationData & { job: any }> {
     if (isMockMode()) { // mode demo
       const app = mockAppStore.find(a => a.id === id) || mockAppStore[0]; // cari lamaran tiruan menurut id; bila tidak ada pakai yang pertama
@@ -296,9 +308,13 @@ export const aiApplicationService = {
 
     // Padanan SQL: SELECT ai_applications.*, jobs.* FROM ai_applications LEFT JOIN jobs ON ... WHERE ai_applications.id = :id (tepat satu baris). .single() melempar galat bila hasilnya bukan tepat satu baris. Padanan Eloquent: AiApplication::with('job')->findOrFail($id).
     const { data, error } = await supabase // kirim query (lihat padanan SQL di atas)
+      // Padanan SQL: FROM ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SELECT ai_applications.*, jobs.* (dengan join lowongan).
       .select("*, jobs(*)")
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Harus tepat satu baris; nol atau lebih dari satu menjadi galat (mirip firstOrFail).
       .single();
 
     if (error) throw error; // bila ada galat (termasuk baris tidak ditemukan), lempar
@@ -321,10 +337,15 @@ export const aiApplicationService = {
 
     // Padanan SQL: UPDATE ai_applications SET cover_letter = :coverLetter, updated_at = now() WHERE id = :id RETURNING *. .select().single() = RETURNING * dan minta tepat satu baris. Padanan Eloquent: AiApplication::findOrFail($id)->update([...]). Kalau diubah: tanpa .eq("id", id) UPDATE mengenai semua baris yang boleh diubah pengguna; tanpa .select().single() hasilnya tidak berisi baris terbaru.
     const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
+      // Padanan SQL: UPDATE ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SET cover_letter = surat baru, updated_at = sekarang.
       .update({ cover_letter: coverLetter, updated_at: new Date().toISOString() })
+      // Padanan SQL: WHERE id = id (hanya lamaran ini).
       .eq("id", id)
+      // Padanan SQL: RETURNING * (baris hasil dikembalikan).
       .select()
+      // Tepat satu baris hasil; galat bila tidak ada.
       .single();
 
     if (error) throw error; // bila ada galat, lempar
@@ -337,6 +358,7 @@ export const aiApplicationService = {
    * pemanggil luar yang ditemukan hanya satu (cari di src/ sebelum memakai method ini).
    */
   // Submit application (mark as submitted + schedule follow-up + mark job applied)
+  // CATATAN SIDANG: kode mati. Tidak ada pemanggil di src/. Komentar di atas yang menyebut satu pemanggil tidak cocok dengan pencarian ini.
   async submitApplication(id: string) {
     if (isMockMode()) { // mode demo
       mockAppStore = mockAppStore.map(a => // tandai lamaran tiruan sebagai terkirim
@@ -355,15 +377,24 @@ export const aiApplicationService = {
     // Fungsi ini HANYA mengubah baris ai_applications di database; ia tidak menghubungi portal lowongan (pengiriman sungguhan dikerjakan worker atau ekstensi sesudah persetujuan). Padanan SQL: UPDATE ai_applications SET status = 'submitted', submitted_at = now(), follow_up_scheduled = :tanggalTindakLanjut, follow_up_sent = false WHERE id = :id RETURNING *.
     // Kalau diubah: bila follow_up_sent: false dihapus, lamaran yang pernah ditandai tindak lanjut tetap tampak sudah ditindaklanjuti; bila announceStatus dihapus, notifikasi status tidak terkirim (perubahan status tetap tersimpan).
     const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
+      // Padanan SQL: UPDATE ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SET status, submitted_at, follow_up_scheduled, follow_up_sent.
       .update({
+        // Kolom status menjadi submitted.
         status: "submitted",
+        // Kolom submitted_at diisi waktu sekarang.
         submitted_at: new Date().toISOString(),
+        // Jadwal tindak lanjut dihitung oleh followUpDueAt().
         follow_up_scheduled: followUpDueAt(),
+        // Tindak lanjut belum dikirim (reset ke false).
         follow_up_sent: false,
       })
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: RETURNING *.
       .select()
+      // Tepat satu baris hasil; galat bila tidak ditemukan.
       .single();
 
     if (error) throw error; // bila ada galat, lempar
@@ -392,10 +423,15 @@ export const aiApplicationService = {
 
     // Padanan SQL: UPDATE ai_applications SET status = :status, updated_at = now() WHERE id = :id RETURNING *. Cara lain yang hasilnya sama: memanggil endpoint backend yang melakukan UPDATE yang sama (aturan transisi status bisa dipusatkan di server). Kalau diubah: bila assertClientStatusChangeAllowed dihapus, papan kanban bisa memindahkan kartu ke status yang seharusnya hanya diubah backend.
     const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
+      // Padanan SQL: UPDATE ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SET status, updated_at (isi dari objek patch).
       .update(patch)
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: RETURNING *.
       .select()
+      // Tepat satu baris hasil.
       .single();
 
     if (error) throw error; // bila ada galat, lempar
@@ -421,14 +457,22 @@ export const aiApplicationService = {
     }
     // Padanan SQL: UPDATE ai_applications SET company_response = :clean, response_received_at = (:clean IS NULL ? NULL : now), updated_at = now WHERE id = :id RETURNING *. Mengosongkan balasan juga mengosongkan waktu terima.
     const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
+      // Padanan SQL: UPDATE ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SET company_response, response_received_at, updated_at.
       .update({
+        // Teks balasan yang sudah dirapikan, atau null.
         company_response: clean,
+        // Waktu terima hanya bila ada balasan; kosong menjadi null.
         response_received_at: clean ? now : null,
+        // Waktu ubah baris ini.
         updated_at: now,
       })
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: RETURNING *.
       .select()
+      // Tepat satu baris hasil.
       .single();
     if (error) throw error; // bila ada galat, lempar
     return data; // kembalikan baris terbaru
@@ -438,13 +482,19 @@ export const aiApplicationService = {
    * scheduleFollowUp(id, date): mengisi follow_up_scheduled dengan tanggal pilihan. Tidak ada cabang mode demo dan tidak ada pemanggil luar yang ditemukan di src/.
    */
   // Schedule follow-up
+  // CATATAN SIDANG: kode mati. Tidak ada pemanggil di src/ (pencarian 10 Des 2026).
   async scheduleFollowUp(id: string, date: string) {
     // Padanan SQL: UPDATE ai_applications SET follow_up_scheduled = :date WHERE id = :id RETURNING *.
     const { data, error } = await supabase // kirim UPDATE (lihat padanan SQL di atas)
+      // Padanan SQL: UPDATE ai_applications.
       .from("ai_applications")
+      // Padanan SQL: SET follow_up_scheduled = tanggal.
       .update({ follow_up_scheduled: date })
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: RETURNING *.
       .select()
+      // Tepat satu baris hasil.
       .single();
 
     if (error) throw error; // bila ada galat, lempar
@@ -465,19 +515,30 @@ export const aiApplicationService = {
     const now = new Date().toISOString(); // waktu sekarang dipakai bersama
     // Dua UPDATE berurutan. (1) Menandai follow_up_sent = true: UPDATE ai_applications SET follow_up_sent = true, updated_at = :now WHERE id = :id RETURNING *. (2) Memindahkan status follow_up kembali ke submitted: UPDATE ... SET status = 'submitted' WHERE id = :id AND status = 'follow_up'. Syarat AND status = 'follow_up' membuat langkah 2 aman: baris yang statusnya lain tidak disentuh, dan maybeSingle() menerima nol baris (hasil null).
     const { data, error } = await supabase // kirim UPDATE pertama
+      // Padanan SQL: UPDATE ai_applications (langkah 1).
       .from("ai_applications")
+      // Padanan SQL: SET follow_up_sent = true, updated_at = sekarang.
       .update({ follow_up_sent: true, updated_at: now })
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: RETURNING *.
       .select()
+      // Tepat satu baris; galat dilempar.
       .single();
 
     if (error) throw error; // bila ada galat pada langkah pertama, lempar
     const { data: moved } = await supabase // UPDATE kedua: hanya baris berstatus follow_up (galatnya diabaikan; hasil moved bisa null)
+      // Padanan SQL: UPDATE ai_applications (langkah 2).
       .from("ai_applications")
+      // Padanan SQL: SET status = submitted, updated_at = sekarang.
       .update({ status: "submitted", updated_at: now })
+      // Padanan SQL: WHERE id = id.
       .eq("id", id)
+      // Padanan SQL: AND status = follow_up, hanya baris yang masih perlu tindak lanjut.
       .eq("status", "follow_up")
+      // Padanan SQL: RETURNING *.
       .select()
+      // Nol atau satu baris; nol baris menghasilkan null, bukan galat (berbeda dari single).
       .maybeSingle();
     return moved ?? data; // kembalikan baris yang dipindahkan, atau baris langkah pertama bila tidak ada yang berubah
   },
@@ -487,6 +548,7 @@ export const aiApplicationService = {
    * Tidak ada pemanggil luar yang ditemukan di src/. Kalau diubah: tanpa .eq("id", id) penghapusan bisa mengenai banyak baris (dibatasi RLS).
    */
   // Delete application
+  // CATATAN SIDANG: kode mati. Tidak ada pemanggil di src/ (pencarian 10 Des 2026).
   async deleteApplication(id: string) {
     if (isMockMode()) { // mode demo
       mockAppStore = mockAppStore.filter(a => a.id !== id); // buang lamaran dari daftar tiruan dengan filter

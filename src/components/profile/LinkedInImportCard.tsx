@@ -168,6 +168,7 @@ import {
   type ImportPlan, // tipe rencana impor per seksi
   type ImportPreview, // tipe respons pratinjau dari server
   type SectionKey, // tipe nama seksi
+// Akhir daftar impor dari lib/linkedinImport (logika impor PDF LinkedIn).
 } from "@/lib/linkedinImport";
 
 /**
@@ -219,9 +220,13 @@ export interface LinkedInImportHandle {
  * (generic `Array<T>`). `key` menunjuk properti pada ImportPlan (plan[key]), `title` teks yang tampil.
  */
 const SECTIONS: Array<{ key: SectionKey; title: string }> = [
+  // Seksi basic: data profil dasar dari PDF.
   { key: "basic", title: "Profil dasar" },
+  // Seksi experiences: riwayat pengalaman kerja.
   { key: "experiences", title: "Pengalaman kerja" },
+  // Seksi education: riwayat pendidikan.
   { key: "education", title: "Pendidikan" },
+  // Seksi certifications: sertifikasi.
   { key: "certifications", title: "Sertifikasi" },
   { key: "achievements", title: "Penghargaan dan publikasi" },
   { key: "skills", title: "Skill dan bahasa" },
@@ -291,6 +296,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
   // Isi profil terbaru saat jawaban server tiba (bukan saat berkas dipilih): duplikat dicek terhadap data yang paling baru.
   const existingRef = useRef(existing);
   existingRef.current = existing; // perbarui ref tiap render; ref tidak memicu render ulang tetapi selalu terbaru di fungsi async
+  // blockedRef: ref untuk status diblokir, dibaca di fungsi async seperti existingRef.
   const blockedRef = useRef(!!disabledReason);
   blockedRef.current = !!disabledReason; // sama: status diblokir untuk dibaca dari dalam startFromCv
 
@@ -392,6 +398,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
       setPhase("review"); // pindah ke fase review: dialog pratinjau terbuka
     } catch (err) { // galat dari server atau jaringan
       giveUp(describeLinkedInImportError(err)); // menyerah dengan pesan yang sudah diterjemahkan
+    // finally: dijalankan baik berhasil maupun galat untuk menutup toast sedang dibaca.
     } finally {
       if (notice !== undefined) toast.dismiss(notice); // tutup toast "sedang dibaca" jalur CV, sukses maupun gagal
     }
@@ -541,6 +548,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
   //        jumlah terpilih serta tombol Batal/Lewati dan Tambahkan ke profil.
   // Komentar JSX di dalam markup tidak ditambahkan agar kode tidak berubah.
   return (
+    // Pembungkus kartu: section berlabel; kelasnya berbeda bila secondary.
     <section aria-labelledby="li-import-heading" className={secondary ? "mb-6 rounded-2xl border-2 border-dashed border-black/[12%] bg-black/[2%] p-4" : "glass mb-6 rounded-2xl p-5 md:p-6"}>
       {/* Baris atas kartu: judul dan teks bantuan di kiri, tombol Pilih PDF di kanan (kolom di layar kecil, baris di md ke atas). */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -550,6 +558,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
           <h2 id="li-import-heading" ref={heading} tabIndex={-1} className={`${secondary ? "text-sm " : ""}font-semibold flex items-center gap-2 focus:outline-none`}>
             {/* Mode secondary: judul berupa tombol pelipat. Mode biasa: judul teks biasa. */}
             {secondary ? (
+              // Tombol buka atau tutup bagian impor; aria-expanded menandai keadaan.
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
@@ -562,12 +571,15 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
                 {/* Panah yang berputar 180 derajat saat isi kartu terbuka. */}
                 <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${showBody ? "rotate-180" : ""}`} aria-hidden="true" />
               </button>
+            // Cabang else: judul biasa tanpa tombol buka atau tutup.
             ) : (
+              // Fragmen judul: ikon berkas dan teks Impor dari PDF LinkedIn.
               <><FileUp className="h-4 w-4 text-[#0A5BE0]" aria-hidden="true" /> Impor dari PDF LinkedIn</>
             )}
           </h2>
           {/* Isi kartu tampil bila tidak dilipat, atau saat sedang ada proses atau galat. */}
           {showBody && (
+          // Wadah isi impor; hanya tampil bila showBody benar.
           <div id="li-import-body">
           {/* Teks petunjuk; id-nya dipakai aria-describedby pada input file. */}
           <p id="li-import-hint" className="mt-1 text-sm text-muted-foreground">{LINKEDIN_PDF_HINT}</p>
@@ -593,6 +605,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
           <p id="li-import-cv-note" className="mt-1 text-xs text-muted-foreground" data-testid="li-import-cv-note">{LINKEDIN_PDF_CV_NOTE}</p>
           {/* Tautan ke kartu CV hanya tampil di mode utama. */}
           {!secondary && (
+            // Keterangan persetujuan pemrosesan AI (teks kecil).
             <p className="mt-1 text-xs">
               {/* Tautan anchor ke bagian #resume-section di halaman yang sama. */}
               <a href="#resume-section" className="font-semibold text-[#0A5BE0] underline underline-offset-2">Punya CV biasa? Unggah di kartu CV untuk Dilampirkan</a>
@@ -604,6 +617,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
 
         {/* Kolom kanan: input file tersembunyi dan label yang tampil sebagai tombol Pilih PDF. */}
         {showBody && (
+        // Wadah tombol unggah; aria-busy memberi tahu pembaca layar bahwa PDF sedang dibaca.
         <div className="shrink-0" aria-busy={reading}>
           {/* Input file disembunyikan (sr-only), hanya menerima PDF. onChange=onPick jalan saat berkas dipilih. Mati bila sedang membaca, diblokir, fase bukan idle, atau persetujuan AI belum dicentang. */}
           <input
@@ -633,11 +647,15 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
 
       {/* Pesan status selama PDF dibaca (role status dibacakan pembaca layar). */}
       {reading && (
+        // Status sedang membaca PDF; role status agar diumumkan pembaca layar.
         <p className="mt-3 text-xs text-muted-foreground" role="status">
+          {/* Teks bahwa PDF sedang dibaca dan halaman jangan ditutup. */}
           PDF sedang dibaca. Ini bisa sampai satu menit; jangan tutup halaman ini.
         </p>
       )}
+      {/* Pesan saat impor diblokir (disabledReason). */}
       {blocked && (
+        // Paragraf pesan diblokir; role status.
         <p className="mt-3 flex items-start gap-2 text-xs text-amber-800" role="status">
           {/* Ikon info dan teks alasan dinonaktifkan. */}
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {disabledReason}
@@ -645,6 +663,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
       )}
       {/* Pesan galat merah (role alert dibacakan segera). */}
       {error && (
+        // Pesan galat; role alert agar langsung dibacakan.
         <p id="li-import-error" className="mt-3 flex items-start gap-2 text-xs text-red-600" role="alert">
           {/* Ikon peringatan dan teks galat. */}
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {error}
@@ -674,9 +693,11 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
           <div className="flex-1 min-h-0 overflow-y-auto px-6" data-testid="linkedin-import-scroll">
             {/* Daftar peringatan dari server, hanya bila ada. */}
             {preview && preview.warnings.length > 0 && (
+              // Daftar peringatan dari pratinjau; hanya tampil bila ada peringatan.
               <ul className="mb-4 space-y-1 rounded-xl border-2 border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
                 {/* Satu butir daftar per peringatan; key memakai teksnya karena unik. */}
                 {preview.warnings.map((w) => (
+                  // Satu baris per peringatan.
                   <li key={w} className="flex items-start gap-2">
                     {/* Ikon info dan teks peringatan. */}
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {w}
@@ -686,7 +707,9 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
             )}
             {/* Satu ReviewSection per seksi di SECTIONS (setelah rencana ada). Props: title, items = isi seksi dari rencana, selected = pilihan, disabled = mati saat menyimpan, note = catatan khusus skills, onToggle/onAll = ubah pilihan satu item atau seluruh seksi. */}
             {plan &&
+              // Render satu ReviewSection per seksi lewat SECTIONS.map.
               SECTIONS.map(({ key, title }) => (
+                // Komponen seksi tinjau: judul, item, dan pilihan centang.
                 <ReviewSection
                   key={key}
                   title={title}
@@ -694,8 +717,11 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
                   selected={selected}
                   disabled={saving}
                   note={
+                    // Catatan khusus seksi skill: tingkat skill diisi otomatis.
                     key === "skills"
+                      // Cabang true: catatan khusus seksi skill.
                       ? "Tingkat skill diisi otomatis karena PDF LinkedIn tidak memuatnya. Ubah nanti di langkah Pendidikan dan skills."
+                      // Bila bukan seksi skill, tidak ada catatan (undefined).
                       : undefined
                   }
                   onToggle={(itemKey) => setSelected((prev) => toggleItem(plan, itemKey, prev))}
@@ -704,6 +730,7 @@ const LinkedInImportCard = forwardRef<LinkedInImportHandle, Props>(function Link
               ))}
             {/* Pesan kosong bila tidak ada satu pun item yang bisa dicentang. */}
             {plan && countSelected(plan, defaultSelection(plan)) === 0 && (
+              // Pesan bila tidak ada data baru untuk diimpor.
               <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada data baru di PDF ini. Semuanya sudah ada di profilmu atau tidak bisa ditambahkan.</p>
             )}
           </div>
@@ -764,6 +791,7 @@ function ReviewSection({
   note, // catatan opsional di atas daftar
   onToggle, // callback: centang atau lepas satu item (kunci item)
   onAll, // callback: centang atau kosongkan seluruh seksi (true = centang semua)
+// Pemisah antara pola destructuring props dan tipenya.
 }: {
   title: string; // tipe prop judul seksi
   items: Array<ImportItem<unknown>>; // tipe prop daftar item; unknown karena isi baris beda tiap seksi
@@ -772,6 +800,7 @@ function ReviewSection({
   note?: string; // catatan opsional
   onToggle: (key: string) => void; // tipe callback satu item
   onAll: (on: boolean) => void; // tipe callback seluruh seksi
+// Akhir tipe props; isi fungsi ada di bawah.
 }) {
   // Seksi kosong tidak digambar sama sekali.
   if (items.length === 0) return null;
@@ -787,6 +816,7 @@ function ReviewSection({
   // <li> per item. Tiap <li> membungkus <label> sehingga mengeklik di mana pun di baris ikut mencentang kotaknya.
   // `item.status === "invalid" && <span>...` dan sejenisnya = lencana yang hanya tampil untuk status tertentu.
   return (
+    // Bagian satu seksi tinjau; judulnya diacu aria-labelledby.
     <section aria-labelledby={headingId} className="mb-5">
       {/* Baris judul seksi dengan tombol Pilih semua di kanan. */}
       <div className="mb-2 flex items-center justify-between gap-3">
@@ -797,6 +827,7 @@ function ReviewSection({
         </h3>
         {/* Tombol Pilih semua hanya bila ada lebih dari satu item yang bisa dicentang. */}
         {selectable.length > 1 && (
+          // Tombol pilih atau kosongkan semua item seksi ini.
           <button
             type="button"
             onClick={() => onAll(!allOn)}
@@ -816,6 +847,7 @@ function ReviewSection({
         {items.map((item) => {
           const selectableItem = isSelectable(item); // true bila item boleh dicentang (new atau update)
           return ( // kembalikan elemen baris untuk item ini
+            // Satu baris li per item di seksi.
             <li key={item.key}>
               {/* Seluruh baris adalah label, jadi klik di mana pun mencentang kotak. Gaya beda bila item tidak bisa dipilih (duplikat atau tidak valid). */}
               <label
@@ -849,6 +881,7 @@ function ReviewSection({
                   {item.status === "invalid" && <span className="block text-xs text-red-700">{item.reason}</span>}
                   {/* Catatan tambahan per item, hanya untuk item yang bisa dipilih. */}
                   {selectableItem && item.notes.map((n) => (
+                    // Catatan per item; satu span per catatan.
                     <span key={n} className="block text-xs text-amber-800">{n}</span>
                   ))}
                 </span>
