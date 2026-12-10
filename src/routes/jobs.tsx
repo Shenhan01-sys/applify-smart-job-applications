@@ -182,6 +182,7 @@ import {
   matchesSourceFilter,
   // sourceFilterEmptyState: teks kosong khusus bila penyaring Situs yang mengosongkan daftar.
   sourceFilterEmptyState,
+// Fungsi saring dan urut lowongan di browser, dari src/lib/jobFilters.
 } from "@/lib/jobFilters";
 // Fungsi murni skor kecocokan (src/lib/matchScore.ts), dihitung di klien tanpa AI:
 //  - HIGH_MATCH_THRESHOLD (80) : batas "Kecocokan tinggi".
@@ -209,6 +210,7 @@ import {
   type JobMatch,
   // ProfileRankContext: tipe konteks profil untuk pengurutan (hanya tipe).
   type ProfileRankContext,
+// Fungsi hitung skor kecocokan, dari src/lib/matchScore.
 } from "@/lib/matchScore";
 // profileService : layanan data profil (src/services/profileService.ts). Di sini memakai getSkillSource (skill dan pengalaman pengguna).
 import { profileService } from "@/services/profileService";
@@ -299,6 +301,7 @@ const FILTERS = [
   { key: "high-match", label: "Kecocokan 80% ke atas" },
   // Tombol lowongan tersimpan.
   { key: "saved", label: "Tersimpan" },
+// `as const` membuat daftar filter ini tetap dan kuncinya bertipe teks persis.
 ] as const;
 
 /**
@@ -368,6 +371,7 @@ function JobsPage() {
   useEffect(() => {
     // Salin cari ke kotak cari hanya bila ada (bukan undefined).
     if (cari !== undefined) setSearchQuery(cari);
+  // Dependensi [cari]: bila ?cari= di URL berubah, isi kotak cari ikut diganti. Kalau array dikosongkan, hanya nilai pertama yang dipakai.
   }, [cari]);
   // showScanner : panel pemindai terlihat atau tersembunyi (tombol "Cari lowongan baru dari banyak situs").
   const [showScanner, setShowScanner] = useState(false);
@@ -434,6 +438,7 @@ function JobsPage() {
     }
     // Mode nyata: baca daftar lowongan tersimpan dari Supabase.
     fetchSavedJobs();
+  // Dependensi [] = sekali saat halaman dibuka: muat skill profil dan daftar lowongan tersimpan. Seperti query awal di method controller index().
   }, []);
 
   // EFEK 2 (komentar lama di bawah menjelaskan alasannya): memuat lowongan dari server. Dependensi [searchQuery, activeFilter,
@@ -457,6 +462,7 @@ function JobsPage() {
     const t = setTimeout(() => fetchJobs(searchQuery), searchQuery ? 350 : 0);
     // Pembersih: bila efek diulang atau halaman ditutup sebelum 350 ms, jadwal yang belum jalan dibatalkan.
     return () => clearTimeout(t);
+  // Dependensi [searchQuery, activeFilter, scanResult]: tiap kata cari, filter, atau hasil pindai berubah, lowongan diambil ulang. setTimeout 350 ms = debounce (menunggu pengguna berhenti mengetik); `return () => clearTimeout(t)` membatalkan jadwal lama. Kalau diubah: tanpa clearTimeout setiap huruf mengirim satu query.
   }, [searchQuery, activeFilter, scanResult]);
 
   /**
@@ -481,6 +487,7 @@ function JobsPage() {
       // Hapus pesan galat lama.
       setAppliedError("");
     } catch (err) {
+      // Galat memuat tanda "sudah dilamar": daftar lowongan tetap tampil.
       // Bila sudah ada permintaan yang lebih baru, buang galat ini juga.
       if (seq !== appliedSeq.current) return;
       // Catat galat di console developer.
@@ -517,6 +524,7 @@ function JobsPage() {
     const t = setTimeout(() => void loadApplied(ids), 250);
     // Pembersih: batalkan jadwal bila efek diulang atau halaman ditutup.
     return () => clearTimeout(t);
+  // Dependensi [jobIdsKey] (gabungan id lowongan dalam satu teks): dijalankan hanya bila isi daftar benar-benar berganti, bukan setiap render.
   }, [jobIdsKey]);
 
   /**
@@ -557,18 +565,26 @@ function JobsPage() {
         try {
           // Padanan SQL: SELECT current_title, location FROM profiles WHERE id = :uid LIMIT 1. maybeSingle = nol atau satu baris.
           // Padanan Eloquent: `Profile::where('id', $userId)->first(['current_title', 'location'])`. Kalau diubah: galat ditelan oleh try di sekitarnya, jadi kueri yang gagal hanya membuat peringkat lowongan tanpa jabatan dan lokasi (bukan error di layar).
+          // SQL: SELECT current_title, location FROM profiles WHERE id = :userId LIMIT 1;
+          // Eloquent: Profile::where('id', $userId)->first(['current_title','location']);
           const { data } = await supabase
+            // from = nama tabel.
             .from("profiles")
+            // select = kolom yang diambil.
             .select("current_title, location")
+            // eq = syarat WHERE kolom = nilai.
             .eq("id", userId)
+            // maybeSingle: hasilnya satu objek atau null, tidak galat bila kosong (seperti first()). Cara lain: .limit(1) lalu ambil elemen ke-0.
             .maybeSingle();
           // `?? null` : bila kolom undefined, jadikan null. Halaman tetap bisa mengurutkan lowongan tanpa data ini.
           if (data) setProfileRankCtx({ currentTitle: data.current_title ?? null, location: data.location ?? null });
+        // Lokasi dan jabatan hanya pelengkap urutan, jadi galatnya diabaikan.
         } catch {
           // Abaikan bila metadata profil opsional untuk ranking gagal dimuat
         }
       }
     } catch (err) {
+      // Galat memuat skill profil ditangkap di sini.
       // Catat galat di console developer.
       console.error("Error loading profile skills:", err);
       // Skill dianggap belum termuat (null), bukan "tanpa skill".
@@ -652,6 +668,8 @@ function JobsPage() {
         // potongan 40; tiap potongan menjadi satu kueri dengan syarat tambahan `external_url IN (potongan)`.
         // Hanya hasil "Cari Sekarang" terakhir, dicocokkan lewat external_url. Saringan umur tayang tidak dipakai:
         // lowongan itu baru saja ditemukan aktif di situs asal.
+        // SQL gambaran query ini: SELECT * FROM jobs WHERE status = 'active' AND platform_source IN (...) AND external_url IN (:urls) LIMIT :n;
+        // Eloquent: Job::where('status','active')->whereIn('platform_source',$sumber)->whereIn('external_url',$urls)->limit($n)->get();
         const parts = await Promise.all(
           // Tiap potongan URL menjadi satu kueri: `external_url IN (potongan)` dengan LIMIT 200.
           chunkList(scanUrls, SCAN_URL_CHUNK).map((urls) => buildQuery().in("external_url", urls).limit(JOBS_PAGE_LIMIT)),
@@ -667,13 +685,15 @@ function JobsPage() {
           // flatMap: ambil data tiap potongan (atau daftar kosong) lalu ratakan jadi satu daftar.
           .flatMap((p) => (p.data ?? []) as JobData[])
           // Saring: hanya id yang belum pernah terlihat yang lolos.
+          // filter membuang lowongan yang id-nya sudah pernah muncul (hapus duplikat antar potongan). Setara ->unique('id') pada Collection.
           .filter((job) => (seen.has(job.id) ? false : (seen.add(job.id), true)));
+      // Bukan hasil pindai: daftar biasa.
       } else {
         // Jalur A. `.or(freshJobsFilter())` menambah syarat kesegaran, `.order("created_at", { ascending: false })` = ORDER BY
         // created_at DESC (terbaru dulu), `.limit(JOBS_PAGE_LIMIT)` = LIMIT 200. Hasil disimpan ke data dan error.
         // Lowongan yang tayang lebih dari JOB_MAX_AGE_DAYS hari lalu kemungkinan besar sudah ditutup di situs asal.
         // Urutan akhir ditentukan skor per pengguna di klien (jobs.match_score hanya satu angka global untuk semua orang).
-        const res = await buildQuery().or(freshJobsFilter()).order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);
+        const res = await buildQuery().or(freshJobsFilter()).order("created_at", { ascending: false }).limit(JOBS_PAGE_LIMIT);  // SQL: SELECT * FROM jobs WHERE ...syarat... ORDER BY created_at DESC LIMIT n; Eloquent: ->latest()->limit(n)->get(). Kalau order dihapus, urutan baris tidak terjamin.
         // Simpan data hasil kueri (tipe dipaksa JobData[] atau null).
         data = res.data as JobData[] | null;
         // Simpan galatnya.
@@ -683,6 +703,7 @@ function JobsPage() {
       // Pemeriksaan basi dipasang SEBELUM mengubah state apa pun. Sesudahnya, `if (error) throw error` meloncat ke catch di bawah
       // (error di sini objek galat dari server, bukan hanya teks).
       // Kueri yang lebih baru sudah berjalan (pencarian atau penyaring berubah): jawaban ini sudah usang.
+      // Jawaban dari permintaan lama (pengguna sudah mengetik hal lain) dibuang.
       if (seq !== fetchSeq.current) return;
       if (error) throw error;
       // Langkah menyimpan hasil, urut: (1) pageFull = true bila ini jalur biasa dan jumlah baris sama dengan batas halaman;
@@ -696,9 +717,11 @@ function JobsPage() {
       // sama dengan jumlah kartu (BL-016) dan kartu yang sama tidak muncul dua kali (Instacart di Greenhouse).
       setPageFull(!scanUrls && (data?.length ?? 0) >= JOBS_PAGE_LIMIT);
       // Simpan daftar: buang baris uji dulu, lalu buang kembar.
+      // visibleJobs menyaring yang tidak layak tampil, dedupeJobs membuang kembaran, lalu disimpan ke state.
       setJobs(dedupeJobs(visibleJobs((data ?? []) as JobData[])));
       setHeldScores(new Map());
     } catch (err) {
+      // Galat mengambil lowongan ditangkap di sini.
       // Pengecekan basi juga di catch: galat dari permintaan yang sudah ditinggalkan tidak boleh mengosongkan daftar yang baru.
       if (seq !== fetchSeq.current) return;
       // Catat galat di console developer.
@@ -707,6 +730,7 @@ function JobsPage() {
       setJobs([]);
       // Simpan pesan galat ramah pengguna.
       setLoadError(describeError(err, "Lowongan belum bisa dimuat."));
+    // finally: matikan penanda memuat apa pun hasilnya.
     } finally {
       // Indikator "memuat" hanya dimatikan oleh permintaan TERBARU. Bila ada permintaan lain yang masih berjalan, indikatornya tetap.
       if (seq === fetchSeq.current) {
@@ -734,9 +758,15 @@ function JobsPage() {
 
       // Query: SELECT job_id FROM saved_jobs WHERE user_id = :uid.
       // Padanan Eloquent: `SavedJob::where('user_id', $uid)->pluck('job_id')`. Kalau diubah: tanpa `.eq("user_id", user.id)` pembatasan hanya dari RLS (kebijakannya tidak diperiksa di file ini); mengganti `.select("job_id")` dengan `.select("*")` mengunduh kolom yang tidak dipakai.
+      // SQL: SELECT job_id FROM saved_jobs WHERE user_id = :uid;
+      // Eloquent: SavedJob::where('user_id', auth()->id())->pluck('job_id');
+      // Cara lain yang hasilnya sama: join langsung saat mengambil jobs.
       const { data, error } = await supabase
+        // tabel saved_jobs
         .from("saved_jobs")
+        // hanya kolom job_id
         .select("job_id")
+        // hanya milik pengguna ini. Kalau baris ini dihapus, RLS di database tetap membatasi ke baris milik sendiri.
         .eq("user_id", user.id);
 
       // Ada galat: lempar ke catch.
@@ -744,8 +774,10 @@ function JobsPage() {
       // Ubah daftar job_id menjadi Set (`?.` aman bila data null).
       setSavedJobs(new Set(data?.map((j) => j.job_id) || []));
       // Tandai pembacaan berhasil.
+      // Tandai pemuatan daftar tersimpan berhasil.
       setSavedLoadFailed(false);
     } catch (err) {
+      // Galat memuat daftar tersimpan.
       // Catat galat di console developer.
       console.error("Error fetching saved jobs:", err);
       // Kosongkan daftar tersimpan.
@@ -804,7 +836,7 @@ function JobsPage() {
       if (wasSaved) {
         // `.delete().eq().eq()` = DELETE ... WHERE user_id = ? AND job_id = ?.
         // Padanan Eloquent: `SavedJob::where('user_id', $uid)->where('job_id', $jobId)->delete()`. Kalau diubah: bila `.eq("job_id", jobId)` dihapus, SEMUA lowongan tersimpan pengguna ikut terhapus; bila `.eq("user_id", ...)` dihapus, pembatasan hanya dari RLS.
-        const { error } = await supabase.from("saved_jobs").delete().eq("user_id", user.id).eq("job_id", jobId);
+        const { error } = await supabase.from("saved_jobs").delete().eq("user_id", user.id).eq("job_id", jobId);  // SQL: DELETE FROM saved_jobs WHERE user_id = :uid AND job_id = :jid; Eloquent: SavedJob::where(...)->delete(). Kalau .eq job_id dihapus, SEMUA lowongan tersimpan milik pengguna terhapus.
         // Ada galat: lempar ke catch.
         if (error) throw error;
         // Hapus id dari Set di layar sesudah database berhasil.
@@ -817,20 +849,24 @@ function JobsPage() {
           return next;
         });
         // Toast sukses.
+        // Notifikasi sukses.
         toast.success("Lowongan dihapus dari daftar tersimpan.");
+      // Belum tersimpan: simpan.
       } else {
         // INSERT satu baris ke saved_jobs. `new Set(prev).add(jobId)` : add mengembalikan Set itu sendiri, jadi langsung menjadi state baru.
         // Kolom company_name, role_title, dan platform wajib diisi di database; buildSavedJobRow mengisinya dari kartu.
         // Padanan Eloquent: `SavedJob::create(buildSavedJobRow($uid, $job))`. Cara lain: `.upsert(...)` supaya menyimpan dua kali tidak menghasilkan galat bila tabel punya batas unik pada pasangan user_id dan job_id (batas itu tidak diperiksa di file ini). Kalau diubah: kolom wajib (company_name, role_title, platform) yang kosong membuat database menolak baris.
-        const { error } = await supabase.from("saved_jobs").insert(buildSavedJobRow(user.id, job));
+        const { error } = await supabase.from("saved_jobs").insert(buildSavedJobRow(user.id, job));  // SQL: INSERT INTO saved_jobs (...) VALUES (...); Eloquent: SavedJob::create($row). Cara lain: upsert agar klik ganda tidak galat.
         // Ada galat: lempar ke catch.
         if (error) throw error;
         // Tambah id ke Set di layar (add mengembalikan Set itu sendiri).
         setSavedJobs((prev) => new Set(prev).add(jobId));
         // Toast sukses.
+        // Notifikasi sukses.
         toast.success("Lowongan disimpan.");
       }
     } catch (err) {
+      // Galat simpan atau hapus.
       // Catat galat di console developer.
       console.error("Error toggling save:", err);
       // Status tersimpan tidak diubah di layar, jadi tampilan tetap sama dengan yang ada di database.
@@ -946,6 +982,7 @@ function JobsPage() {
   // `some` berhenti pada lowongan pertama yang cocok. Catatan: shownJobs dibuat ulang tiap render, jadi dependensi [shownJobs]
   // praktis membuat hitungan ini jalan tiap render (useMemo di sini hampir tidak menghemat apa pun).
   const hasPortalJobs = useMemo(
+    // useMemo menyimpan hasil hitungan sampai shownJobs berubah.
     () =>
       // `some` berhenti pada lowongan pertama yang cocok.
       shownJobs.some((job) => {
@@ -1046,11 +1083,15 @@ function JobsPage() {
               {/* Teks subjudul dari jobsPageSubtitle (jumlah, status memuat, dan sebagainya). */}
               {jobsPageSubtitle({
                 loading,
+                // Sedang memindai.
                 scanning: hideStaleList,
+                // Jumlah hasil pindai, bila ada.
                 scanTotal: scanResult ? scanResult.total : null,
                 loadedCount: jobs.length,
                 shownCount: shownJobs.length,
+                // Apakah mencapai batas per halaman.
                 pageFull,
+                // Kata cari.
                 searchQuery,
               })}
             </p>
@@ -1058,9 +1099,13 @@ function JobsPage() {
             {scanResult && (
               // Tombol biasa (type button); onClick mengosongkan scanResult sehingga daftar biasa dimuat lagi; data-testid hanya untuk tes otomatis.
               <button
+                // Bukan tombol kirim.
                 type="button"
+                // Penanda untuk tes otomatis.
                 data-testid="show-all-jobs"
+                // Klik membuang hasil pindai sehingga semua lowongan tampil lagi.
                 onClick={() => setScanResult(null)}
+                // Kelas tampilan.
                 className="mt-2 min-h-11 text-sm font-semibold text-[#0A5BE0] underline underline-offset-2 hover:text-[#16150F]"
               >
                 Tampilkan semua lowongan
@@ -1077,7 +1122,9 @@ function JobsPage() {
                 <Target className="h-3.5 w-3.5" aria-hidden="true" />
                 {/* Teks kuota: sisa draf bila masih ada, selain itu pesan kuota habis. */}
                 {draftQuota.remaining > 0
+                  // Sisa kuota draf AI bulan ini.
                   ? `${draftQuota.remaining} draf AI tersisa bulan ini`
+                  // Pesan bila kuota habis. Penegakan kuota ada di server, ini hanya informasi.
                   : "Draf AI bulan ini habis, kuota direset bulan depan"}
               </span>
             )}
@@ -1097,12 +1144,17 @@ function JobsPage() {
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Tombol buka-tutup panel pemindai: onClick membalik showScanner; disabled selama scanning; aria-expanded dan aria-controls untuk pembaca layar. */}
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Klik membuka atau menutup panel pemindai.
             onClick={() => setShowScanner(!showScanner)}
             // Panel tidak bisa ditutup selama pencarian berjalan: tombol Batalkan ada di dalam panel.
             disabled={scanning}
+            // Memberi tahu pembaca layar apakah panel terbuka.
             aria-expanded={showScanner}
+            // id panel yang dikendalikan.
             aria-controls="panel-pemindai"
+            // Kelas tampilan.
             className="w-full min-h-12 rounded-xl border-2 border-[#0A5BE0] bg-[#0A5BE0]/5 text-[#0A5BE0] font-semibold text-sm hover:bg-[#0A5BE0]/10 transition flex items-center justify-center gap-2 px-4 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {/* Ikon otak. */}
@@ -1112,13 +1164,19 @@ function JobsPage() {
           </button>
           {/* Tombol impor poster atau tautan off-portal: onClick membuka modal. */}
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Penanda tes.
             data-testid="open-offportal-modal"
+            // Klik membuka jendela impor lowongan dari luar portal.
             onClick={() => setShowOffPortalModal(true)}
+            // Kelas tampilan.
             className="w-full min-h-12 rounded-xl border-2 border-[#16150F] bg-white text-[#16150F] font-semibold text-sm hover:bg-[#16150F]/5 transition flex items-center justify-center gap-2 px-4"
           >
             {/* Ikon penanda. */}
+            {/* Ikon tombol. */}
             <BookmarkPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {/* Teks tombol. */}
             Impor Poster / Link Off-Portal
           </button>
         </div>
@@ -1134,12 +1192,14 @@ function JobsPage() {
                 // STATUS UAT-059: DIPERBAIKI 2026-12-04 | unit+integrasi LOLOS (tests/jobsSearchUiUat059.test.ts) | E2E BELUM
                 // Kosongkan kartu lama dan tandai "memuat" sebelum hasil baru dimuat dari database, supaya kartu pencarian
                 // sebelumnya tidak sempat tampil lagi sesaat setelah pencarian selesai.
+                // Kosongkan daftar lama.
                 setJobs([]);
                 setFetching(true);
                 // STATUS UAT-039: DIPERBAIKI 2026-12-03 | unit+integrasi LOLOS (tests/jobsScanResultList.test.ts) | E2E BELUM
                 // Pencarian tanpa hasil (total 0): daftar dikosongkan, bukan kartu pencarian sebelumnya.
                 // Tanpa URL padahal ada hasil (semua ditolak saat disimpan): muat ulang daftar biasa.
                 if (found.urls.length > 0 || found.total === 0) setScanResult(found);
+                // Selain itu:
                 else {
                   // Selain itu kosongkan hasil pencarian.
                   setScanResult(null);
@@ -1161,11 +1221,17 @@ function JobsPage() {
             <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             {/* Kotak cari terkontrol: value dari searchQuery, onChange memperbarui state di setiap ketikan (memicu EFEK 2). */}
             <input
+              // id untuk label.
               id="cari-lowongan"
+              // Kotak jenis cari.
               type="search"
+              // Teks contoh.
               placeholder="Cari posisi, perusahaan, atau lokasi..."
+              // Isi mengikuti state searchQuery.
               value={searchQuery}
+              // Tiap ketikan disimpan ke state; useEffect di atas lalu mengambil data. Setara form GET ?q= tanpa tombol kirim. Kalau diubah: tanpa onChange kotak tidak bisa diketik.
               onChange={(e) => setSearchQuery(e.target.value)}
+              // Kelas tampilan.
               className="w-full rounded-xl border-2 border-[#999999] pl-11 pr-4 h-12 text-base md:text-sm placeholder:text-muted-foreground focus:outline-none focus:border-[#0A5BE0] bg-white"
             />
           </div>
@@ -1176,14 +1242,23 @@ function JobsPage() {
           {FILTERS.map((filter) => (
             // Tombol penyaring: onClick mengganti activeFilter; aria-pressed menandai yang aktif; kelas warna menurut aktif atau tidak.
             <button
+              // key unik per tombol filter.
               key={filter.key}
+              // Bukan tombol kirim.
               type="button"
+              // Klik mengganti filter aktif.
               onClick={() => setActiveFilter(filter.key)}
+              // Menandai filter yang aktif.
               aria-pressed={activeFilter === filter.key}
+              // Awal kelas tampilan.
               className={`min-h-11 text-sm px-4 py-2 rounded-full border-2 transition ${
+                // Bila aktif:
                 activeFilter === filter.key
+                  // biru.
                   ? "bg-[#0A5BE0] text-white border-[#0A5BE0]"
+                  // Bila tidak: garis abu-abu.
                   : "border-[#999999] text-muted-foreground hover:text-foreground hover:border-[#0A5BE0]"
+              // Akhir template string.
               }`}
             >
               {/* Tulisan tombol. */}
@@ -1201,10 +1276,15 @@ function JobsPage() {
             <select
               id="filter-source"
               data-testid="filter-source"
+              // Nilai terpilih dari state.
               value={sourceFilter}
+              // Memilih situs menyimpan ke state, daftar langsung tersaring.
               onChange={(e) => setSourceFilter(e.target.value)}
+              // Awal kelas tampilan.
               className={`min-h-11 max-w-[14rem] rounded-full border-2 bg-white px-4 py-2 text-base md:text-sm transition focus:outline-none focus:border-[#0A5BE0] ${
+                // Disorot biru bila saringan situs aktif.
                 sourceFilter === SOURCE_FILTER_ALL ? "border-[#999999] text-foreground" : "border-[#0A5BE0] text-[#0A5BE0] font-semibold"
+              // Akhir template string.
               }`}
             >
               {/* Pilihan "Semua situs" beserta jumlah lowongan. */}
@@ -1221,15 +1301,24 @@ function JobsPage() {
           </div>
           {/* Tombol "Sembunyikan indikasi berisiko": onClick membalik hideRiskyJobs; aria-pressed menandai aktif. */}
           <button
+            // Bukan tombol kirim.
             type="button"
+            // Klik membalik pilihan; (prev) => !prev memakai nilai sebelumnya.
             onClick={() => setHideRiskyJobs((prev) => !prev)}
+            // Menandai aktif atau tidak.
             aria-pressed={hideRiskyJobs}
+            // Kelas tampilan.
             className={`min-h-11 text-sm px-4 py-2 rounded-full border-2 transition ${
+              // Bila aktif:
               hideRiskyJobs
+                // merah.
                 ? "bg-red-700 text-white border-red-700"
+                // Bila tidak: garis abu-abu.
                 : "border-[#999999] text-muted-foreground hover:text-foreground hover:border-red-700"
+            // Akhir template string.
             }`}
           >
+            {/* Teks tombol: menyaring lowongan yang terindikasi penipuan. */}
             Sembunyikan indikasi berisiko
           </button>
         </div>
@@ -1237,50 +1326,70 @@ function JobsPage() {
         {!loading && !hideStaleList && hasPortalJobs && !extensionBannerDismissed && (
           // Kotak banner panduan ekstensi.
           <div
+            // Catatan untuk pembaca layar.
             role="note"
+            // Penanda tes.
             data-testid="jobs-extension-banner"
+            // Kelas tampilan.
             className="mt-3 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-4 py-3 text-xs text-[#16150F]"
           >
             {/* Kolom teks banner. */}
             <div className="min-w-0 flex-1 space-y-1.5 leading-relaxed">
               {/* Paragraf penjelasan label lowongan. */}
               <p>
+                {/* Penjelasan lowongan yang diisi lewat ekstensi. */}
                 Lowongan berlabel <strong>Portal · Butuh Ekstensi</strong> (Dealls) atau <strong>Formulir ATS · Ekstensi</strong> (Ashby, Lever, SmartRecruiters) diisi lewat Ekstensi Browser{" "}
+                {/* Batasan: hanya laptop; kirim tetap sesudah disetujui. */}
                 <strong>khusus laptop (Chrome atau Edge)</strong> dan tidak bisa dipasang di HP. Ekstensi mengisi formulir lalu mengirimnya sesudah kamu menyetujui. Bila ada CAPTCHA atau kolom wajib yang belum terjawab, ekstensi berhenti; kamu menyelesaikannya lalu menekan Kirim Sekarang di panel ekstensi.
               </p>
               {/* Paragraf alternatif bila tidak memakai ekstensi. */}
               <p className="text-muted-foreground">
+                {/* Alternatif untuk pengguna ponsel: lowongan yang dikerjakan agen server. */}
                 Memakai HP atau belum memasang ekstensi? Pilih lowongan dari <strong>situs karier perusahaan</strong> berlabel Formulir ATS · Agen (diisi dan dikirim agen server setelah kamu menekan Setujui) atau lamaran <strong>Email Gmail</strong> (dikirim lewat Gmail kamu setelah Setujui).
               </p>
               {/* Baris tautan. */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
                 {/* Tautan ke /settings bagian ekstensi. */}
                 <Link
+                  // Menuju halaman Pengaturan.
                   to="/settings"
+                  // Langsung gulir ke bagian ekstensi.
                   hash="ekstensi"
+                  // Kelas tampilan.
                   className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline underline-offset-2"
                 >
+                  {/* Teks tautan. */}
                   Pasang dan hubungkan ekstensi
                 </Link>
                 {/* Tautan panduan ekstensi (halaman bantuan). */}
                 <a
+                  // Alamat panduan.
                   href={EXTENSION_GUIDE_HREF}
+                  // Kelas tampilan.
                   className="inline-flex min-h-11 items-center font-semibold text-[#0A5BE0] underline underline-offset-2"
                 >
+                  {/* Teks tautan. */}
                   Lihat panduan ekstensi
                 </a>
               </div>
             </div>
             {/* Tombol Tutup: onClick menyimpan penutupan banner dan menyembunyikannya sekarang. */}
             <button
+              // Bukan tombol kirim.
               type="button"
+              // Klik menutup banner:
               onClick={() => {
+                // ingat di penyimpanan browser,
                 dismissExtensionBanner();
+                // dan sembunyikan sekarang.
                 setExtensionBannerDismissed(true);
               }}
+              // Nama tombol untuk pembaca layar.
               aria-label="Tutup panduan ekstensi"
+              // Kelas tampilan.
               className="min-h-11 shrink-0 rounded-lg border border-[#0A5BE0]/30 bg-white px-3 text-xs font-semibold text-[#0A5BE0] transition hover:bg-[#0A5BE0]/10"
             >
+              {/* Teks tombol. */}
               Tutup
             </button>
           </div>
@@ -1297,6 +1406,7 @@ function JobsPage() {
           <p className="font-semibold">Mencari lowongan baru...</p>
           {/* Keterangan pencarian. */}
           <p className="max-w-md text-sm text-muted-foreground">
+            {/* Penjelasan kenapa daftar lama disembunyikan selama memindai. */}
             Kartu hasil pencarian sebelumnya disembunyikan sampai pencarian ini selesai. Pencarian dari banyak situs bisa memakan waktu lebih dari satu menit.
           </p>
         </div>
@@ -1306,13 +1416,17 @@ function JobsPage() {
           {/* Spinner berputar. */}
           <Loader2 className="h-8 w-8 animate-spin text-[#0A5BE0]" aria-hidden="true" />
           {/* Teks "Memuat lowongan...". */}
+          {/* Teks memuat. */}
           <span className="ml-3 text-muted-foreground">Memuat lowongan...</span>
         </div>
       ) : listView === "error" ? (
         // ErrorState: pesan galat; onRetry menyalakan loading lalu fetchJobs lagi.
         <ErrorState
+          // Judul kotak galat.
           title="Lowongan belum bisa dimuat"
+          // Pesan galat dari state.
           message={loadError}
+          // Tombol Coba lagi mengambil ulang data.
           onRetry={() => { setLoading(true); fetchJobs(searchQuery); }}
         />
       ) : listView === "list" ? (
@@ -1320,12 +1434,15 @@ function JobsPage() {
           {fetching && (
             <p role="status" className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#0A5BE0]/20 bg-[#0A5BE0]/5 px-3 py-1.5 text-xs font-medium text-[#0A5BE0]">
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              {/* Teks selagi memperbarui di latar. */}
               Memperbarui daftar lowongan...
             </p>
           )}
           {appliedError && (
             <div role="alert" data-testid="applied-load-error" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              {/* Pesan galat status lamaran. */}
               <span className="min-w-0 flex-1">{appliedError}</span>
+              {/* Tombol coba lagi. */}
               <button type="button" onClick={reloadApplied} className="min-h-11 rounded-lg bg-amber-600 px-4 font-semibold text-white">
                 Coba lagi
               </button>
@@ -1333,7 +1450,9 @@ function JobsPage() {
           )}
           {skillsError && (
             <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border-2 border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {/* Pesan galat skill profil. */}
               <span className="min-w-0 flex-1">{skillsError}</span>
+              {/* Tombol coba lagi. */}
               <button type="button" onClick={loadProfileSkills} className="min-h-11 rounded-lg bg-red-600 px-4 font-semibold text-white">
                 Coba lagi
               </button>
@@ -1347,15 +1466,25 @@ function JobsPage() {
             <li key={job.id} style={{ animation: `fadeInUp 0.35s ease-out ${i * 0.05}s both` }}>
               {/* JobCard: props menurunkan lowongan, skor, status tersimpan, dan callback (simpan, lamar, detail diperbarui). */}
               <JobCard
+                // Data lowongan untuk satu kartu.
                 job={job}
+                // Skor kecocokan.
                 match={matchOf(job)}
+                // Alasan bila skor tidak bisa dihitung.
                 matchUnavailable={skillsError ? "Kecocokan belum bisa dihitung. Skill profilmu belum termuat." : undefined}
+                // Apakah sudah disimpan.
                 isSaved={savedJobs.has(job.id)}
+                // Aksi tombol simpan.
                 onToggleSave={() => toggleSaveJob(job)}
+                // Aksi tombol lamar.
                 onApply={() => handleApply(job)}
+                // Dipanggil bila rincian lowongan diperbarui.
                 onJobUpdated={handleJobUpdated}
+                // Status lamaran yang sudah ada.
                 applied={applied[job.id]}
+                // Penanda lowongan di luar Indonesia.
                 outsideIndonesia={Boolean(scanResult?.outsideUrls?.has(String(job.external_url ?? "")))}
+                // Catatan percobaan memuat rincian, agar tidak diulang.
                 detailAttempts={detailAttempts.current}
               />
             </li>
@@ -1380,6 +1509,7 @@ function JobsPage() {
               {emptyState.hints.map((hint, i) => (
                 // Satu petunjuk.
                 <p key={`${hint.code}-${i}`} data-testid="search-hint" data-hint-code={hint.code}>
+                  {/* Pesan petunjuk dari hasil pencarian. */}
                   {hint.message}
                 </p>
               ))}
@@ -1387,17 +1517,23 @@ function JobsPage() {
           )}
           {/* Tautan "Buka Profil" bila tindakannya profile. */}
           {emptyState.action === "profile" && (
+            // Tautan ke profil bila daftar kosong karena profil belum lengkap.
             <Link to="/profile" className="inline-flex min-h-11 items-center rounded-xl bg-[#0A5BE0] px-6 text-sm font-semibold text-white hover:opacity-90 transition">
+              {/* Teks tautan. */}
               Buka Profil
             </Link>
           )}
           {/* Tombol pemindai bila tindakannya scanner dan panel belum terbuka. */}
           {emptyState.action === "scanner" && !showScanner && (
             <button
+              // Bukan tombol kirim.
               type="button"
+              // Klik membuka panel pemindai.
               onClick={() => setShowScanner(true)}
+              // Kelas tampilan.
               className="min-h-11 px-6 rounded-xl bg-[#0A5BE0] text-white font-semibold text-sm hover:opacity-90 transition"
             >
+              {/* Label tombol. */}
               {SCANNER_BUTTON_LABEL}
             </button>
           )}
@@ -1407,11 +1543,16 @@ function JobsPage() {
       {/* Modal Impor Lowongan Off-Portal (Poster, Caption, Link, QR) */}
       {/* OffPortalImportModal: open dan onOpenChange mengatur tampil; onSaved memuat ulang daftar; onApplySavedJob membuka modal lamar. */}
       <OffPortalImportModal
+        // Jendela terbuka atau tidak.
         open={showOffPortalModal}
+        // Dipanggil saat jendela dibuka atau ditutup.
         onOpenChange={setShowOffPortalModal}
+        // Dipanggil sesudah lowongan tersimpan:
         onSaved={() => {
+          // muat ulang daftar.
           if (!isMockMode()) void fetchJobs(searchQuery);
         }}
+        // Aksi bila pengguna langsung ingin melamar.
         onApplySavedJob={handleApply}
       />
 
@@ -1420,15 +1561,25 @@ function JobsPage() {
       {showApplyModal && selectedJob && (
         // AIApplyModal: props menurunkan data lowongan dan callback tutup, sukses, dan draf dibuat.
         <AIApplyModal
+          // id lowongan yang dilamar.
           jobId={selectedJob.id}
+          // Judul.
           jobTitle={selectedJob.title}
+          // Perusahaan.
           company={selectedJob.company}
+          // Data lengkap lowongan.
           jobData={selectedJob}
+          // Skor kecocokan.
           match={matchOf(selectedJob)}
+          // Skill profil untuk disorot.
           profileSkills={profileSkills}
+          // Status lamaran yang sudah ada.
           applied={applied[selectedJob.id]}
+          // Menutup jendela dan memperbarui tanda "sudah dilamar".
           onClose={() => { setShowApplyModal(false); setSelectedJob(null); reloadApplied(); }}
+          // Sesudah sukses: muat ulang lowongan dan kuota.
           onSuccess={() => { fetchJobs(searchQuery); reloadQuota(); }}
+          // Sesudah draf dibuat: perbarui kuota dan tanda lamaran.
           onDraftCreated={() => { reloadQuota(); reloadApplied(); }}
         />
       )}
